@@ -4,6 +4,7 @@
 #include "linux/blkdev.h"
 #include "linux/hdreg.h"
 #include "linux/init.h"
+#include <linux/devfs_fs_kernel.h>
 #include "asm/segment.h"
 #include "asm/uaccess.h"
 #include "user_util.h"
@@ -30,6 +31,8 @@ static struct {
 		       [ 1 ... MAX_DEV - 1 ] = { NULL, -1, -1 } };
 
 static int blk_sizes[MAX_DEV] = { [ 0 ... MAX_DEV - 1 ] = 512 };
+
+static devfs_handle_t devfs_handle = NULL;
 
 static int fhd_setup(char *str)
 {
@@ -58,8 +61,10 @@ __setup("fhd", fhd_setup);
 int fhd_init(void)
 {
         int i;
+	char name[6];
 
-	if (register_blkdev(MAJOR_NR, "fhd", &fhd_blops)) {
+	devfs_handle = devfs_mk_dir (NULL, "disk", 0, NULL);
+	if (devfs_register_blkdev(MAJOR_NR, "fhd", &fhd_blops)) {
 		printk("fhd: unable to get major %d\n",MAJOR_NR);
 		return -1;
 	}
@@ -73,6 +78,11 @@ int fhd_init(void)
 				 fhd_dev[i].file);
 		}
 		fhd_dev[i].size = file_size(fhd_dev[i].file);
+		sprintf(name, "%d", i);
+		devfs_register (devfs_handle, name, 0, DEVFS_FL_DEFAULT, 
+				MAJOR_NR, i,
+				S_IFBLK | S_IRUSR | S_IWUSR | S_IRGRP |S_IWGRP,
+				0, 0, &fhd_blops, NULL);
 	}
 	return 0;
 }

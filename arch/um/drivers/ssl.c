@@ -170,6 +170,10 @@ void ssl_hangup(struct tty_struct *tty)
         return;
 }
 
+extern void tty_register_devfs  (struct tty_driver *driver, unsigned int flags,
+				 unsigned int minor);
+extern void tty_unregister_devfs (struct tty_driver *driver, unsigned minor);
+
 int ssl_init(void)
 {
 	char dev[] = "/dev/ptyXX";
@@ -183,7 +187,7 @@ int ssl_init(void)
 	
 	memset(&ssl_driver, 0, sizeof(struct tty_driver));
 	ssl_driver.magic = TTY_DRIVER_MAGIC;
-	ssl_driver.name = "cua";
+	ssl_driver.name = "serial/%d";
 	ssl_driver.major = TTYAUX_MAJOR;
 	ssl_driver.minor_start = 64;
 	ssl_driver.num = NR_PORTS;
