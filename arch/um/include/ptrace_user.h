@@ -12,6 +12,5 @@
 extern int ptrace_getregs(long pid, unsigned long *regs_out);
 extern int ptrace_setregs(long pid, unsigned long *regs_in);
 extern int ptrace_getfpregs(long pid, unsigned long *regs_out);
-extern int ptrace_getfpxregs(long pid, unsigned long *regs_out);
 
 #endif

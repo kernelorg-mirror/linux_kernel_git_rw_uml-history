@@ -16,11 +16,6 @@ int ptrace_getfpregs(long pid, unsigned long *regs)
 	return(ptrace(PTRACE_GETFPREGS, pid, 0, regs));
 }
 
-int ptrace_getfpxregs(long pid, unsigned long *regs)
-{
-	return(ptrace(PTRACE_GETFPXREGS, pid, 0, regs));
-}
-
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.
  * Emacs will notice this stuff at the end of the file and automatically
