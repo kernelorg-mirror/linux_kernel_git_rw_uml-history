@@ -28,7 +28,8 @@ OBJS-$(CONFIG_XTERM_CHAN) += xterm.o
 
 OBJS = stdio_console.o $(OBJS-y) $(CHAN_OBJS)
 
-USER_OBJS = $(filter %_user.o,$(OBJS)) fd.o pty.o socket.o tty.o xterm.o
+USER_OBJS = $(filter %_user.o,$(OBJS)) fd.o null.o port.o pty.o socket.o \
+	tty.o xterm.o
 
 all : $(OBJ)
 
