@@ -96,6 +96,7 @@ source fs/Config.in
 
 mainmenu_option next_comment
 comment 'Kernel hacking'
+bool 'Debug memory allocations' CONFIG_DEBUG_SLAB
 bool 'Enable kernel debugging symbols' CONFIG_DEBUGSYM
 dep_bool 'Enable ptrace proxy' CONFIG_PT_PROXY $CONFIG_DEBUGSYM
 dep_bool 'Enable gprof support' CONFIG_GPROF $CONFIG_DEBUGSYM
