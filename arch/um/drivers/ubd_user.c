@@ -28,8 +28,8 @@
 # define ntohll(x) (x)
 # define htonll(x) (x)
 #elif __BYTE_ORDER == __LITTLE_ENDIAN
-# define ntohll(x)  __bswap_64(x)
-# define htonll(x)  __bswap_64(x)
+# define ntohll(x)  bswap_64(x)
+# define htonll(x)  bswap_64(x)
 #else
 #error "__BYTE_ORDER not defined"
 #endif
@@ -266,7 +266,7 @@ int create_cow_file(char *cow_file, char *backing_file, int sectorsize,
 	__u64 blocks;
 	long zero;
 	int err, fd, i, flags;
-	int size;
+	__u64 size;
 
 	flags = O_RDWR | O_CREAT;
 	fd = open_ubd_file(cow_file, &flags, NULL, NULL, NULL, NULL);
@@ -344,14 +344,14 @@ int ubd_is_dir(char *file)
 	return(S_ISDIR(buf.st_mode));
 }
 
-unsigned long last_offset = -1;
+__u64 last_offset = -1;
 
 int do_io(struct io_thread_req *req)
 {
 	char *buf;
 	unsigned long len;
-	int n, off, nsectors, start, end, bit;
-
+	int n, nsectors, start, end, bit;
+	__u64 off;
 	nsectors = req->length / req->sectorsize;
 	start = 0;
 	do {
