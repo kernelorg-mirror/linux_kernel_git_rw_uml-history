@@ -19,6 +19,7 @@
 #include "asm/pgtable.h"
 #include "asm/pgalloc.h"
 #include "asm/spinlock.h"
+#include "asm/user.h"
 #include "user_util.h"
 #include "kern_util.h"
 #include "kern.h"
@@ -213,11 +214,13 @@ void *_switch_to(void *prev, void *next)
 	to = next;
 	current->thread.request.op = OP_SWITCH;
 	current->thread.request.u.cswitch.to = next;
+	current->thread.brk = update_brk();
 	forward_interrupts(to->thread.extern_pid);
 	block_signals();
 	usr1_pid(getpid());
 	flush_tlb_kernel_vm();
 	unblock_signals();
+	check_brk(current->thread.brk);
 	return(current->thread.request.u.cswitch.from);
 }
 
@@ -521,6 +524,10 @@ void force_sigbus(void)
 void finish_fork(void)
 {
 	init_flush_vm();
+	check_brk(brk_start);
+	protect(((unsigned long) current) + PAGE_SIZE, PAGE_SIZE, 0, 0, 0);
+	stack_protections((unsigned long) current + 2 * PAGE_SIZE, 
+			  2 * PAGE_SIZE);
 	free_page(current->thread.request.u.fork_finish.stack);
 	schedule_tail(current->thread.request.u.fork_finish.from);
 }

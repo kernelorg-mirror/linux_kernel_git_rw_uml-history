@@ -32,14 +32,11 @@ struct task_struct *alloc_task_struct(void){
 
 	task = (struct task_struct *) __get_free_pages(GFP_KERNEL,2);
 	if(task == NULL) return(NULL);
-	protect(((unsigned long) task) + PAGE_SIZE, PAGE_SIZE, 0, 0, 0);
-	stack_protections((unsigned long) task + 2 * PAGE_SIZE, 2 * PAGE_SIZE);
 	return(task);
 }
 
 void free_task_struct(struct task_struct *task)
 {
-	protect(((unsigned long) task) + PAGE_SIZE, PAGE_SIZE, 1, 1, 0);
 	free_pages((unsigned long) task, 2);
 }
 
