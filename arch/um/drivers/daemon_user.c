@@ -165,7 +165,9 @@ static void daemon_remove(void *data)
 
 	close(pri->fd);
 	close(pri->control);
-	kfree(pri->data_addr);
+	if(pri->data_addr != NULL) kfree(pri->data_addr);
+	if(pri->ctl_addr != NULL) kfree(pri->ctl_addr);
+	if(pri->local_addr != NULL) kfree(pri->local_addr);
 }
 
 int daemon_user_write(int fd, void *buf, int len, struct daemon_data *pri)

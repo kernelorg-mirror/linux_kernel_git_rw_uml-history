@@ -19,10 +19,14 @@ struct daemon_data daemon_priv[MAX_UML_NETDEV] = {
 	{
 		sock_type :	"unix",
 		ctl_sock :	"/tmp/uml.ctl",
+		ctl_addr :	NULL,
+		data_addr :	NULL,
+		local_addr :	NULL,
  		hwaddr:		{ 0x0, 0x0, 0x0, 0x0, 0x0, 0x0 },
  		hw_setup:	0,
 		fd :		-1,
 		control :	-1,
+		dev :		NULL,
 	}
 };
 
