@@ -22,7 +22,6 @@ extern struct net_user_info daemon_user_info;
 
 extern int daemon_user_set_mac(struct daemon_data *pri, unsigned char *hwaddr,
 			       int len);
-extern void daemon_setup(char *str, struct uml_net *dev);
 extern int daemon_user_read(int fd, void *buf, int len, 
 			    struct daemon_data *data);
 extern int daemon_user_write(int fd, void *buf, int len, 

@@ -7,6 +7,7 @@
 #include "net_user.h"
 #include "kern.h"
 #include "slip.h"
+#include "slip_kern.h"
 
 struct slip_data slip_priv[MAX_UML_NETDEV] = {
 	[ 0 ... MAX_UML_NETDEV - 1 ] =

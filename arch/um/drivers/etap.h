@@ -15,7 +15,6 @@ struct ethertap_data {
 };
 
 extern struct net_user_info ethertap_user_info;
-extern void ethertap_setup(char *str, struct uml_net *dev);
 extern int etap_user_write(int fd, void *buf, int len, 
 			   struct ethertap_data *pri);
 extern int etap_user_read(int fd, void *buf, int len, 

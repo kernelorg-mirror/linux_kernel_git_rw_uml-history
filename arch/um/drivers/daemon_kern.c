@@ -11,6 +11,7 @@
 #include "net_kern.h"
 #include "net_user.h"
 #include "daemon.h"
+#include "daemon_kern.h"
 
 struct daemon_data daemon_priv[MAX_UML_NETDEV] = {
 	[ 0 ... MAX_UML_NETDEV - 1 ] =

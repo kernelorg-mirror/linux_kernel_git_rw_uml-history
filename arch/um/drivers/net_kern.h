@@ -8,6 +8,14 @@
 
 #define MAX_UML_NETDEV (16)
 
+struct uml_net {
+	struct net_device *dev;
+	struct net_user_info *user;
+	struct net_kern_info *kern;
+	int private_size;
+	int transport_index;
+};
+
 struct uml_net_private {
 	spinlock_t lock;
 	

@@ -16,26 +16,34 @@
 #include "linux/etherdevice.h"
 #include "linux/list.h"
 #include "linux/inetdevice.h"
+#include "linux/ctype.h"
 #include "user_util.h"
+#include "kern_util.h"
 #include "net_kern.h"
 #include "net_user.h"
 #include "slip.h"
+#include "slip_kern.h"
 #include "etap.h"
+#include "etap_kern.h"
 #include "daemon.h"
+#include "daemon_kern.h"
 #include "mcast.h"
+#include "mcast_kern.h"
+#include "mconsole_kern.h"
 
 LIST_HEAD(opened);
 
 struct uml_net devices[MAX_UML_NETDEV] = {
 	[ 0 ... MAX_UML_NETDEV - 1 ] = 
 	{
+		dev:		NULL,
 		user:		NULL,
 		kern:		NULL,
 		private_size:	0,
 	}
 };
 
-static int eth_setup(char *str)
+static int eth_setup_common(char *str, int *index_out)
 {
 	char *end;
 	int n;
@@ -56,31 +64,43 @@ static int eth_setup(char *str)
 		return(1);
 	}
 	str++;
+	if(devices[n].dev != NULL){
+		printk(KERN_ERR "eth_setup: Device %d already configured\n",
+		       n);
+		return(1);
+	}
+	if(index_out) *index_out = n;
 #ifdef CONFIG_UML_NET_ETHERTAP
 	if(!strncmp(str, "ethertap", strlen("ethertap"))){
 		ethertap_setup(&str[strlen("ethertap")], &devices[n]);
-		return(1);
+		return(0);
 	}
 #endif
 #ifdef CONFIG_UML_NET_DAEMON
 	if(!strncmp(str, "daemon", strlen("daemon"))){
 		daemon_setup(&str[strlen("daemon")], &devices[n]);
-		return(1);
+		return(0);
 	}
 #endif
 #ifdef CONFIG_UML_NET_SLIP
 	if(!strncmp(str, "slip", strlen("slip"))){
 		slip_setup(&str[strlen("slip")], &devices[n]);
-		return(1);
+		return(0);
 	}
 #endif
 #ifdef CONFIG_UML_NET_MCAST
 	if(!strncmp(str, "mcast", strlen("mcast"))){
 		mcast_setup(&str[strlen("mcast")], &devices[n]);
-		return(1);
+		return(0);
 	}
 #endif
 	printk(KERN_ERR "Unknown transport in eth_setup : %s\n", str);
+	return(1);
+}
+
+static int eth_setup(char *str)
+{
+	eth_setup_common(str, NULL);
 	return(1);
 }
 
@@ -300,56 +320,116 @@ void uml_net_user_timer_expire(unsigned long _conn)
 #endif
 }
 
-int __init uml_net_probe(void)
+static int eth_configure(struct uml_net *device, int n)
 {
 	struct net_device *dev;
 	struct uml_net_private *lp;
+
+	device->private_size += sizeof(struct uml_net_private) + 
+		sizeof(((struct uml_net_private *) 0)->user);
+	printk(KERN_INFO "Netdevice %d : ", n);
+	dev = (*device->kern->init)(device->private_size,
+				    device->transport_index);
+	device->dev = dev;
+
+	if (dev == NULL){
+		printk(KERN_ERR "eth_configure: Out of memory on device %d\n",
+		       n);
+		return(1);
+	}
+
+	dev->mtu = device->user->max_packet;
+	dev->open = uml_net_open;
+	dev->hard_start_xmit = uml_net_start_xmit;
+	dev->stop = uml_net_close;
+	dev->get_stats = uml_net_get_stats;
+	dev->set_multicast_list = uml_net_set_multicast_list;
+	dev->tx_timeout = uml_net_tx_timeout;
+	dev->set_mac_address = uml_net_set_mac;
+	dev->change_mtu = uml_net_change_mtu;
+	dev->do_ioctl = uml_net_ioctl;
+	dev->watchdog_timeo = (HZ >> 1);
+	dev->irq = UM_ETH_IRQ;
+
+	lp = dev->priv;
+	spin_lock_init(&lp->lock);
+	init_timer(&lp->tl);
+	lp->tl.function = uml_net_user_timer_expire;
+	lp->list = ((struct list_head) LIST_HEAD_INIT(lp->list));
+	memset(&lp->stats, 0, sizeof(lp->stats));
+	lp->fd = -1;
+	lp->protocol = device->kern->protocol;
+	lp->set_mac = device->kern->set_mac;
+	lp->open = device->user->open;
+	lp->close = device->user->close;
+	lp->read = device->kern->read;
+	lp->write = device->kern->write;
+	lp->set_mtu = device->user->set_mtu;
+		
+	if(device->user->init) 
+		(*device->user->init)(&lp->user, dev);
+	return(0);
+}
+
+int __init uml_net_probe(void)
+{
 	int i;
 
 	for(i = 0; i < sizeof(devices)/sizeof(devices[0]); i++){
 		if(devices[i].user == NULL) continue;
-		devices[i].private_size += sizeof(struct uml_net_private) + 
-			sizeof(((struct uml_net_private *) 0)->user);
-		printk(KERN_INFO "Netdevice %d : ", i);
-		dev = (*devices[i].kern->init)(devices[i].private_size,
-					       devices[i].transport_index);
-
-		if (dev == NULL)
-			return -ENOMEM;
-
-		dev->mtu = devices[i].user->max_packet;
-		dev->open = uml_net_open;
-		dev->hard_start_xmit = uml_net_start_xmit;
-		dev->stop = uml_net_close;
-		dev->get_stats = uml_net_get_stats;
-		dev->set_multicast_list = uml_net_set_multicast_list;
-		dev->tx_timeout = uml_net_tx_timeout;
-		dev->set_mac_address = uml_net_set_mac;
-		dev->change_mtu = uml_net_change_mtu;
-		dev->do_ioctl = uml_net_ioctl;
-		dev->watchdog_timeo = (HZ >> 1);
-		dev->irq = UM_ETH_IRQ;
-
-		lp = dev->priv;
-		spin_lock_init(&lp->lock);
-		init_timer(&lp->tl);
-		lp->tl.function = uml_net_user_timer_expire;
-		lp->list = ((struct list_head) LIST_HEAD_INIT(lp->list));
-		memset(&lp->stats, 0, sizeof(lp->stats));
-		lp->fd = -1;
-		lp->protocol = devices[i].kern->protocol;
-		lp->set_mac = devices[i].kern->set_mac;
-		lp->open = devices[i].user->open;
-		lp->close = devices[i].user->close;
-		lp->read = devices[i].kern->read;
-		lp->write = devices[i].kern->write;
-		lp->set_mtu = devices[i].user->set_mtu;
-		
-		if(devices[i].user->init) 
-			(*devices[i].user->init)(&lp->user, dev);
+		eth_configure(&devices[i], i);
 	}
 	return(0);
 }
+
+static int net_config(char *str)
+{
+	int err, n;
+
+	str = uml_strdup(str);
+	if(str == NULL){
+		printk(KERN_ERR "net_config failed to strdup string\n");
+		return(1);
+	}
+	err = eth_setup_common(str, &n);
+	if(err){
+		kfree(str);
+		return(err);
+	}
+	err = eth_configure(&devices[n], n);
+	return(err);
+}
+
+static int net_remove(char *str)
+{
+	struct net_device *dev;
+	struct uml_net_private *lp;
+	int n;
+
+	if(!isdigit(*str)) return(-1);
+	n = *str - '0';
+	if(devices[n].dev == NULL) return(0);
+	dev = devices[n].dev;
+	lp = dev->priv;
+	if(lp->fd > 0) return(-1);
+	unregister_netdev(dev);
+	devices[n].dev = NULL;
+	return(0);
+}
+
+static struct mc_device net_mc = {
+	name:		"eth",
+	config:		net_config,
+	remove:		net_remove,
+};
+
+int net_mc_init(void)
+{
+	mconsole_register_dev(&net_mc);
+	return(0);
+}
+
+__initcall(net_mc_init);
 
 static void close_devices(void)
 {

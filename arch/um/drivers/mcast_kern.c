@@ -19,6 +19,7 @@
 #include "net_kern.h"
 #include "net_user.h"
 #include "mcast.h"
+#include "mcast_kern.h"
 
 struct mcast_data mcast_priv[MAX_UML_NETDEV] = {
 	[ 0 ... MAX_UML_NETDEV - 1 ] =

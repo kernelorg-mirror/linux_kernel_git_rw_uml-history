@@ -11,6 +11,7 @@
 #include "net_kern.h"
 #include "net_user.h"
 #include "etap.h"
+#include "etap_kern.h"
 
 struct ethertap_setup {
 	char *dev_name;

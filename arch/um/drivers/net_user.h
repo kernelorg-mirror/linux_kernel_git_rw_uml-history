@@ -6,13 +6,6 @@
 #define ETH_HEADER_OTHER (14)
 #define ETH_MAX_PACKET (1500)
 
-struct uml_net {
-	struct net_user_info *user;
-	struct net_kern_info *kern;
-	int private_size;
-	int transport_index;
-};
-
 struct net_user_info {
 	void (*init)(void *, void *);
 	int (*open)(void *);
