@@ -112,5 +112,7 @@ EXPORT_SYMBOL(getuid);
 
 EXPORT_SYMBOL(memset);
 EXPORT_SYMBOL(strstr);
+EXPORT_SYMBOL(strlen);
+EXPORT_SYMBOL(printf);
 
 EXPORT_SYMBOL(find_iomem);
