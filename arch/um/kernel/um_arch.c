@@ -34,6 +34,11 @@ unsigned long _stext;
 
 #define DEFAULT_COMMAND_LINE "root=/dev/ubd0"
 
+int dump_fpu(struct pt_regs *regs, elf_fpregset_t *fpu)
+{
+	return(0);
+}
+
 unsigned long thread_saved_pc(struct thread_struct *thread)
 {
 	panic("Someone should implement thread_saved_pc");

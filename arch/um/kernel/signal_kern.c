@@ -278,7 +278,9 @@ static int kern_do_signal(sigset_t *oldset, unsigned long *error,
 			case SIGQUIT: case SIGILL: case SIGTRAP:
 			case SIGABRT: case SIGFPE: case SIGSEGV:
 			case SIGBUS: case SIGSYS: case SIGXCPU: case SIGXFSZ:
-				if (do_coredump(signr, NULL))
+				if (do_coredump(signr, 
+						(struct pt_regs *)
+						&current->thread.process_regs))
 					exit_code |= 0x80;
 				/* FALLTHRU */
 

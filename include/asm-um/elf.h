@@ -13,4 +13,6 @@
 
 #define ELF_CLASS ELFCLASS32
 
+#define USE_ELF_CORE_DUMP
+
 #endif
