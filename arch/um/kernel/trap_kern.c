@@ -40,9 +40,12 @@ unsigned long segv(unsigned long address, unsigned long ip, int is_write,
 	else if(vma->vm_start > address){
 		if((vma->vm_flags & VM_STACK_FLAGS) != VM_STACK_FLAGS) ok = 0;
 		else if(expand_stack(vma, address)){
-			do_exit(SIGKILL);
-			up(&mm->mmap_sem);
-			return(0);
+			if(is_user){
+				do_exit(SIGKILL);
+				up(&mm->mmap_sem);
+				return(0);
+			}
+			else ok = 0;
 		}
 	}
 	if(!ok){
@@ -114,13 +117,6 @@ void relay_signal(int sig, void *sc, int usermode)
 
 void trap_init(void)
 {
-}
-
-void flush_thread(void)
-{
-	flush_tlb_all();
-	current->thread.starting_exec = 1;
-	current->thread.mm_changes = 0;
 }
 
 spinlock_t trap_lock = SPIN_LOCK_UNLOCKED;
