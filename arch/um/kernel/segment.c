@@ -19,7 +19,7 @@ void activate_mm(struct mm_struct *old_mm, struct mm_struct *new_mm)
 {
 	struct mm_changes *new;
 
-	new = (struct mm_changes *) get_free_page(GFP_KERNEL);
+	new = NULL; /* (struct mm_changes *) get_free_page(GFP_KERNEL); */
 	new_mm->segments = new;
 	if(new == NULL) return;
 	new->count = 0;
