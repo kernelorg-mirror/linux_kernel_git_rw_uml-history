@@ -22,9 +22,9 @@ static void set_interval(void)
   struct itimerval interval;
 
   interval.it_interval.tv_sec = 0;
-  interval.it_interval.tv_usec = 100000;
+  interval.it_interval.tv_usec = 1000000/hz();
   interval.it_value.tv_sec = 0;
-  interval.it_value.tv_usec = 100000;
+  interval.it_value.tv_usec = 1000000/hz();
   if(setitimer(ITIMER_VIRTUAL, &interval, NULL) == -1)
     panic("setitimer ITIMER_VIRTUAL failed - errno = %d\n", errno);
 }
@@ -78,12 +78,18 @@ extern void __const_udelay(unsigned long usecs)
   for(i=0;i<n;i++) ;
 }
 
+struct timeval local_offset = { 0, 0 };
+
 void do_gettimeofday(struct timeval *tv)
 {
   gettimeofday(tv, NULL);
+  timeradd(tv, &local_offset, tv);
 }
 
 void do_settimeofday(struct timeval *tv)
 {
-   UNDEFINED_BODY("do_settimeofday");
+  struct timeval now;
+
+  gettimeofday(&now, NULL);
+  timersub(tv, &now, &local_offset);
 }
