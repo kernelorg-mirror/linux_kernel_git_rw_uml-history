@@ -34,7 +34,7 @@ void sigio_handler(int sig)
 	struct irq_fd *irq_fd, *next;
 	struct timeval tv;
 	fd_set fds;
-	int i, n, user_mode, save_errno, count;
+	int i, n, user_mode, save_errno;
 
 	sc = (struct sigcontext_struct *) (&sig + 1);
 	user_mode = user_context(sc->esp_at_signal);
