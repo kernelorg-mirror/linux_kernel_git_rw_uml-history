@@ -184,7 +184,7 @@ static void etap_close(int fd, void *data)
 
 	iter_addresses(pri->dev, etap_close_addr, &pri->control_fd);
 	close(fd);
-	shutdown(pri->data_fd, SHUT_RDWR);
+	os_shutdown_socket(pri->data_fd, 1, 1);
 	close(pri->data_fd);
 	pri->data_fd = -1;
 	close(pri->control_fd);

@@ -143,7 +143,7 @@ void port_pre_exec(void *arg)
 	dup2(data->sock_fd, 2);
 	close(data->sock_fd);
 	dup2(data->pipe_fd, 3);
-	shutdown(3, SHUT_RD);
+	os_shutdown_socket(3, 1, 0);
 	close(data->pipe_fd);
 }
 
@@ -170,9 +170,9 @@ int port_connection(int fd, int *socket, int *pid_out)
 	return(new);
 
  out_shutdown:
-	shutdown(socket[0], SHUT_RDWR);
+	os_shutdown_socket(socket[0], 1, 1);
 	close(socket[0]);
-	shutdown(socket[1], SHUT_RDWR);	
+	os_shutdown_socket(socket[1], 1, 1);	
 	close(socket[1]);
  out_close:
 	close(new);
