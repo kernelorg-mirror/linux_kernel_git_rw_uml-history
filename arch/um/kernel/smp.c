@@ -3,6 +3,8 @@
  * Licensed under the GPL
  */
 
+#ifdef CONFIG_SMP
+
 #include "linux/config.h"
 #include "linux/sched.h"
 #include "linux/threads.h"
@@ -14,8 +16,6 @@
 #include "user_util.h"
 #include "kern_util.h"
 #include "kern.h"
-
-#ifdef CONFIG_SMP
 
 /* Total count of live CPUs */
 int smp_num_cpus = 0;
@@ -110,8 +110,6 @@ int setup_profiling_timer(unsigned int multiplier)
 	return(0);
 }
 
-#endif
-
 int inited_cpus = 1;
 
 int pid_to_processor_id(int pid)
@@ -125,7 +123,6 @@ int pid_to_processor_id(int pid)
 	return(-1);
 }
 
-#ifdef CONFIG_SMP
 int hard_smp_processor_id(void)
 {
 	return(pid_to_processor_id(getpid()));

@@ -1,6 +1,6 @@
 #include "linux/kernel.h"
+#include "linux/smp.h"
 #include "asm/ptrace.h"
-#include "asm/smp.h"
 #include "sysrq.h"
 
 void show_regs(struct pt_regs_subarch *regs)
