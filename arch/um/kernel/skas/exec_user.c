@@ -12,12 +12,14 @@
 #include "user.h"
 #include "kern_util.h"
 #include "os.h"
+#include "time_user.h"
 
 static int user_thread_tramp(void *arg)
 {
 	if(ptrace(PTRACE_TRACEME, 0, 0, 0) < 0)
 		panic("user_thread_tramp - PTRACE_TRACEME failed, "
 		      "errno = %d\n", errno);
+	enable_timer();
 	os_stop_process(os_getpid());
 	return(0);
 }

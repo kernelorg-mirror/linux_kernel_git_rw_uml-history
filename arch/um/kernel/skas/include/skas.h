@@ -25,6 +25,7 @@ extern void map(int pid, unsigned long virt, unsigned long phys,
 extern int unmap(int pid, void *addr, int len);
 extern int protect(int pid, unsigned long addr, unsigned long len, 
 		   int r, int w, int x, int must_succeed);
+extern void user_signal(int sig, struct uml_pt_regs *regs);
 
 #endif
 

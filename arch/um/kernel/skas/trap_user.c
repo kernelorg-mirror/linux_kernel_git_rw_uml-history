@@ -36,6 +36,22 @@ void sig_handler_common_skas(int sig, struct sigcontext *sc)
 	errno = save_errno;
 }
 
+extern int missed_ticks[];
+
+void user_signal(int sig, struct uml_pt_regs *regs)
+{
+	struct signal_info *info;
+
+	if(sig == SIGVTALRM)
+		missed_ticks[cpu()]++;
+	regs->is_user = 1;
+	regs->mode.skas.fault_addr = 0;
+	regs->mode.skas.fault_type = 0;
+	regs->mode.skas.trap_type = 0;
+	info = &sig_info[sig];
+	(*info->handler)(sig, regs);
+}
+
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.
  * Emacs will notice this stuff at the end of the file and automatically
