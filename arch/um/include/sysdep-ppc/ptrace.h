@@ -77,7 +77,7 @@ do {                                                    \
         } else {					\
 		UM_SYSCALL_RET((_regs)) = result;	\
         }                                               \
-while(0)
+} while(0)
 
 extern void shove_aux_table(unsigned long sp);
 #define UM_FIX_EXEC_STACK(sp) shove_aux_table(sp);

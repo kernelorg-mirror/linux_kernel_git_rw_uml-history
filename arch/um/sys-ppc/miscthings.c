@@ -1,13 +1,11 @@
-#include "linux/threads.h"
 #include "asm/uaccess.h"
 #include "linux/config.h"
 #include "linux/threads.h"
-#include "linux/stddef.h"
-#include "linux/elf.h"
+#include "linux/stddef.h"  // for NULL
+#include "linux/elf.h"  // for AT_NULL
 
 /* unsigned int local_bh_count[NR_CPUS]; */
 unsigned long isa_io_base = 0;
-
 
 /* The following function nicked from arch/ppc/kernel/process.c and
  * adapted slightly */
@@ -46,6 +44,7 @@ void shove_aux_table(unsigned long sp)
 	}
 }
 /* END stuff taken from arch/ppc/kernel/process.c */
+
 
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.

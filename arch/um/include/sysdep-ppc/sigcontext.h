@@ -6,7 +6,10 @@
 #ifndef __SYS_SIGCONTEXT_PPC_H
 #define __SYS_SIGCONTEXT_PPC_H
 
-#define UM_GET_SC(sc) asm("mr %0, 4" : "=r" (sc) :)
+#define UM_ALLOCATE_SC(name) \
+	struct sys_pt_regs name##_regs; \
+	struct sigcontext name; \
+	name.regs = &name##_regs
 
 #define SC_FAULT_ADDR(sc) ({ \
 		struct sigcontext_struct *_sc = (sc); \

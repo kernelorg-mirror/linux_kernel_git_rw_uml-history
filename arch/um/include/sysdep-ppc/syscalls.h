@@ -3,9 +3,23 @@
  * Licensed under the GPL
  */
 
-#include "kern_util.h"  // FIXME: syscall_handler_t may move to a different .h
+typedef long syscall_handler_t(unsigned long arg1, unsigned long arg2,
+			       unsigned long arg3, unsigned long arg4,
+			       unsigned long arg5, unsigned long arg6);
+
+#define EXECUTE_SYSCALL(syscall, regs) \
+        (*sys_call_table[syscall])(UM_SYSCALL_ARG1(&regs), \
+			           UM_SYSCALL_ARG2(&regs), \
+				   UM_SYSCALL_ARG3(&regs), \
+				   UM_SYSCALL_ARG4(&regs), \
+				   UM_SYSCALL_ARG5(&regs), \
+				   UM_SYSCALL_ARG6(&regs))
 
 extern syscall_handler_t old_mmap;
+extern syscall_handler_t sys_fcntl64;
+extern syscall_handler_t sys_getdents64;
+extern syscall_handler_t sys_mincore;
+extern syscall_handler_t sys_madvise;
 
 #define ARCH_SYSCALLS \
 	[ __NR_modify_ldt ] = sys_ni_syscall, \
@@ -14,6 +28,7 @@ extern syscall_handler_t old_mmap;
 	[ __NR_pciconfig_iobase ] = sys_ni_syscall, \
 	[ __NR_pivot_root ] = sys_ni_syscall, \
 	[ __NR_multiplexer ] = sys_ni_syscall, \
+	[ __NR_mmap ] = old_mmap, \
 	[ __NR_fcntl64 ] = sys_fcntl64, \
 	[ __NR_getdents64 ] = sys_getdents64, \
 	[ __NR_madvise ] = sys_madvise, \

@@ -5,12 +5,13 @@ OBJ = sys.o
 
 OBJS = ptrace.o sigcontext.o semaphore.o checksum.o miscthings.o misc.o \
 	ptrace_user.o
-#bitops.o
 
 EXTRA_CFLAGS = -I../include -I$(TOPDIR)/include
 
 USER_CFLAGS := $(patsubst -I%,,$(CFLAGS))
 USER_CFLAGS := $(patsubst -D__KERNEL__,,$(USER_CFLAGS)) $(EXTRA_CFLAGS)
+
+EXTRA_AFLAGS := -DCONFIG_ALL_PPC -I. -I$(TOPDIR)/arch/ppc/kernel
 
 all: $(OBJ)
 
@@ -19,9 +20,12 @@ $(OBJ): $(OBJS)
 	$(LD) $(LINKFLAGS) --start-group $^ --end-group -o $@
 
 ptrace.o: ptrace.c
-	$(CC) $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
+	$(CC) -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
 
 miscthings.o: miscthings.c
+	$(CC) $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
+
+sigcontext.o: sigcontext.c
 	$(CC) $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
 
 semaphore.c:
@@ -31,19 +35,6 @@ semaphore.c:
 checksum.S:
 	rm -f $@
 	ln -s $(TOPDIR)/arch/ppc/lib/$@ $@
-
-#misc.S:
-#	rm -f $@
-#	ln -s $(TOPDIR)/arch/ppc/kernel/$@ $@
-
-../kernel/ppc_asm.tmpl:
-	rm -f $@
-	ln -s $(TOPDIR)/arch/ppc/lib/$@ $@
-	ln -s $(TOPDIR)/arch/ppc/lib/$@ ./
-
-ppc_asm.h:
-	rm -f $@
-	ln -s $(TOPDIR)/arch/ppc/kernel/$@ $@
 
 mk_defs.c:
 	rm -f $@
@@ -68,24 +59,25 @@ ppc_defs.h: mk_defs.c ppc_defs.head \
 #	grep '^#define' mk_defs.s >> ppc_defs.h
 #	rm mk_defs.s
 
-asm:
-	rm -f $@
-	ln -s $(TOPDIR)/include/asm-ppc $@
+# the asm link is horrible, and breaks the other targets.  This is also
+# not going to work with parallel makes.
 
-checksum.o: checksum.S ../kernel/ppc_asm.tmpl
-	rm -f asm
-	ln -s $(TOPDIR)/include/asm-ppc $@
-	$(CC) -I. $(AFLAGS) -D__ASSEMBLY__ -D__UM_PPC__ -c $< -o $*.o
-	rm -f asm
-
-misc.o: misc.S ../kernel/ppc_asm.tmpl ppc_asm.h ppc_defs.h
+checksum.o: checksum.S
 	rm -f asm
 	ln -s $(TOPDIR)/include/asm-ppc asm
-	$(CC) -I. $(AFLAGS) -D__ASSEMBLY__ -D__UM_PPC__ -c $< -o $*.o
+	$(CC) $(EXTRA_AFLAGS) $(AFLAGS) -D__ASSEMBLY__ -D__UM_PPC__ -c $< -o $*.o
+	rm -f asm
+
+misc.o: misc.S ppc_defs.h
+	rm -f asm
+	ln -s $(TOPDIR)/include/asm-ppc asm
+	$(CC) $(EXTRA_AFLAGS) $(AFLAGS) -D__ASSEMBLY__ -D__UM_PPC__ -c $< -o $*.o
 	rm -f asm
 
 clean:
 	rm -f $(OBJS)
+	rm -f ppc_defs.h
+	rm -f checksum.S semaphore.c mk_defs.c
 
 fastdep:
 
