@@ -14,6 +14,8 @@ char padding[256] = { [ 0 ... 127 ] = ' ', '\0' };
 
 unsigned long stacksizelim;
 
+#define STACKSIZE (8 * 1024 * 1024)
+
 int main(int argc, char **argv, char **envp)
 {
 	struct termios tt;
@@ -36,8 +38,8 @@ int main(int argc, char **argv, char **envp)
 		perror("getrlimit");
 		exit(1);
 	}
-	if((lim.rlim_cur == RLIM_INFINITY) || (lim.rlim_cur > 256 * 1024 * 1024)){
-		lim.rlim_cur = 8 * 1024 * 1024;
+	if((lim.rlim_cur == RLIM_INFINITY) || (lim.rlim_cur > STACKSIZE)){
+		lim.rlim_cur = STACKSIZE;
 		if(setrlimit(RLIMIT_STACK, &lim) < 0){
 			perror("setrlimit");
 			exit(1);
