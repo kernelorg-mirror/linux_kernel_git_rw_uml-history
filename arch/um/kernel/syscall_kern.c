@@ -412,6 +412,12 @@ long execute_syscall(void *r)
 
 	set_fs(USER_DS);
 
+	if(current->thread.singlestep_syscall){
+		current->thread.singlestep_syscall = 0;
+		current->ptrace &= ~PT_DTRACE;
+		force_sig(SIGTRAP, current);
+	}
+
 	return(res);
 }
 

@@ -512,15 +512,20 @@ unsigned long get_fault_addr(void)
 
 EXPORT_SYMBOL(get_fault_addr);
 
+void clear_singlestep(void *t)
+{
+	struct task_struct *task = (struct task_struct *) t;
+
+	task->ptrace &= ~PT_DTRACE;
+}
+
 int singlestepping(void *t)
 {
-	struct task_struct *task;
-	int ret;
+	struct task_struct *task = (struct task_struct *) t;
 
-	task = (struct task_struct *) t;
-	ret = (task->ptrace & PT_DTRACE);
-	task->ptrace &= ~PT_DTRACE;
-	return(ret);
+	if(task->thread.singlestep_syscall)
+		return(0);
+	return(task->ptrace & PT_DTRACE);
 }
 
 void not_implemented(void)

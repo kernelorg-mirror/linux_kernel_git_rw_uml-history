@@ -330,6 +330,7 @@ int signals(int (*init_proc)(void *), void *sp)
 				op = do_proc_op(task, proc_id);
 				switch(op){
 				case OP_TRACE_ON:
+					arch_leave_kernel(task, pid);
 					tracing = 1;
 					break;
 				case OP_REBOOT:
@@ -356,6 +357,7 @@ int signals(int (*init_proc)(void *), void *sp)
 				}
 				tracing = 0;
 				if(do_syscall(task, pid)) sig = SIGUSR2;
+				else clear_singlestep(task);
 				break;
 			case SIGPROF:
 				if(tracing) sig = 0;

@@ -81,6 +81,7 @@ extern int init_parent_proxy(int pid);
 extern void check_stack_overflow(void *ptr);
 extern void relay_signal(int sig, struct uml_pt_regs *regs);
 extern int singlestepping(void *t);
+extern void clear_singlestep(void *t);
 extern void not_implemented(void);
 extern int user_context(unsigned long sp);
 extern void timer_irq(struct uml_pt_regs *regs);
@@ -115,6 +116,7 @@ extern int smp_sigio_handler(void);
 extern void *get_current(void);
 extern struct task_struct *get_task(int pid, int require);
 extern void machine_halt(void);
+extern int is_syscall(unsigned long addr);
 
 #endif
 
