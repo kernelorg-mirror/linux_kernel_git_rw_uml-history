@@ -1,3 +1,8 @@
+/* 
+ * Copyright (C) 2000 Jeff Dike (jdike@karaya.com)
+ * Licensed under the GPL
+ */
+
 #ifndef __UM_UBD_USER_H
 #define __UM_UBD_USER_H
 
@@ -7,6 +12,7 @@ struct io_thread_req {
 	unsigned long offset;
 	unsigned long length;
 	char *buffer;
+	void *req;
 };
 
 extern int ubd_fs_size(int fd);
@@ -18,3 +24,14 @@ extern int start_io_thread(unsigned long sp, int *fds_out);
 extern int do_io(struct io_thread_req *req);
 
 #endif
+
+/*
+ * Overrides for Emacs so that we follow Linus's tabbing style.
+ * Emacs will notice this stuff at the end of the file and automatically
+ * adjust the settings for this buffer only.  This must remain at the end
+ * of the file.
+ * ---------------------------------------------------------------------------
+ * Local variables:
+ * c-file-style: "linux"
+ * End:
+ */

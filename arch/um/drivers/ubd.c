@@ -203,6 +203,10 @@ int intr_count = 0;
 
 extern int errno;
 
+#ifdef CONFIG_SMP
+#error end_request needs some locking
+#endif
+
 static void ubd_finish(void)
 {
 	int nsect;
@@ -218,15 +222,18 @@ static void ubd_finish(void)
 
 static void ubd_handler(void)
 {
-	char c;
+	struct io_thread_req req;
 
 	DEVICE_INTR = NULL;
 	intr_count++;
-	if(read_ubd_fs(thread_fds[0], &c, sizeof(c)) == -1){
+	if(read_ubd_fs(thread_fds[0], &req, sizeof(req)) != sizeof(req)){
 		printk("Pid %d - spurious interrupt in ubd_handler, "
 		       "errno = %d\n", getpid(), errno);
 		return;
 	}
+	if((req.offset != (CURRENT->sector) << 9) ||
+	   (req.length != (CURRENT->current_nr_sectors) << 9))
+		panic("I/O op mismatch");
 	ubd_finish();
 	reactivate_fd(thread_fds[0]);	
 	if (!QUEUE_EMPTY) do_ubd_request(NULL);
@@ -243,13 +250,16 @@ int ubd_init(void)
         int i, err;
 	char name[6], dev_name[sizeof("ubd0x")];
 	devfs_handle_t devfs_handle;
+	request_queue_t *q;
 
 	devfs_handle = devfs_mk_dir (NULL, "ubd", NULL);
 	if (devfs_register_blkdev(MAJOR_NR, "ubd", &ubd_blops)) {
 		printk("ubd: unable to get major %d\n", MAJOR_NR);
 		return -1;
 	}
-	blk_init_queue(BLK_DEFAULT_QUEUE(MAJOR_NR), DEVICE_REQUEST);
+	q = BLK_DEFAULT_QUEUE(MAJOR_NR);
+	blk_init_queue(q, DEVICE_REQUEST);
+	elevator_init(&q->elevator, ELEVATOR_NOOP);
 	read_ahead[MAJOR_NR] = 8;		/* 8 sector (4kB) read-ahead */
 	blksize_size[MAJOR_NR] = blk_sizes;
 	ubd_gendisk.next = gendisk_head;
@@ -352,23 +362,28 @@ static int ubd_release(struct inode * inode, struct file * file)
 static void do_one_request(void)
 {
 	struct io_thread_req req;
-	int block, nsect, dev;
+	int block, nsect, dev, again;
 
 	if(CURRENT->rq_status == RQ_INACTIVE) return;
-	if (DEVICE_INTR) return;	
-	INIT_REQUEST;
-	block = CURRENT->sector;
-	nsect = CURRENT->current_nr_sectors;
-	dev = MINOR(CURRENT->rq_dev);
-	req.read = (CURRENT->cmd == READ);
-	req.fd = ubd_dev[dev].fd;
-	req.offset = block << 9;
-	req.length = nsect << 9;
-	req.buffer = CURRENT->buffer;
-	if((req.offset >= ubd_dev[dev].size) && (ubd_dev[dev].size != -1)){
-		end_request(0);
-		return;
-	}
+	if (DEVICE_INTR) return;
+	do {
+		again = 0;
+		INIT_REQUEST;
+		block = CURRENT->sector;
+		nsect = CURRENT->current_nr_sectors;
+		dev = MINOR(CURRENT->rq_dev);
+		req.read = (CURRENT->cmd == READ);
+		req.fd = ubd_dev[dev].fd;
+		req.offset = block << 9;
+		req.length = nsect << 9;
+		req.buffer = CURRENT->buffer;
+		req.req = CURRENT;
+		if((req.offset >= ubd_dev[dev].size) && 
+		   (ubd_dev[dev].size != -1)){
+			end_request(0);
+			again = 1;
+		}
+	} while(again);
 	if(thread_fds[0] == -1){
 		do_io(&req);
 		ubd_finish();
