@@ -31,6 +31,14 @@ unsigned long segv(unsigned long address, unsigned long ip, int is_write,
 	static int last_is_write = 0, last_nsyscalls;
 	static struct task_struct *last_task = NULL;
 
+	if(mm == NULL) panic("Segfault with no mm");
+	if(address == 4) panic("Segfault on 4");
+	if((address != ip) && (address == last_address) && 
+	   (last_is_write == is_write) && (last_task == current) &&
+	   (last_nsyscalls == nsyscalls)){
+		panic("Double fault on 0x%lx - panicing because it wasn't "
+		      "fixed the first time\n", address);
+	}
 	down(&mm->mmap_sem);
 	vma = find_vma(mm, address);
 	ok = 1;
@@ -65,12 +73,6 @@ unsigned long segv(unsigned long address, unsigned long ip, int is_write,
 		force_sig_info(SIGSEGV, &si, current);
 		up(&mm->mmap_sem);
 		return(0);
-	}
-	if((address != ip) && (address == last_address) && 
-	   (last_is_write == is_write) && (last_task == current) &&
-	   (last_nsyscalls == nsyscalls)){
-		panic("Double fault on 0x%lx - panicing because it wasn't "
-		      "fixed the first time\n", address);
 	}
 	last_address = address;
 	last_is_write = is_write;
