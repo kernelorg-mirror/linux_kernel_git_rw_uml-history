@@ -11,6 +11,7 @@
 #include "linux/fs.h"
 #include "linux/sound.h"
 #include "linux/soundcard.h"
+#include "kern_util.h"
 #include "init.h"
 #include "hostaudio.h"
 
@@ -19,7 +20,7 @@ char *mixer = HOSTAUDIO_DEV_MIXER;
 
 static int set_dsp(char *name, int *add)
 {
-	dsp = name;
+	dsp = uml_strdup(name);
 	return(0);
 }
 
@@ -31,7 +32,7 @@ __uml_setup("dsp=", set_dsp,
 
 static int set_mixer(char *name, int *add)
 {
-	mixer = name;
+	mixer = uml_strdup(name);
 	return(0);
 }
 

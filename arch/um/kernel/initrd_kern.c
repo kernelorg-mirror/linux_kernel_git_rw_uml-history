@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2000 Jeff Dike (jdike@karaya.com)
+ * Copyright (C) 2000, 2001, 2002 Jeff Dike (jdike@karaya.com)
  * Licensed under the GPL
  */
 
@@ -8,6 +8,7 @@
 #include "linux/blk.h"
 #include "asm/types.h"
 #include "user_util.h"
+#include "kern_util.h"
 #include "initrd.h"
 #include "init.h"
 
@@ -35,7 +36,7 @@ __uml_postsetup(read_initrd);
 
 static int __init uml_initrd_setup(char *line, int *add)
 {
-	initrd = line;
+	initrd = uml_strdup(line);
 	return 0;
 }
 

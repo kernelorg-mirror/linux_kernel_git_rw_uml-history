@@ -307,7 +307,7 @@ int attach_debugger(int idle_pid, int pid, int stop)
 #ifdef notdef /* Put this back in when it does something useful */
 static int __init uml_gdb_init_setup(char *line, int *add)
 {
-	gdb_init = line;
+	gdb_init = uml_strdup(line);
 	return 0;
 }
 
