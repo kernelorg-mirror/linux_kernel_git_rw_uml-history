@@ -6,6 +6,8 @@
 #ifndef __TT_H__
 #define __TT_H__
 
+#include "sysdep/ptrace.h"
+
 extern int gdb_pid;
 extern int debug;
 extern int debug_stop;
@@ -24,6 +26,10 @@ extern void set_tracing(void *t, int tracing);
 extern int is_tracing(void *task);
 extern int singlestepping(void *t);
 extern void clear_singlestep(void *t);
+extern void syscall_handler(int sig, struct uml_pt_regs *regs);
+extern void exit_kernel(int pid, void *task);
+extern int do_syscall(void *task, int pid);
+
 
 #endif
 

@@ -15,6 +15,7 @@
 #include "user_util.h"
 #include "kern_util.h"
 #include "syscall_user.h"
+#include "tt.h"
 
 /* XXX Bogus */
 #define ERESTARTSYS	512

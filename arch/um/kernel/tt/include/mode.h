@@ -6,7 +6,7 @@
 #ifndef __MODE_TT_H__
 #define __MODE_TT_H__
 
-#include "syscall_user.h"
+#include "sysdep/ptrace.h"
 
 extern int tracing_pid;
 
