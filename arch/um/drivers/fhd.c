@@ -82,10 +82,11 @@ int fhd_init(void)
 	for(i=0;i<MAX_DEV;i++){
   	        if(fhd_dev[i].file == NULL) continue;
 		if((fhd_dev[i].fd = open_fhd_fs(fhd_dev[i].file,
-						fhd_dev[i].openflags)) < 0){
+						&fhd_dev[i].openflags)) < 0){
 			  printk("fhd%d: Can't open \"%s\":\n", i, 
 				 fhd_dev[i].file);
 			  printk("%s\n", strerror(-fhd_dev[i].fd));
+			  continue;
 		}
 		fhd_dev[i].size = file_size(fhd_dev[i].file);
 		sprintf(name, "%d", i);
@@ -110,7 +111,7 @@ static int fhd_open(struct inode * inode, struct file * filp)
 	        return -ENODEV;
 	if ((filp->f_mode & FMODE_WRITE) && 
 	    (fhd_dev[target].openflags == O_RDONLY))
-	  return -EROFS;
+	        return -EROFS;
 	return(0);
 }
 
