@@ -14,22 +14,10 @@ static int fhd_release(struct inode * inode, struct file * file);
 static int fhd_ioctl(struct inode * inode, struct file * file,
 		      unsigned int cmd, unsigned long arg);
 
-static struct file_operations fhd_fops = {
-	NULL,			/* lseek - default */
-	block_read,		/* read - general block-dev read */
-	block_write,		/* write - general block-dev write */
-	NULL,			/* readdir - bad */
-	NULL,			/* select */
-	fhd_ioctl,		/* ioctl */
-	NULL,			/* mmap */
-	fhd_open,		/* open */
-	NULL,                   /* flush */
-	fhd_release,		/* release */
-	block_fsync,		/* fsync */
-	NULL, 			/* fasync */
-	NULL, 			/* check_media_change */
-	NULL, 			/* revalidate */
-	NULL			/* lock */
+static struct block_device_operations fhd_blops = {
+        fhd_open,               /* open */
+        fhd_release,            /* release */
+        fhd_ioctl,              /* ioctl */
 };
 
 #define MAX_DEV (8)
@@ -71,7 +59,7 @@ int fhd_init(void)
 {
         int i;
 
-	if (register_blkdev(MAJOR_NR,"fhd",&fhd_fops)) {
+	if (register_blkdev(MAJOR_NR, "fhd", &fhd_blops)) {
 		printk("fhd: unable to get major %d\n",MAJOR_NR);
 		return -1;
 	}
