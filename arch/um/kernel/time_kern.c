@@ -31,7 +31,7 @@ int timer_irq_inited = 0;
  */
 int __attribute__ ((__section__ (".unprotected"))) timer_on = 0;
 int __attribute__ ((__section__ (".unprotected"))) missed_ticks = 0;
-int __attribute__ ((__section__ (".unprotected"))) timer_ready = 0;
+int __attribute__ ((__section__ (".unprotected"))) timer_ready = 1;
 
 void timer_irq(struct uml_pt_regs *regs)
 {
