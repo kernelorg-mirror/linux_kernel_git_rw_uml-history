@@ -401,13 +401,13 @@ long execute_syscall(struct sys_pt_regs regs)
 	current->thread.nsyscalls++;
 	nsyscalls++;
 	syscall = UM_SYSCALL_NR(&regs);
+
 	if((syscall >= NR_syscalls) || (syscall < 0))
-		return(-ENOSYS);
-
-	if(honeypot && check_bogosity(&regs))
-		return(-EFAULT);
-
-	res = EXECUTE_SYSCALL(syscall, regs);
+		res = -ENOSYS;
+	else if(honeypot && check_bogosity(&regs))
+		res = -EFAULT;
+	else res = EXECUTE_SYSCALL(syscall, regs);
+	UM_SET_SYSCALL_RETURN(&current->thread.process_regs, res);
 
 	set_fs(USER_DS);
 

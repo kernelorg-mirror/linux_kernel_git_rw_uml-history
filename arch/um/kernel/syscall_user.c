@@ -72,11 +72,9 @@ void syscall_handler(int sig, struct sigcontext sc)
 	gettimeofday(&syscall_record[index].start, NULL);
 	syscall_trace();
 	result = execute_syscall(*regs);
-	save_res(result, syscall, index);
 	if((result == -ERESTARTNOHAND) || (result == -ERESTARTSYS) || 
 	   (result == -ERESTARTNOINTR))
-		do_signal(&result);
-	UM_SET_SYSCALL_RETURN(regs, result);
+		do_signal(result);
 	syscall_trace();
 	syscall_record[index].result = result;
 	gettimeofday(&syscall_record[index].end, NULL);

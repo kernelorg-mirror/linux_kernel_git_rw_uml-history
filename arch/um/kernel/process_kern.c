@@ -266,7 +266,7 @@ void *_switch_to(void *prev, void *next)
 void ret_from_sys_call(void)
 {
 	if(current->need_resched) schedule();
-	if(current->sigpending != 0) do_signal(NULL);
+	if(current->sigpending != 0) do_signal(0);
 }
 
 void release_thread(struct task_struct *task)
@@ -540,7 +540,7 @@ extern int signal_frame_size;
 void interrupt_end(void)
 {
 	if(current->need_resched) schedule();
-	do_signal(NULL);
+	do_signal(0);
 }
 
 void *um_kmalloc(int size)
@@ -736,13 +736,6 @@ int get_restore_state(void *t)
 	struct task_struct *task = t;
 
 	return(task->thread.request.u.trace_on.restore_state);
-}
-
-void save_res(int res, int syscall, int index)
-{
-	current->thread.saved_res = res;
-	current->thread.saved_syscall = syscall;
-	current->thread.saved_index = index;
 }
 
 /*

@@ -58,33 +58,43 @@ static void force_segv(int sig)
  * OK, we're invoking a handler
  */	
 static int handle_signal(unsigned long signr, struct k_sigaction *ka, 
-			 siginfo_t *info, sigset_t *oldset, 
-			 unsigned long *error)
+			 siginfo_t *info, sigset_t *oldset, int error)
 {
 	struct signal_context *context;
         __sighandler_t handler;
 	void (*restorer)(void);
 	unsigned long sp;
 	sigset_t save;
-	int err;
+	int err, ret;
 
-        if((error != NULL) && (*error != 0)){
-		switch (*error) {
-		case -ERESTARTNOHAND:
-			*error = -EINTR;
-			break;
+	ret = 0;
+	switch(error){
+	case -ERESTARTNOHAND:
+		ret = -EINTR;
+		break;
 
-		case -ERESTARTSYS:
-			if (!(ka->sa.sa_flags & SA_RESTART)) {
-				*error = -EINTR;
-				break;
-			}
-			/* fallthrough */
-		case -ERESTARTNOINTR:
-			UM_RESTART_SYSCALL(&current->thread.process_regs);
+	case -ERESTARTSYS:
+		if (!(ka->sa.sa_flags & SA_RESTART)) {
+			ret = -EINTR;
 			break;
 		}
+		/* fallthrough */
+	case -ERESTARTNOINTR:
+		UM_RESTART_SYSCALL(&current->thread.process_regs);
+		UM_ORIG_SYSCALL(&current->thread.process_regs) = 
+			UM_SYSCALL_NR(&current->thread.process_regs);
+
+		/* This is because of the UM_SET_SYSCALL_RETURN and the fact
+		 * that on i386 the system call number and return value are
+		 * in the same register.  When the system call restarts, %eax
+		 * had better have the system call number in it.  Since the
+		 * return value doesn't matter (except that it shouldn't be
+		 * -ERESTART*), we'll stick the system call number there.
+		 */
+		ret = UM_SYSCALL_NR(&current->thread.process_regs);
+		break;
 	}
+
 	handler = ka->sa.sa_handler;
 	save = *oldset;
 
@@ -107,12 +117,9 @@ static int handle_signal(unsigned long signr, struct k_sigaction *ka,
 	
 	sp -= 4 * sizeof(void *) + sizeof(*context);
 	context = (struct signal_context *) sp;
-	if(error != NULL) 
-		UM_SET_SYSCALL_RETURN(&current->thread.process_regs, *error);
-	if((error != NULL) && 
-	   ((*error == -ERESTARTSYS) || (*error == -ERESTARTNOINTR)))
-		UM_ORIG_SYSCALL(&current->thread.process_regs) = 
-			UM_SYSCALL_NR(&current->thread.process_regs);
+
+	if(error != 0)
+		UM_SET_SYSCALL_RETURN(&current->thread.process_regs, ret);
 
 	if(copy_to_user(&context->regs, &current->thread.process_regs, 
 			sizeof(current->thread.process_regs)) ||
@@ -122,9 +129,12 @@ static int handle_signal(unsigned long signr, struct k_sigaction *ka,
 		force_segv(signr);
 		return(1);
 	}
+	
 	if(ka->sa.sa_flags & SA_SIGINFO){
 		sp -= SC_STACK_SIZE;
-		if(copy_sc_to_user((void *) sp, current->thread.sc)) goto segv;
+		if(copy_sc_to_user((void *) sp, current->thread.sc, 
+				   &signal_frame_sc.arch)) 
+			goto segv;
 		context->sc = (struct sigcontext *) sp;
 	}
 
@@ -158,7 +168,7 @@ static int handle_signal(unsigned long signr, struct k_sigaction *ka,
  * mistake.
  */
 
-static int kern_do_signal(sigset_t *oldset, unsigned long *error)
+static int kern_do_signal(sigset_t *oldset, int error)
 {
 	siginfo_t info;
 	struct k_sigaction *ka;
@@ -270,7 +280,7 @@ static int kern_do_signal(sigset_t *oldset, unsigned long *error)
 	return(0);
 }
 
-int do_signal(unsigned long *error)
+int do_signal(int error)
 {
 	return(kern_do_signal(NULL, error));
 }
@@ -292,14 +302,7 @@ int sys_sigsuspend(int history0, int history1, old_sigset_t mask)
 	while (1) {
 		current->state = TASK_INTERRUPTIBLE;
 		schedule();
-		/* This is required because handle_signal expects
-		 * the return value to be already set.  *sigsuspend are
-		 * different from everything else because they call
-		 * kern_do_signal directly, rather than letting it be
-		 * called from ret_from_syscall
-		 */
-		UM_SYSCALL_RET(&current->thread.process_regs) = -EINTR;
-		if (kern_do_signal(&saveset, NULL))
+		if(kern_do_signal(&saveset, -EINTR))
 			return(-EINTR);
 	}
 }
@@ -325,8 +328,7 @@ int sys_rt_sigsuspend(sigset_t *unewset, size_t sigsetsize)
 	while (1) {
 		current->state = TASK_INTERRUPTIBLE;
 		schedule();
-		UM_SYSCALL_RET(&current->thread.process_regs) = -EINTR;
-		if (kern_do_signal(&saveset, NULL))
+		if (kern_do_signal(&saveset, -EINTR))
 			return(-EINTR);
 	}
 }
