@@ -5,7 +5,7 @@
 
 struct task_struct;
 
-#ifdef __SMP__
+#ifdef CONFIG_SMP
 extern struct task_struct *current_task[];
 
 #define CURRENT_TASK(dummy) (((unsigned long) &dummy) & (PAGE_MASK << 2))

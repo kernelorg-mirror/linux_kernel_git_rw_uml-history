@@ -4,7 +4,7 @@
 #include "linux/config.h"
 #include "asm/current.h"
 
-#ifdef __SMP__
+#ifdef CONFIG_SMP
 
 #define smp_processor_id() (current->processor)
 
