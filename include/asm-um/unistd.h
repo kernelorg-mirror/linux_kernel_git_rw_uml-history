@@ -12,8 +12,6 @@
 extern long sys_open(const char *filename, int flags, int mode);
 extern long sys_dup(unsigned int fildes);
 extern long sys_close(unsigned int fd);
-extern long lseek(unsigned int fildes, unsigned long offset, int whence);
-extern int read(unsigned int fildes, char *buf, int len);
 extern int um_execve(const char *file, char *const argv[], char *const env[]);
 extern long sys_setsid(void);
 extern long sys_waitpid(pid_t pid, unsigned int * stat_addr, int options);
@@ -23,6 +21,9 @@ extern long sys_mount(char *dev_name, char *dir_name, char *type,
 		      unsigned long flags, void *data);
 extern long sys_select(int n, fd_set *inp, fd_set *outp, fd_set *exp, 
 		       struct timeval *tvp);
+extern long sys_lseek(unsigned int fildes, unsigned long offset, int whence);
+extern long sys_read(unsigned int fildes, char *buf, int len);
+extern long sys_write(unsigned int fildes, char *buf, int len);
 
 #ifdef __KERNEL_SYSCALLS__
 
@@ -68,6 +69,21 @@ static inline pid_t wait(int *status)
 static inline pid_t setsid(void)
 {
 	KERNEL_CALL(pid_t, sys_setsid)
+}
+
+static inline long lseek(unsigned int fd, off_t offset, unsigned int whence)
+{
+	KERNEL_CALL(long, sys_lseek, fd, offset, whence)
+}
+
+static inline int read(unsigned int fd, char * buf, int len)
+{
+	KERNEL_CALL(int, sys_read, fd, buf, len)
+}
+
+static inline int write(unsigned int fd, char * buf, int len)
+{
+	KERNEL_CALL(int, sys_write, fd, buf, len)
 }
 
 #endif

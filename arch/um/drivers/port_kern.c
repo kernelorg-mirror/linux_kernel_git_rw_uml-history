@@ -104,6 +104,7 @@ int port_wait(void *data, int *socket_out)
 	int fd, socket[2];
 
 	if(down_interruptible(&port->sem)) return(-ERESTARTSYS);
+
 	spin_lock(&port->lock);
 	reactivate_fd(port->fd, ACCEPT_IRQ);
 

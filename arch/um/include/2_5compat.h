@@ -10,7 +10,6 @@
 
 #if LINUX_VERSION_CODE < KERNEL_VERSION(2, 5, 0)
 
-#define kdev_same(dev1, dev2) ((dev1) == (dev2))
 #define mk_kdev(maj, min) MKDEV(maj, min)
 #define INIT_CONSOLE(dev_name, write_proc, device_proc, setup_proc, f) { \
 	name :		dev_name, \

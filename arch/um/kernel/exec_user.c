@@ -10,7 +10,6 @@
 #include <errno.h>
 #include <sys/wait.h>
 #include <sys/ptrace.h>
-#include <asm/ptrace.h>
 #include <signal.h>
 #include "user_util.h"
 #include "kern_util.h"

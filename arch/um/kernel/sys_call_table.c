@@ -13,8 +13,6 @@
 extern syscall_handler_t sys_ni_syscall;
 extern syscall_handler_t sys_exit;
 extern syscall_handler_t sys_fork;
-extern syscall_handler_t sys_read;
-extern syscall_handler_t sys_write;
 extern syscall_handler_t sys_creat;
 extern syscall_handler_t sys_link;
 extern syscall_handler_t sys_unlink;
@@ -24,7 +22,6 @@ extern syscall_handler_t sys_chmod;
 extern syscall_handler_t sys_lchown16;
 extern syscall_handler_t sys_ni_syscall;
 extern syscall_handler_t sys_stat;
-extern syscall_handler_t sys_lseek;
 extern syscall_handler_t sys_getpid;
 extern syscall_handler_t sys_oldumount;
 extern syscall_handler_t sys_setuid16;
@@ -241,8 +238,8 @@ syscall_handler_t *sys_call_table[] = {
 	[ 0 ] = sys_ni_syscall,
 	[ __NR_exit ] = sys_exit,
 	[ __NR_fork ] = sys_fork,
-	[ __NR_read ] = sys_read,
-	[ __NR_write ] = sys_write,
+	[ __NR_read ] = (syscall_handler_t *) sys_read,
+	[ __NR_write ] = (syscall_handler_t *) sys_write,
 
 	/* These three are declared differently in asm/unistd.h */
 	[ __NR_open ] = (syscall_handler_t *) sys_open,
@@ -261,7 +258,7 @@ syscall_handler_t *sys_call_table[] = {
 	[ __NR_lchown ] = sys_lchown16,
 	[ __NR_break ] = sys_ni_syscall,
 	[ __NR_oldstat ] = sys_stat,
-	[ __NR_lseek ] = sys_lseek,
+	[ __NR_lseek ] = (syscall_handler_t *) sys_lseek,
 	[ __NR_getpid ] = sys_getpid,
 	[ __NR_mount ] = um_mount,
 	[ __NR_umount ] = sys_oldumount,
