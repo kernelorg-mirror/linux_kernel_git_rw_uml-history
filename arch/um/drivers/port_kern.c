@@ -4,6 +4,7 @@
  */
 
 #include "linux/list.h"
+#include "linux/sched.h"
 #include "linux/slab.h"
 #include "linux/irq.h"
 #include "linux/spinlock.h"
@@ -46,7 +47,7 @@ static void pipe_interrupt(int irq, void *data, struct pt_regs *regs)
 
 	list_del(&conn->list);
 
-	fd = port_rcv_fd(conn->socket[0]);
+	fd = os_rcv_fd(conn->socket[0]);
 	if(fd < 0){
 		printk("os_accept_connection returned %d\n", -fd);
 		os_close_file(conn->fd);

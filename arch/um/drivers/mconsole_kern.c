@@ -22,6 +22,7 @@
 #include "irq_user.h"
 #include "init.h"
 #include "os.h"
+#include "umid.h"
 
 static int do_unlink_socket(struct notifier_block *notifier, 
 			    unsigned long what, void *data)
@@ -226,13 +227,16 @@ static char *notify_socket = NULL;
 
 int mconsole_init(void)
 {
-	int err;
-	int sock;
+	int err, sock;
+	char file[256];
 
-	sock = mconsole_create_listening_socket();
-	if (sock < 0) {
+	if(umid_file_name("mconsole", file, sizeof(file))) return(-1);
+	snprintf(mconsole_socket_name, sizeof(file), "%s", file);
+
+	sock = create_unix_socket(file, sizeof(file));
+	if (sock < 0){
 		printk("Failed to initialize management console\n");
-		return 1;
+		return(1);
 	}
 
 	register_reboot_notifier(&reboot_notifier);
@@ -240,7 +244,7 @@ int mconsole_init(void)
 	err = um_request_irq(MCONSOLE_IRQ, sock, IRQ_READ, mconsole_interrupt,
 			     SA_INTERRUPT | SA_SHIRQ | SA_SAMPLE_RANDOM,
 			     "mconsole", (void *)sock);
-	if (err) {
+	if (err){
 		printk("Failed to get IRQ for management console\n");
 		return 1;
 	}

@@ -156,38 +156,6 @@ int mconsole_unlink_socket(void)
 	return 0;
 }
 
-int mconsole_create_listening_socket(void)
-{
-	struct sockaddr_un addr;
-	char file[256];
-	int sock, err;
-
-	sock = socket(PF_UNIX, SOCK_DGRAM, 0);
-	if (sock < 0) {
-		printk("create_listening_socket - socket failed, errno = %d\n",
-		       errno);
-		return(-1);
-	}
-
-	addr.sun_family = AF_UNIX;
-
-	if(umid_file_name("mconsole", file, sizeof(file))) return(-1);
-
-	strcpy(mconsole_socket_name, file);
-	strcpy(addr.sun_path, file);
-
-	err = bind(sock, (struct sockaddr *) &addr, sizeof(addr));
-	if (err < 0) {
-		if (errno != EADDRINUSE) {
-			printk("create_listening_socket - bind failed, "
-			       "errno = %d\n", errno);
-			return(-1);
-		}
-	}
-
-	return sock;
-}
-
 static int notify_sock = -1;
 
 int mconsole_notify(char *sock_name, int type, const void *data, int len)
