@@ -1,10 +1,9 @@
 /* 
- * Copyright (C) 2000 Jeff Dike (jdike@karaya.com)
+ * Copyright (C) 2000 - 2003 Jeff Dike (jdike@addtoit.com)
  * Licensed under the GPL
  */
 
 #include "linux/config.h"
-
 
 #ifdef CONFIG_SMP
 
@@ -16,6 +15,7 @@
 #include "asm/spinlock.h"
 #include "asm/softirq.h"
 #include "asm/hardirq.h"
+#include "asm/tlb.h"
 #include "user_util.h"
 #include "kern_util.h"
 #include "irq_user.h"
@@ -49,6 +49,8 @@ unsigned volatile long global_irq_lock;
 
 /* A statistic, can be a little off */
 static int num_reschedules_sent = 0;
+
+mmu_gather_t mmu_gathers[NR_CPUS];
 
 void smp_send_reschedule(int cpu)
 {
@@ -118,7 +120,6 @@ void smp_commence(void)
 
 static int idle_proc(void *unused)
 {
-#ifndef CONFIG_MODE_SKAS
 	int cpu, err;
 
 	set_current(current);
@@ -144,13 +145,11 @@ static int idle_proc(void *unused)
 
 	init_idle();
 	cpu_idle();
-#endif
 	return(0);
 }
 
 static int idle_thread(int (*fn)(void *), int cpu)
 {
-#ifndef CONFIG_MODE_SKAS
 	struct task_struct *new_task;
 	int pid;
 	unsigned char c;
@@ -173,14 +172,10 @@ static int idle_thread(int (*fn)(void *), int cpu)
 			  sizeof(c)),
 		    ({ panic("skas mode doesn't support SMP"); }));
 	return(new_task->thread.mode.tt.extern_pid);
-#else 
-	panic("idle_thread called with skas mode enabled");
-#endif
 }
 
 void smp_boot_cpus(void)
 {
-#ifndef CONFIG_MODE_SKAS
 	int err;
 
 	set_bit(0, &cpu_online_map);
@@ -232,7 +227,6 @@ void smp_boot_cpus(void)
 			}
 		}
 	}
-#endif
 }
 
 int setup_profiling_timer(unsigned int multiplier)

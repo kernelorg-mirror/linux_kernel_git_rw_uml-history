@@ -209,8 +209,6 @@ static int mmap_mem(struct file * file, struct vm_area_struct * vma)
 	return 0;
 }
 
-extern unsigned long uml_physmem;
-
 /*
  * This function reads the *virtual* memory as seen by the kernel.
  */
@@ -222,7 +220,7 @@ static ssize_t read_kmem(struct file *file, char *buf,
 	ssize_t virtr = 0;
 	char * kbuf; /* k-addr because vread() takes vmlist_lock rwlock */
 
-	p += uml_physmem;
+	p = (unsigned long) __va(p);
 	if (p < (unsigned long) high_memory) {
 		read = count;
 		if (count > (unsigned long) high_memory - p)
@@ -271,7 +269,7 @@ static ssize_t read_kmem(struct file *file, char *buf,
 		}
 		free_page((unsigned long)kbuf);
 	}
- 	*ppos = p - uml_physmem;
+ 	*ppos = __pa((void *) p);
  	return virtr + read;
 }
 
