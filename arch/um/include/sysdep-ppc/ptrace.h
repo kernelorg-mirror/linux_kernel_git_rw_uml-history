@@ -51,6 +51,7 @@ struct sys_pt_regs {
 #define UM_SYSCALL_ARG3(r) UM_REG(r, PT_R5)
 #define UM_SYSCALL_ARG4(r) UM_REG(r, PT_R6)
 #define UM_SYSCALL_ARG5(r) UM_REG(r, PT_R7)
+#define UM_SYSCALL_ARG6(r) UM_REG(r, PT_R8)
 
 #define UM_SYSCALL_NR_OFFSET (PT_R0 * sizeof(PPC_REG))
 #define UM_SYSCALL_RET_OFFSET (PT_R3 * sizeof(PPC_REG))
@@ -59,6 +60,7 @@ struct sys_pt_regs {
 #define UM_SYSCALL_ARG3_OFFSET (PT_R5 * sizeof(PPC_REG))
 #define UM_SYSCALL_ARG4_OFFSET (PT_R6 * sizeof(PPC_REG))
 #define UM_SYSCALL_ARG5_OFFSET (PT_R7 * sizeof(PPC_REG))
+#define UM_SYSCALL_ARG6_OFFSET (PT_R8 * sizeof(PPC_REG))
 #define UM_SP_OFFSET (PT_R1 * sizeof(PPC_REG))
 #define UM_IP_OFFSET (PT_NIP * sizeof(PPC_REG))
 #define UM_ELF_ZERO_OFFSET (PT_R3 * sizeof(PPC_REG))

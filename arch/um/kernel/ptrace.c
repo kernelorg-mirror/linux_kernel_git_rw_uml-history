@@ -220,16 +220,18 @@ int sys_ptrace(long request, long pid, long addr, long data)
 		break;
 	}
 #endif
+#ifdef PTRACE_GETFPREGS
 	case PTRACE_GETFPREGS: { /* Get the child FPU state. */
 	        ret = -EIO;
 		break;
 	}
-
+#endif
+#ifdef PTRACE_SETFPREGS
 	case PTRACE_SETFPREGS: { /* Set the child FPU state. */
 	        ret = -EIO;
 		break;
 	}
-
+#endif
 	default:
 		ret = -EIO;
 		break;

@@ -3,7 +3,12 @@
  * Licensed under the GPL
  */
 
-#define ARCH_SYSCALLS
+#include "kern_util.h"  // FIXME: syscall_handler_t may move to a different .h
+
+extern syscall_handler_t old_mmap;
+
+#define ARCH_SYSCALLS \
+	[ __NR_mmap ] = old_mmap,
 
 #define LAST_SYSCALL __NR_fstat64
 
