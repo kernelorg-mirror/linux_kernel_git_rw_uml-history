@@ -102,8 +102,9 @@ static void do_fhd_request(request_queue_t * q)
 {
   int block, nsect, dev;
 
-  if (CURRENT && CURRENT->rq_status == RQ_INACTIVE) return;
-  while(CURRENT){
+  if (!QUEUE_EMPTY && CURRENT->rq_status == RQ_INACTIVE) return;
+  INIT_REQUEST;
+  while(!QUEUE_EMPTY){
     block = CURRENT->sector;
     nsect = CURRENT->current_nr_sectors;
     dev = MINOR(CURRENT->rq_dev);
