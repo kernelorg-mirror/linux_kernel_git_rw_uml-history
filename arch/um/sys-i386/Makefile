@@ -1,11 +1,13 @@
 OBJ = sys.o
 
-OBJS = ptrace.o sigcontext.o
+OBJS = checksum.o old-checksum.o ptrace.o semaphore.o sigcontext.o syscalls.o
 
 USER_CFLAGS = $(patsubst -I%,,$(CFLAGS))
 USER_CFLAGS += -I../include
 
 CFLAGS += -I../include
+
+SYMLINKS = semaphore.c old-checksum.c checksum.S
 
 all: $(OBJ)
 
@@ -16,9 +18,28 @@ $(OBJ): $(OBJS)
 sigcontext.o: sigcontext.c
 	gcc -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
 
+checksum.S: $(TOPDIR)/arch/$(SUBARCH)/lib/checksum.S
+	ln -s $< $@
+
+old-checksum.c: $(TOPDIR)/arch/$(SUBARCH)/lib/old-checksum.c
+	ln -s $< $@
+
+semaphore.c: $(TOPDIR)/arch/$(SUBARCH)/kernel/semaphore.c
+	ln -s $< $@
+
 clean:
 	rm -f $(OBJS)
 
 fastdep:
+
+archmrproper:
+	rm -f $(SYMLINKS)
+
+archclean:
+	rm -f link.ld
+	@$(MAKEBOOT) clean
+
+archdep:
+	@$(MAKEBOOT) dep
 
 include $(TOPDIR)/Rules.make
