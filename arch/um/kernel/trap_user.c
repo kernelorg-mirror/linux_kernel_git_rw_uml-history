@@ -221,6 +221,8 @@ int signals(int (*init_proc)(void *), void *sp)
 			case SIGALRM:
 			case SIGVTALRM:
 			case SIGFPE:
+			case SIGBUS:
+			case SIGILL:
 				if(!tracing && (debugger_pid != -1)){
 					child_signal(pid, status);
 					continue;
@@ -233,8 +235,6 @@ int signals(int (*init_proc)(void *), void *sp)
 			case SIGCHLD:
 				sig = 0;
 				break;
-			case SIGBUS:
-			case SIGILL:
 			default:
 				if(debugger_pid != -1){
 					child_signal(pid, status);
@@ -302,6 +302,8 @@ extern int timer_ready, timer_on;
 static void (*handlers[])(int, void *, int) = {
 	[ SIGTRAP ] relay_signal,
 	[ SIGFPE ] relay_signal,
+	[ SIGILL ] relay_signal,
+	[ SIGBUS ] relay_signal,
 	[ SIGSEGV] segv_handler,
 	[ SIGIO ] sigio_handler,
 	[ SIGVTALRM ] timer_handler,
