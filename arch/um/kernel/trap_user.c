@@ -293,6 +293,9 @@ int signals(int (*init_proc)(void *), void *sp)
 					continue;
 				}
 				break;
+			case SIGIO:
+			case SIGALRM:
+			case SIGVTALRM:
 			case SIGINT:
 				if(debugger_pid != -1){
 					child_proxy(pid, status);
