@@ -25,7 +25,7 @@ ifneq ($(MAKEFILE-y),)
   include $(addprefix $(ARCH_DIR)/,$(MAKEFILE-y))
 endif
 
-EXTRAVERSION := $(EXTRAVERSION)-5um
+EXTRAVERSION := $(EXTRAVERSION)-6um
 
 include/linux/version.h: arch/$(ARCH)/Makefile
 
@@ -57,6 +57,8 @@ LINKFLAGS += -r
 
 LINK_WRAPS = -Wl,--wrap,malloc -Wl,--wrap,free -Wl,--wrap,calloc
 
+CONFIG_NEST_LEVEL ?= 0
+CONFIG_KERNEL_HALF_GIGS ?=  0
 SIZE = (($(CONFIG_NEST_LEVEL) + $(CONFIG_KERNEL_HALF_GIGS)) * 0x20000000)
 
 # These aren't in Makefile-tt because they are needed in the !CONFIG_MODE_TT +
