@@ -114,8 +114,6 @@ static int handle_signal(struct pt_regs *regs, unsigned long signr,
 	
 	if(error != 0) PT_REGS_SET_SYSCALL_RETURN(regs, ret);
 
-	sp -= 4 * sizeof(void *);
-
 	if (ka->sa.sa_flags & SA_RESTORER) restorer = ka->sa.sa_restorer;
 	else restorer = NULL;
 
