@@ -57,6 +57,7 @@ static int signal_tramp(void *arg)
 
 int xterm_pid = -1;
 int debugger_pid = -1;
+int debugger_fd = -1;
 
 struct {
 	unsigned long address;
@@ -91,7 +92,7 @@ int signals(int (*init_proc)(void *), void *sp)
 {
 	void *task = NULL;
 	unsigned long eip = 0;
-	int status, pid = 0, sig, cont_type, tracing = 0, op;
+	int status, pid = 0, sig, cont_type, tracing = 0, op = 0;
 	int last_index, proc_id, save_errno = 0;
 
 	setup_kernel_stack();
@@ -194,15 +195,14 @@ int signals(int (*init_proc)(void *), void *sp)
 					tracing = 0;
 					break;
 				case OP_REBOOT:
-					ptrace(PTRACE_KILL, pid, 0, 0);
-					if(debugger_pid != -1) 
-						kill(debugger_pid, SIGKILL);
-					return(1);
 				case OP_HALT:
 					ptrace(PTRACE_KILL, pid, 0, 0);
-					if(debugger_pid != -1) 
+					if(debugger_pid != -1){
 						kill(debugger_pid, SIGKILL);
-					return(0);
+						kill(xterm_pid, SIGKILL);
+						close(debugger_fd);
+					}
+					return(op == OP_REBOOT);
 				case OP_NONE:
 					printk("Detaching pid %d\n", pid);
 					detach(pid);
