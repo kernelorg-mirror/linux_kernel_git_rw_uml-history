@@ -140,7 +140,7 @@ void port_connect_tramp(void *d)
 		close(data->pipe_fds[0]);
 		close(data->pipe_fds[1]);
 		execlp("/usr/sbin/in.telnetd", "in.telnetd", "-L", 
-		       "/home/jdike/sh", NULL);
+		       "/usr/lib/uml/port-helper", NULL);
 		shutdown(3, SHUT_RDWR);
 		data->err = errno;
 		exit(1);
