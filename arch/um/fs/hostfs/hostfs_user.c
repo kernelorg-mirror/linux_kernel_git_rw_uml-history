@@ -9,6 +9,7 @@
 #include <dirent.h>
 #include <errno.h>
 #include <utime.h>
+#include <string.h>
 #include <sys/stat.h>
 #include <sys/time.h>
 #include <sys/vfs.h>

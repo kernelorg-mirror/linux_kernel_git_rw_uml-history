@@ -10,6 +10,7 @@
 #include <sched.h>
 #include <fcntl.h>
 #include <setjmp.h>
+#include <string.h>
 #include <sys/ptrace.h>
 #include <sys/time.h>
 #include <sys/wait.h>
@@ -38,10 +39,14 @@ int detach(int pid)
 int debug = 0;
 int debug_stop = 1;
 
+int honeypot = 0;
+
 static int signal_tramp(void *arg)
 {
 	int (*proc)(void *);
 
+	if(honeypot && munmap((void *) 0xb0000000, 0x10000000)) 
+		panic("Unmapping stack failed");
 	if(ptrace(PTRACE_TRACEME, 0, 0, 0) < 0)
 		panic("ptrace PTRACE_TRACEME failed");
 	signal(SIGUSR1, SIG_IGN);

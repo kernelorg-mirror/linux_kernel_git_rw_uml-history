@@ -1,7 +1,9 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include <unistd.h>
 #include <stddef.h>
 #include <sched.h>
+#include <string.h>
 #include <sys/fcntl.h>
 #include <sys/errno.h>
 #include <sys/termios.h>

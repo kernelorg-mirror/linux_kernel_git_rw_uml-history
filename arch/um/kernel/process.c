@@ -10,6 +10,7 @@
 #include <errno.h>
 #include <string.h>
 #include <stdarg.h>
+#include <stdlib.h>
 #include <sys/time.h>
 #include <sys/ptrace.h>
 #include <sys/wait.h>
