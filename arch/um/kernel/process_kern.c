@@ -341,10 +341,15 @@ void tracing_halt(void)
 
 void tracing_cb(void (*proc)(void *), void *arg)
 {
-	current->thread.request.op = OP_CB;
-	current->thread.request.u.cb.proc = proc;
-	current->thread.request.u.cb.arg = arg;
-	usr1_pid(getpid());
+	if(getpid() == tracing_pid){
+		(*proc)(arg);
+	}
+	else {
+		current->thread.request.op = OP_CB;
+		current->thread.request.u.cb.proc = proc;
+		current->thread.request.u.cb.arg = arg;
+		usr1_pid(getpid());
+	}
 }
 
 struct {
