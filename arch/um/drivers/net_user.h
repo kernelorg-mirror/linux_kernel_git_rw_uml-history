@@ -2,7 +2,7 @@
 #define __UM_NET_USER_H__
 
 struct net_user_info {
-	void (*init)(void *);
+	void (*init)(void *, void *);
 	int (*open)(void *);
 	void (*close)(int, void *);
 	int (*write)(int, void *, int, void *);
@@ -10,6 +10,8 @@ struct net_user_info {
 	int (*set_mtu)(int mtu, void *);
 	int max_packet;
 };
+
+void ether_user_init(void *data, void *dev);
 
 #endif
 

@@ -159,11 +159,6 @@ static int set_up_tty(int fd)
 	return(0);
 }
 
-static void slip_init(void *data)
-{
-	return;
-}
-
 static int slip_open(void *data)
 {
 	struct slip_data *pri = data;
@@ -188,7 +183,7 @@ static void slip_close(int fd, void *data)
 	struct slip_data *pri = data;
 
 	close(fd);
-	close(pri->slave);	
+	close(pri->slave);
 }
 
 /* SLIP protocol characters. */
@@ -300,15 +295,13 @@ static int slip_write(int fd, void *buf, int len, void *data)
 	else return(len - 1);
 }
 
-
-
 static int slip_set_mtu(int mtu, void *data)
 {
 	return(mtu);
 }
 
 struct net_user_info umn_user_info = {
-	init:		slip_init,
+	init:		NULL,
 	open:		slip_open,
 	close:	 	slip_close,
 	read:		slip_read,

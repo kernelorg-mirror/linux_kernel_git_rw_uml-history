@@ -5,14 +5,32 @@
 #include "linux/skbuff.h"
 #include "linux/socket.h"
 
+struct uml_net_private {
+	spinlock_t lock;
+	struct timer_list tl;
+	struct net_device_stats stats;
+	int fd;
+	unsigned short (*protocol)(struct sk_buff *);
+	int (*set_mac)(struct sockaddr *hwaddr, void *);
+	int (*open)(void *);
+	void (*close)(int, void *);
+	int (*read)(int, void *, int, void *);
+	int (*write)(int, void *, int, void *);
+	struct sk_buff *(*adjust_skb)(struct sk_buff *);
+	int (*set_mtu)(int mtu, void *);
+	int user[1];
+};
+
 struct net_kern_info {
 	struct net_device *(*init)(int);
 	unsigned short (*protocol)(struct sk_buff *);
 	int (*set_mac)(struct sockaddr *hwaddr, void *);
-	int type;
-	int flags;
+	struct sk_buff *(*adjust_skb)(struct sk_buff *);
 };
 
+extern struct net_device *ether_init(int);
+extern unsigned short ether_protocol(struct sk_buff *);
+extern int ether_set_mac(struct sockaddr *hwaddr, void *);
 #endif
 
 /*

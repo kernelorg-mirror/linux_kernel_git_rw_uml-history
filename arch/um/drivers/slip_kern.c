@@ -23,6 +23,7 @@ struct net_device *slip_init(int private_size)
 	umn_dev.addr_len = 4;
 	umn_dev.type = ARPHRD_ETHER;
 	umn_dev.tx_queue_len = 256;
+	umn_dev.flags = IFF_NOARP;
 	if(register_netdev(&umn_dev))
 		printk("Couldn't initialize umn\n");
 	
@@ -60,8 +61,7 @@ struct net_kern_info umn_kern_info = {
 	init:		slip_init,
 	protocol:	slip_protocol,
 	set_mac:	slip_set_mac,
-	type:		ARPHRD_ETHER,
-	flags:		IFF_NOARP
+	adjust_skb:	NULL,
 };
 
 /*

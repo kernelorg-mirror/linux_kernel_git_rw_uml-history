@@ -23,16 +23,21 @@ CFLAGS_ubd.o := $(CFLAGS)
 CFLAGS_ubd_user.o := $(USER_CFLAGS)
 CFLAGS_umn_kern.o := $(CFLAGS)
 CFLAGS_umn_user.o := $(USER_CFLAGS)
+CFLAGS_slip_kern.o := $(CFLAGS)
+CFLAGS_slip_user.o := $(USER_CFLAGS)
+CFLAGS_ethertap_kern.o := $(CFLAGS)
+CFLAGS_ethertap_user.o := $(USER_CFLAGS)
 CFLAGS_eth_kern.o := $(CFLAGS)
 CFLAGS_eth_user.o := $(USER_CFLAGS)
+CFLAGS_net_kern.o := $(CFLAGS)
 
 obj-$(CONFIG_STDIO_CONSOLE) += stdio_console.o stdio_console_user.o
 obj-$(CONFIG_SSL) += ssl.o
 obj-$(CONFIG_SSL) += chan_user.o chan_kern.o
 obj-$(CONFIG_STDIO_CONSOLE) += chan_user.o chan_kern.o
 obj-$(CONFIG_BLK_DEV_UBD) += ubd.o ubd_user.o
-obj-$(CONFIG_NET_UMN) += umn_user.o umn_kern.o
-obj-$(CONFIG_NET_UM_ETH) += eth_kern.o eth_user.o
+obj-$(CONFIG_NET_UMN) += net_kern.o slip_user.o slip_kern.o
+obj-$(CONFIG_NET_UM_ETH) += ethertap_user.o ethertap_kern.o
 
 override CFLAGS =
 

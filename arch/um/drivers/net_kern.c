@@ -12,29 +12,21 @@
 #include "linux/module.h"
 #include "linux/init.h"
 #include "linux/autoconf.h"
+#include "linux/etherdevice.h"
 #include "user_util.h"
 #include "net_kern.h"
 #include "net_user.h"
 #include "slip.h"
-
-struct uml_net_private {
-	spinlock_t lock;
-	struct timer_list tl;
-	struct net_device_stats stats;
-	int fd;
-	unsigned short (*protocol)(struct sk_buff *);
-	int (*set_mac)(struct sockaddr *hwaddr, void *);
-	int (*open)(void *);
-	void (*close)(int, void *);
-	int (*read)(int, void *, int, void *);
-	int (*write)(int, void *, int, void *);
-	int (*set_mtu)(int mtu, void *);
-	int user[1];
-};
+#include "etap.h"
 
 #ifdef CONFIG_NET_UMN
 extern struct net_user_info umn_user_info;
 extern struct net_kern_info umn_kern_info;
+#endif
+
+#ifdef CONFIG_NET_ETH
+extern struct net_user_info ethertap_user_info;
+extern struct net_kern_info ethertap_kern_info;
 #endif
 
 struct uml_net {
@@ -47,7 +39,14 @@ struct uml_net {
 		user:		&umn_user_info,
 		kern:		&umn_kern_info,
 		private_size:	sizeof(struct slip_data)
-	}
+	},
+#endif
+#ifdef CONFIG_NET_UMN
+	{
+		user:		&ethertap_user_info,
+		kern:		&ethertap_kern_info,
+		private_size:	sizeof(struct ethertap_data)
+	},
 #endif
 };
 
@@ -69,6 +68,7 @@ static int uml_net_rx(struct net_device *dev)
 	skb_put(skb, dev->mtu);
 	skb->mac.raw = skb->data;
 	pkt_len = (*lp->read)(lp->fd, skb->mac.raw, dev->mtu, &lp->user);
+	skb_pull(skb, 2);
 	reactivate_fd(lp->fd);
 	if (pkt_len >= 0) {
 		skb_trim(skb, pkt_len);
@@ -125,6 +125,7 @@ static int uml_net_open(struct net_device *dev)
 	if(err != 0){
 		printk("uml_net_open: failed to get irq(%d)\n", err);
 		(*lp->close)(lp->fd, &lp->user);
+		lp->fd = -1;
 		err = -ENETUNREACH;
 	}
 
@@ -143,7 +144,9 @@ static int uml_net_close(struct net_device *dev)
 	netif_stop_queue(dev);
 	spin_lock(&lp->lock);
 
+	free_irq_fd(dev);
 	(*lp->close)(lp->fd, &lp->user);
+	lp->fd = -1;
 	
 	MOD_DEC_USE_COUNT;
 	spin_unlock(&lp->lock);
@@ -159,6 +162,11 @@ static int uml_net_start_xmit(struct sk_buff *skb, struct net_device *dev)
 	netif_stop_queue(dev);
 
 	spin_lock_irqsave(&lp->lock, flags);
+
+	if(lp->adjust_skb){
+		skb = (*lp->adjust_skb)(skb);
+		if(skb == NULL) return(0);
+	}
 
 	len = (*lp->write)(lp->fd, skb->data, skb->len, &lp->user);
 
@@ -282,8 +290,6 @@ int __init uml_net_probe(void)
 		dev->do_ioctl = uml_net_ioctl;
 		dev->watchdog_timeo = (HZ >> 1);
 		dev->irq = UM_ETH_IRQ;
-		dev->type = devices[i].kern->type;
-		dev->flags = devices[i].kern->flags;
 
 		lp = dev->priv;
 		spin_lock_init(&lp->lock);
@@ -297,9 +303,11 @@ int __init uml_net_probe(void)
 		lp->close = devices[i].user->close;
 		lp->read = devices[i].user->read;
 		lp->write = devices[i].user->write;
+		lp->adjust_skb = devices[i].kern->adjust_skb;
 		lp->set_mtu = devices[i].user->set_mtu;
 		
-		(*devices[i].user->init)(&lp->user);
+		if(devices[i].user->init) 
+			(*devices[i].user->init)(&lp->user, dev);
 	}
 	return(0);
 }

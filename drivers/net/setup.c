@@ -108,7 +108,7 @@ static struct net_probe pci_probes[] __initdata = {
 #ifdef CONFIG_MADGEMC
 	{madgemc_probe, 0},
 #endif
-#ifdef CONFIG_NET_UM_ETH
+#ifdef CONFIG_NET_UMN
 	{uml_net_probe, 0},
 #endif
  
