@@ -11,6 +11,7 @@
 #include <signal.h>
 #include <errno.h>
 
+#include "user.h"
 #include "user_util.h"
 #include "eth_net.h"
 
