@@ -6,17 +6,33 @@
 #ifndef __SYS_SIGCONTEXT_I386_H
 #define __SYS_SIGCONTEXT_I386_H
 
-#define SC_FAULT_ADDR(sc) ((sc)->cr2)
-#define SC_FAULT_WRITE(sc) (((sc)->err) & 2)
-#define SC_IP(sc) ((sc)->eip)
-#define SC_SP(sc) ((sc)->esp)
+#define SC_RESTART_SYSCALL(sc) (SC_IP(sc) -= 2)
+#define SC_SET_SYSCALL_RETURN(sc, result) do SC_EAX(sc) = (result) ; while(0)
 
-#define SC_STACK_SIZE (sizeof(struct sigcontext) + sizeof(struct _fpstate))
+#define SC_FAULT_ADDR(sc) SC_CR2(sc)
+#define SC_FAULT_WRITE(sc) (SC_ERR(sc) & 2)
+
+/* ptrace expects that, at the start of a system call, %eax contains
+ * -ENOSYS, so this makes it so.
+ */
+#define SC_START_SYSCALL(sc) do SC_EAX(sc) = -ENOSYS; while(0)
 
 /* These are General Protection and Page Fault */
-#define SEGV_IS_FIXABLE(sc) (((sc)->trapno == 13) || ((sc)->trapno == 14))
-#endif
+#define SEGV_IS_FIXABLE(sc) ((SC_TRAPNO(sc) == 13) || (SC_TRAPNO(sc) == 14))
 
+static inline void sc_to_regs(struct uml_pt_regs *regs, struct sigcontext *sc,
+			      unsigned long syscall)
+{
+	regs->syscall = syscall;
+	regs->args[0] = SC_EBX(sc);
+	regs->args[1] = SC_ECX(sc);
+	regs->args[2] = SC_EDX(sc);
+	regs->args[3] = SC_ESI(sc);
+	regs->args[4] = SC_EDI(sc);
+	regs->args[5] = SC_EBP(sc);
+}
+
+#endif
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.
  * Emacs will notice this stuff at the end of the file and automatically

@@ -1,5 +1,5 @@
 /* 
- * Copyright (C) 2000, 2001 Jeff Dike (jdike@karaya.com)
+ * Copyright (C) 2000, 2001, 2002 Jeff Dike (jdike@karaya.com)
  * Licensed under the GPL
  */
 
@@ -22,7 +22,6 @@
 #include "frame_kern.h"
 #include "frame.h"
 #include "sigcontext.h"
-#include "sysdep/sigcontext.h"
 
 EXPORT_SYMBOL(block_signals);
 EXPORT_SYMBOL(unblock_signals);
@@ -80,9 +79,9 @@ static int handle_signal(unsigned long signr, struct k_sigaction *ka,
 		}
 		/* fallthrough */
 	case -ERESTARTNOINTR:
-		UM_RESTART_SYSCALL(&current->thread.process_regs);
-		UM_ORIG_SYSCALL(&current->thread.process_regs) = 
-			UM_SYSCALL_NR(&current->thread.process_regs);
+		PT_REGS_RESTART_SYSCALL(&current->thread.regs);
+		PT_REGS_ORIG_SYSCALL(&current->thread.regs) = 
+			PT_REGS_SYSCALL_NR(&current->thread.regs);
 
 		/* This is because of the UM_SET_SYSCALL_RETURN and the fact
 		 * that on i386 the system call number and return value are
@@ -91,7 +90,7 @@ static int handle_signal(unsigned long signr, struct k_sigaction *ka,
 		 * return value doesn't matter (except that it shouldn't be
 		 * -ERESTART*), we'll stick the system call number there.
 		 */
-		ret = UM_SYSCALL_NR(&current->thread.process_regs);
+		ret = PT_REGS_SYSCALL_NR(&current->thread.regs);
 		break;
 	}
 
@@ -110,7 +109,7 @@ static int handle_signal(unsigned long signr, struct k_sigaction *ka,
 		spin_unlock_irq(&current->sigmask_lock);
 	}
 
-	sp = UM_SP(&current->thread.process_regs);
+	sp = PT_REGS_SP(&current->thread.regs);
 
 	if((ka->sa.sa_flags & SA_ONSTACK) && (sas_ss_flags(sp) == 0))
 		sp = current->sas_ss_sp + current->sas_ss_size;
@@ -119,25 +118,15 @@ static int handle_signal(unsigned long signr, struct k_sigaction *ka,
 	context = (struct signal_context *) sp;
 
 	if(error != 0)
-		UM_SET_SYSCALL_RETURN(&current->thread.process_regs, ret);
+		PT_REGS_SET_SYSCALL_RETURN(&current->thread.regs, ret);
 
-	if(copy_to_user(&context->regs, &current->thread.process_regs, 
-			sizeof(current->thread.process_regs)) ||
-	   copy_to_user(&context->sigs, &save, sizeof(save)) ||
+	if(copy_to_user(&context->sigs, &save, sizeof(save)) ||
 	   copy_to_user(&context->prev, &current->thread.signal_context,
 			sizeof(current->thread.signal_context))){
 		force_segv(signr);
 		return(1);
 	}
 	
-	if(ka->sa.sa_flags & SA_SIGINFO){
-		sp -= SC_STACK_SIZE;
-		if(copy_sc_to_user((void *) sp, current->thread.sc, 
-				   &signal_frame_sc.arch)) 
-			goto segv;
-		context->sc = (struct sigcontext *) sp;
-	}
-
 	current->thread.signal_context = context;
 	sp -= 4 * sizeof(void *);
 
@@ -146,14 +135,12 @@ static int handle_signal(unsigned long signr, struct k_sigaction *ka,
 
 	if(ka->sa.sa_flags & SA_SIGINFO)
 		err = setup_signal_stack_si(sp, signr, (unsigned long) handler,
-					    restorer,
-					    &current->thread.process_regs, 
-					    info);
+					    restorer, &current->thread.regs,
+					    &context->sc, info);
 	else 
 		err = setup_signal_stack_sc(sp, signr, (unsigned long) handler,
-					    restorer,
-					    &current->thread.process_regs,
-					    current->thread.sc, &context->sc);
+					    restorer, &current->thread.regs,
+					    &context->sc);
 	if(err) goto segv;
 
 	return(0);
@@ -258,9 +245,7 @@ static int kern_do_signal(sigset_t *oldset, int error)
 			case SIGQUIT: case SIGILL: case SIGTRAP:
 			case SIGABRT: case SIGFPE: case SIGSEGV:
 			case SIGBUS: case SIGSYS: case SIGXCPU: case SIGXFSZ:
-				if (do_coredump(signr, 
-						(struct pt_regs *)
-						&current->thread.process_regs))
+				if (do_coredump(signr, &current->thread.regs))
 					exit_code |= 0x80;
 				/* FALLTHRU */
 
@@ -333,7 +318,7 @@ int sys_rt_sigsuspend(sigset_t *unewset, size_t sigsetsize)
 	}
 }
 
-int sys_sigreturn(struct sys_pt_regs regs)
+int sys_sigreturn(struct pt_regs regs)
 {
 	struct signal_context *context = current->thread.signal_context;
 
@@ -342,11 +327,12 @@ int sys_sigreturn(struct sys_pt_regs regs)
 	current->blocked = context->sigs;
 	recalc_sigpending(current);
 	spin_unlock_irq(&current->sigmask_lock);
-	current->thread.process_regs = context->regs;
 	current->thread.signal_context = context->prev;
-	if(context->sc != NULL)
-		copy_sc_from_user(current->thread.sc, context->sc);
-	return(UM_SYSCALL_RET(&current->thread.process_regs));
+	if(context->sc != NULL){
+		copy_sc_from_user(current->thread.regs.regs.sc, context->sc,
+				  &signal_frame_sc.arch);
+	}
+	return(PT_REGS_SYSCALL_RET(&current->thread.regs));
 }
 
 /*

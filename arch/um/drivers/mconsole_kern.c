@@ -188,8 +188,7 @@ void mconsole_sysrq(struct mc_request *req)
 	ptr += strlen("sysrq");
 	while(isspace(*ptr)) ptr++;
 
-	handle_sysrq(*ptr, (struct pt_regs *) &current->thread.process_regs,
-		     NULL, NULL);
+	handle_sysrq(*ptr, &current->thread.regs, NULL, NULL);
 	mconsole_reply(req, "", 0, 0);
 }
 #else

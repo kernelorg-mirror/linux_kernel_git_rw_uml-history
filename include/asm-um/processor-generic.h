@@ -1,5 +1,5 @@
 /* 
- * Copyright (C) 2000 Jeff Dike (jdike@karaya.com)
+ * Copyright (C) 2000, 2001, 2002 Jeff Dike (jdike@karaya.com)
  * Licensed under the GPL
  */
 
@@ -32,8 +32,7 @@ struct thread_struct {
 	unsigned long kernel_stack;
 	struct signal_context *signal_context;
 	int nsyscalls;
-	void *sc;
-	struct sys_pt_regs process_regs;
+	struct pt_regs regs;
 	unsigned long cr2;
 	int err;
 	void *fault_addr;
@@ -42,6 +41,7 @@ struct thread_struct {
 	struct task_struct *prev_sched;
 	unsigned long temp_stack;
 	int switch_pipe[2];
+	void *jmp;
 	struct {
 		int op;
 		union {
@@ -51,23 +51,11 @@ struct thread_struct {
 			struct {
 				int (*proc)(void *);
 				void *arg;
-				int flags;
-				int new_pid;
-				struct task_struct *new_task;
-				int cpu;
 			} thread;
-			struct {
-				unsigned long stack;
-				struct sys_pt_regs regs;
-				struct task_struct *from;
-			} fork_finish;
 			struct {
 				void (*proc)(void *);
 				void *arg;
 			} cb;
-			struct {
-				int restore_state;
-			} trace_on;
 		} u;
 	} request;
 };
@@ -80,8 +68,7 @@ struct thread_struct {
 	kernel_stack:		0, \
 	signal_context:		NULL, \
 	nsyscalls:		0, \
-	sc:			NULL, \
-        process_regs:   	EMPTY_REGS, \
+        regs:		   	EMPTY_REGS, \
 	cr2:			0, \
 	err:			0, \
 	fault_addr:		NULL, \
@@ -89,6 +76,7 @@ struct thread_struct {
 	prev_sched:		NULL, \
 	temp_stack:		0, \
 	switch_pipe:		{ -1, -1 }, \
+	jmp:			NULL, \
 	request:		{ 0 } \
 }
 

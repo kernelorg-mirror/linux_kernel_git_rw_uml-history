@@ -6,7 +6,7 @@
 #ifndef __IRQ_USER_H__
 #define __IRQ_USER_H__
 
-extern void sigio_handler(int sig, void *sc, int usermode);
+extern void sigio_handler(int sig, struct uml_pt_regs *regs);
 extern int activate_fd(int irq, int fd, void *dev_id);
 extern void free_irq_by_dev(void *dev_id);
 extern void free_irq_by_fd(int fd);

@@ -34,20 +34,20 @@ int __attribute__ ((__section__ (".unprotected"))) missed_ticks = 0;
 
 int timer_ready = 0;
 
-void timer_irq(int user_mode)
+void timer_irq(struct uml_pt_regs *regs)
 {
 	int ticks = missed_ticks;
 
         if(!timer_irq_inited) return;
 	missed_ticks = 0;
-	while(ticks--) do_IRQ(TIMER_IRQ, user_mode);
+	while(ticks--) do_IRQ(TIMER_IRQ, regs);
 }
 
 void boot_timer_handler(int sig)
 {
 	struct pt_regs regs;
 
-	regs.user_mode = 0;
+	regs.regs.is_user = 0;
 	do_timer(&regs);
 }
 

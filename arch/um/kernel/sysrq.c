@@ -78,7 +78,7 @@ void show_trace(unsigned long * stack)
 
 void show_trace_task(struct task_struct *tsk)
 {
-	unsigned long esp = UM_SP(&tsk->thread.process_regs);
+	unsigned long esp = PT_REGS_SP(&tsk->thread.regs);
 
 	/* User space on another CPU? */
 	if ((esp ^ (unsigned long)tsk) & (PAGE_MASK<<1))

@@ -1,5 +1,5 @@
 /* 
- * Copyright (C) 2000, 2001 Jeff Dike (jdike@karaya.com)
+ * Copyright (C) 2000, 2001, 2002 Jeff Dike (jdike@karaya.com)
  * Licensed under the GPL
  */
 
@@ -19,9 +19,9 @@
 
 extern struct timeval xtime;
 
-void timer_handler(int sig, void *sc, int usermode)
+void timer_handler(int sig, struct uml_pt_regs *regs)
 {
-	timer_irq(usermode);
+	timer_irq(regs);
 }
 
 void timer(void)

@@ -302,43 +302,44 @@ int sys_olduname(struct oldold_utsname * name)
 
 int sys_sigaltstack(const stack_t *uss, stack_t *uoss)
 {
-	return(do_sigaltstack(uss, uoss, 
-			      UM_SP(&current->thread.process_regs)));
+	return(do_sigaltstack(uss, uoss, PT_REGS_SP(&current->thread.regs)));
 }
 
-static int check_readlink(struct sys_pt_regs *regs)
+static inline int check_area(void *ptr, int size)
 {
-	return(verify_area(VERIFY_WRITE, (void *) UM_SYSCALL_ARG2(regs), 
-			   UM_SYSCALL_ARG3(regs)));
+	return(verify_area(VERIFY_WRITE, ptr, size));
 }
 
-static int check_utime(struct sys_pt_regs *regs)
+static int check_readlink(struct pt_regs *regs)
 {
-	return(verify_area(VERIFY_WRITE, (void *) UM_SYSCALL_ARG2(regs), 
-			   sizeof(struct utimbuf)));
+	return(check_area((void *) regs->regs.args[2], regs->regs.args[3]));
 }
 
-static int check_oldstat(struct sys_pt_regs *regs)
+static int check_utime(struct pt_regs *regs)
 {
-	return(verify_area(VERIFY_WRITE, (void *) UM_SYSCALL_ARG2(regs), 
-			   sizeof(struct __old_kernel_stat)));
+	return(check_area((void *) regs->regs.args[2],
+			  sizeof(struct utimbuf)));
 }
 
-static int check_stat(struct sys_pt_regs *regs)
+static int check_oldstat(struct pt_regs *regs)
 {
-	return(verify_area(VERIFY_WRITE, (void *) UM_SYSCALL_ARG2(regs), 
-			   sizeof(struct stat)));
+	return(check_area((void *) regs->regs.args[2], 
+			  sizeof(struct __old_kernel_stat)));
 }
 
-static int check_stat64(struct sys_pt_regs *regs)
+static int check_stat(struct pt_regs *regs)
 {
-	return(verify_area(VERIFY_WRITE, (void *) UM_SYSCALL_ARG2(regs), 
-			   sizeof(struct stat64)));
+	return(check_area((void *) regs->regs.args[2], sizeof(struct stat)));
+}
+
+static int check_stat64(struct pt_regs *regs)
+{
+	return(check_area((void *) regs->regs.args[2], sizeof(struct stat64)));
 }
 
 struct bogus {
 	int kernel_ds;
-	int (*check_params)(struct sys_pt_regs *);
+	int (*check_params)(struct pt_regs *);
 };
 
 struct bogus this_is_bogus[] = {
@@ -378,9 +379,9 @@ struct bogus this_is_bogus[] = {
 
 /* sys_utimes */
 
-static int check_bogosity(struct sys_pt_regs *regs)
+static int check_bogosity(struct pt_regs *regs)
 {
-	struct bogus *bogon = &this_is_bogus[UM_SYSCALL_NR(regs)];
+	struct bogus *bogon = &this_is_bogus[regs->regs.syscall];
 
 	if(!bogon->kernel_ds) return(0);
 	if(bogon->check_params && (*bogon->check_params)(regs))
@@ -393,21 +394,21 @@ int nsyscalls = 0;
 
 extern syscall_handler_t *sys_call_table[];
 
-long execute_syscall(struct sys_pt_regs regs)
+long execute_syscall(void *r)
 {
+	struct pt_regs *regs = r;
 	long res;
 	int syscall;
 
 	current->thread.nsyscalls++;
 	nsyscalls++;
-	syscall = UM_SYSCALL_NR(&regs);
+	syscall = regs->regs.syscall;
 
 	if((syscall >= NR_syscalls) || (syscall < 0))
 		res = -ENOSYS;
-	else if(honeypot && check_bogosity(&regs))
+	else if(honeypot && check_bogosity(regs))
 		res = -EFAULT;
 	else res = EXECUTE_SYSCALL(syscall, regs);
-	UM_SET_SYSCALL_RETURN(&current->thread.process_regs, res);
 
 	set_fs(USER_DS);
 

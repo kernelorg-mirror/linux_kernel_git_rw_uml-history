@@ -1,14 +1,12 @@
 #include <sys/ptrace.h>
-#include <errno.h>
 #include <asm/ptrace.h>
-#include "sysdep/ptrace.h"
 
-int ptrace_getregs(long pid, struct sys_pt_regs *regs_out)
+int ptrace_getregs(long pid, unsigned long *regs_out)
 {
 	return(ptrace(PTRACE_GETREGS, pid, 0, regs_out));
 }
 
-int ptrace_setregs(long pid, struct sys_pt_regs *regs)
+int ptrace_setregs(long pid, unsigned long *regs)
 {
 	return(ptrace(PTRACE_SETREGS, pid, 0, regs));
 }

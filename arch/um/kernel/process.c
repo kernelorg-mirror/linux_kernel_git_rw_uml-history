@@ -11,6 +11,7 @@
 #include <string.h>
 #include <stdarg.h>
 #include <stdlib.h>
+#include <setjmp.h>
 #include <sys/time.h>
 #include <sys/ptrace.h>
 #include <sys/ioctl.h>
@@ -33,6 +34,7 @@
 #include "sysdep/sigcontext.h"
 #include "irq_user.h"
 #include "syscall_user.h"
+#include "ptrace_user.h"
 
 void stop_pid(int pid)
 {
@@ -121,7 +123,7 @@ int start_fork_tramp(void *thread_arg, unsigned long temp_stack, int clone_vm,
 	arg.temp_stack = temp_stack;
 	arg.flags = flags;
 
-	/* Start the process and wait for it to stop itself */
+	/* Start the process and wait for it to kill itself */
 	new_pid = clone(outer_tramp, (void *) sp, flags, &arg);
 	if(new_pid < 0) return(-errno);
 	while((err = waitpid(new_pid, &status, 0) < 0) && (errno == EINTR)) ;
@@ -213,10 +215,10 @@ void check_ptrace(void)
 			panic("check_ptrace : expected SIGTRAP, "
 			      "got status = %d", status);
 		
-		syscall = ptrace(PTRACE_PEEKUSER, pid, UM_SYSCALL_NR_OFFSET,
+		syscall = ptrace(PTRACE_PEEKUSER, pid, PT_SYSCALL_NR_OFFSET,
 				 0);
 		if(syscall == __NR_getpid){
-			n = ptrace(PTRACE_POKEUSER, pid, UM_SYSCALL_NR_OFFSET,
+			n = ptrace(PTRACE_POKEUSER, pid, PT_SYSCALL_NR_OFFSET,
 				   __NR_getppid);
 			if(n < 0)
 				panic("check_ptrace : failed to modify system "
@@ -233,6 +235,16 @@ void check_ptrace(void)
 	if(munmap(stack, PAGE_SIZE) < 0)
 		panic("check_ptrace : munmap failed, errno = %d", errno);
 	printk("OK\n");
+}
+
+int run_kernel_thread(int (*fn)(void *), void *arg, void **jmp_ptr)
+{
+	jmp_buf buf;
+
+	*jmp_ptr = &buf;
+	if(setjmp(buf)) return(1);
+	(*fn)(arg);
+	return(0);
 }
 
 /*

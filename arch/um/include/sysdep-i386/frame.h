@@ -11,7 +11,7 @@
 /* This stuff is to calculate the size of the fp state struct at runtime
  * because it has changed between 2.2 and 2.4 and it would be good for a
  * UML compiled on one to work on the other.
- * So, setup_arch_frame_raw fills in the arch struct of the raw data, which
+ * So, setup_arch_frame_raw fills in the arch struct with the raw data, which
  * just contains the address of the end of the sigcontext.  This is invoked
  * from the signal handler.
  * setup_arch_frame uses that data to figure out what 

@@ -11,7 +11,6 @@
 
 struct signal_context {
 	void *sc;
-	struct sys_pt_regs regs;
 	sigset_t sigs;
 	struct signal_context *prev;
 };

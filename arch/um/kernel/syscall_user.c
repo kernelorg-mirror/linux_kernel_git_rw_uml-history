@@ -30,6 +30,8 @@
 #include "frame.h"
 #include "sigcontext.h"
 #include "sysdep/ptrace.h"
+#include "ptrace_user.h"
+#include "task.h"
 
 /* XXX Bogus */
 #define ERESTARTSYS	512
@@ -50,28 +52,36 @@ extern int timer_ready, timer_on;
 
 void syscall_handler(int sig, struct sigcontext sc)
 {
-	struct sys_pt_regs *regs;
+	struct uml_pt_regs *regs;
 	long result;
-	int index, syscall;
+	int index, syscall, proc;
 
 	unprotect_kernel_mem(1);
 	timer_ready = 1;
+
+	change_sig(SIGUSR1, 1);
+	unblock_signals();
+
 	lock_syscall();
 	if(syscall_index == 1024) syscall_index = 0;
 	index = syscall_index;
 	syscall_index++;
 	unlock_syscall();
-	regs = process_state(NULL);
-	syscall = UM_SYSCALL_NR(regs);
-	set_thread_sc(&sc);
-	fill_in_regs(regs, &sc);
-	UM_ORIG_SYSCALL(regs) = -ENOSYS;
+
+	proc = pid_to_processor_id(getpid());
+	regs = (struct uml_pt_regs *) TASK_REGS(cpu_tasks[proc].task);
+	syscall = regs->syscall;
+	regs->sc = &sc;
+	sc_to_regs(regs, &sc, syscall);
+	SC_START_SYSCALL(&sc);
+
 	syscall_record[index].syscall = syscall;
 	syscall_record[index].pid = current_pid();
 	syscall_record[index].result = 0xdeadbeef;
 	gettimeofday(&syscall_record[index].start, NULL);
 	syscall_trace();
-	result = execute_syscall(*regs);
+	result = execute_syscall(regs);
+	SC_SET_SYSCALL_RETURN(&sc, result);
 	if((result == -ERESTARTNOHAND) || (result == -ERESTARTSYS) || 
 	   (result == -ERESTARTNOINTR))
 		do_signal(result);
@@ -84,41 +94,31 @@ void syscall_handler(int sig, struct sigcontext sc)
 	change_sig(SIGUSR1, 0);
 
 	timer_ready = 0;
-	set_user_mode(NULL, 1, 1);
+	set_user_mode(NULL, 1);
 	timer_on = 1;
-}
-
-int exit_kernel(int pid, void *task)
-{
-	struct sys_pt_regs *regs;
-
-	if(!get_restore_state(task)) return(1);
-	regs = process_state(task);
-	if(ptrace_setregs(pid, regs) < 0)
-		tracer_panic("Couldn't restore registers");
-	return(1);
 }
 
 int do_syscall(void *task, int pid)
 {
-	struct sys_pt_regs *regs, proc_regs;
+	unsigned long proc_regs[FRAME_SIZE];
+	struct uml_pt_regs *regs;
 	int syscall;
 
-	if(ptrace_getregs(pid, &proc_regs) < 0)
+	if(ptrace_getregs(pid, proc_regs) < 0)
 		tracer_panic("Couldn't read registers");
+	syscall = PT_SYSCALL_NR(proc_regs);
 
-	syscall = UM_SYSCALL_NR(&proc_regs);
+	regs = TASK_REGS(task);
+	UPT_SYSCALL_NR(regs) = syscall;
+
 	if(syscall < 1) return(0);
 
-	regs = process_state(task);
-	UM_SYSCALL_NR(regs) = syscall;
-
 	if((syscall != __NR_sigreturn) &&
-	   ((unsigned long *) UM_IP(&proc_regs) >= &_stext) && 
-	   ((unsigned long *) UM_IP(&proc_regs) <= &_etext))
+	   ((unsigned long *) PT_IP(proc_regs) >= &_stext) && 
+	   ((unsigned long *) PT_IP(proc_regs) <= &_etext))
 		tracer_panic("I'm tracing myself and I can't get out");
 
-	if(ptrace(PTRACE_POKEUSER, pid, UM_SYSCALL_NR_OFFSET, 
+	if(ptrace(PTRACE_POKEUSER, pid, PT_SYSCALL_NR_OFFSET, 
 		  __NR_getpid) < 0)
 		tracer_panic("do_syscall : Nullifying syscall failed, "
 			     "errno = %d", errno);

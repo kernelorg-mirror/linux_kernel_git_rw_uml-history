@@ -5,9 +5,9 @@
 
 #include "asm/unistd.h"
 
-typedef long syscall_handler_t(struct sys_pt_regs regs);
+typedef long syscall_handler_t(struct pt_regs);
 
-#define EXECUTE_SYSCALL(syscall, regs) (*sys_call_table[syscall])(regs)
+#define EXECUTE_SYSCALL(syscall, regs) (*sys_call_table[syscall])(*regs);
 
 extern syscall_handler_t sys_modify_ldt;
 extern syscall_handler_t old_mmap_i386;

@@ -38,6 +38,12 @@ void flush_thread(void)
 	int new_pid;
 
 	stack = alloc_stack();
+	if(stack == 0){
+		printk(KERN_ERR 
+		       "flush_thread : failed to allocate temporary stack\n");
+		do_exit(SIGKILL);
+	}
+		
 	new_pid = start_fork_tramp((void *) current->thread.kernel_stack,
 				   stack, 0, exec_tramp);
 	if(new_pid < 0){
@@ -61,22 +67,20 @@ void flush_thread(void)
 	unblock_signals();
 }
 
-void start_thread(struct pt_regs * regs, unsigned long eip, unsigned long esp)
+void start_thread(struct pt_regs *regs, unsigned long eip, unsigned long esp)
 {
 	set_fs(USER_DS);
 	flush_tlb_mm(current->mm);
-	UM_IP(&current->thread.process_regs) = eip;
-	UM_SP(&current->thread.process_regs) = esp;
-	UM_ELF_ZERO(&current->thread.process_regs) = 0;
-	UM_FIX_EXEC_STACK(esp);
+	PT_REGS_IP(regs) = eip;
+	PT_REGS_SP(regs) = esp;
+	PT_FIX_EXEC_STACK(esp);
 }
 
 static int execve1(char *file, char **argv, char **env)
 {
         int error;
 
-        error = do_execve(file, argv, env, 
-			  (struct pt_regs *) &current->thread.process_regs);
+        error = do_execve(file, argv, env, &current->thread.regs);
         if (error == 0){
                 current->ptrace &= ~PT_DTRACE;
                 set_cmdline(current_cmd());
@@ -86,7 +90,7 @@ static int execve1(char *file, char **argv, char **env)
 
 int um_execve(char *file, char **argv, char **env)
 {
-	if(execve1(file, argv, env) == 0) set_user_mode(current, 1, 1);
+	if(execve1(file, argv, env) == 0) do_longjmp(current->thread.jmp);
 	return(-1);
 }
 

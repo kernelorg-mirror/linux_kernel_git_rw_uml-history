@@ -33,6 +33,7 @@
 #include "irq_user.h"
 #include "frame.h"
 #include "syscall_user.h"
+#include "ptrace_user.h"
 
 static void signal_segv(int sig)
 {
@@ -138,7 +139,7 @@ static void sleeping_process_signal(int pid, int sig)
 		break;
 	default:
 		tracer_panic("sleeping process %d got unexpected "
-			     "signal : %d\n", sig);
+			     "signal : %d\n", pid, sig);
 		break;
 	}
 }
@@ -196,13 +197,10 @@ int signals(int (*init_proc)(void *), void *sp)
 		printf("waitpid on idle thread failed, errno = %d\n", errno);
 		exit(1);
 	}
-	if((ptrace_getregs(pid, process_state(get_init_task())) < 0) ||
-	   (ptrace(PTRACE_CONT, pid, 0, 0) < 0)){
-		printf("Failed to get idle thread registers or continue it, "
-		       "errno = %d\n", errno);
+	if((ptrace(PTRACE_CONT, pid, 0, 0) < 0)){
+		printf("Failed to continue idle thread, errno = %d\n", errno);
 		exit(1);
 	}
-	if(ptrace(PTRACE_CONT, pid, 0, 0) < 0)
 
 	signal(SIGSEGV, signal_segv);
 	signal(SIGUSR1, signal_usr1);
@@ -265,7 +263,7 @@ int signals(int (*init_proc)(void *), void *sp)
 				signal_index = last_index;
 			signal_record[signal_index].pid = pid;
 			gettimeofday(&signal_record[signal_index].time, NULL);
-			eip = ptrace(PTRACE_PEEKUSER, pid, UM_IP_OFFSET, 0);
+			eip = ptrace(PTRACE_PEEKUSER, pid, PT_IP_OFFSET, 0);
 			signal_record[signal_index].addr = eip;
 			signal_record[signal_index++].signal = sig;
 			
@@ -284,7 +282,7 @@ int signals(int (*init_proc)(void *), void *sp)
 				op = do_proc_op(task, proc_id);
 				switch(op){
 				case OP_TRACE_ON:
-					tracing = exit_kernel(pid, task);
+					tracing = 1;
 					break;
 				case OP_REBOOT:
 				case OP_HALT:
@@ -389,12 +387,12 @@ __uml_setup("honeypot", uml_honeypot_setup,
 
 int nsegfaults = 0;
 
-void segv_handler(int sig, void *sc, int usermode)
+void segv_handler(int sig, struct uml_pt_regs *regs)
 {
-	struct sigcontext_struct *context = sc;
+	struct sigcontext_struct *context = regs->sc;
 	int index;
 
-	if(usermode && !SEGV_IS_FIXABLE(context)){
+	if(regs->is_user && !SEGV_IS_FIXABLE(context)){
 		bad_segv(SC_FAULT_ADDR(context), SC_IP(context), 
 			 SC_FAULT_WRITE(context));
 		return;
@@ -408,23 +406,23 @@ void segv_handler(int sig, void *sc, int usermode)
 	segfault_record[index].pid = getpid();
 	segfault_record[index].is_write = SC_FAULT_WRITE(context);
 	segfault_record[index].sp = SC_SP(context);
-	segfault_record[index].is_user = usermode;
+	segfault_record[index].is_user = regs->is_user;
 	segv(SC_FAULT_ADDR(context), SC_IP(context), SC_FAULT_WRITE(context),
-	     usermode);
+	     regs->is_user);
 }
 
-static void winch_handler(int sig, void *sc, int usermode)
+static void winch_handler(int sig, struct uml_pt_regs *regs)
 {
 	run_winch_handlers();
 }
 
 extern int timer_ready, timer_on;
 
-static void (*handlers[])(int, void *, int) = {
+static void (*handlers[])(int, struct uml_pt_regs *) = {
 	[ SIGTRAP ] relay_signal,
 	[ SIGFPE ] relay_signal,
 	[ SIGILL ] relay_signal,
-	[ SIGBUS ] relay_signal,
+	[ SIGBUS ] bus_handler,
 	[ SIGSEGV] segv_handler,
 	[ SIGIO ] sigio_handler,
 	[ SIGVTALRM ] timer_handler,
@@ -434,6 +432,7 @@ static void (*handlers[])(int, void *, int) = {
 
 void irq_handler_common(int sig, struct sigcontext *sc)
 {
+	struct uml_pt_regs regs;
 	int user, save_errno = errno, save_timer = timer_on;
 
 	user = user_context(SC_SP(sc));
@@ -441,15 +440,18 @@ void irq_handler_common(int sig, struct sigcontext *sc)
 	timer_on = 0;
 	if(user){
 		set_thread_sc(sc);
-		fill_in_regs(process_state(NULL), sc);
 		timer_ready = 1;
 	}
 	change_sig(SIGUSR1, 1);
-	(*handlers[sig])(sig, sc, user);
-	if(user) interrupt_end();
-	block_signals();
-	change_sig(SIGUSR1, 0);
-	if(user) set_user_mode(NULL, 1, 0);
+	regs.is_user = user;
+	regs.sc = sc;
+	(*handlers[sig])(sig, &regs);
+	if(user){
+		interrupt_end();
+		block_signals();
+		change_sig(SIGUSR1, 0);
+		set_user_mode(NULL, 0);
+	}
 	errno = save_errno;
 	if(user) timer_ready = 0;
 	timer_on = save_timer;
@@ -463,6 +465,7 @@ void irq_handler(int sig, struct sigcontext sc)
 
 void sig_handler(int sig, struct sigcontext sc)
 {
+	struct uml_pt_regs regs;
 	int user, save_errno = errno, save_timer = timer_on;
 
 	user = user_context(SC_SP(&sc));
@@ -470,16 +473,19 @@ void sig_handler(int sig, struct sigcontext sc)
 	timer_on = 0;
 	if(user){
 		set_thread_sc(&sc);
-		fill_in_regs(process_state(NULL), &sc);
 		timer_ready = 1;
 	}
 	change_sig(SIGUSR1, 1);
 	unblock_signals();
-	(*handlers[sig])(sig, &sc, user);
-	if(user) interrupt_end();
-	block_signals();
-	change_sig(SIGUSR1, 0);
-	if(user) set_user_mode(NULL, 1, 0);
+	regs.is_user = user;
+	regs.sc = &sc;
+	(*handlers[sig])(sig, &regs);
+	if(user){
+		interrupt_end();
+		block_signals();
+		change_sig(SIGUSR1, 0);
+		set_user_mode(NULL, 0);
+	}
 	errno = save_errno;
 	if(user) timer_ready = 0;
 	timer_on = save_timer;

@@ -5,24 +5,24 @@
 
 #include "linux/sched.h"
 #include "asm/ptrace.h"
+#include "sysdep/sc.h"
 
 /* determines which flags the user has access to. */
 /* 1 = access 0 = no access */
 #define FLAG_MASK 0x00044dd5
 
-int putreg(struct task_struct *child, unsigned long regno, 
-	   unsigned long value)
+int putreg(struct task_struct *child, int regno, unsigned long value)
 {
 	switch (regno >> 2) {
 	case FS:
 		if (value && (value & 3) != 3)
 			return -EIO;
-		child->thread.process_regs.regs[FS] = value;
+		PT_REGS_FS(&child->thread.regs) = value;
 		return 0;
 	case GS:
 		if (value && (value & 3) != 3)
 			return -EIO;
-		child->thread.process_regs.regs[GS] = value;
+		PT_REGS_GS(&child->thread.regs) = value;
 		return 0;
 	case DS:
 	case ES:
@@ -38,14 +38,14 @@ int putreg(struct task_struct *child, unsigned long regno,
 		break;
 	case EFL:
 		value &= FLAG_MASK;
-		value |= child->thread.process_regs.regs[EFL];
+		value |= PT_REGS_EFLAGS(&child->thread.regs);
 		break;
 	}
-	child->thread.process_regs.regs[regno >> 2] = value;
+	PT_REGS_SET(&child->thread.regs, regno, value);
 	return 0;
 }
 
-unsigned long getreg(struct task_struct *child, unsigned long regno)
+unsigned long getreg(struct task_struct *child, int regno)
 {
 	unsigned long retval = ~0UL;
 
@@ -59,7 +59,7 @@ unsigned long getreg(struct task_struct *child, unsigned long regno)
 		retval = 0xffff;
 		/* fall through */
 	default:
-		retval &= child->thread.process_regs.regs[regno >> 2];
+		retval &= PT_REG(&child->thread.regs, regno);
 	}
 	return retval;
 }

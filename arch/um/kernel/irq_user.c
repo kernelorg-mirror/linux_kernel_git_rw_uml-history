@@ -37,7 +37,7 @@ static int pollfds_size = 0;
 
 extern int io_count, intr_count;
 
-void sigio_handler(int sig, void *sc, int usermode)
+void sigio_handler(int sig, struct uml_pt_regs *regs)
 {
 	struct irq_fd *irq_fd, *next;
 	int i, n;
@@ -71,7 +71,7 @@ void sigio_handler(int sig, void *sc, int usermode)
 			next = irq_fd->next;
 			if(irq_fd->current_events != 0){
 				irq_fd->current_events = 0;
-				do_IRQ(irq_fd->irq, usermode);
+				do_IRQ(irq_fd->irq, regs);
 			}
 		}
 	}

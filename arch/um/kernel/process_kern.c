@@ -35,6 +35,7 @@
 #include "irq_user.h"
 #include "tlb.h"
 #include "frame.h"
+#include "sigcontext.h"
 #include "2_5compat.h"
 
 struct cpu_task cpu_tasks[NR_CPUS] = { [0 ... NR_CPUS - 1] = { -1, NULL } };
@@ -85,14 +86,13 @@ void set_init_pid(int pid)
 		panic("Can't create switch pipe for init_task");
 }
 
-int set_user_mode(void *t, int restore_state, int protect_mem)
+int set_user_mode(void *t, int protect_mem)
 {
 	struct task_struct *task;
 
 	task = t ? t : current;
 	if(task->thread.tracing) return(1);
 	task->thread.request.op = OP_TRACE_ON;
-	task->thread.request.u.trace_on.restore_state = restore_state;
 	if(protect_mem) protect_kernel_mem(1);
 	usr1_pid(getpid());
 	return(0);
@@ -108,94 +108,101 @@ int is_tracing(void *t)
 	return (((struct task_struct *) t)->thread.tracing);
 }
 
-extern void schedule_tail(struct task_struct *prev);
-
-static int new_thread_proc(void *t)
-{
-	struct task_struct *task;
-	int (*fn)(void *), pid;
-	void *arg;
-
-	task = t;
-	trace_myself();
-	init_new_thread(NULL, NULL);
-	pid = getpid();
-	fn = task->thread.request.u.thread.proc;
-	arg = task->thread.request.u.thread.arg;
-	task->thread.extern_pid = pid;
-
-	suspend_new_thread(task->thread.switch_pipe[0]);
-
-	set_cmdline("(kernel thread)");
-	force_flush_all();
-	if(current->thread.prev_sched != NULL)
-		schedule_tail(current->thread.prev_sched);
-	current->thread.prev_sched = NULL;
-	(*fn)(arg);
-	do_exit(0);
-	return(0);
-}
-
 unsigned long alloc_stack(void)
 {
 	unsigned long page;
 
 	if((page = __get_free_page(GFP_KERNEL)) == 0)
-		panic("Couldn't allocate new stack");
+		return(0);
 	stack_protections(page);
 	return(page);
 }
 
-extern int inited_cpus;
+extern void schedule_tail(struct task_struct *prev);
 
-static int start_kernel_thread(struct task_struct *task, int (*fn)(void *),
-			       void *arg, int cpu)
+static void new_thread_handler(int sig)
 {
-	int extern_pid;
-	unsigned long sp;
+	int (*fn)(void *);
+	void *arg;
 
-	sp = ((unsigned long) task) + 4 * PAGE_SIZE - sizeof(void *);
-	task->thread.request.u.thread.proc = fn;
-	task->thread.request.u.thread.arg = arg;
-	task->thread.extern_pid = -1;
-	extern_pid = clone_and_wait(new_thread_proc, task, (void *) sp, 
-				    CLONE_FILES | SIGCHLD);
-	if(task->thread.extern_pid == -1) 
-		tracer_panic("task didn't set its pid");
-	task->mm = NULL;
-	task->active_mm = NULL;
-#ifdef CONFIG_SMP
-	if(cpu != NO_PROC_ID){
-		unsigned char c;
+	fn = current->thread.request.u.thread.proc;
+	arg = current->thread.request.u.thread.arg;
+	suspend_new_thread(current->thread.switch_pipe[0]);
 
-		cpu_tasks[cpu].pid = extern_pid;
-		cpu_tasks[cpu].task = task;
-		inited_cpus++;
-		init_tasks[cpu] = task;
-		task->processor = cpu;
-		write(task->thread.switch_pipe[1], &c, sizeof(c));
-	}
-#endif
-	return(extern_pid);
+	free_page(current->thread.temp_stack);
+	set_cmdline("(kernel thread)");
+	force_flush_all();
+	if(current->thread.prev_sched != NULL)
+		schedule_tail(current->thread.prev_sched);
+	current->thread.prev_sched = NULL;
+	current->thread.regs.regs.sc = (void *) (&sig + 1);
+	change_sig(SIGUSR1, 1);
+	unblock_signals();
+	if(!run_kernel_thread(fn, arg, &current->thread.jmp))
+		do_exit(0);
 }
+
+static int new_thread_proc(void *t)
+{
+	struct task_struct *task = t;
+	int pid;
+
+	block_signals();
+	init_new_thread((void *) task->thread.kernel_stack, 
+			new_thread_handler);
+	pid = getpid();
+	task->thread.extern_pid = pid;
+	usr1_pid(pid);
+}
+
+extern int inited_cpus;
 
 int kernel_thread1(int (*fn)(void *), void * arg, unsigned long flags, 
 		   int cpu, int *extern_pid_out)
 {
 	struct task_struct *new_task;
+	unsigned long stack;
 	int pid, extern_pid;
 
 	pid = do_fork(CLONE_VM | flags, 0, NULL, 0);
 	if(pid < 0) panic("do_fork failed in kernel_thread");
 	new_task = get_task(pid, 1);
-	current->thread.request.op = OP_THREAD;
-	current->thread.request.u.thread.proc = fn;
-	current->thread.request.u.thread.arg = arg;
-	current->thread.request.u.thread.flags = flags;
-	current->thread.request.u.thread.new_task = new_task;
-	current->thread.request.u.thread.cpu = cpu;
+	
+	stack = alloc_stack();
+	if(stack == 0){
+		printk(KERN_ERR "kernel_thread1 : failed to allocate "
+		       "temporary stack\n");
+		return(-ENOMEM);
+	}
+	new_task->thread.temp_stack = stack;
+	new_task->thread.request.u.thread.proc = fn;
+	new_task->thread.request.u.thread.arg = arg;
+	new_task->thread.extern_pid = -1;
+	extern_pid = start_fork_tramp(new_task, stack, 1, new_thread_proc);
+	if(extern_pid < 0){
+		printk(KERN_ERR "kernel_thread1 : clone failed - "
+		       "errno = %d\n", -extern_pid);
+		return(extern_pid);
+	}
+	
+	new_task->mm = NULL;
+	new_task->active_mm = NULL;
+#ifdef CONFIG_SMP
+	if(cpu != NO_PROC_ID){
+		unsigned char c;
+
+		cpu_tasks[cpu].pid = extern_pid;
+		cpu_tasks[cpu].task = new_task;
+		inited_cpus++;
+		init_tasks[cpu] = new_task;
+		new_task->processor = cpu;
+		write(new_task->thread.switch_pipe[1], &c, sizeof(c));
+	}
+#endif
+
+	current->thread.request.op = OP_FORK;
+	current->thread.request.u.fork.pid = extern_pid;
 	usr1_pid(getpid());
-	extern_pid = current->thread.request.u.thread.new_pid;
 	if(extern_pid < 0){
 		printk(KERN_ERR "Kernel thread failed : errno = %d\n", 
 		       -extern_pid);
@@ -281,6 +288,23 @@ void exit_thread(void)
 	unprotect_stack((unsigned long) current);
 }
 
+void finish_fork_handler(int sig)
+{
+	current->thread.regs.regs.sc = (void *) (&sig + 1);
+	suspend_new_thread(current->thread.switch_pipe[0]);
+	
+	force_flush_all();
+	if(current->mm != current->p_pptr->mm)
+		protect(uml_physmem, high_physmem - uml_physmem, 1, 1, 0, 1);
+	task_protections((unsigned long) current);
+	if(current->thread.prev_sched != NULL)
+		schedule_tail(current->thread.prev_sched);
+	current->thread.prev_sched = NULL;
+
+	free_page(current->thread.temp_stack);
+	set_user_mode(current, 1);
+}
+
 /* This sigusr1 business works around a bug in gcc's -pg support.  
  * Normally a procedure's mcount call comes after esp has been copied to 
  * ebp and the new frame is constructed.  With procedures with no locals,
@@ -313,11 +337,15 @@ int copy_thread(int nr, unsigned long clone_flags, unsigned long sp,
 
 	p->thread = (struct thread_struct) INIT_THREAD;
 	p->thread.kernel_stack = (unsigned long) p + 2 * PAGE_SIZE;
-	p->thread.process_regs = current->thread.process_regs;
 	if(pipe(p->thread.switch_pipe) < 0)
 		panic("copy_thread : pipe failed");
 	if(current->thread.forking){
 		stack = alloc_stack();
+		if(stack == 0){
+			printk(KERN_ERR "copy_thread : failed to allocate "
+			       "temporary stack\n");
+			return(-ENOMEM);
+		}
 		clone_vm = (p->mm == current->mm);
 		p->thread.temp_stack = stack;
 		new_pid = start_fork_tramp((void *) p->thread.kernel_stack,
@@ -328,8 +356,9 @@ int copy_thread(int nr, unsigned long clone_flags, unsigned long sp,
 			return(new_pid);
 		}
 
-		UM_SET_SYSCALL_RETURN(&p->thread.process_regs, 0);
-		if(sp != 0) UM_SP(&p->thread.process_regs) = sp;
+		sc_to_sc(p->thread.regs.regs.sc, current->thread.regs.regs.sc);
+		PT_REGS_SET_SYSCALL_RETURN(&p->thread.regs, 0);
+		if(sp != 0) PT_REGS_SP(&p->thread.regs) = sp;
 		p->thread.extern_pid = new_pid;
 
 		current->thread.request.op = OP_FORK;
@@ -379,19 +408,10 @@ int do_proc_op(void *t, int proc_id)
 	case OP_TRACE_ON:
 		break;
 	case OP_EXEC:
-		{
-			int new_pid = thread->request.u.exec.pid;
-			do_exec(thread->extern_pid, new_pid);
-			thread->extern_pid = new_pid;
-			cpu_tasks[CPU(task)].pid = new_pid;
-			break;
-		}
-	case OP_THREAD:
-		pid = start_kernel_thread(thread->request.u.thread.new_task,
-					  thread->request.u.thread.proc,
-					  thread->request.u.thread.arg,
-					  thread->request.u.thread.cpu);
-		thread->request.u.thread.new_pid = pid;
+		pid = thread->request.u.exec.pid;
+		do_exec(thread->extern_pid, pid);
+		thread->extern_pid = pid;
+		cpu_tasks[CPU(task)].pid = pid;
 		break;
 	case OP_FORK:
 		attach_process(thread->request.u.fork.pid);
@@ -494,31 +514,6 @@ void force_sigbus(void)
 	recalc_sigpending(current);
 	current->flags |= PF_SIGNALED;
 	do_exit(SIGBUS | 0x80);
-}
-
-void finish_fork_handler(int sig)
-{
-	suspend_new_thread(current->thread.switch_pipe[0]);
-	
-	force_flush_all();
-	if(current->mm != current->p_pptr->mm)
-		protect(uml_physmem, high_physmem - uml_physmem, 1, 1, 0, 1);
-	task_protections((unsigned long) current);
-	if(current->thread.prev_sched != NULL)
-		schedule_tail(current->thread.prev_sched);
-	current->thread.prev_sched = NULL;
-
-	free_page(current->thread.temp_stack);
-	change_sig(SIGUSR1, 1);
-	unblock_signals();
-	set_user_mode(current, 1, 1);
-}
-
-void *process_state(void *t)
-{
-	struct task_struct *task = t ? t : current;
-
-	return(&task->thread.process_regs);
 }
 
 void dump_thread(struct pt_regs *regs, struct user *u)
@@ -728,14 +723,7 @@ int copy_from_user_proc(void *to, void *from, int size)
 
 void set_thread_sc(void *sc)
 {
-	current->thread.sc = sc;
-}
-
-int get_restore_state(void *t)
-{
-	struct task_struct *task = t;
-
-	return(task->thread.request.u.trace_on.restore_state);
+	current->thread.regs.regs.sc = sc;
 }
 
 /*

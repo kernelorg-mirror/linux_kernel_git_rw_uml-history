@@ -3,7 +3,7 @@
 #include <asm/ptrace.h>
 #include "sysdep/ptrace.h"
 
-int ptrace_getregs(long pid, struct sys_pt_regs *regs_out)
+int ptrace_getregs(long pid, unsigned long *regs_out)
 {
     int i;
     for (i=0; i < sizeof(struct sys_pt_regs)/sizeof(PPC_REG); ++i) {
@@ -16,7 +16,7 @@ int ptrace_getregs(long pid, struct sys_pt_regs *regs_out)
     return 0;
 }
 
-int ptrace_setregs(long pid, struct sys_pt_regs *regs_in)
+int ptrace_setregs(long pid, unsigned long *regs_in)
 {
     int i;
     for (i=0; i < sizeof(struct sys_pt_regs)/sizeof(PPC_REG); ++i) {

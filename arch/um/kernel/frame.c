@@ -21,17 +21,18 @@
 #include "sysdep/sigcontext.h"
 #include "frame.h"
 #include "kern_util.h"
+#include "ptrace_user.h"
 
 static int capture_stack(int (*child)(void *arg), void *arg, void *sp,
 			 unsigned long top, void **data_out)
 {
-	struct sys_pt_regs regs;
+	unsigned long regs[FRAME_SIZE];
 	int pid, status, n, len;
 
 	/* Start the child as a thread */
 	pid = clone(child, sp, CLONE_VM | SIGCHLD, arg);
 	if(pid < 0){
-		printf("setup_stack : clone failed - errno = %d\n", errno);
+		printf("capture_stack : clone failed - errno = %d\n", errno);
 		exit(1);
 	}
 
@@ -40,7 +41,7 @@ static int capture_stack(int (*child)(void *arg), void *arg, void *sp,
 	 */
 	n = waitpid(-1, &status, WUNTRACED);
 	if(n < 0){
-		printf("setup_stack : waitpid failed - errno = %d\n", errno);
+		printf("capture_stack : waitpid failed - errno = %d\n", errno);
 		exit(1);
 	}
 	if(!WIFSTOPPED(status) || (WSTOPSIG(status) != SIGSTOP)){
@@ -49,7 +50,7 @@ static int capture_stack(int (*child)(void *arg), void *arg, void *sp,
 		exit(1);
 	}
 	if(ptrace(PTRACE_CONT, pid, 0, SIGUSR1) < 0){
-		printf("setup_stack : PTRACE_CONT failed - errno = %d\n", 
+		printf("capture_stack : PTRACE_CONT failed - errno = %d\n", 
 		       errno);
 		exit(1);
 	}
@@ -60,7 +61,7 @@ static int capture_stack(int (*child)(void *arg), void *arg, void *sp,
 	 */
 	n = waitpid(pid, &status, WUNTRACED);
 	if(n < 0){
-		printf("setup_stack : waitpid failed - errno = %d\n", errno);
+		printf("capture_stack : waitpid failed - errno = %d\n", errno);
 		exit(1);
 	}
 	if(!WIFSTOPPED(status) || (WSTOPSIG(status) != SIGSTOP)){
@@ -68,35 +69,35 @@ static int capture_stack(int (*child)(void *arg), void *arg, void *sp,
 			status);
 		exit(1);
 	}
-	if(ptrace(PTRACE_GETREGS, pid, 0, &regs) < 0){
-		printf("setup_stack : PTRACE_GETREGS failed - errno = %d\n", 
+	if(ptrace(PTRACE_GETREGS, pid, 0, regs) < 0){
+		printf("capture_stack : PTRACE_GETREGS failed - errno = %d\n", 
 		       errno);
 		exit(1);
 	}
 
 	/* It has outlived its usefulness, so continue it so it can exit */
 	if(ptrace(PTRACE_CONT, pid, 0, 0) < 0){
-		printf("setup_stack : mmap failed - errno = %d\n", errno);
+		printf("capture_stack : mmap failed - errno = %d\n", errno);
 		exit(1);
 	}
 	if(waitpid(pid, &status, 0) < 0){
-		printf("setup_stack : waitpid failed - errno = %d\n", errno);
+		printf("capture_stack : waitpid failed - errno = %d\n", errno);
 		exit(1);
 	}
 	if(!WIFEXITED(status) || (WEXITSTATUS(status) != 0)){
-		printf("setup_stack : Expected exit status 0, "
+		printf("capture_stack : Expected exit status 0, "
 		       "got status = 0x%x\n", status);
 		exit(1);
 	}
 
 	/* The frame that we want is the top of the signal stack */
-	len = top - UM_SP(&regs);
+	len = top - PT_SP(regs);
 	*data_out = malloc(len);
 	if(*data_out == NULL){
-		printf("setup_stack : malloc failed - errno = %d\n", errno);
+		printf("capture_stack : malloc failed - errno = %d\n", errno);
 		exit(1);
 	}
-	memcpy(*data_out, (void *) UM_SP(&regs), len);
+	memcpy(*data_out, (void *) PT_SP(regs), len);
 
 	return(len);
 }
@@ -204,7 +205,8 @@ void capture_signal_stack(void)
 	sigstack = mmap(NULL, PAGE_SIZE, PROT_READ | PROT_WRITE | PROT_EXEC,
 			MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
 	if((stack == MAP_FAILED) || (sigstack == MAP_FAILED)){
-		printf("setup_stack : mmap failed - errno = %d\n", errno);
+		printf("capture_signal_stack : mmap failed - errno = %d\n", 
+		       errno);
 		exit(1);
 	}
 
@@ -261,7 +263,8 @@ void capture_signal_stack(void)
 
 	if((munmap(stack, PAGE_SIZE) < 0) || 
 	   (munmap(sigstack, PAGE_SIZE) < 0)){
-		printf("setup_stack : munmap failed - errno = %d\n", errno);
+		printf("capture_signal_stack : munmap failed - errno = %d\n", 
+		       errno);
 		exit(1);
 	}
 }

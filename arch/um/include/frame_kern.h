@@ -9,12 +9,12 @@
 extern int setup_signal_stack_sc(unsigned long stack_top, int sig, 
 				 unsigned long handler,
 				 void (*restorer)(void), 
-				 struct sys_pt_regs *regs, void *sc, 
-				 void *context_sc);
+				 struct pt_regs *regs, void *context_sc);
 extern int setup_signal_stack_si(unsigned long stack_top, int sig, 
 				 unsigned long handler,
 				 void (*restorer)(void), 
-				 struct sys_pt_regs *regs, siginfo_t *info);
+				 struct pt_regs *regs, void *context_sc,
+				 siginfo_t *info);
 
 #endif
 

@@ -9,7 +9,7 @@
 #include <asm/sigcontext.h>
 
 extern void syscall_handler(int sig, struct sigcontext sc);
-extern int exit_kernel(int pid, void *task);
+extern void exit_kernel(int pid, void *task);
 extern int do_syscall(void *task, int pid);
 
 #endif

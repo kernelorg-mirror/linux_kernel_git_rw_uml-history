@@ -12,8 +12,7 @@ extern int grantpt(int __fd);
 extern int unlockpt(int __fd);
 extern char *ptsname(int __fd);
 
-enum { OP_NONE, OP_EXEC, OP_THREAD, OP_FORK, OP_TRACE_ON, OP_REBOOT, 
-       OP_HALT, OP_CB };
+enum { OP_NONE, OP_EXEC, OP_FORK, OP_TRACE_ON, OP_REBOOT, OP_HALT, OP_CB };
 
 struct cpu_task {
 	int pid;
@@ -63,7 +62,6 @@ extern int __personality(int);
 extern int wait_for_stop(int pid, int sig, int cont_type);
 extern void *add_signal_handler(int sig, void (*handler)(int));
 extern void signal_init(void);
-extern void finish_exec(int old_pid, int new_pid, struct sys_pt_regs *regs);
 extern int start_fork_tramp(void *arg, unsigned long temp_stack, int clone_vm,
 			    int (*tramp)(void *));
 extern void trace_myself(void);
@@ -89,8 +87,6 @@ extern void setup_machinename(char *machine_out);
 extern void setup_hostinfo(void);
 extern void add_arg(char *cmd_line, char *arg);
 extern void init_new_thread(void *sig_stack, void (*usr1_handler)(int));
-extern void start_exec(int old_pid, int new_pid, int *error, 
-		       struct sys_pt_regs *regs);
 extern void attach_process(int pid);
 extern void calc_sigframe_size(void);
 extern int fork_tramp(void *sig_stack);
@@ -99,8 +95,6 @@ extern void tracer_panic(char *msg, ...);
 extern void close_fd(int);
 extern int make_tempfile(const char *template, char **tempname, int do_unlink);
 extern char *get_umid(void);
-extern int ptrace_getregs(long pid, struct sys_pt_regs *regs_out);
-extern int ptrace_setregs(long pid, struct sys_pt_regs *regs_in);
 extern void do_longjmp(void *p);
 extern void term_handler(int sig);
 extern void suspend_new_thread(int fd);
@@ -109,6 +103,7 @@ extern int attach(int pid);
 extern void kill_child_dead(int pid);
 extern int cont(int pid);
 extern void check_ptrace(void);
+extern int run_kernel_thread(int (*fn)(void *), void *arg, void **jmp_ptr);
 
 #endif
 

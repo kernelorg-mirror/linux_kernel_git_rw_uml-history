@@ -30,6 +30,7 @@ unsigned long segv(unsigned long address, unsigned long ip, int is_write,
 	struct mm_struct *mm = current->mm;
 	struct vm_area_struct *vma;
 	struct siginfo si;
+	void *catcher;
 	pgd_t *pgd;
 	pmd_t *pmd;
 	pte_t *pte;
@@ -40,6 +41,7 @@ unsigned long segv(unsigned long address, unsigned long ip, int is_write,
 		return(0);
 	}
 	if(mm == NULL) panic("Segfault with no mm");
+	catcher = current->thread.fault_catcher;
 	si.si_code = SEGV_MAPERR;
 	down_read(&mm->mmap_sem);
 	vma = find_vma(mm, address);
@@ -84,10 +86,10 @@ unsigned long segv(unsigned long address, unsigned long ip, int is_write,
 	up_read(&mm->mmap_sem);
 	return(0);
  bad:
-	if (current->thread.fault_catcher != NULL) {
+	if(catcher != NULL){
 		current->thread.fault_addr = (void *) address;
 		up_read(&mm->mmap_sem);
-		do_longjmp(current->thread.fault_catcher);
+		do_longjmp(catcher);
 	} 
 	else if(current->thread.fault_addr != NULL){
 		panic("fault_addr set but no fault catcher");
@@ -118,9 +120,17 @@ void bad_segv(unsigned long address, unsigned long ip, int is_write)
 	force_sig_info(SIGSEGV, &si, current);
 }
 
-void relay_signal(int sig, void *sc, int usermode)
+void relay_signal(int sig, struct uml_pt_regs *regs)
 {
+	if(!regs->is_user) panic("Kernel mode signal %d", sig);
 	force_sig(sig, current);
+}
+
+void bus_handler(int sig, struct uml_pt_regs *regs)
+{
+	if(current->thread.fault_catcher != NULL)
+		do_longjmp(current->thread.fault_catcher);
+	else relay_signal(sig, regs);
 }
 
 void trap_init(void)

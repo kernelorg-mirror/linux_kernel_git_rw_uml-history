@@ -26,6 +26,7 @@
 #include "asm/errno.h"
 #include "asm/uaccess.h"
 #include "user_util.h"
+#include "kern_util.h"
 #include "irq_user.h"
 
 static void register_irq_proc (unsigned int irq);
@@ -259,7 +260,7 @@ void enable_irq(unsigned int irq)
  * SMP cross-CPU interrupts have their own specific
  * handlers).
  */
-unsigned int do_IRQ(int irq, int user_mode)
+unsigned int do_IRQ(int irq, struct uml_pt_regs *regs)
 {	
 	/* 
 	 * 0 return value means that this irq is already being
@@ -268,10 +269,8 @@ unsigned int do_IRQ(int irq, int user_mode)
 	int cpu = smp_processor_id();
 	irq_desc_t *desc = irq_desc + irq;
 	struct irqaction * action;
-	struct pt_regs regs;
 	unsigned int status;
 
-	regs.user_mode = user_mode;
 	kstat.irqs[cpu][irq]++;
 	spin_lock(&desc->lock);
 	desc->handler->ack(irq);
@@ -315,7 +314,7 @@ unsigned int do_IRQ(int irq, int user_mode)
 	 */
 	for (;;) {
 		spin_unlock(&desc->lock);
-		handle_IRQ_event(irq, &regs, action);
+		handle_IRQ_event(irq, (struct pt_regs *) regs, action);
 		spin_lock(&desc->lock);
 		
 		if (!(desc->status & IRQ_PENDING))

@@ -6,58 +6,107 @@
 #ifndef __SYSDEP_I386_PTRACE_H
 #define __SYSDEP_I386_PTRACE_H
 
+#include "sysdep/sc.h"
+
+struct uml_pt_regs {
+	unsigned long args[6];
+	unsigned long syscall;
+	int is_user;
+	void *sc;
+};
+
+#define EMPTY_UML_PT_REGS { \
+	syscall : 	-1, \
+	args : 		{ [0 ... 5] = 0 }, \
+	is_user :	0, \
+	sc : 		NULL }
+
+#define UPT_IP(regs) SC_IP((regs)->sc)
+#define UPT_SP(regs) SC_SP((regs)->sc)
+#define UPT_EFLAGS(regs) SC_EFLAGS((regs)->sc)
+#define UPT_EAX(regs) SC_EAX((regs)->sc)
+#define UPT_EBX(regs) SC_EBX((regs)->sc)
+#define UPT_ECX(regs) SC_ECX((regs)->sc)
+#define UPT_EDX(regs) SC_EDX((regs)->sc)
+#define UPT_ESI(regs) SC_ESI((regs)->sc)
+#define UPT_EDI(regs) SC_EDI((regs)->sc)
+#define UPT_EBP(regs) SC_EBP((regs)->sc)
+#define UPT_CS(regs) SC_CS((regs)->sc)
+#define UPT_SS(regs) SC_SS((regs)->sc)
+#define UPT_DS(regs) SC_DS((regs)->sc)
+#define UPT_ES(regs) SC_ES((regs)->sc)
+#define UPT_FS(regs) SC_FS((regs)->sc)
+#define UPT_GS(regs) SC_GS((regs)->sc)
+
+#define UPT_REG(regs, reg) \
+	({	unsigned long val; \
+		switch(reg){ \
+		case EIP: val = UPT_IP(regs); break; \
+		case UESP: val = UPT_SP(regs); break; \
+		case EAX: val = UPT_EAX(regs); break; \
+		case EBX: val = UPT_EBX(regs); break; \
+		case ECX: val = UPT_ECX(regs); break; \
+		case EDX: val = UPT_EDX(regs); break; \
+		case ESI: val = UPT_ESI(regs); break; \
+		case EDI: val = UPT_EDI(regs); break; \
+		case EBP: val = UPT_EBP(regs); break; \
+		case CS: val = UPT_CS(regs); break; \
+		case SS: val = UPT_SS(regs); break; \
+		case DS: val = UPT_DS(regs); break; \
+		case ES: val = UPT_ES(regs); break; \
+		case FS: val = UPT_FS(regs); break; \
+		case GS: val = UPT_GS(regs); break; \
+		default :  \
+			panic("Bad register in UPT_REG : %d\n", reg);  \
+			val = -1; \
+		} \
+	        val; \
+	})
+	
+
+#define UPT_SET(regs, reg, val) \
+	do { \
+		switch(reg){ \
+		case EIP: UPT_IP(regs) = val; break; \
+		case UESP: UPT_SP(regs) = val; break; \
+		case EAX: UPT_EAX(regs) = val; break; \
+		case EBX: UPT_EBX(regs) = val; break; \
+		case ECX: UPT_ECX(regs) = val; break; \
+		case EDX: UPT_EDX(regs) = val; break; \
+		case ESI: UPT_ESI(regs) = val; break; \
+		case EDI: UPT_EDI(regs) = val; break; \
+		case EBP: UPT_EBP(regs) = val; break; \
+		case CS: UPT_CS(regs) = val; break; \
+		case SS: UPT_SS(regs) = val; break; \
+		case DS: UPT_DS(regs) = val; break; \
+		case ES: UPT_ES(regs) = val; break; \
+		case FS: UPT_FS(regs) = val; break; \
+		case GS: UPT_GS(regs) = val; break; \
+		default :  \
+			panic("Bad register in UPT_SET : %d\n", reg);  \
+			break; \
+		} \
+	} while (0)
+
+#define UPT_SET_SYSCALL_RETURN(regs, res) \
+	SC_SET_SYSCALL_RETURN((regs)->sc, (res))
+#define UPT_RESTART_SYSCALL(regs) SC_RESTART_SYSCALL((regs)->sc)
+#define UPT_ORIG_SYSCALL(regs) UPT_EAX(regs)
+#define UPT_SYSCALL_NR(regs) ((regs)->syscall)
+#define UPT_SYSCALL_RET(regs) UPT_EAX(regs)
+
 #define UM_MAX_REG (17)
 #define UM_MAX_FP_REG (27)
+#define UM_MAX_FPX_REG (128)
 
 #define UM_MAX_REG_OFFSET (UM_MAX_REG * sizeof(long))
 
-struct sys_pt_regs {
-	unsigned long regs[UM_MAX_REG];
-};
-
-#define EMPTY_REGS { { [ 0 ... UM_MAX_REG - 1 ] = 0 } }
-
-#define UM_REG(r, n) ((r)->regs[n])
-
-#define UM_IP(r) UM_REG(r, EIP)
-#define UM_SP(r) UM_REG(r, UESP)
-#define UM_ELF_ZERO(r) UM_REG(r, EDX)
-
-#define UM_SYSCALL_RET(r) UM_REG(r, EAX)
-#define UM_SYSCALL_NR(r) UM_REG(r, ORIG_EAX)
-#define UM_ORIG_SYSCALL(r) UM_REG(r, EAX)
-
-#define UM_SYSCALL_ARG1(r) UM_REG(r, EBX)
-#define UM_SYSCALL_ARG2(r) UM_REG(r, ECX)
-#define UM_SYSCALL_ARG3(r) UM_REG(r, EDX)
-#define UM_SYSCALL_ARG4(r) UM_REG(r, ESI)
-#define UM_SYSCALL_ARG5(r) UM_REG(r, EDI)
-#define UM_SYSCALL_ARG6(r) UM_REG(r, EBP)
-
-#define UM_IP_OFFSET (EIP * sizeof(long))
-#define UM_SP_OFFSET (UESP * sizeof(long))
-#define UM_ELF_ZERO_OFFSET (EDX * sizeof(long))
-
-#define UM_SYSCALL_RET_OFFSET (EAX * sizeof(long))
-#define UM_SYSCALL_NR_OFFSET (ORIG_EAX * sizeof(long))
-
-#define UM_SYSCALL_ARG1_OFFSET (EBX * sizeof(long))
-#define UM_SYSCALL_ARG2_OFFSET (ECX * sizeof(long))
-#define UM_SYSCALL_ARG3_OFFSET (EDX * sizeof(long))
-#define UM_SYSCALL_ARG4_OFFSET (ESI * sizeof(long))
-#define UM_SYSCALL_ARG5_OFFSET (EDI * sizeof(long))
-#define UM_SYSCALL_ARG6_OFFSET (EBP * sizeof(long))
-
-#define UM_SET_SYSCALL_RETURN(r, result) UM_REG(r, EAX) = (result)
-
-#define UM_FIX_EXEC_STACK(sp) do ; while(0)
-
-#define UM_RESTART_SYSCALL(regs) (UM_IP(regs) -= 2)
-
 #define UM_HAVE_GETREGS
 #define UM_HAVE_GETFPREGS
+#define UM_HAVE_GETFPXREGS
 #define UM_HAVE_SETREGS
 #define UM_HAVE_SETFPREGS
+#define UM_HAVE_SETFPXREGS
 
 #endif
 
