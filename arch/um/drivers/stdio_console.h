@@ -14,8 +14,6 @@ extern int open_vt(int n, int *pid_out);
 extern void stdio_write(int fd, const char *string, int len);
 extern void update_console_size(int fd, unsigned short *rows_out, 
 				unsigned short *cols_out);
-extern void raw(int fd);
-extern void cooked(int fd);
 extern void save_console_flags(void);
 #endif
 

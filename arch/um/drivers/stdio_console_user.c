@@ -28,9 +28,8 @@ void stdio_rcv_proc(int fd)
 	int n;
 	char ch;
 
-	while((n = read(fd, &ch, sizeof(ch))) == sizeof(ch)){
+	while((n = read(fd, &ch, sizeof(ch))) == sizeof(ch))
 		stdio_receive_char(fd, ch);
-	}
 	if((n < 0) && (errno != EAGAIN))
 		printk("stdio_rcv_proc read failed, errno = %d\n", errno);
 }
@@ -40,16 +39,6 @@ struct termios cooked_tt;
 void save_console_flags(void)
 {
 	tcgetattr(0, &cooked_tt);
-}
-
-void raw(int fd)
-{
-	struct termios tt;
-
-	tcgetattr(fd, &tt);
-	cfmakeraw(&tt);
-	if(tcsetattr(fd, TCSADRAIN, &tt) < 0)
-		printk("tcsetattr failed, errno = %d\n", errno);
 }
 
 void cooked(int fd)
