@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2001 Lennert Buytenhek (buytenh@gnu.org)
+ * Copyright (C) 2001, 2002 Jeff Dike (jdike@karaya.com)
  * Licensed under the GPL
  */
 
@@ -28,26 +29,6 @@ static struct mconsole_command commands[] = {
 };
 
 char mconsole_socket_name[256];
-
-static int has_correct_credentials(struct msghdr *msg)
-{
-	struct cmsghdr *cmsg;
-
-	cmsg = CMSG_FIRSTHDR(msg);
-	while (cmsg != NULL) {
-		if (cmsg->cmsg_level == SOL_SOCKET &&
-		    cmsg->cmsg_type == SCM_CREDENTIALS) {
-			struct ucred *cred;
-
-			cred = (struct ucred *)CMSG_DATA(cmsg);
-			if (cred->uid == getuid())
-				return 1;
-		}
-		cmsg = CMSG_NXTHDR(msg, cmsg);
-	}
-
-	return 0;
-}
 
 int mconsole_reply_v0(struct mc_request *req, char *reply)
 {
@@ -106,11 +87,6 @@ int mconsole_get_request(int fd, struct mc_request *req)
 	req->len = recvmsg(fd, &msg, 0);
 	if (req->len < 0)
 		return 0;
-
-	if(!has_correct_credentials(&msg)){
-		mconsole_reply(req, "Permission denied", 1, 0);
-		return(0);
-	}
 
 	req->originlen = msg.msg_namelen;
 	req->originating_fd = fd;
