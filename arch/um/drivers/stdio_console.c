@@ -172,6 +172,22 @@ static int chars_in_buffer(struct tty_struct *tty)
 	return(0);
 }
 
+static void console_winch(void)
+{
+	int i;
+
+	for(i=0;i<sizeof(vts)/sizeof(vts[0]);i++){
+		if((vts[i].count > 0) &&
+		   chan_window_size(&vts[i].chan_list, 
+				    &vts[i].tty->winsize.ws_row, 
+				    &vts[i].tty->winsize.ws_col))
+			kill_pg(vts[i].tty->pgrp, SIGWINCH, 1);
+	}
+}
+
+static struct winch_handler winch = { list : 	LIST_HEAD_INIT(winch.list),
+				      proc :	console_winch };
+
 extern void tty_register_devfs(struct tty_driver *driver, unsigned int flags,
 			       unsigned int minor);
 extern void tty_unregister_devfs (struct tty_driver *driver, unsigned minor);
@@ -230,6 +246,7 @@ int stdio_init(void)
 	 * running now.
 	 */
 	open_console_nocount(0);
+	add_winch_handler(&winch);
 	return(0);
 }
 

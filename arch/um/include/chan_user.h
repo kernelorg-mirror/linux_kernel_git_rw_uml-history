@@ -23,7 +23,7 @@ struct chan_ops {
 	int (*read)(int, void *);
 	int (*write)(int, const char *, int, void *);
 	int (*console_write)(int, const char *, int, void *);
-	void (*window_size)(int, void *, unsigned short *, unsigned short *);
+	int (*window_size)(int, void *, unsigned short *, unsigned short *);
 	void (*free)(void *);
 };
 
@@ -33,8 +33,8 @@ extern void generic_close(int fd, void *unused);
 extern int generic_read(int fd, void *unused);
 extern int generic_write(int fd, const char *buf, int n, void *unused);
 extern int generic_console_write(int fd, const char *buf, int n, void *unused);
-extern void generic_window_size(int fd, void *unused, unsigned short *rows_out,
-				unsigned short *cols_out);
+extern int generic_window_size(int fd, void *unused, unsigned short *rows_out,
+			       unsigned short *cols_out);
 extern void generic_free(void *data);
 extern int getmaster(char *line);
 

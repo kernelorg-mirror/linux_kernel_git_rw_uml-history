@@ -213,6 +213,7 @@ int wait_for_stop(int pid, int sig, int cont_type)
 				(WSTOPSIG(status) == SIGIO) ||
 				(WSTOPSIG(status) == SIGPROF) ||
 				(WSTOPSIG(status) == SIGCHLD) ||
+				(WSTOPSIG(status) == SIGWINCH) ||
 				(WSTOPSIG(status) == SIGINT)){
 				ptrace(cont_type, pid, 0, WSTOPSIG(status));
 				continue;

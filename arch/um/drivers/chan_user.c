@@ -46,15 +46,19 @@ int generic_console_write(int fd, char *buf, int n, void *unused)
 	return(err);
 }
 
-void generic_window_size(int fd, void *unused, unsigned short *rows_out,
-			 unsigned short *cols_out)
+int generic_window_size(int fd, void *unused, unsigned short *rows_out,
+			unsigned short *cols_out)
 {
 	struct winsize size;
+	int ret = 0;
 
 	if(ioctl(fd, TIOCGWINSZ, &size) == 0){
+		ret = ((*rows_out != size.ws_row) || 
+		       (*cols_out != size.ws_col));
 		*rows_out = size.ws_row;
 		*cols_out = size.ws_col;
-	}	
+	}
+	return(ret);
 }
 
 void generic_free(void *data)

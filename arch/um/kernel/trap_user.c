@@ -261,6 +261,17 @@ int signals(int (*init_proc)(void *), void *sp)
 			case SIGCHLD:
 				sig = 0;
 				break;
+			case SIGWINCH:
+				if(pid != external_pid()){
+					ptrace(PTRACE_CONT, pid, 0, sig);
+					continue;
+				}
+				if(!tracing && (debugger_pid != -1)){
+					child_signal(pid, status);
+					continue;
+				}
+				tracing = 0;
+				break;
 			case SIGHUP:
 				if(pid != external_pid()) continue;
 				sig = 0;
@@ -348,6 +359,11 @@ void segv_handler(int sig, void *sc, int usermode)
 	     usermode);
 }
 
+static void winch_handler(int sig, void *sc, int usermode)
+{
+	run_winch_handlers();
+}
+
 extern int timer_ready, timer_on;
 
 static void (*handlers[])(int, void *, int) = {
@@ -358,7 +374,8 @@ static void (*handlers[])(int, void *, int) = {
 	[ SIGSEGV] segv_handler,
 	[ SIGIO ] sigio_handler,
 	[ SIGVTALRM ] timer_handler,
-	[ SIGALRM ] timer_handler
+	[ SIGALRM ] timer_handler,
+	[ SIGWINCH ] winch_handler,
 };
 
 void irq_handler(int sig, struct sigcontext sc)

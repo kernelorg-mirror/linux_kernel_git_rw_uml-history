@@ -421,6 +421,7 @@ int io_thread(void *arg)
 	struct io_thread_req req;
 	int n;
 
+	signal(SIGWINCH, SIG_IGN);
 	while(1){
 		n = read(kernel_fds[0], &req, sizeof(req));
 		if(n < 0) printk("io_thread - read returned %d, errno = %d\n",

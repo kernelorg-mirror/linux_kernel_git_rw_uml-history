@@ -123,14 +123,14 @@ int activate_fd(int irq, int fd, void *dev_id)
 	return(0);
 }
 
-void free_irq_fd(void *dev_id)
+static void free_irq_by_cb(int (*test)(struct irq_fd *, void *), void *arg)
 {
 	struct irq_fd **prev;
 	int i = 0;
 
 	prev = &active_fds;
 	while(*prev != NULL){
-		if((*prev)->id == dev_id){
+		if((*test)(*prev, arg)){
 			struct irq_fd *old_fd = *prev;
 			if(pollfds[i].fd != (*prev)->fd){
 				printk("free_irq_fd - mismatch between "
@@ -150,6 +150,26 @@ void free_irq_fd(void *dev_id)
 		prev = &(*prev)->next;
 		i++;
 	}
+}
+
+static int same_dev(struct irq_fd *irq, void *dev)
+{
+	return(irq->id == dev);
+}
+
+void free_irq_by_dev(void *dev)
+{
+	free_irq_by_cb(same_dev, dev);
+}
+
+static int same_fd(struct irq_fd *irq, void *fd)
+{
+	return(irq->fd == *((int *) fd));
+}
+
+void free_irq_by_fd(int fd)
+{
+	free_irq_by_cb(same_fd, &fd);
 }
 
 void reactivate_fd(int fd)
@@ -200,9 +220,10 @@ void init_irq_signals(int on_sigstack)
 
 	flags = on_sigstack ? SA_ONSTACK : 0;
 	set_handler(SIGVTALRM, (__sighandler_t) alarm_handler, 
-		    flags | SA_NODEFER | SA_RESTART, SIGUSR1, SIGIO, -1);
+		    flags | SA_NODEFER | SA_RESTART, SIGUSR1, SIGIO, 
+		    SIGWINCH, -1);
 	set_handler(SIGIO, (__sighandler_t) irq_handler, flags | SA_RESTART,
-		    SIGUSR1, SIGIO, -1);
+		    SIGUSR1, SIGIO, SIGWINCH, -1);
 }
 
 /*

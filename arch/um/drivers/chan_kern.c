@@ -45,6 +45,14 @@ void chan_interrupt(struct list_head *chans, struct tty_struct *tty)
 			if(c > 0) tty_receive_char(tty, c);
 		} while(c > 0);
 		if(c == 0) reactivate_fd(chan->fd);
+		if(c == -EIO){
+			chan->ops->close(chan->fd, chan->data);
+			chan->opened = 0;
+			if(chan->primary){
+				free_irq_by_fd(chan->fd);
+				tty_hangup(tty);
+			}
+		}
 	}
 	if(tty) tty_flip_buffer_push(tty);
 }
@@ -90,7 +98,8 @@ void close_chan(struct list_head *chans)
 
 	list_for_each(ele, chans){
 		chan = list_entry(ele, struct chan, list);
-		chan->ops->close(chan->fd, chan->data);
+		if(chan->ops->close != NULL)
+			(*chan->ops->close)(chan->fd, chan->data);
 	}
 }
 
@@ -124,7 +133,7 @@ int console_write_chan(struct list_head *chans, const char *buf, int len)
 	return(ret);
 }
 
-void chan_window_size(struct list_head *chans, unsigned short *rows_out,
+int chan_window_size(struct list_head *chans, unsigned short *rows_out,
 		      unsigned short *cols_out)
 {
 	struct list_head *ele;
@@ -132,12 +141,11 @@ void chan_window_size(struct list_head *chans, unsigned short *rows_out,
 
 	list_for_each(ele, chans){
 		chan = list_entry(ele, struct chan, list);
-		if(chan->primary){
-			chan->ops->window_size(chan->fd, chan->data,
-					       rows_out, cols_out);
-			return;
-		}
+		if(chan->primary)
+			return(chan->ops->window_size(chan->fd, chan->data,
+						      rows_out, cols_out));
 	}
+	return(0);
 }
 
 void free_chan(struct chan *chan)
@@ -246,6 +254,24 @@ int chan_out_fd(struct list_head *chans)
 			return(chan->fd);
 	}
 	return(-1);
+}
+
+struct list_head winch_handlers = LIST_HEAD_INIT(winch_handlers);
+
+void add_winch_handler(struct winch_handler *handler)
+{
+	list_add(&handler->list, &winch_handlers);
+}
+
+void run_winch_handlers(void)
+{
+	struct list_head *ele;
+	struct winch_handler *handler;
+
+	list_for_each(ele, &winch_handlers){
+		handler = list_entry(ele, struct winch_handler, list);
+		(*handler->proc)();
+	}
 }
 
 /*

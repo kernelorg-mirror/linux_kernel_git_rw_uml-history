@@ -197,6 +197,22 @@ void ssl_hangup(struct tty_struct *tty)
 {
 }
 
+static void ssl_winch(void)
+{
+	int i;
+
+	for(i=0;i<sizeof(private)/sizeof(private[0]);i++){
+		if((private[i].count > 0) &&
+		   chan_window_size(&private[i].chan_list, 
+				    &private[i].tty->winsize.ws_row, 
+				    &private[i].tty->winsize.ws_col))
+			kill_pg(private[i].tty->pgrp, SIGWINCH, 1);
+	}
+}
+
+static struct winch_handler winch = { list : 	LIST_HEAD_INIT(winch.list),
+				      proc :	ssl_winch };
+
 extern void tty_register_devfs  (struct tty_driver *driver, unsigned int flags,
 				 unsigned int minor);
 extern void tty_unregister_devfs (struct tty_driver *driver, unsigned minor);
@@ -242,6 +258,7 @@ int ssl_init(void)
 	ssl_driver.hangup = ssl_hangup;
 	if (tty_register_driver(&ssl_driver))
 		panic("Couldn't register ssl driver\n");
+	add_winch_handler(&winch);
 	return(0);
 }
 
