@@ -22,3 +22,8 @@ EXPORT_SYMBOL(flush_tlb_range);
 EXPORT_SYMBOL(__do_clear_user);
 EXPORT_SYMBOL(honeypot);
 EXPORT_SYMBOL(host_task_size);
+
+/* This is here because UML expands open to sys_open, not to a system
+ * call instruction.
+ */
+EXPORT_SYMBOL(sys_open);
