@@ -10,8 +10,6 @@
 
 #if LINUX_VERSION_CODE < KERNEL_VERSION(2, 5, 0)
 
-#define major(dev) MAJOR(dev)
-#define minor(dev) MINOR(dev)
 #define kdev_same(dev1, dev2) ((dev1) == (dev2))
 #define mk_kdev(maj, min) MKDEV(maj, min)
 #define INIT_CONSOLE(dev_name, write_proc, device_proc, setup_proc, f) { \
@@ -26,21 +24,6 @@
 	index :		-1, \
 	cflag :		0, \
 	next :		NULL \
-}
-
-#define INIT_GENDISK(maj, name, parts, bsizes, max, blops) { \
-	major :		maj, \
-	major_name : 	name, \
-	minor_shift :	0, \
-	max_p : 	1, \
-	part : 		parts, \
-	sizes : 	bsizes, \
-	nr_real : 	max, \
-	real_devices : 	NULL, \
-	next : 		NULL, \
-	fops : 		blops, \
-	de_arr : 	NULL, \
-	flags : 	0 \
 }
 
 #define INIT_QUEUE(queue, request, lock) blk_init_queue(queue, request)

@@ -328,7 +328,7 @@ static void floppy_off(unsigned int nr);
 #define DEVICE_NAME "User-mode block device"
 #define DEVICE_INTR do_ubd
 #define DEVICE_REQUEST do_ubd_request
-#define DEVICE_NR(device) (MINOR(device))
+#define DEVICE_NR(device) (MINOR(device) >> UBD_SHIFT)
 #define DEVICE_ON(device)
 #define DEVICE_OFF(device)
 

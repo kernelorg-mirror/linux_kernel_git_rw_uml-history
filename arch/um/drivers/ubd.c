@@ -3,7 +3,14 @@
  * Licensed under the GPL
  */
 
+/* 2001-09-28
+ * Partition attempt by James McMechan James_McMechan@hotmail.com
+ * old sytle ubd can be restored by setting UBD_SHIFT to 0
+ */
+
 #define MAJOR_NR UBD_MAJOR
+#define UBD_SHIFT 0
+
 #include "linux/config.h"
 #include "linux/blk.h"
 #include "linux/blkdev.h"
@@ -17,6 +24,7 @@
 #include "linux/mm.h"
 #include "linux/vmalloc.h"
 #include "linux/blkpg.h"
+#include "linux/genhd.h"
 #include "asm/segment.h"
 #include "asm/uaccess.h"
 #include "asm/irq.h"
@@ -37,12 +45,16 @@ static int ubd_ioctl(struct inode * inode, struct file * file,
 		     unsigned int cmd, unsigned long arg);
 
 #define MAX_DEV (8)
+#define MAX_MINOR (MAX_DEV << UBD_SHIFT)
 
-static int blk_sizes[MAX_DEV] = { [ 0 ... MAX_DEV - 1 ] = BLOCK_SIZE };
+/* block size in bytes */
+static int blk_sizes[MAX_MINOR] = { [ 0 ... MAX_MINOR - 1 ] = BLOCK_SIZE };
 
-static int hardsect_sizes[MAX_DEV] = { [ 0 ... MAX_DEV - 1 ] = 512 };
+/* number of bytes per sector */
+static int hardsect_sizes[MAX_MINOR] = { [ 0 ... MAX_MINOR - 1 ] = 512 };
 
-static int sizes[MAX_DEV] = { [ 0 ... MAX_DEV - 1 ] = 0 };
+/* device size in KB */
+static int sizes[MAX_MINOR] = { [ 0 ... MAX_MINOR - 1 ] = 0 };
 
 static struct block_device_operations ubd_blops = {
         open:		ubd_open,
@@ -50,18 +62,42 @@ static struct block_device_operations ubd_blops = {
         ioctl:		ubd_ioctl,
 };
 
-static struct hd_struct	ubd_part[MAX_DEV] = 
-{ [ 0 ... MAX_DEV - 1 ] = { 0, 0, 0 } };
+static struct hd_struct	ubd_part[MAX_MINOR] = 
+	{ [ 0 ... (MAX_MINOR - 1) ] = { 0, 0, 0 } };
 
 static request_queue_t *ubd_queue;
 
 static int fake_major = 0;
 
-static struct gendisk ubd_gendisk = INIT_GENDISK(MAJOR_NR, "ubd", ubd_part,
-						 sizes, MAX_DEV, &ubd_blops);
+static struct gendisk ubd_gendisk = {
+	major :		MAJOR_NR,
+	major_name : 	"ubd",
+	minor_shift :	UBD_SHIFT,
+	max_p : 	1 << UBD_SHIFT,
+	part : 		ubd_part,
+	sizes : 	sizes,
+	nr_real : 	MAX_DEV,
+	real_devices : 	NULL,
+	next : 		NULL,
+	fops : 		&ubd_blops,
+	de_arr : 	NULL,
+	flags : 	0
+};
 
-static struct gendisk fake_gendisk = INIT_GENDISK(0, "ubd", ubd_part,
-						  sizes, MAX_DEV, &ubd_blops);
+static struct gendisk fake_gendisk =  {
+	major :		0,
+	major_name : 	"ubd",
+	minor_shift :	UBD_SHIFT,
+	max_p : 	1 << UBD_SHIFT,
+	part : 		ubd_part,
+	sizes : 	sizes,
+	nr_real : 	MAX_DEV,
+	real_devices : 	NULL,
+	next : 		NULL,
+	fops : 		&ubd_blops,
+	de_arr : 	NULL,
+	flags : 	0
+};
 
 #ifdef CONFIG_BLK_DEV_UBD_SYNC
 #define OPEN_FLAGS O_RDWR | O_SYNC
@@ -297,8 +333,6 @@ int thread_fd = -1;
 
 int intr_count = 0;
 
-static spinlock_t ubd_lock = SPIN_LOCK_UNLOCKED;
-
 static void ubd_finish(int error)
 {
 	int nsect;
@@ -370,14 +404,16 @@ static int ubd_add(int n)
 	if(ubd_dev[n].file == NULL) return(-1);
 	sprintf(name, "%d", n);
 	ubd_dev[n].real = devfs_register(ubd_dir_handle, name, 
-					 DEVFS_FL_DEFAULT, MAJOR_NR, n,
+					 DEVFS_FL_DEFAULT, MAJOR_NR, 
+					 n << UBD_SHIFT,
 					 S_IFBLK | S_IRUSR | S_IWUSR | 
 					 S_IRGRP |S_IWGRP,
 					 &ubd_blops, NULL);
 	if(fake_major != 0){
 		ubd_dev[n].fake = devfs_register(ubd_fake_dir_handle, name, 
 						 DEVFS_FL_DEFAULT, fake_major,
-						 n, S_IFBLK | S_IRUSR | 
+						 n << UBD_SHIFT, 
+						 S_IFBLK | S_IRUSR | 
 						 S_IWUSR | S_IRGRP | S_IWGRP,
 						 &ubd_blops, NULL);
 	}
@@ -472,6 +508,7 @@ int ubd_init(void)
 		blk_dev[fake_major].queue = ubd_get_queue;
 		read_ahead[fake_major] = 8;	/* 8 sector (4kB) read-ahead */
 		blksize_size[fake_major] = blk_sizes;
+		blk_size[fake_major] = sizes;
 		INIT_HARDSECT(hardsect_size, fake_major, hardsect_sizes);
                 add_gendisk(&fake_gendisk);
 	}
@@ -557,40 +594,41 @@ static int ubd_open_dev(struct ubd *dev)
 
 static int ubd_open(struct inode * inode, struct file * filp)
 {
+	struct ubd *dev;
 	char *file;
 	int n, err;
 
-	n = minor(inode->i_rdev);
+	n = DEVICE_NR(inode->i_rdev);
+	dev = &ubd_dev[n];
 	if(n > MAX_DEV)
 		return -ENODEV;
-	if(ubd_is_dir(ubd_dev[n].file)){
-		ubd_dev[n].is_dir = 1;
+	if(ubd_is_dir(dev->file)){
+		dev->is_dir = 1;
 		return(0);
 	}
-	if(ubd_dev[n].count == 0){
-		ubd_dev[n].openflags = ubd_dev[n].boot_openflags;
+	if(dev->count == 0){
+		dev->openflags = dev->boot_openflags;
 		/* XXX This error is wrong when errno isn't stored in
-		 * ubd_dev[n].fd
+		 * dev->fd
 		 */
-		if(ubd_open_dev(&ubd_dev[n]) < 0){
+		if(ubd_open_dev(dev) < 0){
 			printk(KERN_ERR "ubd%d: Can't open \"%s\": "
-			       "errno = %d\n", n, ubd_dev[n].file, 
-			       -ubd_dev[n].fd);
+			       "errno = %d\n", n, dev->file, -dev->fd);
 		}
-		if(ubd_dev[n].fd < 0)
+		if(dev->fd < 0)
 			return -ENODEV;
-		file = ubd_dev[n].cow.file ? ubd_dev[n].cow.file : 
-			ubd_dev[n].file;
-		err = file_size(file, &ubd_dev[n].size);
+		file = dev->cow.file ? dev->cow.file : dev->file;
+		err = file_size(file, &dev->size);
 		if(err) return(err);
-		ubd_part[n].start_sect = 0;
-		ubd_part[n].nr_sects = ubd_dev[n].size / blk_sizes[n];
 		sizes[n] = ubd_dev[n].size / BLOCK_SIZE;
+		ubd_part[n << UBD_SHIFT].start_sect = 0;
+		ubd_part[n << UBD_SHIFT].nr_sects = 
+			ubd_dev[n].size / blk_sizes[n];
 	}
-	ubd_dev[n].count++;
+	dev->count++;
 	if ((filp->f_mode & FMODE_WRITE) && 
-	    ((ubd_dev[n].openflags & ~O_SYNC) == O_RDONLY)){
-	        if(--ubd_dev[n].count == 0) ubd_close(&ubd_dev[n]);
+	    ((dev->openflags & ~O_SYNC) == O_RDONLY)){
+	        if(--dev->count == 0) ubd_close(&ubd_dev[n]);
 	        return -EROFS;
 	}
 	return(0);
@@ -598,15 +636,16 @@ static int ubd_open(struct inode * inode, struct file * filp)
 
 static int ubd_release(struct inode * inode, struct file * file)
 {
-        int n;
+        int n, offset;
 
-	n =  minor(inode->i_rdev);
+	n =  DEVICE_NR(inode->i_rdev);
+	offset = n << UBD_SHIFT;
 	if(n > MAX_DEV)
 		return -ENODEV;
 	if(--ubd_dev[n].count == 0){
 		ubd_close(&ubd_dev[n]);
-		sizes[n] = 0;
-		ubd_part[n].nr_sects = 0;
+		sizes[offset] = 0;
+		ubd_part[offset].nr_sects = 0;
 	}
 	return(0);
 }
@@ -658,11 +697,13 @@ static int prepare_request(struct request *req, struct io_thread_req *io_req)
 {
 	struct ubd *dev;
 	__u64 block;
-	int nsect;
+	int nsect, minor, n;
 
 	if(req->rq_status == RQ_INACTIVE) return(1);
 
-	dev = &ubd_dev[minor(req->rq_dev)];
+	minor = MINOR(req->rq_dev);
+	n = minor >> UBD_SHIFT;
+	dev = &ubd_dev[n];
 	if(dev->is_dir){
 		strcpy(req->buffer, "HOSTFS:");
 		strcat(req->buffer, dev->file);
@@ -670,8 +711,7 @@ static int prepare_request(struct request *req, struct io_thread_req *io_req)
 		return(1);
 	}
 	if(IS_WRITE(req) && ((dev->openflags & O_ACCMODE) == O_RDONLY)){
-		printk("Write attempted on readonly ubd device %d\n", 
-		       minor(req->rq_dev));
+		printk("Write attempted on readonly ubd device %d\n", n);
 		end_request(0);
 		return(1);
 	}
@@ -734,7 +774,7 @@ static int ubd_ioctl(struct inode * inode, struct file * file,
 	int dev, err;
 
         if(!inode) return -EINVAL;
-	dev = minor(inode->i_rdev);
+	dev = MINOR(inode->i_rdev);
 	if (dev > MAX_DEV)
 		return -EINVAL;
 	switch (cmd) {
@@ -750,7 +790,7 @@ static int ubd_ioctl(struct inode * inode, struct file * file,
 	case BLKRASET:
 		if(!capable(CAP_SYS_ADMIN))  return -EACCES;
 		if(arg > 0xff) return -EINVAL;
-		read_ahead[major(inode->i_rdev)] = arg;
+		read_ahead[MAJOR(inode->i_rdev)] = arg;
 		return 0;
 	case BLKRAGET:
 		if (!arg)  return -EINVAL;
@@ -774,7 +814,7 @@ static int ubd_ioctl(struct inode * inode, struct file * file,
 
 	case HDIO_SET_UNMASKINTR:
 		if (!capable(CAP_SYS_ADMIN)) return -EACCES;
-		if ((arg > 1) || (minor(inode->i_rdev) & 0x3F))
+		if ((arg > 1) || (MINOR(inode->i_rdev) & 0x3F))
 			return -EINVAL;
 		return 0;
 
@@ -794,7 +834,7 @@ static int ubd_ioctl(struct inode * inode, struct file * file,
 
 	case HDIO_SET_MULTCOUNT:
 		if (!capable(CAP_SYS_ADMIN)) return -EACCES;
-		if (minor(inode->i_rdev) & 0x3F) return -EINVAL;
+		if (MINOR(inode->i_rdev) & 0x3F) return -EINVAL;
 		return 0;
 
 	case HDIO_GET_IDENTITY:
