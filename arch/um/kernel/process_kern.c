@@ -601,9 +601,6 @@ void interrupt_end(void)
 {
 	if(current->need_resched) schedule();
 	do_signal(NULL, NULL);
-	if(current->thread.signal.state != SIGNAL_NONE)
-		probe_stack(UM_SP(&current->thread.process_regs), 
-			    signal_frame_size);
 }
 
 void *um_kmalloc(int size)
@@ -771,7 +768,8 @@ void unprotect_kernel_mem(void)
 {
 	unsigned long start_stack, end_stack;
 
-	start_stack = (unsigned long) current;
+	if(current_task == &init_task) return;
+	start_stack = (unsigned long) current + PAGE_SIZE;
 	end_stack = start_stack + PAGE_SIZE * 4;
 	protect(physmem, start_stack - physmem, 1, 1, 1);
 	protect(end_stack, high_physmem - end_stack, 1, 1, 1);
@@ -781,10 +779,11 @@ void protect_kernel_mem(void)
 {
 	unsigned long start_stack, end_stack;
 
-	start_stack = (unsigned long) current;
+	if(current_task == &init_task) return;
+	start_stack = (unsigned long) current + PAGE_SIZE;
 	end_stack = start_stack + PAGE_SIZE * 4;
-	protect(physmem, start_stack - physmem, 1, 1, 1);
-	protect(end_stack, high_physmem - end_stack, 1, 1, 1);
+	protect(physmem, start_stack - physmem, 1, 0, 1);
+	protect(end_stack, high_physmem - end_stack, 1, 0, 1);
 }
 
 /*

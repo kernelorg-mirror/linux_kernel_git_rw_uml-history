@@ -185,7 +185,7 @@ int signals(int (*init_proc)(void *), void *sp)
 				case OP_SWITCH:
 					continue;
 				case OP_TRACE_ON:
-					tracing = exit_kernel(pid, task, &sig);
+					tracing = exit_kernel(pid, task);
 					break;
 				case OP_TRACE_OFF:
 					tracing = 0;
@@ -327,6 +327,7 @@ void irq_handler(int sig, struct sigcontext sc)
 {
 	int user_mode, save_errno = errno, save_timer = timer_on;
 
+	unprotect_kernel_mem();
 	timer_on = 0;
 	user_mode = user_context(SC_SP(&sc));
 	if(user_mode) timer_ready = 1;
@@ -346,6 +347,7 @@ void sig_handler(int sig, struct sigcontext sc)
 {
 	int user_mode, save_errno = errno, save_timer = timer_on;
 
+	unprotect_kernel_mem();
 	timer_on = 0;
 	user_mode = user_context(SC_SP(&sc));
 	if(user_mode) timer_ready = 1;
