@@ -13,42 +13,60 @@
 #include "linux/init.h"
 #include "linux/autoconf.h"
 #include "linux/etherdevice.h"
+#include "linux/list.h"
+#include "linux/inetdevice.h"
 #include "user_util.h"
 #include "net_kern.h"
 #include "net_user.h"
 #include "slip.h"
 #include "etap.h"
+#include "daemon.h"
 
-#ifdef CONFIG_NET_UMN
-extern struct net_user_info umn_user_info;
-extern struct net_kern_info umn_kern_info;
-#endif
+LIST_HEAD(opened);
 
-#ifdef CONFIG_NET_ETH
-extern struct net_user_info ethertap_user_info;
-extern struct net_kern_info ethertap_kern_info;
-#endif
-
-struct uml_net {
-	struct net_user_info *user;
-	struct net_kern_info *kern;
-	int private_size;
-} devices[] = {
-#ifdef CONFIG_NET_UMN
+struct uml_net devices[MAX_UML_NETDEV] = {
+	[ 0 ... MAX_UML_NETDEV - 1 ] = 
 	{
-		user:		&umn_user_info,
-		kern:		&umn_kern_info,
-		private_size:	sizeof(struct slip_data)
-	},
-#endif
-#ifdef CONFIG_NET_UMN
-	{
-		user:		&ethertap_user_info,
-		kern:		&ethertap_kern_info,
-		private_size:	sizeof(struct ethertap_data)
-	},
-#endif
+		user:		NULL,
+		kern:		NULL,
+		private_size:	0,
+	}
 };
+
+static int eth_setup(char *str)
+{
+	char *end;
+	int n;
+
+	n = simple_strtoul(str, &end, 0);
+	if(end == str){
+		printk("eth_setup: Failed to parse '%s'\n", str);
+		return(1);
+	}
+	if((n < 0) || (n > sizeof(devices)/sizeof(devices[0]))){
+		printk("eth_setup: device %d out of range\n", n);
+		return(1);
+	}
+	str = end;
+	if(*str != '='){
+		printk("eth_setup: expected '=' after device number\n");
+		return(1);
+	}
+	str++;
+#ifdef CONFIG_NET_UM_ETH
+	if(!strncmp(str, "ethertap", strlen("ethertap")))
+		ethertap_setup(&str[strlen("ethertap")], &devices[n]);
+	if(!strncmp(str, "daemon", strlen("daemon")))
+		daemon_setup(&str[strlen("daemon")], &devices[n]);
+#endif
+#ifdef CONFIG_NET_UMN
+	if(!strncmp(str, "slip", strlen("slip")))
+		slip_setup(&str[strlen("slip")], &devices[n]);
+#endif
+	return(1);
+}
+
+__setup("eth", eth_setup);
 
 int ndev = 0;
 
@@ -67,13 +85,8 @@ static int uml_net_rx(struct net_device *dev)
 	skb->dev = dev;
 	skb_put(skb, dev->mtu);
 	skb->mac.raw = skb->data;
-	pkt_len = (*lp->read)(lp->fd, skb->mac.raw, dev->mtu, &lp->user);
+	pkt_len = (*lp->read)(lp->fd, skb, lp);
 
-	if(lp->adjust_input_skb){
-		skb = (*lp->adjust_input_skb)(skb, &pkt_len);
-		if(skb == NULL) return(0);
-	}
-	
 	reactivate_fd(lp->fd);
 	if (pkt_len > 0) {
 		skb_trim(skb, pkt_len);
@@ -82,12 +95,11 @@ static int uml_net_rx(struct net_device *dev)
 
 		lp->stats.rx_bytes += skb->len;
 		lp->stats.rx_packets++;
-		return 1;
+		return pkt_len;
 	}
 
 	kfree_skb(skb);
-	lp->stats.rx_dropped++;
-	return 0;
+	return pkt_len;
 }
 
 void uml_net_interrupt(int irq, void *dev_id, struct pt_regs *regs)
@@ -98,10 +110,12 @@ void uml_net_interrupt(int irq, void *dev_id, struct pt_regs *regs)
 
 	if (netif_running(dev)) {
 		spin_lock(&lp->lock);
-		while((err = uml_net_rx(dev)) == 0) ;
+		while((err = uml_net_rx(dev)) > 0) ;
 		if(err < 0) {
+			printk("Device '%s' read returned %d, shutting it "
+			       "down\n", dev->name, err);
 			dev->flags &= ~IFF_UP;
-			netdev_state_change(dev);
+			dev_close(dev);
 		}
 		spin_unlock(&lp->lock);
 	}
@@ -136,6 +150,8 @@ static int uml_net_open(struct net_device *dev)
 
 	lp->tl.data = (unsigned long) &lp->user;
 	netif_start_queue(dev);
+
+	list_add(&lp->list, &opened);
 	MOD_INC_USE_COUNT;
  out:
 	spin_unlock(&lp->lock);
@@ -152,6 +168,7 @@ static int uml_net_close(struct net_device *dev)
 	free_irq_fd(dev);
 	(*lp->close)(lp->fd, &lp->user);
 	lp->fd = -1;
+	list_del(&lp->list);
 	
 	MOD_DEC_USE_COUNT;
 	spin_unlock(&lp->lock);
@@ -168,12 +185,7 @@ static int uml_net_start_xmit(struct sk_buff *skb, struct net_device *dev)
 
 	spin_lock_irqsave(&lp->lock, flags);
 
-	if(lp->adjust_output_skb){
-		skb = (*lp->adjust_output_skb)(skb);
-		if(skb == NULL) return(0);
-	}
-
-	len = (*lp->write)(lp->fd, skb->data, skb->len, &lp->user);
+	len = (*lp->write)(lp->fd, skb, lp);
 
 	if(len == skb->len) {
 		lp->stats.tx_packets++;
@@ -276,9 +288,12 @@ int __init uml_net_probe(void)
 	int i;
 
 	for(i = 0; i < sizeof(devices)/sizeof(devices[0]); i++){
+		if(devices[i].user == NULL) continue;
 		devices[i].private_size += sizeof(struct uml_net_private) + 
 			sizeof(((struct uml_net_private *) 0)->user);
-		dev = (*devices[i].kern->init)(devices[i].private_size);
+		printk("Netdevice %d : ", i);
+		dev = (*devices[i].kern->init)(devices[i].private_size,
+					       devices[i].transport_index);
 
 		if (dev == NULL)
 			return -ENOMEM;
@@ -300,22 +315,76 @@ int __init uml_net_probe(void)
 		spin_lock_init(&lp->lock);
 		init_timer(&lp->tl);
 		lp->tl.function = uml_net_user_timer_expire;
+		lp->list = ((struct list_head) LIST_HEAD_INIT(lp->list));
 		memset(&lp->stats, 0, sizeof(lp->stats));
 		lp->fd = -1;
 		lp->protocol = devices[i].kern->protocol;
 		lp->set_mac = devices[i].kern->set_mac;
 		lp->open = devices[i].user->open;
 		lp->close = devices[i].user->close;
-		lp->read = devices[i].user->read;
-		lp->write = devices[i].user->write;
-		lp->adjust_input_skb = devices[i].kern->adjust_input_skb;
-		lp->adjust_output_skb = devices[i].kern->adjust_output_skb;
+		lp->read = devices[i].kern->read;
+		lp->write = devices[i].kern->write;
 		lp->set_mtu = devices[i].user->set_mtu;
 		
 		if(devices[i].user->init) 
 			(*devices[i].user->init)(&lp->user, dev);
 	}
 	return(0);
+}
+
+static void close_devices(void)
+{
+	struct list_head *ele;
+	struct uml_net_private *lp;	
+
+	list_for_each(ele, &opened){
+		lp = list_entry(ele, struct uml_net_private, list);
+		(*lp->close)(lp->fd, &lp->user);
+	}
+}
+
+__exitcall(close_devices);
+
+int setup_etheraddr(char *str, unsigned char *addr)
+{
+	char *end;
+	int i;
+
+	for(i=0;i<6;i++){
+		addr[i] = simple_strtoul(str, &end, 16);
+		if((end == str) ||
+		   ((*end != ':') && (*end != ',') && (*end != '\0'))){
+			printk("setup_etheraddr: failed to parse '%s' "
+			       "as an ethernet address\n", str);
+			return(-1);
+		}
+		str = end + 1;
+	}
+	return(0);
+}
+
+void dev_ip_addr(void *d, char *buf, char *bin_buf)
+{
+	struct net_device *dev = d;
+	struct in_device *ip = dev->ip_ptr;
+	struct in_ifaddr *in = ip->ifa_list;
+	u32 addr = in->ifa_address;
+
+	sprintf(buf, "%d.%d.%d.%d", addr & 0xff, (addr >> 8) & 0xff, 
+		(addr >> 16) & 0xff, addr >> 24);
+	if(bin_buf){
+		bin_buf[0] = addr & 0xff;
+		bin_buf[1] = (addr >> 8) & 0xff;
+		bin_buf[2] = (addr >> 16) & 0xff;
+		bin_buf[3] = addr >> 24;
+	}
+}
+
+void set_ether_mac(void *d, unsigned char *addr)
+{
+	struct net_device *dev = d;
+
+	memcpy(dev->dev_addr, addr, ETH_ALEN);	
 }
 
 /*

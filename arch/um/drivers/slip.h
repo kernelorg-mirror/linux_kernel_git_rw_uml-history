@@ -4,13 +4,21 @@
 #define BUF_SIZE 1500
 
 struct slip_data {
+	void *dev;
+	char *addr;
+	char *gate_addr;
 	int slave;
 	char buf[2 * BUF_SIZE];
 	int pos;
 	int esc;
 };
 
+extern struct net_user_info slip_user_info;
+
 extern int set_umn_addr(int fd, char *addr, char *ptp_addr);
+extern void slip_setup(char *arg, struct uml_net *dev);
+extern int slip_user_read(int fd, void *buf, int len, struct slip_data *pri);
+extern int slip_user_write(int fd, void *buf, int len, struct slip_data *pri);
 
 #endif
 

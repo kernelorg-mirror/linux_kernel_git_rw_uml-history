@@ -1,3 +1,10 @@
+/*
+ * Copyright (C) 2001 Lennert Buytenhek (buytenh@gnu.org) and 
+ * James Leu (jleu@mindspring.net).
+ * Copyright (C) 2001 by various other people who didn't put their name here.
+ * Licensed under the GPL.
+ */
+
 #include <stdio.h>
 #include <unistd.h>
 #include <stddef.h>
@@ -33,14 +40,22 @@ void etap_tramp(void *arg)
 {
 	struct etap_open_data *data = arg;
 	int pid, status, n;
-	char fd_buf[sizeof("nnnnnn\0")], addr_buf[sizeof("nnn.nnn.nnn.nnn\0")];
+	char fd_buf[sizeof("nnnnnn\0")];
+	char addr_buf[sizeof("nnn.nnn.nnn.nnn\0")];
 	char gate_buf[sizeof("nnn.nnn.nnn.nnn\0")], c;
-	char *args[] = { "ethertap_helper", data->name, fd_buf, 
-			 gate_buf, addr_buf, NULL };
+	char *setup_args[] = { "uml_net", "ethertap", data->name, fd_buf, 
+			       gate_buf, addr_buf, NULL };
+	char *nosetup_args[] = { "uml_net", "ethertap", data->name, fd_buf,
+				 NULL };
+	char **args;
 
 	sprintf(fd_buf, "%d", data->fd);
-	strcpy(addr_buf, data->gate);
-	strcpy(gate_buf, data->addr);
+	if(data->gate != NULL){
+		strcpy(addr_buf, data->addr);
+		strcpy(gate_buf, data->gate);
+		args = setup_args;
+	}
+	else args = nosetup_args;
 	data->err = 0;
 	if((pid = fork()) == 0){
 		close(data->me);
@@ -68,7 +83,14 @@ static int etap_open(void *data)
 	struct ethertap_data *pri = data;
 	struct etap_open_data tap_data;
 	int fds[2];
+	char addr[sizeof("255.255.255.255\0")], ether[6];
 
+	dev_ip_addr(pri->dev, addr, &ether[2]);
+	if(!pri->hw_setup){
+		ether[0] = 0xfe;
+		ether[1] = 0xfd;
+		set_ether_mac(pri->dev, ether);
+	}
 	tap_data.name = pri->dev_name;
 	if(socketpair(PF_UNIX, SOCK_DGRAM, 0, fds) < 0){
 		printk("socketpair failed - errno = %d\n", errno);
@@ -77,7 +99,7 @@ static int etap_open(void *data)
 	tap_data.fd = fds[1];
 	tap_data.me = fds[0];
 	tap_data.gate = pri->gate_addr;
-	tap_data.addr = pri->addr;
+	tap_data.addr = addr;
 	tracing_cb(etap_tramp, &tap_data);
 	if(tap_data.err != 0){
 		printk("etap_tramp failed - errno = %d\n", tap_data.err);
@@ -91,23 +113,29 @@ static void etap_close(int fd, void *data)
 {
 	struct ethertap_data *pri = data;
 
+	printk("Closing down ethertap\n");
+	close(fd);
 	shutdown(pri->helper_fd, SHUT_RDWR);
 }
 
-static int etap_read(int fd, void *buf, int len, void *data)
+int etap_user_read(int fd, void *buf, int len, struct ethertap_data *pri)
 {
 	int n;
 
-	while(((n = read(fd, buf, len)) < 0) && (errno == EINTR)) ;
-	if(n < 0) return(-errno);
+	while(((n = recvfrom(fd,  buf,  len, 0, NULL, NULL)) < 0) && 
+	      (errno == EINTR)) ;
+	if(n < 0){
+		if(errno == EAGAIN) return(0);
+		return(-errno);
+	}
 	return(n);
 }
 
-static int etap_write(int fd, void *buf, int len, void *data)
+int etap_user_write(int fd, void *buf, int len, struct ethertap_data *pri)
 {
 	int n;
 
-	while(((n = write(fd, buf, len)) < 0) && (errno == EINTR)) ;
+	while(((n = send(fd, buf, len, 0)) < 0) && (errno == EINTR)) ;
 	if(errno == EAGAIN) n = 0;
 	if(n < 0) return(-errno);
 	return(n);
@@ -122,8 +150,6 @@ struct net_user_info ethertap_user_info = {
 	init:		etap_user_init,
 	open:		etap_open,
 	close:	 	etap_close,
-	read:		etap_read,
-	write: 		etap_write,
 	set_mtu:	etap_set_mtu,
 	max_packet:	MAX_PACKET
 };

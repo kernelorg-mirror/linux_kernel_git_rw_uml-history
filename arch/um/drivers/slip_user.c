@@ -14,120 +14,11 @@
 #include "net_user.h"
 #include "slip.h"
 
-struct helper_arg {
-	void *tramp_arg;
-	int fd;
-};
-
-static int ifconfig_addr_tramp(void *arg)
+void slip_user_init(void *data, void *dev)
 {
-	struct helper_arg *args = arg;
-	char **argv = args->tramp_arg, error[256];
+	struct slip_data *pri = data;
 
-	execvp(argv[0], argv);
-	sprintf(error, "exec of %s failed, errno = %d\n", argv[0], errno);
-	write(args->fd, error, strlen(error));
-	return(1);
-}
-
-static int run_ifconfig(char *prog, void *args, char *error_out, 
-			int error_len)
-{
-	unsigned long stack;
-	int pid, status, fds[2], n;
-	struct helper_arg arg;
-
-	stack = alloc_stack();
-	pipe(fds);
-	arg.tramp_arg = args;
-	arg.fd = fds[1];
-	pid = clone(ifconfig_addr_tramp, (void *) stack_sp(stack), SIGCHLD,
-		    &arg);
-	close(fds[1]);
-	if(pid < 0){
-		printk("clone of \"%s\" failed\n", prog);
-		return(-1);
-	}
-	pid = waitpid(pid, &status, 0);
-	n = read(fds[0], error_out, error_len - 1);
-	error_out[n] = '\0';
-	if(pid < 0){
-		printk("wait for \"%s\" failed - errno = %d\n", prog, errno);
-		return(-1);
-	}
-	if(!WIFEXITED(status) || (WEXITSTATUS(status) != 0)){
-		close(fds[0]);
-		return(-1);
-	}
-	close(fds[0]);
-	free_stack(stack);
-	return(0);
-}
-
-int slipify(int fd)
-{
-	int disc, sencap, n;
-
-	disc = N_SLIP;
-	sencap = 0;
-	if((n = ioctl(fd, TIOCSETD, &disc)) < 0){
-		printk("Failed to set slip line discipline - errno = %d\n",
-		       errno);
-		return(-1);
-	}
-	if(ioctl(fd, SIOCSIFENCAP, &sencap) < 0){
-		printk("Couldn't set slip encapsulation - errno = %d\n",
-		       errno);
-		return(-1);
-	}
-	return(n);
-}
-
-int set_umn_addr(int fd, char *addr, char *ptp_addr)
-{
-	char slip_name[sizeof("slxxxx")], fd_name[sizeof("nnnnn")];
-	char errors[3][256];
-	char *helper_args[] = { "umn_helper", fd_name, ptp_addr, addr,
-				NULL };
-	char *ifconfig_args[] = { "um_ifconfig", slip_name, ptp_addr,
-				  "pointopoint", addr, "up", NULL };
-	int slipno;
-
-	sprintf(fd_name, "%d", fd);
-
-	/* Try running umn_helper first */
-	if(!run_ifconfig(helper_args[0], helper_args, errors[0], 
-			 sizeof(errors[0])))
-		return(0);
-
-	/* Then try setting up slip ourselves and then ifconfiging it
-	 * with the old setuid ifconfig - this is for old 2.2 systems
-	 * that don't have the current permissions checking in the slip
-	 * driver.
-	 */
-	slipno = slipify(fd);
-	sprintf(slip_name, "sl%d", slipno);
-	if((slipno != -1) && 
-	   !run_ifconfig(ifconfig_args[0], ifconfig_args, errors[1], 
-			 sizeof(errors[1])))
-		return(0);
-
-	/* Now the only hope is that we're running as root and then we
-	 * can run ifconfig directly
-	 */
-	if(getuid() == 0){
-		ifconfig_args[0] = "ifconfig";
-		if(!run_ifconfig(ifconfig_args[0], ifconfig_args, errors[2], 
-				 sizeof(errors[2])))
-			return(0);
-	}
-	else errors[2][0] = '\0';
-	printk("umn - umn_helper failed : %s\n", errors[0]);
-	printk("umn - um_ifconfig failed : %s\n", errors[1]);
-	if(errors[2][0] != '\0'){
-		printk("umn - ifconfig failed : %s\n", errors[2]);
-	}
-	return(1);
+	pri->dev = dev;
 }
 
 static int set_up_tty(int fd)
@@ -159,11 +50,41 @@ static int set_up_tty(int fd)
 	return(0);
 }
 
+struct slip_tramp_data {
+	char **args;
+	int err;
+};
+
+void slip_tramp(void *arg)
+{
+	struct slip_tramp_data *data = arg;
+	char **argv = data->args;
+	int status, pid;
+
+	data->err = 0;
+	if((pid = fork()) == 0){
+		execvp(argv[0], argv);
+		exit(errno);
+	}
+	else if(pid < 0) data->err = errno;
+	else {
+		if(waitpid(pid, &status, 0) < 0) data->err = errno;
+		else if(!WIFEXITED(status) || (WEXITSTATUS(status) != 0)){
+			printk("'%s' didn't exit with status 0\n", argv[0]);
+			data->err = EINVAL;
+		}
+	}
+}
+
 static int slip_open(void *data)
 {
 	struct slip_data *pri = data;
-
-	int sfd, mfd;
+	struct slip_tramp_data slip_data;
+	char fd_buf[sizeof("nnnnnn\0")], addr_buf[sizeof("nnn.nnn.nnn.nnn\0")];
+	char gate_buf[sizeof("nnn.nnn.nnn.nnn\0")];
+	char *argv[] = { "uml_net", "slip", "up", fd_buf, gate_buf, addr_buf,
+			 NULL };
+	int sfd, mfd, disc, sencap;
 
 	if((mfd = get_pty()) < 0){
 		printk("umn : Failed to open pty\n");
@@ -177,13 +98,48 @@ static int slip_open(void *data)
 	pri->slave = sfd;
 	pri->pos = 0;
 	pri->esc = 0;
+	if(pri->gate_addr != NULL){
+		sprintf(fd_buf, "%d", sfd);
+		dev_ip_addr(pri->dev, addr_buf, NULL);
+		strcpy(gate_buf, pri->gate_addr);
+		slip_data.args = argv;
+		tracing_cb(slip_tramp, &slip_data);
+		if(slip_data.err != 0){
+			printk("slip_tramp failed - errno = %d\n", 
+			       slip_data.err);
+			return(-slip_data.err);
+		}
+	}
+	else {
+		disc = N_SLIP;
+		if(ioctl(sfd, TIOCSETD, &disc) < 0){
+			printk("Failed to set slip line discipline - "
+			       "errno = %d\n", errno);
+			return(-errno);
+		}
+		sencap = 0;
+		if(ioctl(sfd, SIOCSIFENCAP, &sencap) < 0){
+			printk("Failed to sett slip encapsulation - "
+			       "errno = %d\n", errno);
+			return(-errno);
+		}
+	}
 	return(mfd);	
 }
 
 static void slip_close(int fd, void *data)
 {
 	struct slip_data *pri = data;
+	struct slip_tramp_data slip_data;
+	char fd_buf[sizeof("nnnnnn\0")], addr_buf[sizeof("nnn.nnn.nnn.nnn\0")];
+	char *argv[] = { "uml_net", "slip", "down", fd_buf, addr_buf, NULL };
 
+	sprintf(fd_buf, "%d", pri->slave);
+	dev_ip_addr(pri->dev, addr_buf, NULL);
+	slip_data.args = argv;
+	tracing_cb(slip_tramp, &slip_data);
+	if(slip_data.err != 0)
+		printk("slip_tramp failed - errno = %d\n", slip_data.err);
 	close(fd);
 	close(pri->slave);
 }
@@ -224,14 +180,13 @@ static int slip_unesc(struct slip_data *sl, unsigned char c)
 	return(0);
 }
 
-static int slip_read(int fd, void *buf, int len, void *data)
+int slip_user_read(int fd, void *buf, int len, struct slip_data *pri)
 {
-	struct slip_data *pri = data;
 	int i, n, size, start;
 
 	n = read(fd, &pri->buf[pri->pos], sizeof(pri->buf) - pri->pos);
 	if(n < 0){
-		if(errno == EIO) close(fd);
+		if(errno == EAGAIN) return(0);
 		return(-errno);
 	}
 	else {
@@ -284,9 +239,8 @@ static int slip_esc(unsigned char *s, unsigned char *d, int len)
 	return (ptr - d);
 }
 
-static int slip_write(int fd, void *buf, int len, void *data)
+int slip_user_write(int fd, void *buf, int len, struct slip_data *pri)
 {
-	struct slip_data *pri = data;
 	int actual, n;
 
 	actual = slip_esc(buf, pri->buf, len);
@@ -301,12 +255,10 @@ static int slip_set_mtu(int mtu, void *data)
 	return(mtu);
 }
 
-struct net_user_info umn_user_info = {
-	init:		NULL,
+struct net_user_info slip_user_info = {
+	init:		slip_user_init,
 	open:		slip_open,
 	close:	 	slip_close,
-	read:		slip_read,
-	write: 		slip_write,
 	set_mtu:	slip_set_mtu,
 	max_packet:	BUF_SIZE
 };

@@ -7,16 +7,30 @@
 #include "kern.h"
 #include "slip.h"
 
-char *ptp_addr = "192.168.0.254";
+struct slip_data slip_priv[MAX_UML_NETDEV] = {
+	[ 0 ... MAX_UML_NETDEV - 1 ] =
+	{
+		addr:		NULL,
+		gate_addr:	NULL,
+		slave:		-1,
+		buf: 		{ 0 },
+		pos:		0,
+		esc:		0,
+	}
+};
+
 struct net_device umn_dev;
 
-struct net_device *slip_init(int private_size)
+struct net_device *slip_init(int private_size, int index)
 {
-	void *private;
+	struct uml_net_private *private;
+	struct slip_data *spri;
 
 	private = kmalloc(private_size, GFP_KERNEL);
 	if(private == NULL) return(NULL);
 	umn_dev.priv = private;
+	spri = (struct slip_data *) private->user;
+	*spri = slip_priv[index];
 	strncpy(umn_dev.name, "umn", IFNAMSIZ);
 	umn_dev.init = NULL;
 	umn_dev.hard_header_len = 0;
@@ -26,44 +40,57 @@ struct net_device *slip_init(int private_size)
 	umn_dev.flags = IFF_NOARP;
 	if(register_netdev(&umn_dev))
 		printk("Couldn't initialize umn\n");
+	printk("SLIP backend - SLIP IP = %s\n", spri->gate_addr);
 	
 	return(&umn_dev);
 }
 
-static int umn_setup(char *str)
+static int slip_set_mac(struct sockaddr *hwaddr, void *data)
 {
-	if(*str++ != '='){
-		printk("umn_setup : Expected '='\n");
-		return(1);
-	}
-	ptp_addr = str;
-	return(1);
+	return(0);
 }
-
-__setup("umn", umn_setup);
 
 static unsigned short slip_protocol(struct sk_buff *skbuff)
 {
 	return(htons(ETH_P_IP));
 }
 
-static int slip_set_mac(struct sockaddr *hwaddr, void *data)
+static int slip_read(int fd, struct sk_buff *skb, 
+		       struct uml_net_private *lp)
 {
-	struct slip_data *pri = data;
-	unsigned char *addr = (unsigned char *) hwaddr->sa_data;
-	char in_addr[sizeof("255.255.255.255")];
-	
-	sprintf(in_addr, "%d.%d.%d.%d", addr[0], addr[1], addr[2], addr[3]);
-	return(set_umn_addr(pri->slave, in_addr, ptp_addr));
+	return(slip_user_read(fd, skb->mac.raw, skb->dev->mtu, 
+			      (struct slip_data *) &lp->user));
 }
 
-struct net_kern_info umn_kern_info = {
+static int slip_write(int fd, struct sk_buff *skb,
+		      struct uml_net_private *lp)
+{
+	return(slip_user_write(fd, skb->data, skb->len, 
+			       (struct slip_data *) &lp->user));
+}
+
+struct net_kern_info slip_kern_info = {
 	init:			slip_init,
 	protocol:		slip_protocol,
 	set_mac:		slip_set_mac,
-	adjust_input_skb:	NULL,
-	adjust_output_skb:	NULL,
+	read:			slip_read,
+	write:			slip_write,
 };
+
+static int slip_count = 0;
+
+void slip_setup(char *str, struct uml_net *dev)
+{
+	int n = slip_count;
+
+	dev->user = &slip_user_info;
+	dev->kern = &slip_kern_info;
+	dev->private_size = sizeof(struct slip_data);
+	dev->transport_index = slip_count++;
+	if(*str != ',') return;
+	str++;
+	if(str[0] != '\0') slip_priv[n].gate_addr = str;
+}
 
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.

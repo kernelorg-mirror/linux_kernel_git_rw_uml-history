@@ -1,13 +1,23 @@
+/* 
+ * Copyright (C) 2001 Jeff Dike (jdike@karaya.com)
+ * Licensed under the GPL
+ */
+
 struct ethertap_data {
 	char *dev_name;
-	char *addr;
 	char *gate_addr;
-	void *dev;
 	int helper_fd;
+	void *dev;
+	unsigned char hw_addr[6];
+	int hw_setup;
 };
 
-extern struct net_kern_info ethertap_kern_info;
 extern struct net_user_info ethertap_user_info;
+extern void ethertap_setup(char *str, struct uml_net *dev);
+extern int etap_user_write(int fd, void *buf, int len, 
+			   struct ethertap_data *pri);
+extern int etap_user_read(int fd, void *buf, int len, 
+			  struct ethertap_data *pri);
 
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.

@@ -1,17 +1,24 @@
 #ifndef __UM_NET_USER_H__
 #define __UM_NET_USER_H__
 
+struct uml_net {
+	struct net_user_info *user;
+	struct net_kern_info *kern;
+	int private_size;
+	int transport_index;
+};
+
 struct net_user_info {
 	void (*init)(void *, void *);
 	int (*open)(void *);
 	void (*close)(int, void *);
-	int (*write)(int, void *, int, void *);
-	int (*read)(int, void *, int, void *);
 	int (*set_mtu)(int mtu, void *);
 	int max_packet;
 };
 
-void ether_user_init(void *data, void *dev);
+extern void ether_user_init(void *data, void *dev);
+extern void dev_ip_addr(void *d, char *buf, char *bin_buf);
+extern void set_ether_mac(void *d, unsigned char *addr);
 
 #endif
 
