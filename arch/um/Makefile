@@ -18,7 +18,7 @@ DRIVERS += $(foreach dir,$(drivers-y),$(ARCH_DIR)/$(dir)/built-in.o)
 include $(ARCH_DIR)/Makefile-$(SUBARCH)
 include $(ARCH_DIR)/Makefile-os-$(OS)
 
-EXTRAVERSION := $(EXTRAVERSION)-36um
+EXTRAVERSION := $(EXTRAVERSION)-37um
 
 include/linux/version.h: arch/$(ARCH)/Makefile
 
@@ -40,9 +40,6 @@ CFLAGS-$(CONFIG_GCOV) += -fprofile-arcs -ftest-coverage
 CFLAGS-$(CONFIG_GPROF) += $(PROFILE)
 LINK-$(CONFIG_GPROF) += $(PROFILE) -Wl,--wrap,__monstartup
 
-#LINK-$(CONFIG_MODE_TT) += -static
-#LINK-$(CONFIG_MODE_SKAS) += -Wl,-rpath,/lib 
-
 ARCH_INCLUDE = -I$(TOPDIR)/$(ARCH_DIR)/include
 MODE_INCLUDE = -I$(TOPDIR)/$(ARCH_DIR)/kernel/tt/include \
 	-I$(TOPDIR)/$(ARCH_DIR)/kernel/skas/include
@@ -62,7 +59,14 @@ LINK_WRAPS = -Wl,--wrap,malloc -Wl,--wrap,free -Wl,--wrap,calloc
 
 SIZE = (($(CONFIG_NEST_LEVEL) + $(CONFIG_KERNEL_HALF_GIGS)) * 0x20000000)
 
-$(ARCH_DIR)/link.ld: $(ARCH_DIR)/link.ld.in
+LINK-$(CONFIG_MODE_TT) += -static
+LINK-$(CONFIG_MODE_SKAS) += -Wl,-rpath,/lib 
+
+LD_SCRIPT-$(CONFIG_MODE_SKAS) := dyn_link.ld
+LD_SCRIPT-$(CONFIG_MODE_TT) := link.ld
+LD_SCRIPT-y := $(ARCH_DIR)/$(LD_SCRIPT-y)
+
+$(LD_SCRIPT-y): $(LD_SCRIPT-y).in
 	m4 -DSTART=$$(($(TOP_ADDR) - $(SIZE))) -DELF_ARCH=$(ELF_ARCH) \
 		-DELF_FORMAT=$(ELF_FORMAT) $< > $@
 
@@ -83,9 +87,9 @@ GEN_HEADERS += $(ARCH_DIR)/include/task.h $(ARCH_DIR)/include/kern_constants.h
 
 setup: $(ARCH_SYMLINKS) $(SYS_HEADERS) $(GEN_HEADERS) 
 
-linux: setup $(ARCH_DIR)/main.o vmlinux $(ARCH_DIR)/link.ld
+linux: setup $(ARCH_DIR)/main.o vmlinux $(LD_SCRIPT-y)
 	mv vmlinux vmlinux.o
-	$(CC) -Wl,-T,$(ARCH_DIR)/link.ld -static $(LINK-y) $(LINK_WRAPS) \
+	$(CC) -Wl,-T,$(LD_SCRIPT-y) $(LINK-y) $(LINK_WRAPS) \
 		-o linux $(ARCH_DIR)/main.o vmlinux.o -L/usr/lib -lutil
 
 USER_CFLAGS := $(patsubst -I%,,$(CFLAGS))
@@ -96,15 +100,15 @@ USER_CFLAGS := $(patsubst -D__KERNEL__,,$(USER_CFLAGS)) $(ARCH_INCLUDE) \
 # To get a definition of F_SETSIG
 USER_CFLAGS += -D_GNU_SOURCE
 
-CLEAN_FILES += linux x.i gmon.out $(ARCH_DIR)/link.ld $(GEN_HEADERS)
+CLEAN_FILES += linux x.i gmon.out $(ARCH_DIR)/link.ld $(ARCH_DIR)/dyn_link.ld \
+	$(GEN_HEADERS)
 
 $(ARCH_DIR)/main.o: $(ARCH_DIR)/main.c
 	$(CC) $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
 
 archmrproper:
 	rm -f $(SYMLINK_HEADERS) $(ARCH_SYMLINKS) include/asm \
-		$(ARCH_DIR)/link.ld \
-		$(addprefix $(ARCH_DIR)/kernel/,$(KERN_SYMLINKS))
+		$(LD_SCRIPT) $(addprefix $(ARCH_DIR)/kernel/,$(KERN_SYMLINKS))
 
 archclean: sysclean
 	find . \( -name '*.bb' -o -name '*.bbg' -o -name '*.da' \

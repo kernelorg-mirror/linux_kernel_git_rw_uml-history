@@ -20,6 +20,7 @@
 #include "init.h"
 #include "mode.h"
 #include "choose-mode.h"
+#include "uml-config.h"
 
 /* Set in set_stklim, which is called from main and __wrap_malloc.  
  * __wrap_malloc only calls it if main hasn't started.
@@ -32,11 +33,6 @@ char *linux_prog;
 #define PGD_BOUND (4 * 1024 * 1024)
 #define STACKSIZE (8 * 1024 * 1024)
 #define THREAD_NAME_LEN (256)
-
-/* Never changed */
-static char padding[THREAD_NAME_LEN] = { 
-	[ 0 ...  THREAD_NAME_LEN - 2] = ' ', '\0' 
-};
 
 static void set_stklim(void)
 {
@@ -81,9 +77,9 @@ extern int uml_exitcode;
 
 int main(int argc, char **argv, char **envp)
 {
+	char **new_argv;
 	sigset_t mask;
 	int ret, i;
-	char **new_argv;
 
 	/* Enable all signals except SIGIO - in some environments, we can 
 	 * enter with some signals blocked
@@ -96,8 +92,14 @@ int main(int argc, char **argv, char **envp)
 		exit(1);
 	}
 
+#ifdef CONFIG_MODE_TT
 	/* Allocate memory for thread command lines */
 	if(argc < 2 || strlen(argv[1]) < THREAD_NAME_LEN - 1){
+
+		char padding[THREAD_NAME_LEN] = { 
+			[ 0 ...  THREAD_NAME_LEN - 2] = ' ', '\0' 
+		};
+
 		new_argv = malloc((argc + 2) * sizeof(char*));
 		if(!new_argv) {
 			perror("Allocating extended argv");
@@ -115,6 +117,7 @@ int main(int argc, char **argv, char **envp)
 		perror("execing with extended args");
 		exit(1);
 	}	
+#endif
 
 	linux_prog = argv[0];
 
