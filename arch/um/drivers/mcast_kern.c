@@ -19,26 +19,28 @@
 #include "net_kern.h"
 #include "net_user.h"
 #include "mcast.h"
-#include "mcast_kern.h"
 
-struct mcast_data mcast_priv[MAX_UML_NETDEV] = {
-	[ 0 ... MAX_UML_NETDEV - 1 ] =
-	{
-		addr:		"239.192.168.1",
-		port:		1102,
-		ttl:		1,
-	}
+struct mcast_init {
+	char *addr;
+	int port;
+	int ttl;
 };
 
-void mcast_init(struct net_device *dev, int index)
+void mcast_init(struct net_device *dev, void *data)
 {
 	struct uml_net_private *pri;
 	struct mcast_data *dpri;
+	struct mcast_init *init = data;
 
 	init_etherdev(dev, 0);
 	pri = dev->priv;
 	dpri = (struct mcast_data *) pri->user;
-	*dpri = mcast_priv[index];
+	*dpri = ((struct mcast_data)
+		{ addr :	init->addr,
+		  port :	init->port,
+		  ttl :		init->ttl,
+		  mcast_addr :	NULL,
+		  dev :		dev });
 	printk("mcast backend ");
 	printk("multicast adddress: %s:%u, TTL:%u ",
 	       dpri->addr, dpri->port, dpri->ttl);
@@ -68,60 +70,59 @@ static struct net_kern_info mcast_kern_info = {
 	write:			mcast_write,
 };
 
-static int mcast_count = 0;
-
-int mcast_setup(char *str, struct uml_net *dev)
+int mcast_setup(char *str, char **mac_out, void *data)
 {
-	int index = mcast_count++, n;
-	char *mac_str = NULL, *port_str = NULL, *ttl_str = NULL, *remain;
+	struct mcast_init *init = data;
+	char *port_str = NULL, *ttl_str = NULL, *remain;
 	char *last;
+	int n;
 
-	dev->user = &mcast_user_info;
-	dev->kern = &mcast_kern_info;
-	dev->private_size = sizeof(struct mcast_data);
-	dev->transport_index = index;
+	*init = ((struct mcast_init)
+		{ addr :	"239.192.168.1",
+		  port :	1102,
+		  ttl :		1 });
 
-	remain = split_if_spec(str, &mac_str, &mcast_priv[index].addr, 
-			       &port_str, &ttl_str, NULL);
+	remain = split_if_spec(str, mac_out, &init->addr, &port_str, &ttl_str,
+			       NULL);
 	if(remain != NULL){
 		printk(KERN_ERR "mcast_setup - Extra garbage on "
 		       "specification : '%s'\n", remain);
-		return(1);
+		return(0);
 	}
 	
-	if(setup_etheraddr(mac_str, dev->mac))
-		dev->have_mac = 1;
-
 	if(port_str != NULL){
 		n = simple_strtoul(port_str, &last, 10);
 		if(*last != '\0'){
 			printk(KERN_ERR "mcast_setup - Bad port : '%s'\n", 
 			       port_str);
-			return(1);
+			return(0);
 		}
-		mcast_priv[index].port = htons(n);
+		init->port = htons(n);
 	}
 
 	if(ttl_str != NULL){
-		mcast_priv[index].ttl = simple_strtoul(ttl_str, &last, 10);
+		init->ttl = simple_strtoul(ttl_str, &last, 10);
 		if(*last != '\0'){
 			printk(KERN_ERR "mcast_setup - Bad ttl : '%s'\n", 
 			       ttl_str);
-			return(1);
+			return(0);
 		}
 	}
 
-	printk(KERN_INFO "Configured mcast device: %s:%u-%u\n",
-		mcast_priv[index].addr, mcast_priv[index].port,
-		mcast_priv[index].ttl);
+	printk(KERN_INFO "Configured mcast device: %s:%u-%u\n", init->addr,
+	       init->port, init->ttl);
 
-	return(0);
+	return(1);
 }
 
 static struct transport mcast_transport = {
-	list :	LIST_HEAD_INIT(mcast_transport.list),
-	name :	"mcast",
-	setup : mcast_setup
+	list :		LIST_HEAD_INIT(mcast_transport.list),
+	name :		"mcast",
+	setup : 	mcast_setup,
+	user :		&mcast_user_info,
+	kern :		&mcast_kern_info,
+	private_size :	sizeof(struct mcast_data),
+	setup_size :	sizeof(struct mcast_init),
 };
 
 static int register_mcast(void)
