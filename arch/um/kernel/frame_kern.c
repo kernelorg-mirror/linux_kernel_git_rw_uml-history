@@ -66,7 +66,7 @@ static int copy_restorer(void (*restorer)(void), unsigned long start,
 static int copy_sc_to_user(void *to, void *fp, struct pt_regs *from, 
 			   struct arch_frame_data *arch)
 {
-	return(CHOOSE_MODE(copy_sc_to_user_tt(to, fp, from->regs.mode.tt, 
+	return(CHOOSE_MODE(copy_sc_to_user_tt(to, fp, UPT_SC(&from->regs), 
 					      arch),
 			   copy_sc_to_user_skas(to, fp, &from->regs,
 						current->thread.cr2,
