@@ -12,9 +12,6 @@
 #include "linux/bootmem.h"
 #include "linux/spinlock.h"
 #include "linux/utsname.h"
-#ifdef CONFIG_BLK_DEV_INITRD
-#include "linux/blk.h"
-#endif
 #include "asm/page.h"
 #include "asm/pgtable.h"
 #include "asm/ptrace.h"

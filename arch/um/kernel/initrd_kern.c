@@ -5,14 +5,14 @@
 
 #include "linux/init.h"
 #include "linux/bootmem.h"
-
 #include "linux/blk.h"
 #include "user_util.h"
 #include "initrd.h"
 #include "init.h"
 
 static char *initrd __initdata = NULL;
-static int __init read_initrd(void)
+
+static int read_initrd(void)
 {
 	void *area;
 	int size;
@@ -27,17 +27,20 @@ static int __init read_initrd(void)
 	initrd_end = initrd_start + size;
 	return 0;
 }
-static int __init uml_initrd_setup(char *line, int *add)
+
+__uml_postsetup(read_initrd);
+
+static int uml_initrd_setup(char *line, int *add)
 {
 	initrd = line;
 	return 0;
 }
+
 __uml_setup("initrd=", uml_initrd_setup, 
 "initrd=<initrd image>\n"
 "    This is used to boot UML from an initrd image.  The argument is the\n"
 "    name of the file containing the image\n"
 );
-__uml_postsetup(read_initrd);
 
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.

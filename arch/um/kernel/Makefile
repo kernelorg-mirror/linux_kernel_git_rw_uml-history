@@ -6,6 +6,10 @@ OBJS = process.o current.o exec_kern.o exec_user.o init_task.o irq.o \
 	sysrq.o sys_call_table.o time.o time_kern.o tlb.o trap_kern.o \
 	trap_user.o uaccess_user.o um_arch.o umid.o user_util.o
 
+ifeq ($(CONFIG_BLK_DEV_INITRD), y)
+  OBJS += initrd_kern.o initrd_user.o
+endif
+
 # user_syms.o not included here because Rules.make has its own ideas about
 # building anything in export-objs
 
