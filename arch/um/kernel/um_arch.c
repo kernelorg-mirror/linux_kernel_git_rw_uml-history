@@ -91,22 +91,6 @@ int physmem_inode;
 
 int ncpus = 1;
 
-static unsigned long __init memparse(char *ptr)
-{
-        char *retptr;
-	unsigned long ret;
-
-	ret = simple_strtoul(ptr, &retptr, 0);
-
-	if (*retptr == 'K' || *retptr == 'k') {
-		ret <<= 10;
-	}
-	else if (*retptr == 'M' || *retptr == 'm') {
-		ret <<= 20;
-	}
-	return ret;
-} /* memparse */
-
 static void add_arg(char *cmd_line, char *arg)
 {
 	if (strlen(cmd_line) + strlen(arg) + 1 > COMMAND_LINE_SIZE) {
@@ -144,6 +128,7 @@ int linux_main(int argc, char **argv)
 	unsigned long start_pfn, end_pfn, bootmap_size;
 	unsigned long physmem_size, virtmem_size;
 	unsigned int i, have_root;
+	char *retptr;
 	void *sp;
 
 	remap_data(ROUND_DOWN(&_sdata), ROUND_UP(&_edata));
@@ -159,7 +144,8 @@ int linux_main(int argc, char **argv)
 		add_arg(saved_command_line, argv[i]);
 		if(!strncmp(argv[i], "root=", strlen("root="))) have_root = 1;
 		else if(!strncmp(argv[i], "mem=", strlen("mem="))) 
-			physmem_size = memparse(argv[i] + strlen("mem="));
+			physmem_size = memparse(argv[i] + strlen("mem="), 
+						&retptr);
 #ifdef __SMP__
 		else if(!strncmp(argv[i], "ncpus=", strlen("ncpus=")))
 			ncpus = strtoul(argv[i] + strlen("ncpus="), NULL, 10);

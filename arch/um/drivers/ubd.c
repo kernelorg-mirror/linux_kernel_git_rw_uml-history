@@ -36,7 +36,7 @@ static struct block_device_operations ubd_blops = {
 };
 
 static struct hd_struct	ubd_part[MAX_DEV] = 
-{ [ 0 ... MAX_DEV - 1 ] = { 0, 0, 0, 0 } };
+{ [ 0 ... MAX_DEV - 1 ] = { 0, 0, 0 } };
 
 static int fake_major = 0;
 
@@ -209,15 +209,15 @@ int ubd_init(void)
 		ubd_part[i].nr_sects = ubd_dev[i].size / blk_sizes[i];
 		sizes[i] = ubd_part[i].nr_sects;
 		sprintf(name, "%d", i);
-		devfs_register (devfs_handle, name, 0, DEVFS_FL_DEFAULT, 
+		devfs_register (devfs_handle, name, DEVFS_FL_DEFAULT, 
 				MAJOR_NR, i,
 				S_IFBLK | S_IRUSR | S_IWUSR | S_IRGRP |S_IWGRP,
-				0, 0, &ubd_blops, NULL);
+				&ubd_blops, NULL);
 		if(fake_major != 0){
-			devfs_register (devfs_handle, name, 0, 
+			devfs_register (devfs_handle, name, 
 					DEVFS_FL_DEFAULT, fake_major, i,
 					S_IFBLK | S_IRUSR | S_IWUSR | S_IRGRP |
-					S_IWGRP, 0, 0, &ubd_blops, NULL);
+					S_IWGRP, &ubd_blops, NULL);
 		}
 	}
 	stack = alloc_stack();

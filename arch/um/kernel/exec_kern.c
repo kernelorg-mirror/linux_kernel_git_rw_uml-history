@@ -76,7 +76,7 @@ static int execve1(char *file, char **argv, char **env)
 	pid = current->thread.extern_pid;
 	error = do_execve(file, argv, env, NULL);
 	if (error == 0){
-		current->flags &= ~PF_DTRACE;
+		current->ptrace &= ~PT_DTRACE;
 		set_cmdline(current_cmd());
 	}
 	return(error);
