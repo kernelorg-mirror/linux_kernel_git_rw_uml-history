@@ -71,7 +71,6 @@ void port_close(int fd, void *d)
 {
 	struct port_chan *data = d;
 
-	printk("port_close calling port_remove_dev\n");
 	port_remove_dev(data->kernel_data);
 	close(fd);
 }
