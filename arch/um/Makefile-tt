@@ -5,5 +5,3 @@
 
 MODE_INCLUDE += -I$(TOPDIR)/$(ARCH_DIR)/kernel/tt/include
 
-LINK_TT = -static
-LD_SCRIPT_TT := link.ld
