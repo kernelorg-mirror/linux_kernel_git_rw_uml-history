@@ -185,7 +185,7 @@ int open_ubd_file(char *file, int *openflags, char **backing_file_out,
 		printk("Using \"%s\"\n", backing_file);
 	}
 
-	if(*backing_file_out == NULL) return(fd);
+	if(backing_file_out == NULL) return(fd);
 	
 	*backing_file_out = backing_file;
 
