@@ -28,7 +28,7 @@ int stat_file(const char *path, int *dev_out, unsigned long long *inode_out,
 	if(lstat64(path, &buf) < 0) 
 		return(-errno);
 	if(dev_out != NULL) *dev_out = buf.st_dev;
-	if(inode_out != NULL) *inode_out = buf.st_ino;
+	if(inode_out != NULL) *inode_out = buf.__st_ino;
 	if(mode_out != NULL) *mode_out = buf.st_mode;
 	if(nlink_out != NULL) *nlink_out = buf.st_nlink;
 	if(uid_out != NULL) *uid_out = buf.st_uid;
@@ -92,7 +92,8 @@ void *open_dir(char *path, int *err_out)
 	return(dir);
 }
 
-char *read_dir(void *stream, unsigned long long *pos, int *len_out)
+char *read_dir(void *stream, unsigned long long *pos, 
+	       unsigned long long *ino_out, int *len_out)
 {
 	DIR *dir = stream;
 	struct dirent *ent;
@@ -101,6 +102,7 @@ char *read_dir(void *stream, unsigned long long *pos, int *len_out)
 	ent = readdir(dir);
 	if(ent == NULL) return(NULL);
 	*len_out = strlen(ent->d_name);
+	*ino_out = ent->d_ino;
 	*pos = telldir(dir);
 	return(ent->d_name);
 }

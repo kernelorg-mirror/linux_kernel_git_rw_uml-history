@@ -159,7 +159,7 @@ int hostfs_readdir(struct file *file, void *ent, filldir_t filldir)
 {
 	void *dir;
 	char *name;
-	unsigned long long next;
+	unsigned long long next, ino;
 	int error, len;
 
 	name = dentry_name(file->f_dentry, 0);
@@ -168,10 +168,9 @@ int hostfs_readdir(struct file *file, void *ent, filldir_t filldir)
 	kfree(name);
 	if(dir == NULL) return(-error);
 	next = file->f_pos;
-	while((name = read_dir(dir, &next, &len)) != NULL){
+	while((name = read_dir(dir, &next, &ino, &len)) != NULL){
 		error = (*filldir)(ent, name, len, file->f_pos, 
-				   file->f_dentry->d_inode->i_ino,
-				   DT_UNKNOWN);
+				   ino, DT_UNKNOWN);
 		if(error) break;
 		file->f_pos = next;
 	}
