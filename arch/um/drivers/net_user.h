@@ -1,6 +1,11 @@
 #ifndef __UM_NET_USER_H__
 #define __UM_NET_USER_H__
 
+#define ETH_ADDR_LEN (6)
+#define ETH_HEADER_ETHERTAP (16)
+#define ETH_HEADER_OTHER (14)
+#define ETH_MAX_PACKET (1500)
+
 struct uml_net {
 	struct net_user_info *user;
 	struct net_kern_info *kern;

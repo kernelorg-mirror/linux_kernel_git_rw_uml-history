@@ -3,8 +3,7 @@
  * Licensed under the GPL
  */
 
-#define ETH_ADDR_LEN 6
-#define DAEMON_HEADER (14)
+#include "net_user.h"
 
 struct daemon_data {
 	char *sock_type;
