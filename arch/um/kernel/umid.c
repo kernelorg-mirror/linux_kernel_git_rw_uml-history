@@ -41,8 +41,8 @@ static int __init set_umid(char *name, int *add)
 
 __uml_setup("umid=", set_umid,
 "umid=<name>\n"
-"    This is used to assign a unique identity to this UML machine\n"
-"    This is used for naming the pid file and management console socket\n\n"
+"    This is used to assign a unique identity to this UML machine and\n"
+"    is used for naming the pid file and management console socket.\n\n"
 );
 
 int __init umid_file_name(char *name, char *buf, int len)

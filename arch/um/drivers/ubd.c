@@ -191,6 +191,7 @@ static int fake_ide_setup(char *str)
 }
 
 __setup("fake_ide", fake_ide_setup);
+
 __uml_help(fake_ide_setup,
 "fake_ide\n"
 "    Create ide0 entries that map onto ubd devices.\n\n"

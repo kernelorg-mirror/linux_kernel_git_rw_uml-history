@@ -35,6 +35,7 @@
 #include "irq_user.h"
 #include "syscall_user.h"
 #include "ptrace_user.h"
+#include "init.h"
 
 void stop_pid(int pid)
 {
@@ -183,7 +184,7 @@ static int ptrace_child(void *arg)
 	exit(getpid() == pid);
 }
 
-void check_ptrace(void)
+void __init check_ptrace(void)
 {
 	void *stack;
 	unsigned long sp;

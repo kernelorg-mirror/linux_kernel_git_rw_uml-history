@@ -43,7 +43,9 @@ static unsigned long totalram_pages = 0;
 extern char __init_begin, __init_end;
 extern long physmem_size;
 
+#ifdef CONFIG_SMP
 mmu_gather_t mmu_gathers[NR_CPUS];
+#endif
 
 int kmalloc_ok = 0;
 

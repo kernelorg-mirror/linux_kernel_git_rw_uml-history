@@ -36,8 +36,6 @@
 #error "__BYTE_ORDER not defined"
 #endif
 
-extern void panic(char *fmt, ...);
-
 #define PATH_LEN_V1 256
 
 struct cow_header_v1 {
@@ -314,6 +312,8 @@ int create_cow_file(char *cow_file, char *backing_file, int sectorsize,
 
 	err = stat64(header->backing_file, &buf);
 	if(err < 0){
+		printk("Stat of backing file '%s' failed, errno = %d\n",
+		       header->backing_file, errno);
 		err = -errno;
 		goto out_free;
 	}
@@ -324,14 +324,23 @@ int create_cow_file(char *cow_file, char *backing_file, int sectorsize,
 	size = buf.st_size;
 
 	err = write(fd, header, sizeof(*header));
-	if(err != sizeof(*header)) goto out_free;
+	
+	if(err != sizeof(*header)){
+		printk("Write of header to new COW file '%s' failed, "
+		       "errno = %d\n", cow_file, errno);
+		goto out_free;
+	}
 
 	blocks = (size + sectorsize - 1) / sectorsize;
 	blocks = (blocks + sizeof(long) * 8 - 1) / (sizeof(long) * 8);
 	zero = 0;
 	for(i = 0; i < blocks; i++){
 		err = write(fd, &zero, sizeof(zero));
-		if(err != sizeof(zero)) goto out_free;
+		if(err != sizeof(zero)){
+			printk("Write of bitmap to new COW file '%s' failed, "
+			       "errno = %d\n", cow_file, errno);
+			goto out_free;
+		}
 	}
 
 	sizes(size, sectorsize, sizeof(struct cow_header_v2), 

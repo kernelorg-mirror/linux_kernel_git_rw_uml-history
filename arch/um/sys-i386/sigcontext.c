@@ -57,7 +57,7 @@ void sc_to_sc(void *to_ptr, void *from_ptr)
 	int size = sizeof(*to) + signal_frame_sc.arch.fpstate_size;
 
 	memcpy(to, from, size);
-	if(from->fpstate != NULL) to->fpstate = to + 1;
+	if(from->fpstate != NULL) to->fpstate = (struct _fpstate *) (to + 1);
 }
 
 /*

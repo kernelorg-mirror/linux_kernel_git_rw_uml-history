@@ -183,7 +183,7 @@ static int __init uml_version_setup(char *line, int *add)
 
 __uml_setup("--version", uml_version_setup,
 "--version\n"
-"    Prints the version number of the kernel\n\n"
+"    Prints the version number of the kernel.\n\n"
 );
 
 static int __init uml_root_setup(char *line, int *add)
@@ -234,7 +234,7 @@ static int __init Usage(char *line, int *add)
 
 __uml_setup("--help", Usage,
 "--help\n"
-"    Prints this message\n\n"
+"    Prints this message.\n\n"
 );
 
 static int __init uml_checksetup(char *line, int *add)
@@ -338,7 +338,7 @@ int linux_main(int argc, char **argv)
 	return(signals(start_kernel_proc, sp));
 }
 
-void setup_arch(char **cmdline_p)
+void __init setup_arch(char **cmdline_p)
 {
 	paging_init();
  	strcpy(command_line, saved_command_line);
@@ -346,7 +346,7 @@ void setup_arch(char **cmdline_p)
 	setup_hostinfo();
 }
 
-void check_bugs(void)
+void __init check_bugs(void)
 {
 	check_ptrace();
 }

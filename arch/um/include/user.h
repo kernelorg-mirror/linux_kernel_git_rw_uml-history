@@ -6,8 +6,8 @@
 #ifndef __USER_H__
 #define __USER_H__
 
-extern void panic(char *fmt, ...);
-extern int printk(char *fmt, ...);
+extern void panic(const char *fmt, ...);
+extern int printk(const char *fmt, ...);
 extern void schedule(void);
 extern void *um_kmalloc(int size);
 extern void kfree(void *ptr);

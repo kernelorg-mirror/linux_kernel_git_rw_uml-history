@@ -13,7 +13,8 @@
 
 int putreg(struct task_struct *child, int regno, unsigned long value)
 {
-	switch (regno >> 2) {
+	regno >>= 2;
+	switch (regno) {
 	case FS:
 		if (value && (value & 3) != 3)
 			return -EIO;
@@ -49,7 +50,8 @@ unsigned long getreg(struct task_struct *child, int regno)
 {
 	unsigned long retval = ~0UL;
 
-	switch (regno >> 2) {
+	regno >>= 2;
+	switch (regno) {
 	case FS:
 	case GS:
 	case DS:

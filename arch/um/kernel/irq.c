@@ -677,7 +677,7 @@ static void register_irq_proc (unsigned int irq)
 
 unsigned long prof_cpu_mask = -1;
 
-void init_irq_proc (void)
+void __init init_irq_proc (void)
 {
 	struct proc_dir_entry *entry;
 	int i;

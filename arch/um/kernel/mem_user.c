@@ -106,7 +106,7 @@ void setup_range(int fd, char *driver, unsigned long start,
 	if(region != &physmem_region) physmem_region.next = region;
 }
 
-void setup_memory(void)
+void __init setup_memory(void)
 {
 	struct mem_region *region;
 	void *loc;

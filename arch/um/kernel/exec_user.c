@@ -23,15 +23,18 @@ void do_exec(int old_pid, int new_pid)
 	if((ptrace(PTRACE_ATTACH, new_pid, 0, 0) < 0) ||
 	   (ptrace(PTRACE_CONT, new_pid, 0, 0) < 0) ||
 	   (waitpid(new_pid, 0, WUNTRACED) < 0))
-		tracer_panic("do_exec failed to attach proc");
+		tracer_panic("do_exec failed to attach proc - errno = %d",
+			     errno);
 
 	if(ptrace_getregs(old_pid, regs) < 0)
-		tracer_panic("do_exec failed to get registers");
+		tracer_panic("do_exec failed to get registers - errno = %d",
+			     errno);
 
 	kill(old_pid, SIGKILL);
 
 	if(ptrace_setregs(new_pid, regs) < 0)
-		tracer_panic("do_exec failed to start new proc");
+		tracer_panic("do_exec failed to start new proc - errno = %d",
+			     errno);
 }
 
 /*
