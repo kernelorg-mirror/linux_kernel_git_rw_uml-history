@@ -40,6 +40,3 @@ struct debugee
 extern void debugger_syscall (debugger_state *, pid_t);
 extern void debugger_cancelled_return (debugger_state *, pid_t);
 extern void proxy_ptrace (struct debugger *, int, pid_t, long, long, pid_t);
-extern void debugger_proxy(int status, pid_t pid);
-extern void child_proxy(pid_t pid, int status);
-extern void init_proxy (pid_t, int, int);
