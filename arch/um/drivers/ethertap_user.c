@@ -58,8 +58,12 @@ void etap_tramp(void *arg)
 	else args = nosetup_args;
 	data->err = 0;
 	if((pid = fork()) == 0){
+		char zero = 0;
+
 		close(data->me);
 		execvp(args[0], args);
+		printk("Exec of '%s' failed - errno = %d\n", args[0], errno);
+		write(data->fd, &zero, sizeof(zero));
 		exit(errno);
 	}
 	else if(pid < 0) data->err = errno;
