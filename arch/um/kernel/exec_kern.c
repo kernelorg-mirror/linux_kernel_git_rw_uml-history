@@ -56,9 +56,9 @@ void start_thread(struct pt_regs * regs, unsigned long eip, unsigned long esp)
 	current->thread.request.op = OP_EXEC;
 	current->thread.request.u.exec.ip = eip;
 	current->thread.request.u.exec.sp = esp;
-	if(current->pid == 1){
-		set_sigstack(current_sigstack(NULL));
-		set_handler(SIGSEGV, segv_handler, SA_ONSTACK, SIGVTALRM, 
+	if(UM_SP(&current->thread.process_regs) == 0){
+		set_sigstack((void *) current->thread.kernel_stack);
+		set_handler(SIGSEGV, sig_handler, SA_ONSTACK, SIGVTALRM, 
 			    SIGUSR1, SIGIO, -1);
 		set_handler(SIGTRAP, sig_handler, SA_ONSTACK, SIGVTALRM, 
 			    SIGUSR1, SIGIO, -1);
