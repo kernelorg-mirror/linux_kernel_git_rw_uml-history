@@ -44,7 +44,7 @@ int open_tty_log(void *tty, void *current_tty)
 					       .tty  = (unsigned long) tty,
 					       .len  = sizeof(current_tty) });
 		write(tty_log_fd, &data, sizeof(data));
-		write(tty_log_fd, current_tty, data.len);
+		write(tty_log_fd, &current_tty, data.len);
 		return(tty_log_fd);
 	}
 
