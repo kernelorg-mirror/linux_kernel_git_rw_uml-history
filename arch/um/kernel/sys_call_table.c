@@ -18,7 +18,6 @@ extern syscall_handler_t sys_creat;
 extern syscall_handler_t sys_link;
 extern syscall_handler_t sys_unlink;
 extern syscall_handler_t sys_chdir;
-extern syscall_handler_t sys_time;
 extern syscall_handler_t sys_mknod;
 extern syscall_handler_t sys_chmod;
 extern syscall_handler_t sys_lchown16;
@@ -29,7 +28,6 @@ extern syscall_handler_t sys_getpid;
 extern syscall_handler_t sys_oldumount;
 extern syscall_handler_t sys_setuid16;
 extern syscall_handler_t sys_getuid16;
-extern syscall_handler_t sys_stime;
 extern syscall_handler_t sys_ptrace;
 extern syscall_handler_t sys_alarm;
 extern syscall_handler_t sys_fstat;
@@ -219,6 +217,8 @@ extern syscall_handler_t sys_mincore;
 extern syscall_handler_t sys_madvise;
 
 extern syscall_handler_t um_mount;
+extern syscall_handler_t um_time;
+extern syscall_handler_t um_stime;
 
 syscall_handler_t *sys_call_table[] = {
 	[ 0 ] = sys_ni_syscall,
@@ -238,7 +238,7 @@ syscall_handler_t *sys_call_table[] = {
 	/* declared differently in kern_util.h */
 	[ __NR_execve ] = (syscall_handler_t *) sys_execve,
 	[ __NR_chdir ] = sys_chdir,
-	[ __NR_time ] = sys_time,
+	[ __NR_time ] = um_time,
 	[ __NR_mknod ] = sys_mknod,
 	[ __NR_chmod ] = sys_chmod,
 	[ __NR_lchown ] = sys_lchown16,
@@ -250,7 +250,7 @@ syscall_handler_t *sys_call_table[] = {
 	[ __NR_umount ] = sys_oldumount,
 	[ __NR_setuid ] = sys_setuid16,
 	[ __NR_getuid ] = sys_getuid16,
-	[ __NR_stime ] = sys_stime,
+	[ __NR_stime ] = um_stime,
 	[ __NR_ptrace ] = sys_ptrace,
 	[ __NR_alarm ] = sys_alarm,
 	[ __NR_oldfstat ] = sys_fstat,

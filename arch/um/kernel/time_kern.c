@@ -3,6 +3,7 @@
  * Licensed under the GPL
  */
 
+#include "linux/kernel.h"
 #include "linux/unistd.h"
 #include "linux/stddef.h"
 #include "linux/spinlock.h"
@@ -16,8 +17,6 @@
 #include "user_util.h"
 
 extern rwlock_t xtime_lock;
-
-extern struct timeval xtime;
 
 int hz(void)
 {
@@ -40,12 +39,37 @@ void boot_timer_handler(int sig)
 	do_timer(&regs);
 }
 
-void timer(int irq, void *dev, struct pt_regs *regs)
+void um_timer(int irq, void *dev, struct pt_regs *regs)
 {
 	do_timer(regs);
 	write_lock(&xtime_lock);
-	gettimeofday(&xtime, NULL);
+	timer();
 	write_unlock(&xtime_lock);
+}
+
+long um_time(int * tloc)
+{
+	struct timeval now;
+
+	do_gettimeofday(&now);
+	if (tloc) {
+ 		if (put_user(now.tv_sec,tloc))
+			now.tv_sec = -EFAULT;
+	}
+	return now.tv_sec;
+}
+
+long um_stime(int * tptr)
+{
+	int value;
+	struct timeval new;
+
+	if (get_user(value, tptr))
+                return -EFAULT;
+	new.tv_sec = value;
+	new.tv_usec = 0;
+	do_settimeofday(&new);
+	return 0;
 }
 
 void __delay(um_udelay_t time)
@@ -75,9 +99,9 @@ int __init timer_init(void)
 {
 	int err;
 
-	if((err = request_irq(TIMER_IRQ, timer, SA_INTERRUPT, "timer", 
+	if((err = request_irq(TIMER_IRQ, um_timer, SA_INTERRUPT, "timer", 
 			      NULL)) != 0)
-		printk("timer_init : request_irq failed - errno = %d\n", -err);
+		printk(KERN_ERR "timer_init : request_irq failed - errno = %d\n", -err);
 	timer_irq_inited = 1;
 	return(0);
 }

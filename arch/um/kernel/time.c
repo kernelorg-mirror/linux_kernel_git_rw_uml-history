@@ -16,9 +16,16 @@
 #include "user.h"
 #include "process.h"
 
+extern struct timeval xtime;
+
 void timer_handler(int sig, void *sc, int usermode)
 {
 	timer_irq(usermode);
+}
+
+void timer(void)
+{
+	gettimeofday(&xtime, NULL);
 }
 
 static struct itimerval profile_interval;
