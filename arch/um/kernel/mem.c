@@ -62,7 +62,7 @@ void mem_init(void)
 
 void paging_init(void)
 {
-  unsigned int zones_size[MAX_NR_ZONES];
+  unsigned long zones_size[MAX_NR_ZONES];
   int i;
 
   add_process_vmas();
