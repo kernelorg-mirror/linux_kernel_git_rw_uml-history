@@ -1,8 +1,6 @@
 include arch/$(ARCH)/Makefile-$(SUBARCH)
 
-UML_VERSION = -1um
-EXTRAVERSION := $(EXTRAVERSION)$(UML_VERSION)
-MODLIB  := $(INSTALL_MOD_PATH)/lib/modules/$(KERNELRELEASE)$(UML_VERSION)
+EXTRAVERSION := $(EXTRAVERSION)-2um
 include/linux/version.h: arch/$(ARCH)/Makefile
 
 ARCH_DIR = $(TOPDIR)/arch/um
