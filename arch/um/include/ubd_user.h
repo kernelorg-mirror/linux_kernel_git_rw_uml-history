@@ -14,7 +14,6 @@ struct io_thread_req {
 	__u64 offset;
 	unsigned long length;
 	char *buffer;
-	void *req;
 };
 
 extern int open_ubd_fs(char *file, int *openflags);

@@ -292,6 +292,7 @@ static void ubd_handler(void)
 	if((req.offset != ((__u64) (CURRENT->sector)) << 9) ||
 	   (req.length != (CURRENT->current_nr_sectors) << 9))
 		panic("I/O op mismatch");
+	
 	ubd_finish();
 	reactivate_fd(thread_fds[0]);	
 	if (!QUEUE_EMPTY) do_ubd_request(NULL);
@@ -486,7 +487,7 @@ static int ubd_release(struct inode * inode, struct file * file)
 static void do_one_request(void)
 {
 	struct io_thread_req req;
-	int block, nsect, dev;
+	int block, nsect, dev, n;
 
 	if(CURRENT->rq_status == RQ_INACTIVE) return;
 	if (DEVICE_INTR) return;
@@ -505,27 +506,25 @@ static void do_one_request(void)
 	req.offset = ((__u64) block) << 9;
 	req.length = nsect << 9;
 	req.buffer = CURRENT->buffer;
-	req.req = CURRENT;
 	if(thread_fds[0] == -1){
 		do_io(&req);
 		ubd_finish();
 	}
 	else {
 		SET_INTR(ubd_handler);
-		write_ubd_fs(thread_fds[1], (char *) &req, sizeof(req));
+		n = write_ubd_fs(thread_fds[1], (char *) &req, sizeof(req));
+		if(n != sizeof(req))
+			printk("write to io thread failed - returned %d, "
+			       "errno %d\n", n, errno);
 	}
 }
 
 static void do_ubd_request(request_queue_t * q)
 {
 	if(thread_fds[0] == -1){
-		while(!QUEUE_EMPTY){
-			do_one_request();
-		}
+		while(!QUEUE_EMPTY) do_one_request();
 	}
-	else {
-		do_one_request();
-	}
+	else do_one_request();
 }
 
 static int ubd_ioctl(struct inode * inode, struct file * file,
