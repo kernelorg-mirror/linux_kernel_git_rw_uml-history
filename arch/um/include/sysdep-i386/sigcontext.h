@@ -33,6 +33,7 @@ static inline void sc_to_regs(struct uml_pt_regs *regs, struct sigcontext *sc,
 }
 
 extern unsigned long *sc_sigmask(void *sc_ptr);
+extern int sc_get_fpregs(unsigned long buf, void *sc_ptr);
 
 #endif
 /*

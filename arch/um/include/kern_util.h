@@ -103,6 +103,7 @@ extern void lock_signalled_task(void *t);
 extern void IPI_handler(int cpu);
 extern int jail_setup(char *line, int *add);
 extern void *get_init_task(void);
+extern int clear_user_proc(void *buf, int size);
 extern int copy_to_user_proc(void *to, void *from, int size);
 extern int copy_from_user_proc(void *to, void *from, int size);
 extern void set_thread_sc(void *sc);
@@ -110,6 +111,7 @@ extern void bus_handler(int sig, struct uml_pt_regs *regs);
 extern long execute_syscall(void *r);
 extern int smp_sigio_handler(void);
 extern void *get_current(void);
+extern void arch_syscall_trace(int pid, void *t);
 
 #endif
 

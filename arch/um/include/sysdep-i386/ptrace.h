@@ -38,6 +38,7 @@ struct uml_pt_regs {
 #define UPT_ES(regs) SC_ES((regs)->sc)
 #define UPT_FS(regs) SC_FS((regs)->sc)
 #define UPT_GS(regs) SC_GS((regs)->sc)
+#define UPT_SC(regs) ((regs)->sc)
 
 #define UPT_REG(regs, reg) \
 	({	unsigned long val; \

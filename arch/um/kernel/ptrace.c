@@ -190,16 +190,24 @@ int sys_ptrace(long request, long pid, long addr, long data)
 	}
 #endif
 #ifdef PTRACE_GETFPREGS
-	case PTRACE_GETFPREGS: { /* Get the child FPU state. */
-	        ret = -EIO;
+	case PTRACE_GETFPREGS: /* Get the child FPU state. */
+		ret = get_fpregs(data, child);
 		break;
-	}
 #endif
 #ifdef PTRACE_SETFPREGS
-	case PTRACE_SETFPREGS: { /* Set the child FPU state. */
-	        ret = -EIO;
+	case PTRACE_SETFPREGS: /* Set the child FPU state. */
+	        ret = set_fpregs(data, child);
 		break;
-	}
+#endif
+#ifdef PTRACE_GETFPXREGS
+	case PTRACE_GETFPXREGS: /* Get the child FPU state. */
+		ret = get_fpxregs(data, child);
+		break;
+#endif
+#ifdef PTRACE_SETFPXREGS
+	case PTRACE_SETFPXREGS: /* Set the child FPU state. */
+		ret = set_fpxregs(data, child);
+		break;
 #endif
 	default:
 		ret = -EIO;

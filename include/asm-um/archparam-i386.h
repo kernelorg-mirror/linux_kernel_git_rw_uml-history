@@ -14,12 +14,11 @@
 
 #define ELF_ET_DYN_BASE (2 * TASK_SIZE / 3)
 
+typedef struct user_i387_struct elf_fpregset_t;
 typedef unsigned long elf_greg_t;
 
 #define ELF_NGREG (sizeof (struct user_regs_struct) / sizeof(elf_greg_t))
 typedef elf_greg_t elf_gregset_t[ELF_NGREG];
-
-typedef int elf_fpregset_t;
 
 #define ELF_DATA        ELFDATA2LSB
 #define ELF_ARCH        EM_386

@@ -40,11 +40,17 @@ struct pt_regs {
 
 #define PT_REGS_SYSCALL_NR(r) UPT_SYSCALL_NR(&(r)->regs)
 
+#define PT_REGS_SC(r) UPT_SC(&(r)->regs)
 
 struct task_struct;
 
-extern int putreg(struct task_struct *child, int regno, unsigned long value);
 extern unsigned long getreg(struct task_struct *child, int regno);
+extern int putreg(struct task_struct *child, int regno, unsigned long value);
+extern int get_fpregs(unsigned long buf, struct task_struct *child);
+extern int set_fpregs(unsigned long buf, struct task_struct *child);
+extern int get_fpxregs(unsigned long buf, struct task_struct *child);
+extern int set_fpxregs(unsigned long buf, struct task_struct *tsk);
+
 extern void show_regs(struct pt_regs *regs);
 
 #define INIT_TASK_SIZE (4 * PAGE_SIZE)
