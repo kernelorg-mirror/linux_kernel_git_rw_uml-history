@@ -18,6 +18,7 @@
 static char umid[UMID_LEN] = { 0 };
 static char *uml_dir = UML_DIR;
 
+static int umid_is_random = 1;
 static int umid_inited = 0;
 
 static int make_umid(void);
@@ -35,6 +36,7 @@ static int __init set_umid(char *name, int *add)
 	strncpy(umid, name, UMID_LEN - 1);
 	umid[UMID_LEN - 1] = '\0';
 
+	umid_is_random = 0;
 	umid_inited = 1;
 	return 0;
 }
@@ -130,8 +132,9 @@ void remove_umid_dir(void)
 	actually_do_remove(dir);
 }
 
-char *get_umid(void)
+char *get_umid(int only_if_set)
 {
+	if(only_if_set && umid_is_random) return(NULL);
 	return(umid);
 }
 

@@ -91,7 +91,7 @@ extern void do_exec(int old_pid, int new_pid);
 extern void tracer_panic(char *msg, ...);
 extern void close_fd(int);
 extern int make_tempfile(const char *template, char **tempname, int do_unlink);
-extern char *get_umid(void);
+extern char *get_umid(int only_if_set);
 extern void do_longjmp(void *p);
 extern void term_handler(int sig);
 extern void suspend_new_thread(int fd);

@@ -32,11 +32,6 @@
 
 #define DEFAULT_COMMAND_LINE "root=/dev/ubd0"
 
-int dump_fpu(struct pt_regs *regs, elf_fpregset_t *fpu)
-{
-	return(0);
-}
-
 unsigned long thread_saved_pc(struct thread_struct *thread)
 {
 	panic("Someone should implement thread_saved_pc");
@@ -163,10 +158,19 @@ long physmem_size = 32 * 1024 * 1024;
 
 void set_cmdline(char *cmd)
 {
+	char *umid, *ptr;
 	if(honeypot) return;
-	strcpy(argv1_begin, "[");
-	strncat(argv1_begin, cmd, argv1_end - argv1_begin - strlen("[]"));
-	strcat(argv1_begin, "]");
+
+	umid = get_umid(1);
+	if(umid != NULL){
+		snprintf(argv1_begin, 
+			 (argv1_end - argv1_begin) * sizeof(*ptr), 
+			 "(%s)", umid);
+		ptr = &argv1_begin[strlen(argv1_begin)];
+	}
+	else ptr = argv1_begin;
+
+	snprintf(ptr, (argv1_end - ptr) * sizeof(*ptr), " [%s]", cmd);
 	memset(argv1_begin + strlen(argv1_begin), '\0', 
 	       argv1_end - argv1_begin - strlen(argv1_begin));  
 }
