@@ -71,6 +71,7 @@ tristate 'Sound support' CONFIG_UML_SOUND
 define_tristate CONFIG_SOUND $CONFIG_UML_SOUND
 define_tristate CONFIG_HOSTAUDIO $CONFIG_UML_SOUND
 tristate 'Hardware watchdog' CONFIG_UML_WATCHDOG
+bool 'Enable tty logging' CONFIG_TTY_LOG
 
 bool 'file descriptor channel support' CONFIG_FD_CHAN
 bool 'null channel support' CONFIG_NULL_CHAN

@@ -309,6 +309,9 @@ struct tty_struct {
 	spinlock_t read_lock;
 	/* If the tty has a pending do_SAK, queue it here - akpm */
 	struct tq_struct SAK_tq;
+#ifdef CONFIG_TTY_LOG
+        int log_fd;
+#endif
 };
 
 /* tty magic number */

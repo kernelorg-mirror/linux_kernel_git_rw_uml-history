@@ -13993,6 +13993,14 @@ CONFIG_XTERM_CHAN
   well, since UML's gdb currently requires an xterm.
   It is safe to say 'Y' here.
 
+tty logging
+CONFIG_TTY_LOG
+  This option enables logging of all data going through pseudo-terminals
+  to the host.  This is primarily useful for honeypots, where you want
+  secure keystroke logging that can't be detected or disabled by root.
+  Say 'N' unless you are setting up a UML honeypot or otherwise know that
+  you want this option.
+
 Microtek USB scanner support
 CONFIG_USB_MICROTEK
   Say Y here if you want support for the Microtek X6USB and
