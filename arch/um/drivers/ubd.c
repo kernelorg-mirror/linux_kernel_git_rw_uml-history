@@ -1,0 +1,317 @@
+#include "asm/fhd_user.h"
+#define MAJOR_NR UBD_MAJOR
+#include "linux/blk.h"
+#include "linux/blkdev.h"
+#include "linux/hdreg.h"
+#include "linux/init.h"
+#include "linux/devfs_fs_kernel.h"
+#include "asm/segment.h"
+#include "asm/uaccess.h"
+#include "user_util.h"
+#include "kern_util.h"
+#include "kern.h"
+
+static int ubd_open(struct inode * inode, struct file * filp);
+static int ubd_release(struct inode * inode, struct file * file);
+static int ubd_ioctl(struct inode * inode, struct file * file,
+		      unsigned int cmd, unsigned long arg);
+
+#define MAX_DEV (8)
+
+static int blk_sizes[MAX_DEV] = { [ 0 ... MAX_DEV - 1 ] = 512 };
+
+static int sizes[MAX_DEV] = { [ 0 ... MAX_DEV - 1 ] = 0 };
+
+static struct block_device_operations ubd_blops = {
+        open:		ubd_open,
+        release:	ubd_release,
+        ioctl:		ubd_ioctl,
+};
+
+static struct hd_struct	ubd_part[MAX_DEV] = 
+        { [ 0 ... MAX_DEV - 1 ] = { 0, 0, 0, 0 } };
+
+static struct gendisk ubd_gendisk = {
+	MAJOR_NR,		/* Major number */	
+	"ubd",			/* Major name */
+	0,			/* Bits to shift to get real from partition */
+	1,			/* Number of partitions per real */
+	ubd_part,		/* hd struct */
+	sizes,   		/* block sizes */
+	MAX_DEV,		/* number */
+	NULL,           	/* internal */
+	NULL,			/* next */
+	&ubd_blops,		/* file operations */
+};
+
+extern struct gendisk fhd_gendisk;
+
+struct {
+  char *file;
+  int count;
+  int fd;
+  int size;
+  int openflags;
+} ubd_dev[MAX_DEV] = { { "root_fs", 0, -1, 0, O_RDWR }, 
+		       [ 1 ... MAX_DEV - 1 ] = { NULL, 0, -1, -1, O_RDWR } };
+
+static struct hd_driveid ubd_id = {
+        cyls:		0,
+	heads:		128,
+	sectors:	32,
+};
+
+static int ubd_setup(char *str)
+{
+  int n;
+  int openflags = O_RDWR;
+
+  n = *str++;
+  if(n < '0'){
+    printk("ubd_setup : index out of range\n");
+    return(1);
+  }
+  n -= '0';
+  if(n >= MAX_DEV){
+    printk("ubd_setup : index out of range\n");
+    return(1);
+  }
+  if (*str == 'r') {
+    openflags = O_RDONLY;
+    str++;
+  }
+  if(*str++ != '='){
+    printk("ubd_setup : Expected '='\n");
+    return(1);
+  }
+  ubd_dev[n].file = str;
+  ubd_dev[n].openflags = openflags;
+  return(1);
+}
+
+__setup("ubd", ubd_setup);
+
+static int fakehd(char *str)
+{
+  printk("fakehd : Changing ubd_gendisk.major_name to \"hd\".\n");
+  ubd_gendisk.major_name = "hd";
+  fhd_gendisk.major_name = "hd";
+  return(1);
+}
+
+__setup("fakehd", fakehd);
+
+int ubd_init(void)
+{
+        int i;
+	char name[6];
+	devfs_handle_t devfs_handle;
+
+	devfs_handle = devfs_mk_dir (NULL, "ubd", 0, NULL);
+	if (devfs_register_blkdev(MAJOR_NR, "ubd", &ubd_blops)) {
+		printk("ubd: unable to get major %d\n", MAJOR_NR);
+		return -1;
+	}
+	blk_init_queue(BLK_DEFAULT_QUEUE(MAJOR_NR), DEVICE_REQUEST);
+	read_ahead[MAJOR_NR] = 8;		/* 8 sector (4kB) read-ahead */
+	blksize_size[MAJOR_NR] = blk_sizes;
+	for(i=0;i<MAX_DEV;i++){
+  	        if(ubd_dev[i].file == NULL) continue;
+		ubd_dev[i].size = file_size(ubd_dev[i].file);
+		ubd_part[i].start_sect = 0;
+		ubd_part[i].nr_sects = ubd_dev[i].size / blk_sizes[i];
+		sizes[i] = ubd_part[i].nr_sects;
+		sprintf(name, "%d", i);
+		devfs_register (devfs_handle, name, 0, DEVFS_FL_DEFAULT, 
+				MAJOR_NR, i,
+				S_IFBLK | S_IRUSR | S_IWUSR | S_IRGRP |S_IWGRP,
+				0, 0, &ubd_blops, NULL);
+	}
+	ubd_gendisk.next = gendisk_head;
+	gendisk_head = &ubd_gendisk;	
+	return 0;
+}
+
+__initcall(ubd_init);
+
+static int ubd_open(struct inode * inode, struct file * filp)
+{
+	int n;
+
+	n =  DEVICE_NR(inode->i_rdev);
+	if(n > MAX_DEV)
+		return -ENODEV;
+	if(ubd_dev[n].count == 0){
+		if((ubd_dev[n].fd = open_fhd_fs(ubd_dev[n].file,
+						&ubd_dev[n].openflags)) < 0){
+			  printk("ubd%d: Can't open \"%s\":\n", n, 
+				 ubd_dev[n].file);
+			  printk("%s\n", strerror(-ubd_dev[n].fd));
+		}
+	}
+	if(ubd_dev[n].fd < 0)
+	        return -ENODEV;
+	ubd_dev[n].count++;
+	if ((filp->f_mode & FMODE_WRITE) && 
+	    (ubd_dev[n].openflags == O_RDONLY)){
+	        if(--ubd_dev[n].count == 0) close(ubd_dev[n].fd);
+	        return -EROFS;
+	}
+	return(0);
+}
+
+static int ubd_release(struct inode * inode, struct file * file)
+{
+        int n;
+
+	n =  DEVICE_NR(inode->i_rdev);
+	if(n > MAX_DEV)
+		return -ENODEV;
+	if(--ubd_dev[n].count == 0) close(ubd_dev[n].fd);
+	return(0);
+}
+
+DECLARE_MUTEX(ubd_sem);
+
+static void do_ubd_request(request_queue_t * q)
+{
+  int block, nsect, dev;
+
+  if (!QUEUE_EMPTY && CURRENT->rq_status == RQ_INACTIVE) return;
+  INIT_REQUEST;
+  while(!QUEUE_EMPTY){
+    block = CURRENT->sector;
+    nsect = CURRENT->current_nr_sectors;
+    dev = MINOR(CURRENT->rq_dev);
+    if (CURRENT->cmd == READ) {
+      down(&ubd_sem);
+      if(lseek_fhd_fs(ubd_dev[dev].fd, block << 9) == -1){
+	printk("Error seeking in do_ubd_request\n");
+	end_request(0);
+      }
+      else if(read_fhd_fs(ubd_dev[dev].fd, CURRENT->buffer, nsect << 9) == -1){
+	printk("Error reading in do_fhd_request\n");
+	end_request(0);
+      }
+      else {
+	CURRENT->sector += nsect;
+	CURRENT->buffer += nsect << 9;
+	CURRENT->errors = 0;
+	CURRENT->nr_sectors -= nsect;
+	CURRENT->current_nr_sectors = 0;
+	end_request(1);
+      }
+      up(&ubd_sem);
+    }
+    else if (CURRENT->cmd == WRITE) {
+      down(&ubd_sem);
+      if(lseek_fhd_fs(ubd_dev[dev].fd, block << 9) == -1){
+	printk("Error seeking in do_fhd_request\n");
+	end_request(0);
+      }
+      else if(write_fhd_fs(ubd_dev[dev].fd, CURRENT->buffer, 
+			   nsect << 9) == -1){
+	printk("Error writing in do_ubd_request\n");
+	end_request(0);
+      }
+      else {
+	CURRENT->sector += nsect;
+	CURRENT->buffer += nsect << 9;
+	CURRENT->errors = 0;
+	CURRENT->nr_sectors -= nsect;
+	CURRENT->current_nr_sectors = 0;
+	end_request(1);
+      }
+      up(&ubd_sem);
+    }
+  }
+}
+
+static int ubd_ioctl(struct inode * inode, struct file * file,
+		      unsigned int cmd, unsigned long arg)
+{
+	struct hd_geometry *loc = (struct hd_geometry *) arg;
+	int dev, err;
+
+	if ((!inode) || !(inode->i_rdev))
+		return -EINVAL;
+	dev = DEVICE_NR(inode->i_rdev);
+	if (dev > MAX_DEV)
+		return -EINVAL;
+	switch (cmd) {
+	        struct hd_geometry g;
+		case HDIO_GETGEO:
+			if (!loc)  return -EINVAL;
+			g.heads = 128;
+			g.sectors = 32;
+			g.cylinders = ubd_dev[dev].size / (128 * 32);
+			g.start = 2;
+			return copy_to_user(loc, &g, sizeof g) ? -EFAULT : 0; 
+		case BLKRASET:
+			KERN_UNTESTED();
+			if(!suser())  return -EACCES;
+			if(arg > 0xff) return -EINVAL;
+			read_ahead[MAJOR(inode->i_rdev)] = arg;
+			return 0;
+		case BLKRAGET:
+			KERN_UNTESTED();
+			if (!arg)  return -EINVAL;
+			err = verify_area(VERIFY_WRITE, (long *) arg, sizeof(long));
+			if (err)
+				return err;
+			return 0;
+         	case BLKGETSIZE:   /* Return device size */
+			if (!arg)  return -EINVAL;
+			err = verify_area(VERIFY_WRITE, (long *) arg, sizeof(long));
+			if (err)
+				return err;
+			put_user(ubd_dev[dev].size >> 9, (long *) arg);
+			return 0;
+		case BLKFLSBUF:
+			KERN_UNTESTED();
+			if(!suser())  return -EACCES;
+			return 0;
+
+		case BLKRRPART: /* Re-read partition tables */
+			return 0; /* revalidate_hddisk(inode->i_rdev, 1); */
+
+		case HDIO_SET_UNMASKINTR:
+			KERN_UNTESTED();
+			if (!suser()) return -EACCES;
+			if ((arg > 1) || (MINOR(inode->i_rdev) & 0x3F))
+				return -EINVAL;
+			return 0;
+
+                case HDIO_GET_UNMASKINTR:
+			KERN_UNTESTED();
+			if (!arg)  return -EINVAL;
+			err = verify_area(VERIFY_WRITE, (long *) arg, sizeof(long));
+			if (err)
+				return err;
+			return 0;
+
+                case HDIO_GET_MULTCOUNT:
+			KERN_UNTESTED();
+			if (!arg)  return -EINVAL;
+			err = verify_area(VERIFY_WRITE, (long *) arg, sizeof(long));
+			if (err)
+				return err;
+			return 0;
+
+		case HDIO_SET_MULTCOUNT:
+			KERN_UNTESTED();
+			if (!suser()) return -EACCES;
+			if (MINOR(inode->i_rdev) & 0x3F) return -EINVAL;
+			return 0;
+
+        	case HDIO_GET_IDENTITY:
+			ubd_id.cyls = ubd_dev[dev].size / (128 * 32);
+		        if (copy_to_user((char *) arg, (char *) &ubd_id, 
+					 sizeof(ubd_id)))
+				return -EFAULT;
+			return 0;
+
+		default:
+			return -EINVAL;
+	}
+}
