@@ -215,6 +215,8 @@ extern syscall_handler_t sys_setfsgid;
 extern syscall_handler_t sys_pivot_root;
 extern syscall_handler_t sys_mincore;
 extern syscall_handler_t sys_madvise;
+extern syscall_handler_t sys_fcntl64;
+extern syscall_handler_t sys_getdents64;
 
 extern syscall_handler_t um_mount;
 extern syscall_handler_t um_time;
@@ -421,6 +423,8 @@ syscall_handler_t *sys_call_table[] = {
 	[ __NR_stat64 ] = sys_stat64,
 	[ __NR_lstat64 ] = sys_lstat64,
 	[ __NR_fstat64 ] = sys_fstat64,
+	[ __NR_fcntl64 ] = sys_fcntl64,
+	[ __NR_getdents64 ] = sys_getdents64,
 	ARCH_SYSCALLS
 	[ LAST_SYSCALL + 1 ... NR_syscalls ] = 
 	        (syscall_handler_t *) sys_ni_syscall

@@ -41,7 +41,7 @@ extern syscall_handler_t old_select;
 	[ __NR_mincore ] = sys_mincore, \
 	[ __NR_madvise ] = sys_madvise,
 
-#define LAST_SYSCALL __NR_madvise
+#define LAST_SYSCALL __NR_fcntl64
 
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.
