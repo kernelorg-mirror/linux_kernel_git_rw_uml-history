@@ -81,19 +81,13 @@ if [ "$CONFIG_NET" = "y" ]; then
    mainmenu_option next_comment
    comment 'Network device support'
 
-   bool 'Network device support' CONFIG_NETDEVICES
-   if [ "$CONFIG_NETDEVICES" = "y" ]; then
-      bool '  Virtual network device' CONFIG_UML_NET
-      if [ "$CONFIG_UML_NET" != "n" ]; then
-	 bool '    Ethertap transport' CONFIG_UML_NET_ETHERTAP
-	 bool '    TUN/TAP transport' CONFIG_UML_NET_TUNTAP
-	 bool '    SLIP transport' CONFIG_UML_NET_SLIP
-         bool '    Daemon transport' CONFIG_UML_NET_DAEMON
-         bool '    Multicast transport' CONFIG_UML_NET_MCAST
-      fi
-      
-      dep_tristate '  Ethertap network tap (EXPERIMENTAL)' CONFIG_ETHERTAP $CONFIG_NETLINK
-      tristate '  Universal TUN/TAP device driver support' CONFIG_TUN
+   bool '  Virtual network device support' CONFIG_UML_NET
+   if [ "$CONFIG_UML_NET" != "n" ]; then
+      bool '    Ethertap transport' CONFIG_UML_NET_ETHERTAP
+      bool '    TUN/TAP transport' CONFIG_UML_NET_TUNTAP
+      bool '    SLIP transport' CONFIG_UML_NET_SLIP
+      bool '    Daemon transport' CONFIG_UML_NET_DAEMON
+      bool '    Multicast transport' CONFIG_UML_NET_MCAST
    fi
    endmenu
 fi
