@@ -17,7 +17,7 @@ void get_profile_timer(void)
   getitimer(ITIMER_PROF, &profile_interval);
 }
 
-static void set_interval(void)
+static void set_interval(int timer_type)
 {
   struct itimerval interval;
 
@@ -25,15 +25,24 @@ static void set_interval(void)
   interval.it_interval.tv_usec = 1000000/hz();
   interval.it_value.tv_sec = 0;
   interval.it_value.tv_usec = 1000000/hz();
-  if(setitimer(ITIMER_VIRTUAL, &interval, NULL) == -1)
-    panic("setitimer ITIMER_VIRTUAL failed - errno = %d\n", errno);
+  if(setitimer(timer_type, &interval, NULL) == -1)
+    panic("setitimer failed - errno = %d\n", errno);
+}
+
+void idle_timer(void)
+{
+  if(signal(SIGVTALRM, SIG_IGN) == SIG_ERR)
+    panic("Couldn't unset SIGVTALRM handler");
+  if(signal(SIGALRM, timer_handler) == SIG_ERR)
+    panic("Couldn't set SIGALRM handler");
+  set_interval(ITIMER_REAL);
 }
 
 void time_init(void)
 {
   if(signal(SIGVTALRM, timer_handler) == SIG_ERR)
     panic("Couldn't set SIGVTALRM handler");
-  set_interval();
+  set_interval(ITIMER_VIRTUAL);
 }
 
 void set_timers(void)
@@ -41,7 +50,7 @@ void set_timers(void)
   __sighandler_t handler;
   struct sigaction action;
 
-  set_interval();
+  set_interval(ITIMER_VIRTUAL);
   handler = signal(SIGPROF, SIG_DFL);
   action.sa_handler = handler;
   sigemptyset(&action.sa_mask);
