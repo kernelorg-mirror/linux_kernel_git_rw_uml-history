@@ -201,13 +201,13 @@ static void update_thread(void)
 	flags = set_signals(0);
 	n = write(sigio_private[0], &c, sizeof(c));
 	if(n != sizeof(c)){
-		printk("add_sigio_fd : write failed, errno = %d\n", errno);
+		printk("update_thread : write failed, errno = %d\n", errno);
 		goto fail;
 	}
 
 	n = read(sigio_private[0], &c, sizeof(c));
 	if(n != sizeof(c)){
-		printk("add_sigio_fd : read failed, errno = %d\n", errno);
+		printk("update_thread : read failed, errno = %d\n", errno);
 		goto fail;
 	}
 
