@@ -247,9 +247,12 @@ int linux_main(int argc, char **argv)
 		else if(!strncmp(argv[i], "umid=", strlen("umid="))){
 			set_umid(&argv[i][strlen("umid=")]);
 		}
-		else if(!strncmp(argv[i], "iomem=",strlen("iomem="))){
+		else if(!strncmp(argv[i], "iomem=", strlen("iomem="))){
 			parse_iomem(&argv[i][strlen("iomem=")]);
-		} 
+		}
+		else if(!strcmp(argv[i], "honeypot")){
+			honeypot = 1;
+		}
 		else if(!strcmp(argv[i], "--version")){
                         printf("%s\n", system_utsname.release);
 			exit(0);
@@ -291,7 +294,7 @@ int linux_main(int argc, char **argv)
 
 	init_task.thread.kernel_stack = (unsigned long) &init_task + 
 		2 * PAGE_SIZE;
-#ifndef CONFIG_SMP_
+#ifndef CONFIG_SMP
 	current = &init_task;
 #endif
 	task_protections((unsigned long) &init_task);
