@@ -22,6 +22,7 @@ static struct mconsole_command commands[] = {
 	{ "reboot", mconsole_reboot },
 	{ "config", mconsole_config },
 	{ "remove", mconsole_remove },
+	{ "sysrq", mconsole_sysrq },
 	{ "help", mconsole_help },
 };
 

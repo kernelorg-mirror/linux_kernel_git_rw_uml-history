@@ -33,6 +33,7 @@ extern void mconsole_halt(struct mconsole_request *req);
 extern void mconsole_reboot(struct mconsole_request *req);
 extern void mconsole_config(struct mconsole_request *req);
 extern void mconsole_remove(struct mconsole_request *req);
+extern void mconsole_sysrq(struct mconsole_request *req);
 
 #endif
 

@@ -4,13 +4,14 @@
  */
 
 #include "linux/kernel.h"
-#include "linux/malloc.h"
+#include "linux/slab.h"
 #include "linux/init.h"
 #include "linux/notifier.h"
 #include "linux/reboot.h"
 #include "linux/utsname.h"
 #include "linux/ctype.h"
 #include "linux/interrupt.h"
+#include "linux/sysrq.h"
 #include "asm/irq.h"
 #include "user_util.h"
 #include "kern_util.h"
@@ -175,6 +176,25 @@ void mconsole_remove(struct mconsole_request *req)
 	else ok = "OK";
 	mconsole_reply(req, ok);
 }
+
+#ifdef CONFIG_MAGIC_SYSRQ
+void mconsole_sysrq(struct mconsole_request *req)
+{
+	char *ptr = req->buf;
+
+	ptr += strlen("sysrq");
+	while(isspace(*ptr)) ptr++;
+
+	handle_sysrq(*ptr, (struct pt_regs *) &current->thread.process_regs,
+		     NULL, NULL);
+	mconsole_reply(req, "OK");
+}
+#else
+void mconsole_sysrq(struct mconsole_request *req)
+{
+	mconsole_reply(req, "ERR sysrq not compiled in");
+}
+#endif
 
 int mconsole_init(void)
 {

@@ -8,7 +8,7 @@
 #include "linux/sched.h"
 #include "linux/interrupt.h"
 #include "linux/mm.h"
-#include "linux/malloc.h"
+#include "linux/slab.h"
 #include "linux/utsname.h"
 #include "linux/fs.h"
 #include "linux/utime.h"
@@ -20,6 +20,7 @@
 #include "asm/segment.h"
 #include "asm/stat.h"
 #include "asm/pgtable.h"
+#include "asm/processor.h"
 #include "asm/pgalloc.h"
 #include "asm/spinlock.h"
 #include "asm/uaccess.h"
@@ -802,6 +803,61 @@ char *uml_strdup(char *string)
 	if(new == NULL) return(NULL);
 	strcpy(new, string);
 	return(new);
+}
+
+extern int _stext, _etext;
+
+static void show_trace(unsigned long * stack)
+{
+        int i;
+        unsigned long addr, module_start, module_end;
+
+        if (!stack)
+                stack = (unsigned long*)&stack;
+
+        printk("Call Trace: ");
+        i = 1;
+        module_start = VMALLOC_START;
+        module_end = VMALLOC_END;
+        module_end = 0;
+        while (((long) stack & (THREAD_SIZE-1)) != 0) {
+                addr = *stack++;
+                /*
+                 * If the address is either in the text segment of the
+                 * kernel, or in the region which contains vmalloc'ed
+                 * memory, it *may* be the address of a calling
+                 * routine; if so, print it so that someone tracing
+                 * down the cause of the crash will be able to figure
+                 * out the call path that was taken.
+                 */
+                if (((addr >= (unsigned long) &_stext) &&
+                     (addr <= (unsigned long) &_etext)) ||
+                    ((addr >= module_start) && (addr <= module_end))) {
+                        if (i && ((i % 8) == 0))
+                                printk("\n       ");
+                        printk("[<%08lx>] ", addr);
+                        i++;
+                }
+        }
+        printk("\n");
+}
+
+void show_regs(struct pt_regs_subarch *regs)
+{
+        printk("\n");
+        printk("EIP: %04x:[<%08lx>] CPU: %d",0xffff & regs->xcs, regs->eip,
+	       smp_processor_id());
+        if (regs->xcs & 3)
+                printk(" ESP: %04x:%08lx",0xffff & regs->xss,regs->esp);
+        printk(" EFLAGS: %08lx\n",regs->eflags);
+        printk("EAX: %08lx EBX: %08lx ECX: %08lx EDX: %08lx\n",
+                regs->eax,regs->ebx,regs->ecx,regs->edx);
+        printk("ESI: %08lx EDI: %08lx EBP: %08lx",
+                regs->esi, regs->edi, regs->ebp);
+        printk(" DS: %04x ES: %04x\n",
+                0xffff & regs->xds,0xffff & regs->xes);
+
+        show_trace(&regs->esp);
 }
 
 /*
