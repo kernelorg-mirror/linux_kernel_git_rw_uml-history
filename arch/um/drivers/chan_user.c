@@ -43,9 +43,7 @@ int tty_read(struct chan *chan, void *tty)
 
 int open_fd(struct chan *chan)
 {
-	int err;
-
-	if((err = raw(chan->fd, 1))) return(err);
+	raw(chan->fd, 0);
 	return(0);
 }
 
