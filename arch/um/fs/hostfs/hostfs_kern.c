@@ -407,7 +407,7 @@ static char *inode_dentry_name(struct inode *ino, struct dentry *dentry)
         char *file;
 	int len;
 
-	file = inode_name(ino, dentry->d_name.len + 2);
+	file = inode_name(ino, dentry->d_name.len + 1);
 	if(file == NULL) return(NULL);
         strcat(file, "/");
 	len = strlen(file);
@@ -640,7 +640,6 @@ static struct super_block *hostfs_read_super_common(struct super_block *sb,
 	root_inode->u.generic_ip = name;
 	sb->s_root = d_alloc_root(root_inode);
 	if(read_inode(root_inode)){
-		kfree(name);
 		iput(root_inode);
 		return(NULL);
 	}
