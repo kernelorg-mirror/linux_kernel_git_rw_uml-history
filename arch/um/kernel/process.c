@@ -139,10 +139,13 @@ extern void *input_task;
 
 static void handler(int sig)
 {
-  void (*proc)(int);
-  int op, new_fd, response_pid;
+  void (*proc)(int), *arg;
+  int op, response_pid, new_fd;
 
-  op = get_input_request(input_task, &new_fd, &proc, &response_pid);
+  if(input_task == NULL) return; /* enable_fd is sending a SIGUSR1 so that
+				    input_loop rereads input_fds */
+  op = get_input_request(input_task, &proc, &arg, &response_pid);
+  new_fd = (int) arg;
   switch(op){
   case INPUT_REBOOT:
     shutting_down = 1;
@@ -161,6 +164,9 @@ static void handler(int sig)
     reg_fd[next_reg++].proc = proc;
     FD_SET(new_fd, &input_fds);
     if(new_fd >= max_fd) max_fd = new_fd + 1;
+    break;
+  case INPUT_CB:
+    (* (void (*)(void *)) proc)(arg);
     break;
   default:
     printk("Bogus input loop request : %d\n", op);
@@ -189,6 +195,7 @@ int input_loop(void)
       if(FD_ISSET(i, &fds)){
 	for(j=0;j<next_reg;j++){
 	  if(reg_fd[j].fd == i){
+	    FD_CLR(i, &input_fds);
 	    input_notify(j);
 	    break;
 	  }
@@ -196,6 +203,16 @@ int input_loop(void)
       }
     }
   }
+}
+
+void enable_fd(int fd)
+{
+#ifdef __SMP__
+#error enable_fd is not SMP-safe
+#endif  
+  input_task = NULL;
+  FD_SET(fd, &input_fds);
+  kill(get_main_pid(), SIGUSR1);
 }
 
 void usr1_and_wait(int pid)
