@@ -1,6 +1,6 @@
 include arch/$(ARCH)/Makefile-$(SUBARCH)
 
-EXTRAVERSION := $(EXTRAVERSION)-2um
+EXTRAVERSION := $(EXTRAVERSION)-3um
 include/linux/version.h: arch/$(ARCH)/Makefile
 
 ARCH_DIR = $(TOPDIR)/arch/um
@@ -55,8 +55,8 @@ linux: $(ARCH_SYMLINKS) $(ARCH_DIR)/main.o vmlinux $(ARCH_DIR)/link.ld
 		$(ARCH_DIR)/main.o vmlinux.o -L/usr/lib
 	rm -f $(ARCH_DIR)/link.ld
 
-USER_CFLAGS = $(patsubst -I%,,$(CFLAGS))
-USER_CFLAGS += -I../include
+USER_CFLAGS := $(patsubst -I%,,$(CFLAGS))
+USER_CFLAGS := $(patsubst -D__KERNEL__,,$(USER_CFLAGS)) -I../include
 
 $(ARCH_DIR)/main.o: $(ARCH_DIR)/main.c
 	$(CC) -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<

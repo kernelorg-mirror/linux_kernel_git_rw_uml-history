@@ -10,9 +10,8 @@ obj-m =
 
 EXTRA_CFLAGS = -I../include
 
-USER_CFLAGS = $(patsubst -I%,,$(CFLAGS))
-USER_CFLAGS := $(patsubst -D__KERNEL__,,$(USER_CFLAGS))
-USER_CFLAGS += $(EXTRA_CFLAGS)
+USER_CFLAGS := $(patsubst -I%,,$(CFLAGS))
+USER_CFLAGS := $(patsubst -D__KERNEL__,,$(USER_CFLAGS)) $(EXTRA_CFLAGS)
 
 CFLAGS_stdio_console.o := $(CFLAGS)
 CFLAGS_stdio_console_user.o := $(USER_CFLAGS)

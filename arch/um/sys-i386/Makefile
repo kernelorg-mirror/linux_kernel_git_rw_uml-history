@@ -4,10 +4,10 @@ OBJS = checksum.o ldt.o old-checksum.o ptrace.o ptrace_user.o semaphore.o \
 	sigcontext.o
 OX_OBJS = ksyms.o
 
-USER_CFLAGS = $(patsubst -I%,,$(CFLAGS))
-USER_CFLAGS += -I../include
+EXTRA_CFLAGS = -I../include
 
-CFLAGS += -I../include
+USER_CFLAGS := $(patsubst -I%,,$(CFLAGS))
+USER_CFLAGS := $(patsubst -D__KERNEL__,,$(USER_CFLAGS)) $(EXTRA_CFLAGS)
 
 SYMLINKS = semaphore.c old-checksum.c checksum.S
 
@@ -18,13 +18,13 @@ $(OBJ): $(OBJS) $(OX_OBJS)
 	$(LD) $(LINKFLAGS) --start-group $^ --end-group -o $@
 
 sigcontext.o: sigcontext.c
-	$(CC) -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
+	$(CC) $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
 
 ldt.o: ldt.c
-	$(CC) -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
+	$(CC) $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
 
 ptrace_user.o: ptrace_user.c
-	$(CC) -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
+	$(CC) $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
 
 checksum.S old-checksum.c: 
 	-rm -f $@

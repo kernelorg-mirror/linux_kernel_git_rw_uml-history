@@ -5,6 +5,7 @@
 
 EXTRA_CFLAGS += -I../../include
 USER_CFLAGS := $(patsubst -I%,,$(CFLAGS))
+USER_CFLAGS := $(patsubst -D__KERNEL__,,$(USER_CFLAGS))
 
 O_TARGET :=
 obj-y   := 
