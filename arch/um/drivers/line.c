@@ -296,7 +296,7 @@ void close_lines(struct line *lines, int nlines)
 		close_chan(&lines[i].chan_list);
 }
 
-void line_setup(struct line *lines, int num, char *init)
+int line_setup(struct line *lines, int num, char *init, int all_allowed)
 {
 	int i, n;
 	char *end;
@@ -307,12 +307,36 @@ void line_setup(struct line *lines, int num, char *init)
 		if(*end != '='){
 			printk(KERN_ERR "line_setup failed to parse \"%s\"\n", 
 			       init);
-			return;
+			return(1);
 		}
 		init = end;
 	}
 	init++;
-	if(n == -1){
+	if((n >= 0) && (n >= num)){
+		printk("line_setup - %d out of range ((0 ... %d) allowed)\n",
+		       n, num);
+		return(1);
+	}
+	else if(n >= 0){
+		if(lines[n].count > 0){
+			printk("line_setup - device %d is open\n", n);
+			return(1);
+		}
+		if(lines[n].init_pri <= INIT_ONE){
+			lines[n].init_pri = INIT_ONE;
+			if(!strcmp(init, "none")) lines[n].valid = 0;
+			else {
+				lines[n].init_str = init;
+				lines[n].valid = 1;
+			}	
+		}
+	}
+	else if(!all_allowed){
+		printk("line_setup - can't configure all devices from "
+		       "mconsole\n");
+		return(1);
+	}
+	else {
 		for(i = 0; i < num; i++){
 			if(lines[i].init_pri <= INIT_ALL){
 				lines[i].init_pri = INIT_ALL;
@@ -324,17 +348,64 @@ void line_setup(struct line *lines, int num, char *init)
 			}
 		}
 	}
-	else if(n >= num)
-		printk("line_setup - %d out of range ((0 ... %d) allowed)\n",
-		       n, num);
-	else if(lines[n].init_pri <= INIT_ONE){
-		lines[n].init_pri = INIT_ONE;
-		if(!strcmp(init, "none")) lines[n].valid = 0;
-		else {
-			lines[n].init_str = init;
-			lines[n].valid = 1;
-		}
+	return(0);
+}
+
+int line_config(struct line *lines, int num, char *str)
+{
+	char *new = uml_strdup(str);
+
+	if(new == NULL){
+		printk("line_config - uml_strdup failed\n");
+		return(-ENOMEM);
 	}
+	return(line_setup(lines, num, new, 0));
+}
+
+void line_get_config(struct line *lines, int num, char *str, 
+		     struct mc_request *req)
+{
+	struct line *line;
+	char *end, *string;
+	int n;
+
+	n = simple_strtoul(str, &end, 0);
+	if(*end != '\0'){
+		mconsole_reply(req, "line_setup failed to parse device number",
+			       1, 0);
+		return;
+	}
+
+	if((n < 0) || (n >= num)){
+		mconsole_reply(req, "device number of of range", 1, 0);
+		return;
+	}
+
+	line = &lines[n];
+	if(!line->valid){
+		mconsole_reply(req, "none", 0, 0);
+		return;
+	}
+
+	n = chan_config_string(&line->chan_list, NULL);
+
+	string = kmalloc(n * sizeof(char), GFP_KERNEL);
+	if(string == NULL){
+		mconsole_reply(req, "Couldn't allocate reply buffer", 1, 0);
+		return;
+	}
+
+	chan_config_string(&line->chan_list, string);
+	mconsole_reply(req, string, 0, 0);
+	kfree(string);
+}
+
+int line_remove(struct line *lines, int num, char *str)
+{
+	char config[sizeof("conxxxx=none\0")];
+
+	sprintf(config, "%s=none", str);
+	return(line_setup(lines, num, config, 0));
 }
 
 void line_register_devfs(struct lines *set, struct line_driver *line_driver, 
@@ -384,6 +455,8 @@ void line_register_devfs(struct lines *set, struct line_driver *line_driver,
 		if(!lines[i].valid) 
 			tty_unregister_devfs(driver, driver->minor_start + i);
 	}
+
+	mconsole_register_dev(&line_driver->mc);
 }
 
 void lines_init(struct line *lines, int nlines)

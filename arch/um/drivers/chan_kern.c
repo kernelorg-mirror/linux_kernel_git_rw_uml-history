@@ -24,7 +24,8 @@ static void *not_configged_init(char *str, int device, struct chan_opts *opts)
 	return(NULL);
 }
 
-static int not_configged_open(int input, int output, int primary, void *data)
+static int not_configged_open(int input, int output, int primary, void *data,
+			      char **dev_out)
 {
 	printk(KERN_ERR "Using a channel type which is configured out of "
 	       "UML\n");
@@ -112,7 +113,8 @@ static int open_one_chan(struct chan *chan, int input, int output, int primary)
 
 	if(chan->opened) return(0);
 	if(chan->ops->open == NULL) fd = 0;
-	else fd = (*chan->ops->open)(input, output, primary, chan->data);
+	else fd = (*chan->ops->open)(input, output, primary, chan->data,
+				     &chan->dev);
 	if(fd < 0) return(fd);
 	chan->fd = fd;
 
@@ -256,6 +258,71 @@ void free_chan(struct list_head *chans)
 		chan = list_entry(ele, struct chan, list);
 		free_one_chan(chan);
 	}
+}
+
+static int one_chan_config_string(struct chan *chan, char *str)
+{
+	int n;
+
+	n = strlen(chan->ops->type);
+	if(str != NULL){
+		sprintf(str, "%s", chan->ops->type);
+		str += strlen(str);
+	}
+	if(chan->dev == NULL)
+		return(n);
+
+	n += strlen(":") + strlen(chan->dev);
+	if(str != NULL)
+		sprintf(str, ":%s", chan->dev);
+	return(n);
+}
+
+static int chan_pair_config_string(struct chan *in, struct chan *out, 
+				   char *str)
+{
+	int n;
+
+	n = one_chan_config_string(in, str);
+
+	if(in == out)
+		return(n);
+
+	if(str != NULL){
+		str += n;
+		*str++ = ',';
+	}
+	n++;
+
+	n += one_chan_config_string(out, str);
+
+	return(n);
+}
+
+int chan_config_string(struct list_head *chans, char *str)
+{
+	struct list_head *ele;
+	struct chan *chan, *in = NULL, *out = NULL;
+	int n = 0;
+
+	list_for_each(ele, chans){
+		chan = list_entry(ele, struct chan, list);
+		if(!chan->primary)
+			continue;
+		if(chan->input)
+			in = chan;
+		if(chan->output)
+			out = chan;
+	}
+
+	n += chan_pair_config_string(in, out, str);
+	if(str != NULL)
+		str += n;
+
+	n++;
+	if(str != NULL)
+		str[n] = '\0';
+	return(n);
 }
 
 struct chan_type {

@@ -504,6 +504,29 @@ static int ubd_config(char *str)
 	return(err);
 }
 
+#ifdef notdef
+static int ubd_get_config(struct mc_request *req, char *str)
+{
+	char *end;
+	int major;
+
+	major = simple_strtoul(str, &end, 0);
+	if(*end != '\0'){
+		mconsole_reply(req, "ubd_get_config : didn't parse major "
+			       "number", 1, 0);
+		return;
+	}
+
+	if((major >= MAX_DEV) || (major < 0)){
+		mconsole_reply(req, "ubd_get_config : major number out of "
+			       "range", 1, 0);
+		return;
+	}
+	
+	
+}
+#endif
+
 static int ubd_remove(char *str)
 {
 	struct ubd *dev;
@@ -512,7 +535,7 @@ static int ubd_remove(char *str)
 	if(!isdigit(*str))
 		return(-1);
 	n = *str - '0';
-	if(n > MAX_DEV) 
+	if(n >= MAX_DEV) 
 		return(-1);
 	dev = &ubd_dev[n];
 
@@ -537,6 +560,7 @@ static int ubd_remove(char *str)
 static struct mc_device ubd_mc = {
 	name:		"ubd",
 	config:		ubd_config,
+	get_config:	NULL,
 	remove:		ubd_remove,
 };
 
@@ -691,7 +715,7 @@ static int ubd_open(struct inode *inode, struct file *filp)
 
 	n = DEVICE_NR(inode->i_rdev);
 	dev = &ubd_dev[n];
-	if(n > MAX_DEV)
+	if(n >= MAX_DEV)
 		return -ENODEV;
 
 	spin_lock(&ubd_lock);
@@ -730,7 +754,7 @@ static int ubd_release(struct inode * inode, struct file * file)
 
 	n =  DEVICE_NR(inode->i_rdev);
 	offset = n << UBD_SHIFT;
-	if(n > MAX_DEV)
+	if(n >= MAX_DEV)
 		return -ENODEV;
 
 	spin_lock(&ubd_lock);
@@ -871,7 +895,7 @@ static int ubd_ioctl(struct inode * inode, struct file * file,
         if(!inode) return(-EINVAL);
 	minor = MINOR(inode->i_rdev);
 	n = minor >> UBD_SHIFT;
-	if(n > MAX_DEV)
+	if(n >= MAX_DEV)
 		return(-EINVAL);
 	dev = &ubd_dev[n];
 	switch (cmd) {

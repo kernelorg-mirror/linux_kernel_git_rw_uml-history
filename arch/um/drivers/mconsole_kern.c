@@ -187,7 +187,7 @@ static struct mc_device *mconsole_find_dev(char *name)
 void mconsole_config(struct mc_request *req)
 {
 	struct mc_device *dev;
-	char *ptr = req->request.data;
+	char *ptr = req->request.data, *name;
 	int err;
 
 	ptr += strlen("config");
@@ -197,8 +197,20 @@ void mconsole_config(struct mc_request *req)
 		mconsole_reply(req, "Bad configuration option", 1, 0);
 		return;
 	}
-	err = (*dev->config)(&ptr[strlen(dev->name)]);
-	mconsole_reply(req, "", err, 0);
+
+	name = &ptr[strlen(dev->name)];
+	ptr = name;
+	while(!isspace(*ptr) && (*ptr != '\0'))
+		ptr++;
+
+	if(*ptr != '\0'){
+		err = (*dev->config)(name);
+		mconsole_reply(req, "", err, 0);
+	}
+	else if(dev->get_config != NULL){
+		(*dev->get_config)(req, name);
+	}
+	else mconsole_reply(req, "No get_config routine defined", 1, 0);
 }
 
 void mconsole_remove(struct mc_request *req)

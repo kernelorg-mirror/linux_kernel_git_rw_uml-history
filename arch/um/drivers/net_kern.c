@@ -581,6 +581,7 @@ static int net_remove(char *str)
 static struct mc_device net_mc = {
 	name:		"eth",
 	config:		net_config,
+	get_config:	NULL,
 	remove:		net_remove,
 };
 

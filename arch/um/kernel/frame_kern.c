@@ -66,7 +66,9 @@ static int copy_sc_to_user(void *to, struct pt_regs *from)
 	return(CHOOSE_MODE(copy_sc_to_user_tt(to, from->regs.mode.tt, 
 					      &signal_frame_sc_sr.arch),
 			   copy_sc_to_user_skas(to, &from->regs,
-						current->thread.extern_pid)));
+						current->thread.extern_pid,
+						current->thread.cr2,
+						current->thread.err)));
 }
 
 int setup_signal_stack_si(unsigned long stack_top, int sig, 

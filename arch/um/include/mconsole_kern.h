@@ -19,6 +19,7 @@ struct mc_device {
 	struct list_head list;
 	char *name;
 	int (*config)(char *);
+	void (*get_config)(struct mc_request *, char *);
 	int (*remove)(char *);
 };
 
