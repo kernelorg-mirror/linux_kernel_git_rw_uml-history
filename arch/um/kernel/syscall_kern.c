@@ -438,9 +438,7 @@ int execute_syscall(int syscall, unsigned long *args)
     res = sys_pipe((unsigned long *) arg1);
     break;
   case __NR_times:				/* 43 */
-    printk("times returning : ");
     res = sys_times((struct tms *) arg1);
-    printk("%d\n", res);
     break;
   case __NR_brk:				/* 45 */
     res = sys_brk(arg1);
