@@ -30,7 +30,7 @@ static int helper_child(void *arg)
 	execvp(argv[0], argv);
 	printk("execvp of '%s' failed - errno = %d\n", argv[0], errno);
 	write(data->fd, &errno, sizeof(errno));
-	exit(1);
+	_exit(1);
 }
 
 int run_helper(void (*pre_exec)(void *), void *pre_data, char **argv,

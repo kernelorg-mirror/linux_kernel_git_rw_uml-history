@@ -103,7 +103,7 @@ int outer_tramp(void *arg)
 		       t->flags, t->tramp_data);
 	if(t->pid > 0) wait_for_stop(t->pid, SIGSTOP, PTRACE_CONT, NULL);
 	kill(getpid(), sig);
-	exit(0);
+	_exit(0);
 }
 
 int start_fork_tramp(void *thread_arg, unsigned long temp_stack, 
@@ -177,10 +177,10 @@ static int ptrace_child(void *arg)
 
 	if(ptrace(PTRACE_TRACEME, 0, 0, 0) < 0){
 		perror("ptrace");
-		exit(1);
+		_exit(1);
 	}
 	kill(pid, SIGSTOP);
-	exit(getpid() == pid);
+	_exit(getpid() == pid);
 }
 
 void __init check_ptrace(void)
@@ -230,7 +230,7 @@ void __init check_ptrace(void)
 		panic("check_ptrace : ptrace failed, errno = %d", errno);
 	n = waitpid(pid, &status, 0);
 	if(!WIFEXITED(status) || (WEXITSTATUS(status) != 0))
-		panic("check_ptrace : child exited with status %d", status);
+		panic("check_ptrace : child exited with status 0x%x", status);
 
 	if(munmap(stack, PAGE_SIZE) < 0)
 		panic("check_ptrace : munmap failed, errno = %d", errno);

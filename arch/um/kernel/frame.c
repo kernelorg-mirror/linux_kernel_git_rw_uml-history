@@ -114,7 +114,7 @@ static void child_common(void *sp, int size, sighandler_t handler, int flags)
 	ss.ss_size = size;
 	if(sigaltstack(&ss, NULL) < 0){
 		printf("sigaltstack failed - errno = %d\n", errno);
-		exit(1);
+		_exit(1);
 	}
 
 	sa.sa_handler = handler;
@@ -122,7 +122,7 @@ static void child_common(void *sp, int size, sighandler_t handler, int flags)
 	sa.sa_flags = SA_ONSTACK | flags;
 	if(sigaction(SIGUSR1, &sa, NULL) < 0){
 		printf("sigaction failed - errno = %d\n", errno);
-		exit(1);
+		_exit(1);
 	}
 
 	kill(getpid(), SIGSTOP);
@@ -150,7 +150,7 @@ static void sc_handler(int sig, struct sigcontext sc)
 	raw_sc->sp = frame_sp();
 	setup_arch_frame_raw(&raw_sc->arch, &sc);
 	kill(getpid(), SIGSTOP);
-	exit(0);
+	_exit(0);
 }
 
 static int sc_child(void *arg)
@@ -183,7 +183,7 @@ static void si_handler(int sig, siginfo_t *si)
 	raw_si->sr = frame_restorer();
 	raw_si->sp = frame_sp();
 	kill(getpid(), SIGSTOP);
-	exit(0);
+	_exit(0);
 }
 
 static int si_child(void *arg)
