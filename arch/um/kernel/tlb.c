@@ -12,6 +12,7 @@
 #include "asm/processor.h"
 #include "asm/mmu_context.h"
 #include "asm/uaccess.h"
+#include "asm/atomic.h"
 #include "user_util.h"
 #include "kern_util.h"
 #include "kern.h"
@@ -77,14 +78,17 @@ static void fix_range(struct mm_struct *mm, unsigned long start_addr,
 	}
 }
 
-void flush_tlb_kernel_vm(void)
+atomic_t vmchange_seq = ATOMIC_INIT(1);
+
+static void flush_kernel_vm_range(unsigned long start, unsigned long end,
+				  int update_seq)
 {
 	struct mm_struct *mm;
 	pgd_t *npgd;
 	pmd_t *npmd;
 	pte_t *npte;
 	unsigned long addr;
-	int r, w, x;
+	int r, w, x, updated = 0;
 
 	mm = &init_mm;
 	for(addr = start_vm; addr < end_vm;){
@@ -107,6 +111,7 @@ void flush_tlb_kernel_vm(void)
 				x = 1;
 			}
 			if(!pte_present(*npte) || pte_newpage(*npte)){
+				updated = 1;
 				if(munmap((void *) addr, PAGE_SIZE) < 0)
 					panic("munmap failed, errno = %d\n",
 					      errno);
@@ -114,13 +119,16 @@ void flush_tlb_kernel_vm(void)
 					map(addr, pte_address(*npte),
 					    PAGE_SIZE, r, w, x);
 			}
-			else if(pte_newprot(*npte))
+			else if(pte_newprot(*npte)){
+				updated = 1;
 				protect(addr, PAGE_SIZE, r, w, x);
+			}
 			addr += PAGE_SIZE;
 
 		}
 		else {
 			if(pmd_newpage(*npmd)){
+				updated = 1;
 				if(munmap((void *) addr, PMD_SIZE) < 0)
 					panic("munmap failed, errno = %d\n",
 					      errno);
@@ -128,6 +136,12 @@ void flush_tlb_kernel_vm(void)
 			addr += PMD_SIZE;
 		}
 	}
+	if(updated && update_seq) atomic_inc(&vmchange_seq);
+}
+
+void flush_tlb_kernel_vm(void)
+{
+	flush_kernel_vm_range(start_vm, end_vm, 1);
 }
 
 void flush_tlb_range(struct mm_struct *mm, unsigned long start, 
@@ -138,16 +152,25 @@ void flush_tlb_range(struct mm_struct *mm, unsigned long start,
 	/* Assumes that the range start ... end is entirely within
 	 * either process memory or kernel vm
 	 */
-	if((start >= start_vm) && (start < end_vm)) flush_tlb_kernel_vm();
+	if((start >= start_vm) && (start < end_vm)) 
+		flush_kernel_vm_range(start, end, 1);
 	else fix_range(mm, start, end, 0);
 }
 
 void flush_tlb_mm(struct mm_struct *mm)
 {
+	unsigned long seq;
+
 	if(mm != current->mm) return;
 
 	fix_range(mm, 0, STACK_TOP, 0);
-	flush_tlb_kernel_vm();
+
+	seq = atomic_read(&vmchange_seq);
+#ifdef notdef
+	if(current->thread.vm_seq == seq) return;
+#endif
+	current->thread.vm_seq = seq;
+	flush_kernel_vm_range(start_vm, end_vm, 0);
 }
 
 void flush_tlb_page(struct vm_area_struct *vma, unsigned long address)
@@ -164,7 +187,7 @@ void flush_tlb_all(void)
 void force_flush_all(void)
 {
 	fix_range(current->mm, 0, STACK_TOP, 1);
-	flush_tlb_kernel_vm();
+	flush_kernel_vm_range(start_vm, end_vm, 0);
 }
 
 pgd_t *pgd_offset_proc(struct mm_struct *mm, unsigned long address)
@@ -180,6 +203,11 @@ pmd_t *pmd_offset_proc(pgd_t *pgd, unsigned long address)
 pte_t *pte_offset_proc(pmd_t *pmd, unsigned long address)
 {
 	return(pte_offset(pmd, address));
+}
+
+pte_t *addr_pte(struct task_struct *task, unsigned long addr)
+{
+	return(pte_offset(pmd_offset(pgd_offset(task->mm, addr), addr), addr));
 }
 
 /*

@@ -44,7 +44,7 @@ struct thread_struct {
 	int repeat_syscall;
 	void *fault_addr;
 	void *fault_catcher;
-	int sigreturn_syscall;
+	int vm_seq;
 	struct {
 		int op;
 		union {
@@ -98,7 +98,7 @@ struct thread_struct {
 	err:		0, \
 	repeat_syscall:	0, \
 	fault_addr:	NULL, \
-	sigreturn_syscall: 0, \
+	vm_seq:		0, \
 	request:	{ 0 } \
 }
 
