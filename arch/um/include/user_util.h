@@ -26,7 +26,7 @@ extern int write(int, const char *, int);
   } while(0)
 
 struct input_info {
-  enum { INPUT_REBOOT, INPUT_HALT, INPUT_NEW_FD, INPUT_CB, 
+  enum { INPUT_REBOOT, INPUT_HALT, INPUT_NEW_FD, INPUT_FORGET_FD, INPUT_CB, 
 	 INPUT_ENABLE_FD } op;
   union {
     struct {
@@ -38,7 +38,7 @@ struct input_info {
       int size;
       char data[128];
     } cb;
-    int enable;
+    int fd;
   } u;
 };
 
@@ -141,5 +141,6 @@ extern void enable_fd(int fd);
 extern void input_op(int op);
 extern void input_new_fd(void (*proc)(int), int fd);
 extern void input_cb(void (*proc)(void *), void *arg, int arg_len);
+extern void input_forget_fd(int fd);
 extern void setup_input(void);
 #endif
