@@ -1,5 +1,5 @@
 # 
-# Copyright (C) 2000 Jeff Dike (jdike@karaya.com)
+# Copyright (C) 2000 - 2004 Jeff Dike (jdike@addtoit.com)
 # Licensed under the GPL
 #
 
@@ -13,10 +13,14 @@ STAT64_INO_FIELD := $(shell grep -q __st_ino /usr/include/bits/stat.h && \
 USER_CFLAGS := $(USER_CFLAGS) -DSTAT64_INO_FIELD=$(STAT64_INO_FIELD)
 
 O_TARGET := hostfs.o
-obj-y = hostfs_kern.o hostfs_user.o
+
+obj-$(CONFIG_EXTERNFS) += hostfs_kern.o
+obj-$(CONFIG_HOSTFS) += hostfs_user.o host_file.o
+obj-$(CONFIG_HUMFS) += humfs.o host_file.o
+
 obj-m = $(O_TARGET)
 
-USER_OBJS = $(filter %_user.o,$(obj-y))
+USER_OBJS = $(filter %_user.o,$(obj-y)) host_file.o
 
 include $(TOPDIR)/Rules.make
 

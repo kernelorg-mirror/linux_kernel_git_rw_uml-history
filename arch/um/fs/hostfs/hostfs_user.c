@@ -1,5 +1,5 @@
 /* 
- * Copyright (C) 2000 Jeff Dike (jdike@karaya.com)
+ * Copyright (C) 2000 - 2004 Jeff Dike (jdike@addtoit.com)
  * Licensed under the GPL
  */
 
@@ -16,166 +16,87 @@
 #include "hostfs.h"
 #include "kern_util.h"
 #include "user.h"
+#include "init.h"
 
-int stat_file(const char *path, int *dev_out, unsigned long long *inode_out,
-	      int *mode_out, int *nlink_out, int *uid_out, int *gid_out, 
-	      unsigned long long *size_out, unsigned long *atime_out,
-	      unsigned long *mtime_out, unsigned long *ctime_out,
-	      int *blksize_out, unsigned long long *blocks_out)
+/* Changed in hostfs_args before the kernel starts running */
+static char *jail_dir = "/";
+int append = 0;
+
+static int __init hostfs_args(char *options, int *add)
 {
-	struct stat64 buf;
+	char *ptr;
 
-	if(lstat64(path, &buf) < 0) 
-		return(-errno);
-	if(dev_out != NULL) *dev_out = buf.st_dev;
+	ptr = strchr(options, ',');
+	if(ptr != NULL)
+		*ptr++ = '\0';
+	if(*options != '\0')
+		jail_dir = options;
 
-	/* See the Makefile for why STAT64_INO_FIELD is passed in
-	 * by the build
-	 */
-	if(inode_out != NULL) *inode_out = buf.STAT64_INO_FIELD;
-	if(mode_out != NULL) *mode_out = buf.st_mode;
-	if(nlink_out != NULL) *nlink_out = buf.st_nlink;
-	if(uid_out != NULL) *uid_out = buf.st_uid;
-	if(gid_out != NULL) *gid_out = buf.st_gid;
-	if(size_out != NULL) *size_out = buf.st_size;
-	if(atime_out != NULL) *atime_out = buf.st_atime;
-	if(mtime_out != NULL) *mtime_out = buf.st_mtime;
-	if(ctime_out != NULL) *ctime_out = buf.st_ctime;
-	if(blksize_out != NULL) *blksize_out = buf.st_blksize;
-	if(blocks_out != NULL) *blocks_out = buf.st_blocks;
+	options = ptr;
+	while(options){
+		ptr = strchr(options, ',');
+		if(ptr != NULL)
+			*ptr++ = '\0';
+		if(*options != '\0'){
+			if(!strcmp(options, "append"))
+				append = 1;
+			else printf("hostfs_args - unsupported option - %s\n",
+				    options);
+		}
+		options = ptr;
+	}
 	return(0);
 }
 
-int file_type(const char *path, int *rdev)
+__uml_setup("hostfs=", hostfs_args,
+"hostfs=<root dir>,<flags>,...\n"
+"    This is used to set hostfs parameters.  The root directory argument\n"
+"    is used to confine all hostfs mounts to within the specified directory\n"
+"    tree on the host.  If this isn't specified, then a user inside UML can\n"
+"    mount anything on the host that's accessible to the user that's running\n"
+"    it.\n"
+"    The only flag currently supported is 'append', which specifies that all\n"
+"    files opened by hostfs will be opened in append mode.\n\n"
+);
+
+static int access_file(char *file, int uid, int gid, int r, int w, int x, 
+		       void *mount)
 {
- 	struct stat64 buf;
-
-	if(lstat64(path, &buf) < 0) 
-		return(-errno);
-	if(rdev != NULL) 
-		*rdev = buf.st_rdev;
-
-	if(S_ISDIR(buf.st_mode)) return(OS_TYPE_DIR);
-	else if(S_ISLNK(buf.st_mode)) return(OS_TYPE_SYMLINK);
-	else if(S_ISCHR(buf.st_mode)) return(OS_TYPE_CHARDEV);
-	else if(S_ISBLK(buf.st_mode)) return(OS_TYPE_BLOCKDEV);
-	else if(S_ISFIFO(buf.st_mode))return(OS_TYPE_FIFO);
-	else if(S_ISSOCK(buf.st_mode))return(OS_TYPE_SOCK);
-	else return(OS_TYPE_FILE);
-}
-
-int access_file(char *path, int r, int w, int x)
-{
-	int mode = 0;
+	const char *path[] = { jail_dir, file, NULL };
+	char tmp[HOSTFS_BUFSIZE];
+	int err, mode = 0;
 
 	if(r) mode = R_OK;
 	if(w) mode |= W_OK;
 	if(x) mode |= X_OK;
-	if(access(path, mode) != 0) return(-errno);
-	else return(0);
+	
+	err = -ENOMEM;
+	file = get_path(path, tmp, sizeof(tmp));
+	if(file == NULL)
+		goto out;
+
+	err = 0;
+	if(access(file, mode) != 0)
+		err = -errno;
+
+	free_path(file, tmp);
+ out:
+	return(err);
 }
 
-int open_file(char *path, int r, int w, int append)
+static int mk_nod(const char *file, int uid, int gid, int ur, int uw, int ux, 
+		  int gr, int gw, int gx, int or, int ow, int ox, 
+		  int type, int dev, void *mount)
 {
-	int mode = 0, fd;
+	const char *path[] = { jail_dir, file, NULL };
+	char tmp[HOSTFS_BUFSIZE];
+	int err = -ENOMEM;
+	int mode = 0;
 
-	if(r && !w) 
-		mode = O_RDONLY;
-	else if(!r && w) 
-		mode = O_WRONLY;
-	else if(r && w) 
-		mode = O_RDWR;
-	else panic("Impossible mode in open_file");
+	file = get_path(path, tmp, sizeof(tmp));
+	if(file == NULL)
+		goto out;
 
-	if(append)
-		mode |= O_APPEND;
-	fd = open64(path, mode);
-	if(fd < 0) return(-errno);
-	else return(fd);
-}
-
-void *open_dir(char *path, int *err_out)
-{
-	DIR *dir;
-
-	dir = opendir(path);
-	*err_out = errno;
-	if(dir == NULL) return(NULL);
-	return(dir);
-}
-
-char *read_dir(void *stream, unsigned long long *pos, 
-	       unsigned long long *ino_out, int *len_out)
-{
-	DIR *dir = stream;
-	struct dirent *ent;
-
-	seekdir(dir, *pos);
-	ent = readdir(dir);
-	if(ent == NULL) return(NULL);
-	*len_out = strlen(ent->d_name);
-	*ino_out = ent->d_ino;
-	*pos = telldir(dir);
-	return(ent->d_name);
-}
-
-int read_file(int fd, unsigned long long *offset, char *buf, int len)
-{
-	int n, err;
-
-	err = os_seek_file(fd, *offset);
-	if(err)
-		return(err);
-
-	n = os_read_file(fd, buf, len);
-	if(n < 0) 
-		return(n);
-
-	*offset += n;
-	return(n);
-}
-
-int write_file(int fd, unsigned long long *offset, const char *buf, int len)
-{
-	int n, err;
-
-	err = os_seek_file(fd, *offset);
-	if(err)
-		return(err);
-
-	n = os_write_file(fd, buf, len);
-	if(n < 0) 
-		return(n);
-
-	*offset += n;
-	return(n);
-}
-
-int lseek_file(int fd, long long offset, int whence)
-{
-	int ret;
-
-	ret = lseek64(fd, offset, whence);
-	if(ret < 0) return(-errno);
-	return(0);
-}
-
-void close_file(void *stream)
-{
-	close(*((int *) stream));
-}
-
-void close_dir(void *stream)
-{
-	closedir(stream);
-}
-
-int file_create(char *name, int ur, int uw, int ux, int gr, 
-		int gw, int gx, int or, int ow, int ox)
-{
-	int mode, fd;
-
-	mode = 0;
 	mode |= ur ? S_IRUSR : 0;
 	mode |= uw ? S_IWUSR : 0;
 	mode |= ux ? S_IXUSR : 0;
@@ -185,167 +106,207 @@ int file_create(char *name, int ur, int uw, int ux, int gr,
 	mode |= or ? S_IROTH : 0;
 	mode |= ow ? S_IWOTH : 0;
 	mode |= ox ? S_IXOTH : 0;
-	fd = open64(name, O_CREAT | O_RDWR, mode);
-	if(fd < 0) 
-		return(-errno);
-	return(fd);
-}
 
-int set_attr(const char *file, struct hostfs_iattr *attrs)
-{
-	struct utimbuf buf;
-	int err, ma;
-
-	if(attrs->ia_valid & HOSTFS_ATTR_MODE){
-		if(chmod(file, attrs->ia_mode) != 0) return(-errno);
-	}
-	if(attrs->ia_valid & HOSTFS_ATTR_UID){
-		if(chown(file, attrs->ia_uid, -1)) return(-errno);
-	}
-	if(attrs->ia_valid & HOSTFS_ATTR_GID){
-		if(chown(file, -1, attrs->ia_gid)) return(-errno);
-	}
-	if(attrs->ia_valid & HOSTFS_ATTR_SIZE){
-		if(truncate(file, attrs->ia_size)) return(-errno);
-	}
-	ma = HOSTFS_ATTR_ATIME_SET | HOSTFS_ATTR_MTIME_SET;
-	if((attrs->ia_valid & ma) == ma){
-		buf.actime = attrs->ia_atime;
-		buf.modtime = attrs->ia_mtime;
-		if(utime(file, &buf) != 0) return(-errno);
-	}
-	else {
-		if(attrs->ia_valid & HOSTFS_ATTR_ATIME_SET){
-			err = stat_file(file, NULL, NULL, NULL, NULL, NULL, 
-					NULL, NULL, NULL, &buf.modtime, NULL,
-					NULL, NULL);
-			if(err != 0) return(err);
-			buf.actime = attrs->ia_atime;
-			if(utime(file, &buf) != 0) return(-errno);
-		}
-		if(attrs->ia_valid & HOSTFS_ATTR_MTIME_SET){
-			err = stat_file(file, NULL, NULL, NULL, NULL, NULL, 
-					NULL, NULL, &buf.actime, NULL, NULL, 
-					NULL, NULL);
-			if(err != 0) return(err);
-			buf.modtime = attrs->ia_mtime;
-			if(utime(file, &buf) != 0) return(-errno);
-		}
-	}
-	if(attrs->ia_valid & HOSTFS_ATTR_CTIME) ;
-	if(attrs->ia_valid & (HOSTFS_ATTR_ATIME | HOSTFS_ATTR_MTIME)){
-		err = stat_file(file, NULL, NULL, NULL, NULL, NULL, 
-				NULL, NULL, &attrs->ia_atime, &attrs->ia_mtime,
-				NULL, NULL, NULL);
-		if(err != 0) return(err);
-	}
-	return(0);
-}
-
-int make_symlink(const char *from, const char *to)
-{
-	int err;
-
-	err = symlink(to, from);
-	if(err) return(-errno);
-	return(0);
-}
-
-int unlink_file(const char *file)
-{
-	int err;
-
-	err = unlink(file);
-	if(err) return(-errno);
-	return(0);
-}
-
-int do_mkdir(const char *file, int mode)
-{
-	int err;
-
-	err = mkdir(file, mode);
-	if(err) return(-errno);
-	return(0);
-}
-
-int do_rmdir(const char *file)
-{
-	int err;
-
-	err = rmdir(file);
-	if(err) return(-errno);
-	return(0);
-}
-
-int do_mknod(const char *file, int mode, int dev)
-{
-	int err;
+	/* XXX Pass type in an OS-independent way */
+	mode |= type;
 
 	err = mknod(file, mode, dev);
-	if(err) return(-errno);
-	return(0);
+	if(err) 
+		err = -errno;
+
+	free_path(file, tmp);
+ out:
+	return(err);
 }
 
-int link_file(const char *to, const char *from)
+static int stat_file(const char *file, void *mount, int *dev_out, 
+		     unsigned long long *inode_out, int *mode_out, 
+		     int *nlink_out, int *uid_out, int *gid_out, 
+		     unsigned long long *size_out, 
+		     unsigned long *atime_out, unsigned long *mtime_out, 
+		     unsigned long *ctime_out, int *blksize_out, 
+		     unsigned long long *blocks_out)
 {
-	int err;
+	const char *path[] = { jail_dir, file, NULL };
 
-	err = link(to, from);
-	if(err) return(-errno);
-	return(0);
+	return(host_stat_file(path, dev_out, inode_out, mode_out, nlink_out, 
+			      uid_out, gid_out, size_out, atime_out, mtime_out, 
+			      ctime_out, blksize_out, blocks_out));
 }
 
-int do_readlink(char *file, char *buf, int size)
+static int file_type(const char *file, int *rdev, void *mount)
 {
-	int n;
+	const char *path[] = { jail_dir, file, NULL };
 
-	n = readlink(file, buf, size);
-	if(n < 0) 
-		return(-errno);
-	if(n < size) 
-		buf[n] = '\0';
-	return(n);
+	return(host_file_type(path, rdev));
 }
 
-int rename_file(char *from, char *to)
+static int open_file(char *file, int uid, int gid, int r, int w, void *mount)
 {
-	int err;
+	const char *path[] = { jail_dir, file, NULL };
 
-	err = rename(from, to);
-	if(err < 0) return(-errno);
-	return(0);	
+	return(host_open_file(path, r, w));
 }
 
-int do_statfs(char *root, long *bsize_out, long long *blocks_out, 
-	      long long *bfree_out, long long *bavail_out, 
-	      long long *files_out, long long *ffree_out,
-	      void *fsid_out, int fsid_size, long *namelen_out, 
-	      long *spare_out)
+static void *open_dir(char *file, int uid, int gid, int *err_out, void *mount)
 {
-	struct statfs64 buf;
-	int err;
+	const char *path[] = { jail_dir, file, NULL };
 
-	err = statfs64(root, &buf);
-	if(err < 0) return(-errno);
-	*bsize_out = buf.f_bsize;
-	*blocks_out = buf.f_blocks;
-	*bfree_out = buf.f_bfree;
-	*bavail_out = buf.f_bavail;
-	*files_out = buf.f_files;
-	*ffree_out = buf.f_ffree;
-	memcpy(fsid_out, &buf.f_fsid, 
-	       sizeof(buf.f_fsid) > fsid_size ? fsid_size : 
-	       sizeof(buf.f_fsid));
-	*namelen_out = buf.f_namelen;
-	spare_out[0] = buf.f_spare[0];
-	spare_out[1] = buf.f_spare[1];
-	spare_out[2] = buf.f_spare[2];
-	spare_out[3] = buf.f_spare[3];
-	spare_out[4] = buf.f_spare[4];
-	spare_out[5] = buf.f_spare[5];
-	return(0);
+	return(host_open_dir(path, err_out));
 }
+
+static int read_file(int fd, unsigned long long offset, char *buf, int len,
+		     void (*completion)(char *, int, void *), void *arg, 
+		     void *mount)
+{
+	int err = host_read_file(fd, offset, buf, len);
+
+	(*completion)(buf, err, arg);
+
+	return(err);
+}
+
+static int file_create(char *file, int uid, int gid, int ur, int uw, int ux,
+		       int gr, int gw, int gx, int or, int ow, int ox, 
+		       void *mount)
+{
+	const char *path[] = { jail_dir, file, NULL };
+
+	return(host_file_create(path, ur, uw, ux, gr, gw, gx, or, ow, ox));
+}
+
+static int set_attr(const char *file, struct hostfs_iattr *attrs, 
+		    void *mount)
+{
+	const char *path[] = { jail_dir, file, NULL };
+
+	return(host_set_attr(path, attrs));
+}
+
+static int make_symlink(const char *from, const char *to, int uid, int gid,
+			void *mount)
+{
+	const char *path[] = { jail_dir, from, NULL };
+
+	return(host_make_symlink(path, to));
+}
+
+static int unlink_file(const char *file, void *mount)
+{
+	const char *path[] = { jail_dir, file, NULL };
+
+	return(host_unlink_file(path));
+}
+
+static int mk_dir(const char *file, int mode, int uid, int gid, void *mount)
+{
+	const char *path[] = { jail_dir, file, NULL };
+
+	return(host_mkdir(path, mode));
+}
+
+static int rm_dir(const char *file, int uid, int gid, void *mount)
+{
+	const char *path[] = { jail_dir, file, NULL };
+
+	return(host_rmdir(path));
+}
+
+static int link_file(const char *to, const char *from, int uid, int gid, 
+		     void *mount)
+{
+	const char *to_path[] = { jail_dir, to, NULL };
+	const char *from_path[] = { jail_dir, from, NULL };
+
+	return(host_link_file(to_path, from_path));
+}
+
+static int read_link(char *file, int uid, int gid, char *buf, int size, 
+		     void *mount)
+{
+	const char *path[] = { jail_dir, file, NULL };
+
+	return(host_readlink(path, buf, size));
+}
+
+static int rename_file(char *from, char *to, void *mount)
+{
+	const char *to_path[] = { jail_dir, to, NULL };
+	const char *from_path[] = { jail_dir, from, NULL };
+
+	return(host_rename_file(to_path, from_path));
+}
+
+static int stat_fs(long *bsize_out, long long *blocks_out, 
+		   long long *bfree_out, long long *bavail_out, 
+		   long long *files_out, long long *ffree_out,
+		   void *fsid_out, int fsid_size, long *namelen_out, 
+		   long *spare_out, void *mount)
+{
+	const char *path[] = { jail_dir, mount, NULL };
+
+	return(host_statfs(path, bsize_out, blocks_out, bfree_out, bavail_out, 
+			   files_out, ffree_out, fsid_out, fsid_size, 
+			   namelen_out, spare_out));
+}
+
+static struct externfs_file_ops hostfs_file_ops = {
+	.stat_file		= stat_file,
+	.file_type		= file_type,
+	.access_file		= access_file,
+	.open_file		= open_file,
+	.open_dir		= open_dir,
+	.read_dir		= generic_host_read_dir,
+	.read_file		= read_file,
+	.write_file		= generic_host_write_file,
+	.map_file_page		= NULL,
+	.close_file		= generic_host_close_file,
+	.close_dir		= generic_host_close_dir,
+	.file_create		= file_create,
+	.set_attr		= set_attr,
+	.make_symlink		= make_symlink,
+	.unlink_file		= unlink_file,
+	.mkdir			= mk_dir,
+	.rmdir			= rm_dir,
+	.mknod			= mk_nod,
+	.link_file		= link_file,
+	.readlink		= read_link,
+	.rename_file		= rename_file,
+	.statfs			= stat_fs,
+	.truncate_file		= generic_host_truncate_file
+};
+
+static struct externfs_file_ops *mount_fs(char *mount_arg, 
+					  void **mount_data_out)
+{
+	if(host_root_filename(mount_arg, mount_data_out))
+		return(NULL);
+
+	return(&hostfs_file_ops);
+}
+
+static struct externfs_mount_ops hostfs_mount_ops = {
+	.mount			= mount_fs,
+};
+
+static int __init init_hostfs(void)
+{
+	return(register_externfs("hostfs", &hostfs_mount_ops));
+}
+
+static void __exit exit_hostfs(void)
+{
+	unregister_externfs("hostfs");
+}
+
+__initcall(init_hostfs);
+__exitcall(exit_hostfs);
+
+#if 0
+module_init(init_hostfs)
+module_exit(exit_hostfs)
+MODULE_LICENSE("GPL");
+#endif
 
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.

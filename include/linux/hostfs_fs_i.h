@@ -1,8 +1,10 @@
 #ifndef _HOSTFS_FS_I
 #define _HOSTFS_FS_I
 
+struct externfs_file_ops;
+
 struct hostfs_inode_info {
-	char *host_filename;
+	struct externfs_file_ops *ops;
 	int fd;
 	int mode;
 };
