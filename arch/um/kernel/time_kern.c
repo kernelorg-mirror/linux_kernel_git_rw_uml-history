@@ -28,6 +28,7 @@ int hz(void)
 void timer_handler(int sig)
 {
 	int user_mode;
+
 	user_mode = set_user_thread(NULL, 0, 0);
 	if(user_mode){
 		fill_in_regs(&current->thread.process_regs, &sig + 1);
