@@ -442,12 +442,10 @@ devfs_handle_t ubd_fake_dir_handle;
 
 static int ubd_add(int n)
 {
-	devfs_handle_t real, fake;
 	struct ubd *dev = &ubd_dev[n];
 	char name[sizeof("nnnnnn\0")], dev_name[sizeof("ubd0x")];
-	int err;
+	int err = -EISDIR;
 
-	err = -1;
 	if(dev->file == NULL)
 		goto out;
 
@@ -456,26 +454,18 @@ static int ubd_add(int n)
 		goto out;
 
 	sprintf(name, "%d", n);
-	real = devfs_register(ubd_dir_handle, name, DEVFS_FL_REMOVABLE,
-			      MAJOR_NR, n << UBD_SHIFT,
-			      S_IFBLK | S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP,
-			      &ubd_blops, NULL);
-	if(real == NULL) 
-		goto out;
-	dev->real = real;
+	dev->real = devfs_register(ubd_dir_handle, name, DEVFS_FL_REMOVABLE,
+				   MAJOR_NR, n << UBD_SHIFT, S_IFBLK | 
+				   S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP,
+				   &ubd_blops, NULL);
 
-	if(fake_major != 0){
-		fake = devfs_register(ubd_fake_dir_handle, name, 
-				      DEVFS_FL_REMOVABLE, fake_major,
-				      n << UBD_SHIFT, 
-				      S_IFBLK | S_IRUSR | S_IWUSR | S_IRGRP | 
-				      S_IWGRP, &ubd_blops, NULL);
-		err = -1;
-		if(fake == NULL)
-			goto out_unregister;
-
-		dev->fake = fake;
-	}
+	if(fake_major != 0)
+		dev->fake = devfs_register(ubd_fake_dir_handle, name, 
+					   DEVFS_FL_REMOVABLE, fake_major,
+					   n << UBD_SHIFT, 
+					   S_IFBLK | S_IRUSR | S_IWUSR | 
+					   S_IRGRP | S_IWGRP, &ubd_blops,
+					   NULL);
 
 	if(!strcmp(ubd_gendisk.major_name, "ubd"))
 		sprintf(dev_name, "%s%d", ubd_gendisk.major_name, n);
@@ -485,9 +475,6 @@ static int ubd_add(int n)
 	make_ide_entries(dev_name);
 	return(0);
 
- out_unregister:
-	devfs_unregister(real);
-	dev->real = NULL;
  out:
 	return(err);
 }
