@@ -1,5 +1,9 @@
-#ifndef __PROC_UTIL_H__
-#define __PROC_UTIL_H__
+#ifndef __USER_UTIL_H__
+#define __USER_UTIL_H__
+
+extern int grantpt(int __fd);
+extern int unlockpt(int __fd);
+extern char *ptsname(int __fd);
 
 #define LONG_LEN (8)
 #define PERM_LEN (4)
@@ -42,7 +46,8 @@ struct input_info {
   } u;
 };
 
-enum { OP_NONE, OP_EXEC, OP_SWITCH, OP_THREAD, OP_FORK, OP_FORK_FINISH };
+enum { OP_NONE, OP_EXEC, OP_SWITCH, OP_THREAD, OP_FORK, OP_FORK_FINISH,
+       OP_TRACE_ON, OP_TRACE_OFF };
 
 struct init_thread {
   int (*proc)(void *);
@@ -85,7 +90,6 @@ extern void stop(void);
 extern int proc_start_thread(unsigned long ip, unsigned long sp);
 extern void child_handler(int sig);
 extern int linux_wait(int pid, int *status, int flags);
-extern int linux_getpid(void);
 extern void stack_protections(unsigned long address, int len);
 extern void abandon_proc_space(int (*proc)(void *), unsigned long sp);
 extern int signals(void *unused);
@@ -107,8 +111,6 @@ extern void signal_handler(void *task, unsigned long handler, int sig);
 extern void syscall_handler(int unused);
 extern int have_syscall_result(void *t, long *result_out, int *again_out);
 extern void do_syscall(void *task, int pid);
-extern void kern_segv_handler(int sig);
-extern void user_segv_handler(int sig);
 extern void wait_for_stop(int pid, int sig, int tracing);
 extern void *add_signal_handler(int sig, void (*handler)(int));
 extern void signal_init(void);
@@ -128,8 +130,8 @@ extern int clone_and_wait(int (*fn)(void *), void *arg, void *sp, int flags);
 extern int get_main_pid(void);
 extern int input_loop(void);
 extern void usr1_and_wait(int pid);
-extern void set_sigstack(void *sig_stack, int sig, void (*handler)(int),
-			 int nodefer, int mask_sig);
+extern void set_sigstack(void *sig_stack, int sig, void (*handler)(int), 
+			 int nodefer, ...);
 extern void (*set_signal_handler(int sig, void (*new_handler)(int)))(int);
 extern void continue_execing_proc(int pid);
 extern int linux_main(int argc, char **argv);
@@ -143,9 +145,14 @@ extern void input_new_fd(void (*proc)(int), int fd);
 extern void input_cb(void (*proc)(void *), void *arg, int arg_len);
 extern void input_forget_fd(int fd);
 extern void setup_input(void);
-extern void finish_syscall(int pid, void *task, long result, int again);
+extern int exit_kernel(int pid, void *task, int *signal_out);
 extern void start_syscall(void *task, int pid);
 extern int alt_stack_handler(void *arg);
 extern void setup_altstack(unsigned long stack, int stack_size);
 extern void process_stack_handler(int sig);
+extern int get_pty(void);
+extern void save_signal_state(int *sig_ptr);
+extern void change_sig(int signal, int on);
+extern void segv_handler(int sig);
+extern void fill_in_regs(unsigned long *regs, void *sc);
 #endif
