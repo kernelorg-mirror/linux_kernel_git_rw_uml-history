@@ -35,6 +35,7 @@ static struct sockaddr_in *new_addr(char *addr, unsigned short port)
 		printk("new_addr: allocation of sockaddr_in failed\n");
 		return(NULL);
 	}
+	sin->sin_family = AF_INET;
 	sin->sin_addr.s_addr = in_aton(addr);
 	sin->sin_port = port;
 	return(sin);
@@ -54,7 +55,7 @@ static int mcast_open(void *data)
 	struct sockaddr_in *sin = pri->mcast_addr;
 	struct ip_mreq mreq;
 	char addr[sizeof("255.255.255.255\0")];
-	int fd, err, yes = 1;
+	int fd, yes = 1;
 
 
 	if(!pri->hw_setup){
@@ -69,14 +70,14 @@ static int mcast_open(void *data)
 	}
 
 	if ((sin->sin_addr.s_addr == 0) || (sin->sin_port == 0)) {
-		err = -EINVAL;
+		fd = -EINVAL;
 		goto out;
 	}
 
 	if ((fd = socket(AF_INET, SOCK_DGRAM, 0)) < 0){
 		printk("mcast_open : data socket failed, errno = %d\n", 
 		       errno);
-		err = -ENOMEM;
+		fd = -ENOMEM;
 		goto out;
 	}
 
@@ -84,7 +85,7 @@ static int mcast_open(void *data)
 		printk("mcast_open: SO_REUSEADDR failed, errno = %d\n",
 			errno);
 		close(fd);
-		err = -EINVAL;
+		fd = -EINVAL;
 		goto out;
 	}
 
@@ -94,7 +95,7 @@ static int mcast_open(void *data)
 		printk("mcast_open: IP_MULTICAST_TTL failed, error = %d\n",
 			errno);
 		close(fd);
-		err = -EINVAL;
+		fd = -EINVAL;
 		goto out;
 	}
 
@@ -103,7 +104,7 @@ static int mcast_open(void *data)
 		printk("mcast_open: IP_MULTICAST_LOOP failed, error = %d\n",
 			errno);
 		close(fd);
-		err = -EINVAL;
+		fd = -EINVAL;
 		goto out;
 	}
 
@@ -111,7 +112,7 @@ static int mcast_open(void *data)
 	if (bind(fd, (struct sockaddr *) sin, sizeof(*sin)) < 0) {
 		printk("mcast_open : data bind failed, errno = %d\n", errno);
 		close(fd);
-		err = -EINVAL;
+		fd = -EINVAL;
 		goto out;
 	}		
 	
@@ -127,13 +128,11 @@ static int mcast_open(void *data)
 		printk("eth0 should be configured in order to use the "
 		       "multicast transport.\n");
 		close(fd);
-		err = -EINVAL;
-		goto out;
+		fd = -EINVAL;
 	}
 
-	return(fd);
  out:
-	return(err);
+	return(fd);
 }
 
 static void mcast_close(int fd, void *data)
