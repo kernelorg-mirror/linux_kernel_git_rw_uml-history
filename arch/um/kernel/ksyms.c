@@ -5,6 +5,7 @@
 #include "asm/processor.h"
 #include "asm/unistd.h"
 #include "asm/pgalloc.h"
+#include "asm/page.h"
 #include "kern_util.h"
 #include "user_util.h"
 
@@ -22,6 +23,7 @@ EXPORT_SYMBOL(flush_tlb_range);
 EXPORT_SYMBOL(__do_clear_user);
 EXPORT_SYMBOL(honeypot);
 EXPORT_SYMBOL(host_task_size);
+EXPORT_SYMBOL(arch_validate);
 
 /* This is here because UML expands open to sys_open, not to a system
  * call instruction.
