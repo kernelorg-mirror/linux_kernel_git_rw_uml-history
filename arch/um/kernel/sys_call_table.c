@@ -225,6 +225,8 @@ extern syscall_handler_t sys_pivot_root;
 extern syscall_handler_t sys_mincore;
 extern syscall_handler_t sys_madvise;
 
+extern syscall_handler_t um_mount;
+
 syscall_handler_t *sys_call_table[] = {
 	[ 0 ] = sys_ni_syscall,
 	[ __NR_exit ] = sys_exit,
@@ -251,7 +253,7 @@ syscall_handler_t *sys_call_table[] = {
 	[ __NR_oldstat ] = sys_stat,
 	[ __NR_lseek ] = sys_lseek,
 	[ __NR_getpid ] = sys_getpid,
-	[ __NR_mount ] = sys_mount,
+	[ __NR_mount ] = um_mount,
 	[ __NR_umount ] = sys_oldumount,
 	[ __NR_setuid ] = sys_setuid16,
 	[ __NR_getuid ] = sys_getuid16,

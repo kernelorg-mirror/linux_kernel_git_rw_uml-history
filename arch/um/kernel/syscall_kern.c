@@ -17,6 +17,13 @@
 #include "kern_util.h"
 #include "user_util.h"
 
+long um_mount(char * dev_name, char * dir_name, char * type,
+	      unsigned long new_flags, void * data)
+{
+	if(type == NULL) type = "";
+	return(sys_mount(dev_name, dir_name, type, new_flags, data));
+}
+
 long sys_fork(void)
 {
 	long ret;
