@@ -169,7 +169,10 @@ static int start_kernel_thread(struct task_struct *task, int (*fn)(void *),
 		cpu_tasks[cpu].task = task;
 		inited_cpus++;
 		init_tasks[cpu] = task;
-		cpu_number_map[cpu] = cpu;
+		if (test_and_set_bit(cpu, &cpu_online_map)) {
+			printk("huh, CPU#%d already present??\n", cpu);
+			BUG();
+		}
 		task->processor = cpu;
 		cont_pid(extern_pid);
 	}
@@ -299,12 +302,6 @@ void set_syscall_regs(void *t)
 	}
 }
 
-struct new_thread_data {
-	unsigned long stack;
-	struct task_struct *task;
-	int fd;
-};
-
 /* This sigusr1 business works around a bug in gcc's -pg support.  
  * Normally a procedure's mcount call comes after esp has been copied to 
  * ebp and the new frame is constructed.  With procedures with no locals,
@@ -317,19 +314,12 @@ struct new_thread_data {
 
 static int sigusr1 = SIGUSR1;
 
-static int finish_fork_fd = -1;
-static spinlock_t fork_fd_lock = SPIN_LOCK_UNLOCKED;
-
-int fork_tramp(void *data)
+int fork_tramp(void *stack)
 {
-	struct new_thread_data *arg = data;
 	int sig = sigusr1;
 
 	block_signals();
-	init_new_thread((void *) arg->stack, finish_fork_handler);
-
-	spin_lock(&fork_fd_lock);
-	finish_fork_fd = arg->task->thread.switch_pipe[0];
+	init_new_thread(stack, finish_fork_handler);
 
 	kill(getpid(), sig);
 	return(0);
@@ -339,7 +329,6 @@ int copy_thread(int nr, unsigned long clone_flags, unsigned long sp,
 		unsigned long stack_top, struct task_struct * p, 
 		struct pt_regs *regs)
 {
-	struct new_thread_data arg;
 	int new_pid, clone_vm;
 	unsigned long stack;
 
@@ -353,10 +342,8 @@ int copy_thread(int nr, unsigned long clone_flags, unsigned long sp,
 		stack = alloc_stack();
 		clone_vm = (p->mm == current->mm);
 		p->thread.temp_stack = stack;
-		arg.stack = p->thread.kernel_stack;
-		arg.task = p;
-		arg.fd = p->thread.switch_pipe[0];
-		new_pid = start_fork_tramp(&arg, stack, clone_vm, fork_tramp);
+		new_pid = start_fork_tramp((void *) p->thread.kernel_stack,
+					   stack, clone_vm, fork_tramp);
 		if(new_pid < 0){
 			printk(KERN_ERR "copy_thread : clone failed - "
 			       "errno = %d", -new_pid);
@@ -556,10 +543,7 @@ void force_sigbus(void)
 
 void finish_fork_handler(int sig)
 {
-	int fd = finish_fork_fd;
-
-	spin_unlock(&fork_fd_lock);
-	suspend_new_thread(fd);
+	suspend_new_thread(current->thread.switch_pipe[0]);
 	
 	force_flush_all();
 	if(current->mm != current->p_pptr->mm)
@@ -765,7 +749,18 @@ int get_restore_regs(void *t)
 }
 
 extern void remove_umid_dir(void);
-__exitcall(remove_umid_dir);
+__uml_exitcall(remove_umid_dir);
+
+extern exitcall_t __uml_exitcall_begin, __uml_exitcall_end;
+
+void do_uml_exitcalls(void)
+{
+	exitcall_t *call;
+
+	call = &__uml_exitcall_end;
+	while (--call >= &__uml_exitcall_begin)
+		(*call)();
+}
 
 extern exitcall_t __exitcall_begin, __exitcall_end;
 
@@ -776,6 +771,7 @@ void do_exitcalls(void)
 	call = &__exitcall_end;
 	while (--call >= &__exitcall_begin)
 		(*call)();
+	do_uml_exitcalls();
 }
 
 void *round_up(unsigned long addr)
