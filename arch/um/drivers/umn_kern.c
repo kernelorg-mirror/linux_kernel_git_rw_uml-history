@@ -168,7 +168,7 @@ int __init umn_init(void)
 	struct net_device *d;
 
 	d = &umn.dev;
-	d->name = "umn";
+	strncpy(d->name, "umn", IFNAMSIZ);
 	d->init = init_dev;
 	if(register_netdev(d))
 		printk("Couldn't initialize umn\n");
