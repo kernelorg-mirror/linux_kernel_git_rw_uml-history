@@ -984,7 +984,9 @@ fast_track:
 	}
 	tty->count++;
 	tty->driver = *driver; /* N.B. why do this every time?? */
+#ifdef CONFIG_TTY_LOG
 	tty->log_fd = -1;
+#endif
 
 success:
 	*ret_tty = tty;
