@@ -26,7 +26,6 @@ extern syscall_handler_t sys_ni_syscall;
 extern syscall_handler_t sys_stat;
 extern syscall_handler_t sys_lseek;
 extern syscall_handler_t sys_getpid;
-extern syscall_handler_t sys_mount;
 extern syscall_handler_t sys_oldumount;
 extern syscall_handler_t sys_setuid16;
 extern syscall_handler_t sys_getuid16;
@@ -70,7 +69,6 @@ extern syscall_handler_t sys_ustat;
 extern syscall_handler_t sys_dup2;
 extern syscall_handler_t sys_getppid;
 extern syscall_handler_t sys_getpgrp;
-extern syscall_handler_t sys_setsid;
 extern syscall_handler_t sys_sigaction;
 extern syscall_handler_t sys_sgetmask;
 extern syscall_handler_t sys_ssetmask;
@@ -118,7 +116,6 @@ extern syscall_handler_t sys_ni_syscall;
 extern syscall_handler_t sys_vhangup;
 extern syscall_handler_t sys_ni_syscall;
 extern syscall_handler_t sys_ni_syscall;
-extern syscall_handler_t sys_wait4;
 extern syscall_handler_t sys_swapoff;
 extern syscall_handler_t sys_sysinfo;
 extern syscall_handler_t sys_ipc;
@@ -146,7 +143,6 @@ extern syscall_handler_t sys_setfsuid16;
 extern syscall_handler_t sys_setfsgid16;
 extern syscall_handler_t sys_llseek;
 extern syscall_handler_t sys_getdents;
-extern syscall_handler_t sys_select;
 extern syscall_handler_t sys_flock;
 extern syscall_handler_t sys_msync;
 extern syscall_handler_t sys_readv;
@@ -300,7 +296,7 @@ syscall_handler_t *sys_call_table[] = {
 	[ __NR_dup2 ] = sys_dup2,
 	[ __NR_getppid ] = sys_getppid,
 	[ __NR_getpgrp ] = sys_getpgrp,
-	[ __NR_setsid ] = sys_setsid,
+	[ __NR_setsid ] = (syscall_handler_t *) sys_setsid,
 	[ __NR_sigaction ] = sys_sigaction,
 	[ __NR_sgetmask ] = sys_sgetmask,
 	[ __NR_ssetmask ] = sys_ssetmask,
@@ -347,7 +343,7 @@ syscall_handler_t *sys_call_table[] = {
 	[ __NR_iopl ] = sys_ni_syscall,
 	[ __NR_vhangup ] = sys_vhangup,
 	[ __NR_idle ] = sys_ni_syscall,
-	[ __NR_wait4 ] = sys_wait4,
+	[ __NR_wait4 ] = (syscall_handler_t *) sys_wait4,
 	[ __NR_swapoff ] = sys_swapoff,
 	[ __NR_sysinfo ] = sys_sysinfo,
 	[ __NR_ipc ] = sys_ipc,
@@ -374,7 +370,7 @@ syscall_handler_t *sys_call_table[] = {
 	[ __NR_setfsgid ] = sys_setfsgid16,
 	[ __NR__llseek ] = sys_llseek,
 	[ __NR_getdents ] = sys_getdents,
-	[ __NR__newselect ] = sys_select,
+	[ __NR__newselect ] = (syscall_handler_t *) sys_select,
 	[ __NR_flock ] = sys_flock,
 	[ __NR_msync ] = sys_msync,
 	[ __NR_readv ] = sys_readv,
