@@ -14,6 +14,7 @@
 #include "tlb.h"
 #include "frame.h"
 #include "kern.h"
+#include "mode.h"
 
 int singlestepping_skas(void)
 {
@@ -99,9 +100,6 @@ void fork_handler(int sig)
 	userspace(&current->thread.regs.regs);
 }
 
-extern unsigned long exec_regs[];
-extern unsigned long exec_fpx_regs[];
-
 int copy_thread_skas(int nr, unsigned long clone_flags, unsigned long sp,
 		     unsigned long stack_top, struct task_struct * p, 
 		     struct pt_regs *regs)
@@ -120,6 +118,8 @@ int copy_thread_skas(int nr, unsigned long clone_flags, unsigned long sp,
 	else {
 	  	memcpy(p->thread.regs.regs.mode.skas.regs, exec_regs, 
 		       sizeof(p->thread.regs.regs.mode.skas.regs));
+		memcpy(p->thread.regs.regs.mode.skas.fp, exec_fp_regs, 
+		       sizeof(p->thread.regs.regs.mode.skas.fp));
 	  	memcpy(p->thread.regs.regs.mode.skas.xfp, exec_fpx_regs, 
 		       sizeof(p->thread.regs.regs.mode.skas.xfp));
                 p->thread.request.u.thread = current->thread.request.u.thread;

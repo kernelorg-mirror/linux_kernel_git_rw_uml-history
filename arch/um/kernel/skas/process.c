@@ -15,7 +15,9 @@
 #include <asm/unistd.h>
 #include "user.h"
 #include "ptrace_user.h"
+#include "time_user.h"
 #include "sysdep/ptrace.h"
+#include "user_util.h"
 #include "kern_util.h"
 #include "skas.h"
 #include "skas_ptrace.h"
@@ -24,7 +26,9 @@
 #include "proc_mm.h"
 
 unsigned long exec_regs[FRAME_SIZE];
+unsigned long exec_fp_regs[HOST_FP_SIZE];
 unsigned long exec_fpx_regs[HOST_XFP_SIZE];
+int have_fpx_regs = 1;
 
 static void handle_segv(int pid)
 {
@@ -71,6 +75,8 @@ int userspace_pid;
 
 static int userspace_tramp(void *arg)
 {
+	init_new_thread_signals(0);
+	enable_timer();
 	ptrace(PTRACE_TRACEME, 0, 0, 0);
 	os_stop_process(os_getpid());
 }
@@ -92,9 +98,13 @@ void start_userspace(void)
 	if(pid < 0)
 		panic("start_userspace : clone failed, errno = %d", errno);
 
-	n = waitpid(pid, &status, WUNTRACED);
-	if(n < 0)
-		panic("start_userspace : wait failed, errno = %d", errno);
+	do {
+		n = waitpid(pid, &status, WUNTRACED);
+		if(n < 0)
+			panic("start_userspace : wait failed, errno = %d", 
+			      errno);
+	} while(WIFSTOPPED(status) && (WSTOPSIG(status) == SIGVTALRM));
+
 	if(!WIFSTOPPED(status) || (WSTOPSIG(status) != SIGSTOP))
 		panic("start_userspace : expected SIGSTOP, got status = %d",
 		      status);
@@ -134,6 +144,9 @@ void userspace(struct uml_pt_regs *regs)
 				break;
 			case SIGIO:
 			case SIGVTALRM:
+			case SIGILL:
+			case SIGBUS:
+			case SIGFPE:
 				user_signal(WSTOPSIG(status), regs);
 				break;
 			default:
@@ -178,24 +191,54 @@ void thread_wait(void *sw, void *fb)
 		longjmp(*fork_buf, 1);
 }
 
+static int move_registers(int int_op, int fp_op, struct uml_pt_regs *regs,
+			  unsigned long *fp_regs)
+{
+	if(ptrace(int_op, userspace_pid, 0, regs->mode.skas.regs) < 0)
+		return(-errno);
+	if(ptrace(fp_op, userspace_pid, 0, fp_regs) < 0)
+		return(-errno);
+	return(0);
+}
+
 void save_registers(struct uml_pt_regs *regs)
 {
-	if((ptrace(PTRACE_GETREGS, userspace_pid, 0, 
-		   regs->mode.skas.regs) < 0) ||
-	   (ptrace(PTRACE_GETFPXREGS, userspace_pid, 0, 
-		   regs->mode.skas.xfp) < 0))
-		panic("switch_threads - saving registers failed, errno = %d\n",
-		      errno);
+	unsigned long *fp_regs;
+	int err, fp_op;
+
+	if(have_fpx_regs){
+		fp_op = PTRACE_GETFPXREGS;
+		fp_regs = regs->mode.skas.xfp;
+	}
+	else {
+		fp_op = PTRACE_GETFPREGS;
+		fp_regs = regs->mode.skas.fp;
+	}
+
+	err = move_registers(PTRACE_GETREGS, fp_op, regs, fp_regs);
+	if(err)
+		panic("save_registers - saving registers failed, errno = %d\n",
+		      err);
 }
 
 void restore_registers(struct uml_pt_regs *regs)
 {
-	if((ptrace(PTRACE_SETREGS, userspace_pid, 0, 
-		   regs->mode.skas.regs) < 0) ||
-	   (ptrace(PTRACE_SETFPXREGS, userspace_pid, 0, 
-		   regs->mode.skas.xfp) < 0))
-		panic("switch_threads - saving registers failed, errno = %d\n",
-		      errno);
+	unsigned long *fp_regs;
+	int err, fp_op;
+
+	if(have_fpx_regs){
+		fp_op = PTRACE_SETFPXREGS;
+		fp_regs = regs->mode.skas.xfp;
+	}
+	else {
+		fp_op = PTRACE_SETFPREGS;
+		fp_regs = regs->mode.skas.fp;
+	}
+
+	err = move_registers(PTRACE_SETREGS, fp_op, regs, fp_regs);
+	if(err)
+		panic("restore_registers - saving registers failed, "
+		      "errno = %d\n", err);
 }
 
 void switch_threads(void *me, void *next)

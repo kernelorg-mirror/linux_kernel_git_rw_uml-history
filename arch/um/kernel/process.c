@@ -199,13 +199,6 @@ void __init check_ptrace(void)
 	printk("Checking that ptrace can change system call numbers...");
 	pid = start_ptraced_child(&stack);
 
-#ifdef CONFIG_MODE_SKAS
-	if((ptrace(PTRACE_GETREGS, pid, 0, exec_regs) < 0) ||
-	   (ptrace(PTRACE_GETFPXREGS, pid, 0, exec_fpx_regs)) < 0)
-		panic("check_ptrace : PTRACE_GETREGS failed, errno = %d", 
-		      errno);
-#endif
-
 	while(1){
 		if(ptrace(PTRACE_SYSCALL, pid, 0, 0) < 0)
 			panic("check_ptrace : ptrace failed, errno = %d", 
@@ -245,6 +238,29 @@ int run_kernel_thread(int (*fn)(void *), void *arg, void **jmp_ptr)
 	return(0);
 }
 
+static void init_registers(int pid)
+{
+	int err;
+
+	if(ptrace(PTRACE_GETREGS, pid, 0, exec_regs) < 0)
+		panic("check_ptrace : PTRACE_GETREGS failed, errno = %d", 
+		      errno);
+
+	err = ptrace(PTRACE_GETFPXREGS, pid, 0, exec_fpx_regs);
+	if(!err)
+		return;
+
+	have_fpx_regs = 0;
+	if(errno != EIO)
+		panic("check_ptrace : PTRACE_GETFPXREGS failed, errno = %d", 
+		      errno);
+
+	err = ptrace(PTRACE_GETFPREGS, pid, 0, exec_fp_regs);
+	if(err)
+		panic("check_ptrace : PTRACE_GETFPREGS failed, errno = %d", 
+		      errno);
+}
+
 int can_do_skas(void)
 {
 #ifdef CONFIG_MODE_SKAS
@@ -263,8 +279,17 @@ int can_do_skas(void)
 		ret = 0;
 	}
 	else printk("found\n");
-		
+
+	init_registers(pid);
 	stop_ptraced_child(pid, stack, 1);
+
+	printk("Checking for /proc/mm...");
+	if(access("/proc/mm", W_OK)){
+		printk("not found\n");
+		ret = 0;
+	}
+	else printk("found\n");
+
 	return(ret);
 #else
 	return(0);
