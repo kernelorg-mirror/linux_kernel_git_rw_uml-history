@@ -49,9 +49,9 @@ void mc_tasklet(unsigned long unused)
 				 list);
 		list_del(&req->list);
 		done = list_empty(&mc_requests);
+		restore_flags(flags);
 		handle_request(&req->request);
 		kfree(req);
-		restore_flags(flags);
 	} while(!done);
 }
 
