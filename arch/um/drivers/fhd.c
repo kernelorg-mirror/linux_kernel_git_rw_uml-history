@@ -15,9 +15,9 @@ static int fhd_ioctl(struct inode * inode, struct file * file,
 		      unsigned int cmd, unsigned long arg);
 
 static struct block_device_operations fhd_blops = {
-        fhd_open,               /* open */
-        fhd_release,            /* release */
-        fhd_ioctl,              /* ioctl */
+        open:		fhd_open,
+        release:	fhd_release,
+        ioctl:		fhd_ioctl,
 };
 
 #define MAX_DEV (8)
@@ -105,22 +105,26 @@ static void do_fhd_request(request_queue_t * q)
   if (CURRENT && CURRENT->rq_status == RQ_INACTIVE) return;
   while(CURRENT){
     block = CURRENT->sector;
-    nsect = CURRENT->nr_sectors;
+    nsect = CURRENT->current_nr_sectors;
     dev = MINOR(CURRENT->rq_dev);
     if (CURRENT->cmd == READ) {
       down(&fhd_sem);
+      if((((unsigned long) CURRENT->buffer) & 0xfffff000) == 0x50fd0000)
+	printk("Reading into 0x%x\n", CURRENT->buffer);
       if(lseek_fhd_fs(fhd_dev[dev].fd, block << 9) == -1){
 	printk("Error seeking in do_fhd_request\n");
 	end_request(0);
       }
-      else if(read_fhd_fs(fhd_dev[dev].fd, CURRENT->buffer,nsect << 9) == -1){
+      else if(read_fhd_fs(fhd_dev[dev].fd, CURRENT->buffer, nsect << 9) == -1){
 	printk("Error reading in do_fhd_request\n");
 	end_request(0);
       }
       else {
 	CURRENT->sector += nsect;
-	CURRENT->buffer += nsect<<9;
+	CURRENT->buffer += nsect << 9;
 	CURRENT->errors = 0;
+	CURRENT->nr_sectors -= nsect;
+	CURRENT->current_nr_sectors = 0;
 	end_request(1);
       }
       up(&fhd_sem);
@@ -138,8 +142,10 @@ static void do_fhd_request(request_queue_t * q)
       }
       else {
 	CURRENT->sector += nsect;
-	CURRENT->current_nr_sectors = 0;
 	CURRENT->buffer += nsect << 9;
+	CURRENT->errors = 0;
+	CURRENT->nr_sectors -= nsect;
+	CURRENT->current_nr_sectors = 0;
 	end_request(1);
       }
       up(&fhd_sem);
