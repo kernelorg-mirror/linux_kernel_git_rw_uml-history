@@ -11,7 +11,9 @@
 #define SC_FAULT_WRITE(sc) (((sc)->err) & 2)
 #define SC_IP(sc) ((sc)->eip)
 #define SC_SP(sc) ((sc)->esp_at_signal)
-#define SEGV_IS_FIXABLE(sc) (((sc)->trapno == 14) || ((sc)->trapno == 13))
+
+/* These are General Protection, and Page Fault */
+#define SEGV_IS_FIXABLE(sc) (((sc)->trapno == 13) || ((sc)->trapno == 14))
 #endif
 
 /*
