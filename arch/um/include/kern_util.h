@@ -24,17 +24,19 @@ extern int ncpus;
 extern int kernel_fork(unsigned long flags, int (*fn)(void *), void * arg);
 extern unsigned long stack_sp(unsigned long page);
 extern int kernel_thread_proc(void *data);
-extern int execute_syscall(int syscall, unsigned long *args);
+extern long execute_syscall(int syscall, unsigned long *args);
 extern void syscall_segv(int sig);
 extern int current_pid(void *t);
 extern void do_bh(void);
 extern void set_extern_pid(int task_pid, int pid);
 extern unsigned long alloc_stack(void);
-extern int do_signal(void *t, unsigned long *error, int *signalled);
+extern int do_signal(void *t, sigset_t *oldset, unsigned long *error, 
+		     int *again_out);
 extern int current_external_pid(void);
 extern void store_syscall(void *t, int syscall, unsigned long arg1, 
 			  unsigned long arg2, unsigned long arg3,
-			  unsigned long arg4, unsigned long arg5);
+			  unsigned long arg4, unsigned long arg5,
+			  unsigned long arg6);
 extern int current_syscall(void *t, unsigned long *args_out);
 extern int is_stack_fault(unsigned long sp);
 extern void segv(unsigned long address, int is_write);
@@ -57,7 +59,6 @@ extern int do_proc_op(void *t, int proc_id);
 extern void free_stack(unsigned long stack);
 extern void add_input_request(int op, void (*proc)(int), void *arg);
 extern char *current_comm(void);
-extern void signal_deliverer(int sig);
 extern int sys_execve(char *file, char **argv, char **env);
 extern void *current_sigstack(void *t);
 extern void set_forced_fault(void *task, unsigned long addr);
@@ -70,7 +71,7 @@ extern void force_sigbus(void);
 extern int pid_to_processor_id(int pid);
 extern void block_signals(void *t);
 extern void unblock_signals(void *t);
-extern void deliver_signals(void *t);
+extern int deliver_signals(void *t, int altstack);
 extern void input_handler(unsigned long ignore);
 extern void input_notify(int index);
 extern void lock_syscall(void);
@@ -90,8 +91,12 @@ extern void init_flush_vm(void);
 extern unsigned long *process_state(void *t);
 extern unsigned long *syscall_state(void *t, void **stack_out, 
 				    int *size_out);
-extern int have_signals(void *t);
+extern int have_signals(void *t, int altstack);
 extern void save_syscall_stack(void *t, unsigned long sp);
 extern int redoing_syscall(void *t, unsigned long *args_out, long *result_out);
 extern void zero_address(unsigned long sp);
+extern void syscall_trace(void);
+extern void save_altstack(void *t, unsigned long sp);
+extern unsigned long *altstack_state(void *t, void **stack_out, int *size_out);
+extern int hz(void);
 #endif
