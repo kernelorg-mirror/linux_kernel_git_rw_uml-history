@@ -49,3 +49,5 @@ patch: distclean
 
 include/asm-um/arch:
 	cd $(TOPDIR)/include/asm-um && ln -sf ../asm-$(SUBARCH) arch;
+
+export	SUBARCH
