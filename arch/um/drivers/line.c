@@ -16,6 +16,7 @@
 #include "user_util.h"
 #include "kern_util.h"
 #include "os.h"
+#include "irq_kern.h"
 
 #define LINE_BUFSIZE 4096
 
@@ -104,8 +105,10 @@ int line_write(struct line *lines, struct tty_struct *tty, int from_user,
 		if(new == NULL)
 			return(0);
 		n = copy_from_user(new, buf, len);
-		if(n == len)
-			return(-EFAULT);
+		if(n == len){
+			len = -EFAULT;
+			goto out_free;
+		}
 		buf = new;
 	}
 
@@ -119,21 +122,22 @@ int line_write(struct line *lines, struct tty_struct *tty, int from_user,
 		err = flush_buffer(line);
 		local_irq_restore(flags);
 		if(err <= 0)
-			goto out;
+			goto out_up;
 	}
 	else {
 		n = write_chan(&line->chan_list, buf, len, 
 			       line->driver->write_irq);
 		if(n < 0){
 			len = n;
-			goto out;
+			goto out_up;
 		}
 		if(n < len)
 			buffer_data(line, buf + n, len - n);
 	}
- out:
+ out_up:
 	up(&line->sem);
 
+ out_free:
 	if(from_user)
 		kfree(buf);
 	return(len);
