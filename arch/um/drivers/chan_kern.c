@@ -36,7 +36,7 @@ static void not_configged_close(int fd, void *data)
 	       "UML\n");
 }
 
-static int not_configged_read(int fd, void *data)
+static int not_configged_read(int fd, char *c_out, void *data)
 {
 	printk(KERN_ERR "Using a channel type which is configured out of "
 	       "UML\n");
@@ -411,17 +411,18 @@ void chan_interrupt(struct list_head *chans, struct tty_struct *tty, int irq)
 {
 	struct list_head *ele, *next;
 	struct chan *chan;
+	int err;
 	char c;
 
 	list_for_each_safe(ele, next, chans){
 		chan = list_entry(ele, struct chan, list);
 		if(!chan->input || (chan->ops->read == NULL)) continue;
 		do {
-			c = chan->ops->read(chan->fd, chan->data);
-			if(c > 0) tty_receive_char(tty, c);
-		} while(c > 0);
-		if(c == 0) reactivate_fd(chan->fd, irq);
-		if(c == -EIO){
+			err = chan->ops->read(chan->fd, &c, chan->data);
+			if(err > 0) tty_receive_char(tty, c);
+		} while(err > 0);
+		if(err == 0) reactivate_fd(chan->fd, irq);
+		if(err == -EIO){
 			if(chan->primary){
 				if(tty != NULL) tty_hangup(tty);
 				close_chan(chans);

@@ -20,7 +20,7 @@ struct chan_ops {
 	void *(*init)(char *, int, struct chan_opts *);
 	int (*open)(int, int, int, void *);
 	void (*close)(int, void *);
-	int (*read)(int, void *);
+	int (*read)(int, char *, void *);
 	int (*write)(int, const char *, int, void *);
 	int (*console_write)(int, const char *, int, void *);
 	int (*window_size)(int, void *, unsigned short *, unsigned short *);
@@ -33,7 +33,7 @@ extern struct chan_ops fd_ops, null_ops, port_ops, pts_ops, pty_ops,
 	
 
 extern void generic_close(int fd, void *unused);
-extern int generic_read(int fd, void *unused);
+extern int generic_read(int fd, char *c_out, void *unused);
 extern int generic_write(int fd, const char *buf, int n, void *unused);
 extern int generic_console_write(int fd, const char *buf, int n, void *state);
 extern int generic_window_size(int fd, void *unused, unsigned short *rows_out,

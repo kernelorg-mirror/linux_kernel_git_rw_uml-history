@@ -19,7 +19,7 @@ int null_open(int input, int output, int primary, void *d)
 	return(open("/dev/null", O_RDWR));
 }
 
-int null_read(int fd, void *unused)
+int null_read(int fd, char *c_out, void *unused)
 {
 	return(-ENODEV);
 }

@@ -23,18 +23,17 @@ void generic_close(int fd, void *unused)
 	close(fd);
 }
 
-int generic_read(int fd, void *unused)
+int generic_read(int fd, char *c_out, void *unused)
 {
 	int n;
-	char c;
 
-	n = read(fd, &c, sizeof(c));
+	n = read(fd, c_out, sizeof(*c_out));
 	if(n < 0){
 		if(errno == EAGAIN) return(0);
 		return(-errno);
 	}
 	else if(n == 0) return(-EIO);
-	return(c);
+	return(1);
 }
 
 int generic_write(int fd, const char *buf, int n, void *unused)
