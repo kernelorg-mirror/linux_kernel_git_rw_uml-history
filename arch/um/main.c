@@ -27,6 +27,7 @@ int main(int argc, char **argv, char **envp)
   tcgetattr(0, &tt);
   ret = 0;
   if(linux_main(argc, argv)){
+    printf("\n");
     execve(argv[0], argv, envp);
     perror("Failed to exec kernel");
     ret = 1;
