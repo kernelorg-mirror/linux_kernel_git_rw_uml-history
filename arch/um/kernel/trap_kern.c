@@ -330,6 +330,7 @@ __uml_setup("gdb=", uml_gdb_init_setup,
 static int __init uml_gdb_pid_setup(char *line, int *add)
 {
 	gdb_pid = simple_strtoul(line, NULL, 0);
+	*add = 0;
 	return 0;
 }
 
