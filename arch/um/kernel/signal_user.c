@@ -94,6 +94,15 @@ static int enable_mask(sigset_t *mask)
 	return(sigs);
 }
 
+int get_signals(void)
+{
+	sigset_t mask;
+	
+	if(sigprocmask(SIG_SETMASK, NULL, &mask) < 0)
+		panic("Failed to get signal mask");
+	return(enable_mask(&mask));
+}
+
 int set_signals(int enable)
 {
 	sigset_t mask;
