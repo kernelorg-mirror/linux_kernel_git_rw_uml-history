@@ -85,6 +85,9 @@ static int signal_tramp(void *arg)
 
 static void last_ditch_exit(int sig)
 {
+	signal(SIGINT, SIG_DFL);
+	signal(SIGTERM, SIG_DFL);
+	signal(SIGHUP, SIG_DFL);
 	uml_cleanup();
 	exit(1);
 }
@@ -139,9 +142,9 @@ int signals(int (*init_proc)(void *), void *sp)
 	pid = clone(signal_tramp, sp, CLONE_FILES | SIGCHLD, init_proc);
 	signal(SIGSEGV, signal_segv);
 	signal(SIGUSR1, signal_usr1);
-	signal(SIGINT, last_ditch_exit);
-	signal(SIGTERM, last_ditch_exit);
-	signal(SIGHUP, last_ditch_exit);
+	set_handler(SIGINT, last_ditch_exit, SA_ONESHOT | SA_NODEFER, -1);
+	set_handler(SIGTERM, last_ditch_exit, SA_ONESHOT | SA_NODEFER, -1);
+	set_handler(SIGHUP, last_ditch_exit, SA_ONESHOT | SA_NODEFER, -1);
 	if(debug){
 		if(gdb_pid != -1) 
 			debugger_pid = attach_debugger(pid, gdb_pid, 1);
