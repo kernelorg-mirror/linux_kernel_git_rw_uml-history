@@ -64,16 +64,6 @@ static unsigned short etap_protocol(struct sk_buff *skb)
 	return(eth_type_trans(skb, skb->dev));
 }
 
-static int etap_set_mac(struct sockaddr *addr, void *data)
-{
-	struct ethertap_data *pri = data;
-	struct sockaddr *hwaddr = addr;
-
-	memcpy(pri->hw_addr, hwaddr->sa_data, ETH_ALEN);
-
-	return 0;
-}
-
 static int etap_read(int fd, struct sk_buff **skb, struct uml_net_private *lp)
 {
 	int len;
@@ -105,7 +95,6 @@ static int etap_write(int fd, struct sk_buff **skb, struct uml_net_private *lp)
 struct net_kern_info ethertap_kern_info = {
 	init:			etap_init,
 	protocol:		etap_protocol,
-	set_mac:		etap_set_mac,
 	read:			etap_read,
 	write: 			etap_write,
 };
@@ -121,8 +110,8 @@ void ethertap_setup(char *str, struct uml_net *dev)
 	dev->private_size = sizeof(struct ethertap_data);
 	pri = &ethertap_priv[ethertap_count];
 	dev->transport_index = ethertap_count++;
-	tap_setup_common(str, "ethertap", &pri->dev_name, pri->hw_addr,  
-			 &pri->hw_setup, &pri->gate_addr);
+	tap_setup_common(str, "ethertap", &pri->dev_name, dev->mac,
+			 &dev->have_mac, &pri->gate_addr);
 }
 
 /*

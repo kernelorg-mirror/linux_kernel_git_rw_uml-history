@@ -56,16 +56,6 @@ static unsigned short daemon_protocol(struct sk_buff *skb)
 	return(eth_type_trans(skb, skb->dev));
 }
 
-static int daemon_set_mac(struct sockaddr *addr, void *data)
-{
-	struct daemon_data *pri = data;
-	struct net_device *dev = pri->dev;
-	struct sockaddr *hwaddr = addr;
-
-	memcpy(dev->dev_addr, hwaddr->sa_data, ETH_ALEN);
-	return(0);
-}
-
 static int daemon_read(int fd, struct sk_buff **skb, 
 		       struct uml_net_private *lp)
 {
@@ -85,7 +75,6 @@ static int daemon_write(int fd, struct sk_buff **skb,
 static struct net_kern_info daemon_kern_info = {
 	init:			daemon_init,
 	protocol:		daemon_protocol,
-	set_mac:		daemon_set_mac,
 	read:			daemon_read,
 	write:			daemon_write,
 };
@@ -103,8 +92,8 @@ void daemon_setup(char *str, struct uml_net *dev)
 	if(*str != ',') return;
 	str++;
  	if(*str != ','){
- 		err = setup_etheraddr(str, daemon_priv[n].hwaddr);
- 		if(!err) daemon_priv[n].hw_setup = 1;
+ 		err = setup_etheraddr(str, dev->mac);
+ 		if(!err) dev->have_mac = 1;
  	}
 	str = strchr(str, ',');
 	if(str == NULL) return;

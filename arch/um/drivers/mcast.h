@@ -17,8 +17,6 @@ struct mcast_data {
 
 extern struct net_user_info mcast_user_info;
 
-extern int mcast_user_set_mac(struct mcast_data *pri, unsigned char *hwaddr,
-			       int len);
 extern int mcast_user_write(int fd, void *buf, int len, 
 			    struct mcast_data *pri);
 

@@ -63,16 +63,6 @@ static unsigned short tuntap_protocol(struct sk_buff *skb)
 	return(eth_type_trans(skb, skb->dev));
 }
 
-static int tuntap_set_mac(struct sockaddr *addr, void *data)
-{
-	struct tuntap_data *pri = data;
-	struct sockaddr *hwaddr = addr;
-
-	memcpy(pri->hw_addr, hwaddr->sa_data, ETH_ALEN);
-
-	return 0;
-}
-
 static int tuntap_read(int fd, struct sk_buff **skb, 
 		       struct uml_net_private *lp)
 {
@@ -91,7 +81,6 @@ static int tuntap_write(int fd, struct sk_buff **skb,
 struct net_kern_info tuntap_kern_info = {
 	init:			tuntap_init,
 	protocol:		tuntap_protocol,
-	set_mac:		tuntap_set_mac,
 	read:			tuntap_read,
 	write: 			tuntap_write,
 };
@@ -107,8 +96,8 @@ void tuntap_setup(char *str, struct uml_net *dev)
 	dev->private_size = sizeof(struct tuntap_data);
 	pri = &tuntap_priv[tuntap_count];
 	dev->transport_index = tuntap_count++;
-	tap_setup_common(str, "tuntap", &pri->dev_name, pri->hw_addr,  
-			 &pri->hw_setup, &pri->gate_addr);
+	tap_setup_common(str, "tuntap", &pri->dev_name, dev->mac,  
+			 &dev->have_mac, &pri->gate_addr);
 }
 
 /*

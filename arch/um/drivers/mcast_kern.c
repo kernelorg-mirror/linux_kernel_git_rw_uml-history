@@ -64,16 +64,6 @@ static unsigned short mcast_protocol(struct sk_buff *skb)
 	return eth_type_trans(skb, skb->dev);
 }
 
-static int mcast_set_mac(struct sockaddr *addr, void *data)
-{
-	struct mcast_data *pri = data;
-	struct net_device *dev = pri->dev;
-	struct sockaddr *hwaddr = addr;
-
-	memcpy(dev->dev_addr, hwaddr->sa_data, ETH_ALEN);
-	return mcast_user_set_mac(pri, hwaddr->sa_data, ETH_ALEN);
-}
-
 static int mcast_read(int fd, struct sk_buff **skb, struct uml_net_private *lp)
 {
 	*skb = ether_adjust_skb(*skb, ETH_HEADER_OTHER);
@@ -92,7 +82,6 @@ static int mcast_write(int fd, struct sk_buff **skb,
 static struct net_kern_info mcast_kern_info = {
 	init:			mcast_init,
 	protocol:		mcast_protocol,
-	set_mac:		mcast_set_mac,
 	read:			mcast_read,
 	write:			mcast_write,
 };
@@ -110,7 +99,6 @@ void mcast_setup(char *str, struct uml_net *dev)
 	dev->private_size = sizeof(struct mcast_data);
 	dev->transport_index = mcast_count++;
 
-
 	/* somewhat more sophisticated parser, needed for in_aton */
 
 	p1 = str;
@@ -123,10 +111,9 @@ void mcast_setup(char *str, struct uml_net *dev)
 			switch (num) {
 			case 0:
 				/* First argument: Ethernet address */
-				err = setup_etheraddr(p1, 
-						      mcast_priv[n].hwaddr);
+				err = setup_etheraddr(p1, dev->mac);
 				if (!err) 
-					mcast_priv[n].hw_setup = 1;
+					dev->have_mac = 1;
 				break;
 			case 1:
 				/* Second argument: Multicast group */

@@ -47,11 +47,6 @@ struct net_device *slip_init(int private_size, int index)
 	return(&umn_dev);
 }
 
-static int slip_set_mac(struct sockaddr *hwaddr, void *data)
-{
-	return(0);
-}
-
 static unsigned short slip_protocol(struct sk_buff *skbuff)
 {
 	return(htons(ETH_P_IP));
@@ -74,7 +69,6 @@ static int slip_write(int fd, struct sk_buff **skb,
 struct net_kern_info slip_kern_info = {
 	init:			slip_init,
 	protocol:		slip_protocol,
-	set_mac:		slip_set_mac,
 	read:			slip_read,
 	write:			slip_write,
 };

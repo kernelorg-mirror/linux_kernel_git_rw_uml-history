@@ -164,13 +164,6 @@ static int mcast_set_mtu(int mtu, void *data)
 	return(mtu);
 }
 
-int mcast_user_set_mac(struct mcast_data *pri, unsigned char *hwaddr,
-			 int len)
-{
-	memcpy(pri->hwaddr, hwaddr, len);
-	return 0;
-}
-
 struct net_user_info mcast_user_info = {
 	init:		mcast_user_init,
 	open:		mcast_open,
