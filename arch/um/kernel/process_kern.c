@@ -35,7 +35,7 @@
 #include "irq_user.h"
 #include "mem_user.h"
 #include "tlb.h"
-#include "frame.h"
+#include "frame_kern.h"
 #include "sigcontext.h"
 #include "2_5compat.h"
 

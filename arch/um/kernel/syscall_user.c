@@ -27,7 +27,7 @@
 #include "user.h"
 #include "signal_kern.h"
 #include "signal_user.h"
-#include "frame.h"
+#include "frame_user.h"
 #include "sigcontext.h"
 #include "sysdep/ptrace.h"
 #include "ptrace_user.h"

@@ -9,7 +9,7 @@
 #include <asm/sigcontext.h>
 #include "sysdep/ptrace.h"
 #include "kern_util.h"
-#include "frame.h"
+#include "frame_user.h"
 
 int sc_size(void *data)
 {

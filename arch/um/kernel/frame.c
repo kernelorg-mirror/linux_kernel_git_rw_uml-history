@@ -17,9 +17,8 @@
 #include <asm/ptrace.h>
 #include <asm/sigcontext.h>
 #include "sysdep/ptrace.h"
-#include "sysdep/frame.h"
 #include "sysdep/sigcontext.h"
-#include "frame.h"
+#include "frame_user.h"
 #include "kern_util.h"
 #include "ptrace_user.h"
 
