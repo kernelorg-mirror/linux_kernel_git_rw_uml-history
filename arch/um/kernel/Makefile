@@ -7,7 +7,7 @@ OBJS = process.o current.o exec_kern.o exec_user.o irq.o irq_user.o mem.o \
 
 OX_OBJS = process_kern.o init_task.o signal_kern.o
 
-CFLAGS += -I../include
+EXTRA_CFLAGS += -I../include
 
 USER_CFLAGS = $(patsubst -I%,,$(CFLAGS))
 USER_CFLAGS += -I../include

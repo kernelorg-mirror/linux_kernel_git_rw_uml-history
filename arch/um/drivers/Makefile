@@ -7,7 +7,7 @@ OBJ = um_drivers.o
 
 OBJS = 
 
-CFLAGS += -I../include
+EXTRA_CFLAGS += -I../include
 
 USER_CFLAGS = $(patsubst -I%,,$(CFLAGS))
 USER_CFLAGS += -I../include
