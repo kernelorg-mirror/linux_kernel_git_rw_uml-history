@@ -34,8 +34,6 @@ struct {
 	struct timeval end;
 } syscall_record[1024];
 
-extern int kern_timer_on;
-
 void syscall_handler(int sig, struct uml_pt_regs *regs)
 {
 	void *sc;

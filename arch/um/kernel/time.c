@@ -18,11 +18,6 @@
 
 extern struct timeval xtime;
 
-void timer_handler(int sig, struct uml_pt_regs *regs)
-{
-	timer_irq(regs);
-}
-
 void timer(void)
 {
 	gettimeofday(&xtime, NULL);
@@ -80,19 +75,14 @@ void switch_timers(int to_real)
 		       errno);
 }
 
-void idle_timer(int cpu)
+void idle_timer(void)
 {
 	if(signal(SIGVTALRM, SIG_IGN) == SIG_ERR)
 		panic("Couldn't unset SIGVTALRM handler");
 	
-	if(cpu == 0){
-		set_handler(SIGALRM, (__sighandler_t) alarm_handler, 
-			    SA_NODEFER | SA_RESTART, SIGUSR1, SIGIO, SIGWINCH,
-			    -1);
-		set_interval(ITIMER_REAL);
-	}
-	else if(signal(SIGALRM, SIG_IGN) == SIG_ERR)
-		panic("Couldn't unset SIGALRM handler");
+	set_handler(SIGALRM, (__sighandler_t) alarm_handler, 
+		    SA_RESTART, SIGUSR1, SIGIO, SIGWINCH, SIGVTALRM, -1);
+	set_interval(ITIMER_REAL);
 }
 
 void user_time_init(void)
@@ -107,12 +97,6 @@ void time_init(void)
 	if(signal(SIGVTALRM, boot_timer_handler) == SIG_ERR)
 		panic("Couldn't set SIGVTALRM handler");
 	set_interval(ITIMER_VIRTUAL);
-}
-
-void set_timers(int set_signal)
-{
-	if(set_signal)
-		set_interval(ITIMER_VIRTUAL);
 }
 
 struct timeval local_offset = { 0, 0 };

@@ -156,8 +156,8 @@ static void new_thread_handler(int sig)
 	current->thread.regs.regs.sc = (void *) (&sig + 1);
 	suspend_new_thread(current->thread.switch_pipe[0]);
 
-	if(current->processor == 0)
-		enable_timer();
+	block_signals();
+	enable_timer();
 	free_page(current->thread.temp_stack);
 	set_cmdline("(kernel thread)");
 	force_flush_all();
@@ -165,6 +165,8 @@ static void new_thread_handler(int sig)
 		schedule_tail(current->thread.prev_sched);
 	current->thread.prev_sched = NULL;
 	change_sig(SIGUSR1, 1);
+	change_sig(SIGVTALRM, 1);
+	change_sig(SIGPROF, 1);
 	unblock_signals();
 	if(!run_kernel_thread(fn, arg, &current->thread.jmp))
 		do_exit(0);
@@ -172,7 +174,9 @@ static void new_thread_handler(int sig)
 
 static int new_thread_proc(void *stack)
 {
-	block_signals();
+	change_sig(SIGIO, 0);
+	change_sig(SIGVTALRM, 0);
+	change_sig(SIGPROF, 0);
 	init_new_thread(stack, new_thread_handler);
 	os_usr1_process(os_getpid());
 	return(0);
@@ -201,7 +205,7 @@ void set_current(void *t)
 {
 	struct task_struct *task = t;
 
-	cpu_tasks[CPU(task)] = ((struct cpu_task) 
+	cpu_tasks[task->processor] = ((struct cpu_task) 
 		{ task->thread.extern_pid, task });
 }
 
@@ -232,9 +236,6 @@ void *_switch_to(void *prev, void *next)
 	vtalrm = change_sig(SIGVTALRM, 0);
 	alrm = change_sig(SIGALRM, 0);
 	prof = change_sig(SIGPROF, 0);
-
-	if(current->processor == 0)
-		disable_timer();
 
 	c = 0;
 	set_current(to);
@@ -268,9 +269,6 @@ void *_switch_to(void *prev, void *next)
 	if(jail){
 		while(!reading) sched_yield();
 	}
-
-	if(current->processor == 0)
-		enable_timer();
 
 	change_sig(SIGVTALRM, vtalrm);
 	change_sig(SIGALRM, alrm);
@@ -311,15 +309,12 @@ void exit_thread(void)
  * onto the signal frame.
  */
 
-extern int hit_me;
-
 void finish_fork_handler(int sig)
 {
 	current->thread.regs.regs.sc = (void *) (&sig + 1);
 	suspend_new_thread(current->thread.switch_pipe[0]);
 	
-	if(current->processor == 0)
-		enable_timer();
+	enable_timer();
 	force_flush_all();
 	if(current->mm != current->p_pptr->mm)
 		protect(uml_reserved, high_physmem - uml_reserved, 1, 1, 0, 1);
@@ -329,7 +324,6 @@ void finish_fork_handler(int sig)
 	current->thread.prev_sched = NULL;
 
 	free_page(current->thread.temp_stack);
-	block_signals();
 	change_sig(SIGUSR1, 0);
 	set_user_mode(current);
 }
@@ -355,7 +349,9 @@ int fork_tramp(void *stack)
 {
 	int sig = sigusr1;
 
-	block_signals();
+	change_sig(SIGIO, 0);
+	change_sig(SIGVTALRM, 0);
+	change_sig(SIGPROF, 0);
 	init_new_thread(stack, finish_fork_handler);
 
 	kill(os_getpid(), sig);
@@ -458,7 +454,7 @@ int do_proc_op(void *t, int proc_id)
 		pid = thread->request.u.exec.pid;
 		do_exec(thread->extern_pid, pid);
 		thread->extern_pid = pid;
-		cpu_tasks[CPU(task)].pid = pid;
+		cpu_tasks[task->processor].pid = pid;
 		break;
 	case OP_FORK:
 		attach_process(thread->request.u.fork.pid);
@@ -489,7 +485,7 @@ int current_pid(void)
 
 void cpu_idle(void)
 {
- 	idle_timer(current->processor);
+ 	idle_timer();
 
 	atomic_inc(&init_mm.mm_count);
 	current->mm = &init_mm;
@@ -719,18 +715,13 @@ static void mprotect_kernel_mem(int w)
 	mprotect_kernel_vm(w);
 }
 
-/* No SMP problems since jailing and SMP are incompatible */
-int jail_timer_off = 0;
-
 void unprotect_kernel_mem(void)
 {
 	mprotect_kernel_mem(1);
-	jail_timer_off = 0;
 }
 
 void protect_kernel_mem(void)
 {
-	jail_timer_off = 1;
 	mprotect_kernel_mem(0);
 }
 
@@ -761,8 +752,9 @@ void set_thread_sc(void *sc)
 
 int smp_sigio_handler(void)
 {
-	int cpu = current->processor;
 #ifdef CONFIG_SMP
+	int cpu = current->processor;
+
 	IPI_handler(cpu);
 	if(cpu != 0)
 		return(1);
@@ -773,6 +765,11 @@ int smp_sigio_handler(void)
 int um_in_interrupt(void)
 {
 	return(in_interrupt());
+}
+
+int cpu(void)
+{
+        return(current->processor);
 }
 
 /*

@@ -29,7 +29,6 @@ static int exec_tramp(void *sig_stack)
 {
 	int sig = sigstop;
 
-	block_signals();
 	init_new_thread(sig_stack, NULL);
 	kill(os_getpid(), sig);
 	return(0);
@@ -56,15 +55,14 @@ void flush_thread(void)
 		do_exit(SIGKILL);
 	}
 
-	if(CPU(current) == 0)
+	if(current->processor == 0)
 		forward_interrupts(new_pid);
 	current->thread.request.op = OP_EXEC;
 	current->thread.request.u.exec.pid = new_pid;
 	unprotect_stack((unsigned long) current);
 	os_usr1_process(os_getpid());
 
-	if(current->processor == 0)
-		enable_timer();
+	enable_timer();
 	free_page(stack);
 	protect(uml_reserved, high_physmem - uml_reserved, 1, 1, 0, 1);
 	task_protections((unsigned long) current);

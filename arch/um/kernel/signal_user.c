@@ -19,8 +19,6 @@
 #include "sysdep/sigcontext.h"
 #include "sigcontext.h"
 
-extern int kern_timer_on;
-
 void set_sigstack(void *sig_stack, int size)
 {
 	stack_t stack;
@@ -57,7 +55,7 @@ int change_sig(int signal, int on)
 	sigemptyset(&sigset);
 	sigaddset(&sigset, signal);
 	sigprocmask(on ? SIG_UNBLOCK : SIG_BLOCK, &sigset, &old);
-	return(sigismember(&old, signal));
+	return(!sigismember(&old, signal));
 }
 
 static void change_signals(int type)
@@ -65,12 +63,8 @@ static void change_signals(int type)
 	sigset_t mask;
 
 	sigemptyset(&mask);
-	if(type == SIG_BLOCK) kern_timer_on = 0;
-	else {
-		kern_timer_on = 1;
-		sigaddset(&mask, SIGVTALRM);
-		sigaddset(&mask, SIGALRM);
-	}
+	sigaddset(&mask, SIGVTALRM);
+	sigaddset(&mask, SIGALRM);
 	sigaddset(&mask, SIGIO);
 	sigaddset(&mask, SIGPROF);
 	if(sigprocmask(type, &mask, NULL) < 0)
@@ -97,7 +91,6 @@ static int enable_mask(sigset_t *mask)
 	sigs = sigismember(mask, SIGIO) ? 0 : 1 << SIGIO_BIT;
 	sigs |= sigismember(mask, SIGVTALRM) ? 0 : 1 << SIGVTALRM_BIT;
 	sigs |= sigismember(mask, SIGALRM) ? 0 : 1 << SIGVTALRM_BIT;
-	if(kern_timer_on) sigs |= 1 << SIGVTALRM_BIT;
 	return(sigs);
 }
 
@@ -107,9 +100,9 @@ int set_signals(int enable)
 	int ret;
 
 	sigemptyset(&mask);
-	if(enable & (1 << SIGIO_BIT)) sigaddset(&mask, SIGIO);
+	if(enable & (1 << SIGIO_BIT)) 
+		sigaddset(&mask, SIGIO);
 	if(enable & (1 << SIGVTALRM_BIT)){
-		kern_timer_on = 1;
 		sigaddset(&mask, SIGVTALRM);
 		sigaddset(&mask, SIGALRM);
 	}
@@ -117,12 +110,15 @@ int set_signals(int enable)
 		panic("Failed to enable signals");
 	ret = enable_mask(&mask);
 	sigemptyset(&mask);
-	if((enable & (1 << SIGIO_BIT)) == 0) sigaddset(&mask, SIGIO);
+	if((enable & (1 << SIGIO_BIT)) == 0) 
+		sigaddset(&mask, SIGIO);
 	if((enable & (1 << SIGVTALRM_BIT)) == 0){
-		kern_timer_on = 0;
+		sigaddset(&mask, SIGVTALRM);
+		sigaddset(&mask, SIGALRM);
 	}
 	if(sigprocmask(SIG_BLOCK, &mask, NULL) < 0)
 		panic("Failed to block signals");
+
 	return(ret);
 }
 
