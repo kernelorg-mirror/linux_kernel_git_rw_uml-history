@@ -12,7 +12,6 @@ struct task_struct;
 
 #include "linux/config.h"
 #include "linux/signal.h"
-#include "linux/list.h"
 #include "asm/ptrace.h"
 #include "asm/siginfo.h"
 
