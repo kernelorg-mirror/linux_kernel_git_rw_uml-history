@@ -124,6 +124,7 @@ static int tuntap_open(void *data)
 {
 	struct tuntap_data *pri = data;
 	struct tuntap_open_data tap_data;
+	char *output;
 	int err, fds[2];
 
 	err = tap_open_common(pri->dev, pri->hw_setup, pri->gate_addr);
@@ -143,12 +144,15 @@ static int tuntap_open(void *data)
 	tap_data.used = 0;
 
 	tracing_cb(tuntap_open_tramp, &tap_data);
+	output = tap_data.buffer;
 	if(tap_data.err == 0){
 		pri->dev_name = uml_strdup(tap_data.buffer);
+		output += IFNAMSIZ;
+		printk(output);
 		free_output_buffer(tap_data.buffer);
 	}
 	else {
-		printk(tap_data.buffer);
+		printk(output);
 		free_output_buffer(tap_data.buffer);
 		printk("tuntap_open_tramp failed - errno = %d\n", 
 		       tap_data.err);
