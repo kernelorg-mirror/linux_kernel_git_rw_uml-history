@@ -10,8 +10,11 @@
 #include <string.h>
 #include <signal.h>
 #include <sys/resource.h>
+#include <sys/mman.h>
+#include <sys/user.h>
 #include "user_util.h"
 #include "kern_util.h"
+#include "mem_user.h"
 #include "user.h"
 
 unsigned long stacksizelim;
@@ -24,10 +27,27 @@ char *linux_prog;
 
 char padding[THREAD_NAME_LEN] = { [ 0 ...  THREAD_NAME_LEN - 2] = ' ', '\0' };
 
+static void set_stklim(void)
+{
+	struct rlimit lim;
+
+	if(getrlimit(RLIMIT_STACK, &lim) < 0){
+		perror("getrlimit");
+		exit(1);
+	}
+	if((lim.rlim_cur == RLIM_INFINITY) || (lim.rlim_cur > STACKSIZE)){
+		lim.rlim_cur = STACKSIZE;
+		if(setrlimit(RLIMIT_STACK, &lim) < 0){
+			perror("setrlimit");
+			exit(1);
+		}
+	}
+	stacksizelim = (lim.rlim_cur + PGD_BOUND - 1) & ~(PGD_BOUND - 1);
+}
+
 int main(int argc, char **argv, char **envp)
 {
 	struct termios tt;
-	struct rlimit lim;
 	int ret, i;
 	char **new_argv;
 	
@@ -55,19 +75,9 @@ int main(int argc, char **argv, char **envp)
 	}	
 
 	linux_prog = argv[0];
-	block_shlib_mem();
-	if(getrlimit(RLIMIT_STACK, &lim) < 0){
-		perror("getrlimit");
-		exit(1);
-	}
-	if((lim.rlim_cur == RLIM_INFINITY) || (lim.rlim_cur > STACKSIZE)){
-		lim.rlim_cur = STACKSIZE;
-		if(setrlimit(RLIMIT_STACK, &lim) < 0){
-			perror("setrlimit");
-			exit(1);
-		}
-	}
-	stacksizelim = (lim.rlim_cur + PGD_BOUND - 1) & ~(PGD_BOUND - 1);
+
+	set_stklim();
+
 	if(isatty(0)) tcgetattr(0, &tt);
 	else if(isatty(1)) tcgetattr(1, &tt);
 	else tcgetattr(2, &tt);
@@ -101,21 +111,51 @@ int main(int argc, char **argv, char **envp)
 	return(ret);
 }
 
+int allocating_monbuf = 0;
+
 #ifdef PROFILING
 extern void __real___monstartup (unsigned long, unsigned long);
 
 void __wrap___monstartup (unsigned long lowpc, unsigned long highpc)
 {
-	block_shlib_mem();
+	allocating_monbuf = 1;
 	__real___monstartup(lowpc, highpc);
+	allocating_monbuf = 0;
 	get_profile_timer();
 }
 #endif
 
 extern void *__real_malloc(int);
+extern unsigned long host_task_size;
+
+static void *gmon_buf = NULL;
 
 void *__wrap_malloc(int size)
 {
+	if(allocating_monbuf){
+		unsigned long start, end;
+		int fd = create_mem_file(size);
+
+		/* Calculate this here because linux_main hasn't run yet
+		 * and host_task_size figures in STACK_TOP, which figures
+		 * in kmem_end.
+		 */
+		host_task_size = ((unsigned long) &size) + (1 << 22);
+		host_task_size &= ~((1 << 22) - 1);
+
+		/* Same with stacksizelim */
+		set_stklim();
+
+		end = kmem_end();
+		start = (end - size) & PAGE_MASK;
+		gmon_buf = mmap((void *) start, size, PROT_READ | PROT_WRITE,
+			    MAP_SHARED | MAP_FIXED, fd, 0);
+		if(gmon_buf != (void *) start){
+			perror("Creating gprof buffer");
+			exit(1);
+		}
+		return(gmon_buf);
+	}
 	if(kmalloc_ok) return(um_kmalloc(size));
 	else return(__real_malloc(size));
 }
@@ -133,6 +173,10 @@ extern void __real_free(void *);
 
 void __wrap_free(void *ptr)
 {
+	/* Could maybe unmap the gmon buffer, but we're just about to
+	 * exit anyway
+	 */
+	if(ptr == gmon_buf) return;
 	if(kmalloc_ok) kfree(ptr);
 	else __real_free(ptr);
 }

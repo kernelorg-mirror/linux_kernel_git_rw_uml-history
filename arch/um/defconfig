@@ -30,6 +30,7 @@ CONFIG_SSL=y
 CONFIG_HOSTFS=m
 CONFIG_MCONSOLE=y
 CONFIG_MAGIC_SYSRQ=y
+# CONFIG_2G_2G is not set
 
 #
 # Loadable module support

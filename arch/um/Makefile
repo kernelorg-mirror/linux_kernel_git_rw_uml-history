@@ -1,6 +1,6 @@
 include arch/$(ARCH)/Makefile-$(SUBARCH)
 
-EXTRAVERSION := $(EXTRAVERSION)-5um
+EXTRAVERSION := $(EXTRAVERSION)-6um
 include/linux/version.h: arch/$(ARCH)/Makefile
 
 # Recalculate MODLIB to reflect the EXTRAVERSION changes (via KERNELRELEASE)
@@ -53,9 +53,9 @@ LINKFLAGS += -r
 LINK_WRAPS = -Wl,--wrap,malloc -Wl,--wrap,free -Wl,--wrap,calloc
 
 $(ARCH_DIR)/link.ld:
-	m4 -DSTART=$(shell echo $$((($(NESTING) + 1) * $(START_ADDR)))) \
-	   -DSUBARCH=$(SUBARCH)	-DELF_SUBARCH=$(ELF_SUBARCH) \
-	   $(ARCH_DIR)/link.ld.in > $(ARCH_DIR)/link.ld
+	m4 -DSTART=$(START_ADDR) -DSUBARCH=$(SUBARCH) \
+		-DELF_SUBARCH=$(ELF_SUBARCH) \
+		$(ARCH_DIR)/link.ld.in > $(ARCH_DIR)/link.ld
 
 SYMLINK_HEADERS = include/asm-um/archparam.h include/asm-um/system.h \
 	include/asm-um/sigcontext.h include/asm-um/processor.h

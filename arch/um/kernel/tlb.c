@@ -11,11 +11,10 @@
 #include "asm/a.out.h"
 #include "asm/processor.h"
 #include "asm/mmu_context.h"
+#include "asm/uaccess.h"
 #include "user_util.h"
 #include "kern_util.h"
 #include "kern.h"
-
-struct mm_struct kernel_maps = EMPTY_MM;
 
 static void fix_range(struct mm_struct *proc_mm, unsigned long start_addr, 
 		      unsigned long end_addr, int force)
@@ -36,22 +35,21 @@ static void fix_range(struct mm_struct *proc_mm, unsigned long start_addr,
 		end_addr = end_vm;
 	}
 	for(addr=start_addr;addr<end_addr;){
-                if(force){
-			extern unsigned long _stext;
-			extern unsigned long _edata;
-                        struct vm_area_struct *vma;
-
-			if(addr == (unsigned long) ROUND_DOWN(&_stext)){
-				addr = (unsigned long) ROUND_UP(&_edata);
-				continue;
-			}
-                        vma = find_vma(&kernel_maps, addr);
-                        if(vma && (vma->vm_start <= addr)){
-                                addr = vma->vm_end;
-                                continue;
-                        }
-                }
-
+		if(addr == TASK_SIZE){
+			/* Skip over kernel text, kernel data, and physical
+			 * memory, which don't have ptes, and look at kernel
+			 * vm, which does, and which may need remapping
+			 */
+			addr = start_vm;
+			continue;
+		}
+		if(addr == end_vm){
+			/* Skip over gprof buffer, if any, because it doesn't
+			 * have ptes either
+			 */
+			addr = STACK_TOP - ABOVE_KMEM;
+			continue;
+		}
 		if((addr >= start_vm) && (addr < end_vm)) mm = &init_mm;
 		else mm = proc_mm;
 		npgd = pgd_offset(mm, addr);
@@ -188,72 +186,6 @@ void flush_tlb_all(void)
 void force_flush_all(void)
 {
 	fix_range(current->mm, 0, STACK_TOP, 1);
-}
-
-static pgprot_t vm_prot(char r, char w, char x, char p)
-{
-	if((r == '-') && (w == '-') && (x == '-')) return(PAGE_NONE);
-	else if(w == '-') return(PAGE_READONLY);
-	else if(p == 'p') return(PAGE_COPY);
-	else return(PAGE_SHARED);
-}
-
-static unsigned short vm_flags(char r, char w, char x, char p)
-{
-	unsigned short flags;
-
-	flags = 0;
-	if(r == 'r') flags |= VM_READ;
-	if(w == 'w') flags |= VM_WRITE;
-	if(x == 'x') flags |= VM_EXEC;
-	if(p == '-') flags |= VM_SHARED;
-	return(flags);
-}
-
-extern int honeypot;
-
-static struct vm_area_struct *process_vmas;
-static int num_process_vmas = 0;
-
-void add_perm_vma(unsigned long start, unsigned long end, char rperm, 
-		  char wperm, char xperm, char private)
-{
-	struct vm_area_struct *vma;
-
-	if(honeypot && (end == TASK_SIZE)) return;
-	vma = &process_vmas[num_process_vmas++];
-	*vma = ((struct vm_area_struct) {
-		&kernel_maps, start, end, NULL, 
-		vm_prot(rperm, wperm, xperm, private), 
-		vm_flags(rperm, wperm, xperm, private), 0, NULL, NULL, NULL, 
-		NULL, NULL, 0, NULL, 0
-	});
-	insert_vm_struct(&kernel_maps, vma);
-}
-
-void add_process_vmas(void)
-{
-	unsigned long start, end;
-	void *maps;
-	char rperm, wperm, xperm, private;
-	
-	if(process_vmas == NULL){
-		int count = 0;
-
-		maps = open_maps();
-		while(read_map(maps, NULL, NULL, NULL, NULL, NULL, NULL))
-			count++;
-		close_maps(maps);
-		process_vmas = malloc((count + 1) * sizeof(*process_vmas));
-		if(process_vmas == NULL)
-			panic("Couldn't allocate process_vmas");
-	}
-	maps = open_maps();
-	while(read_map(maps, &start, &end, &rperm, &wperm, &xperm, &private)){
-		if(start == 0x40000000) continue;
-		add_perm_vma(start, end, rperm, wperm, xperm, private);
-	}
-	close_maps(maps);	
 }
 
 pgd_t *pgd_offset_proc(struct mm_struct *mm, unsigned long address)

@@ -8,34 +8,10 @@
 #include "asm/ptrace.h"
 #include "asm/pgtable.h"
 #include "asm/pgalloc.h"
+#include "asm/uaccess.h"
 #include "user_util.h"
 #include "kern_util.h"
 #include "kern.h"
-
-extern struct mm_struct kernel_maps;
-
-static void add_kernel_vma(struct task_struct *task)
-{
-	struct vm_area_struct *vma, *new;
-
-	if(task->mm != init_task.mm){
-		for(vma = kernel_maps.mmap;vma != NULL;vma = vma->vm_next){
-			new = kmem_cache_alloc(vm_area_cachep, SLAB_KERNEL);
-			if(!new) panic("No memory in add_kernel_vma");
-			*new = *vma;
-			new->vm_next = NULL;
-			new->vm_flags |= VM_LOCKED;
-			new->vm_avl_height = 0;
-			new->vm_avl_left = NULL;
-			new->vm_avl_right = NULL;
-			new->vm_next_share = NULL;
-			new->vm_pprev_share = NULL;
-			if(new->vm_file != NULL) 
-				atomic_inc(&new->vm_file->f_count);
-			insert_vm_struct(task->mm, new);
-		}
-	}
-}
 
 static void check_vma(unsigned long addr)
 {
@@ -93,8 +69,7 @@ void start_thread(struct pt_regs * regs, unsigned long eip, unsigned long esp)
 {
 	check_vma(current->mm->brk - 1);
 	check_vma(eip);
-	current->addr_limit.seg = STACK_TOP;
-	add_kernel_vma(current);
+	set_fs(USER_DS);
 	flush_tlb_mm(current->mm);
 	if(UM_SP(&current->thread.process_regs) == 0)
 		current->thread.process_regs = current->thread.syscall_regs;

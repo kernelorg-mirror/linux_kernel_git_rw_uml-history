@@ -81,37 +81,6 @@ struct thread_struct {
 	} request;
 };
 
-#define EMPTY_MM \
-{ \
-	mmap:		NULL,  \
-	mmap_avl:	NULL,  \
-	mmap_cache:	NULL,  \
-	pgd:		NULL,  \
-	mm_users:	{ 0 },  \
-	mm_count:	{ 0 },  \
-	map_count:	0,  \
-	page_table_lock:{ },  \
-	mmlist:		{ }, \
-	start_code:	0,  \
-	end_code:	0,  \
-	start_data:	0,  \
-	end_data:	0,  \
-	start_brk:	0,  \
-	brk:		0,  \
-	start_stack:	0,  \
-	arg_start:	0,  \
-	arg_end:	0,  \
-	env_start:	0,  \
-	env_end:	0,  \
-	rss:		0,  \
-	total_vm:	0,  \
-	locked_vm:	0,  \
-	def_flags:	0,  \
-	cpu_vm_mask:	0,  \
-	swap_address:	0,  \
-	context:	{ NULL } \
-}
-
 #define INIT_MMAP \
 { \
 	vm_mm:		&init_mm, \

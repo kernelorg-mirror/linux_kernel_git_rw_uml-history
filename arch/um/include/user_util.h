@@ -79,8 +79,6 @@ extern void finish_exec(int old_pid, int new_pid, struct sys_pt_regs *regs);
 extern int start_fork_tramp(unsigned long sig_stack, unsigned long temp_stack,
 			    int clone_vm, int (*tramp)(void *));
 extern void trace_myself(void);
-extern void block_shlib_mem(void);
-extern void unblock_shlib_mem(void);
 extern void timer(void);
 extern void get_profile_timer(void);
 extern void disable_profile_timer(void);
@@ -132,7 +130,6 @@ extern void close_fd(int);
 extern char *get_umid(void);
 extern void ptrace_cont_pid(int pid);
 extern void create_pid_file(char *name);
-extern void remap_profiling_buffers(void);
 extern int load_initrd(char *filename, void *buf, int size);
 extern int ptrace_getregs(long pid, struct sys_pt_regs *regs_out);
 extern int ptrace_setregs(long pid, struct sys_pt_regs *regs_in);

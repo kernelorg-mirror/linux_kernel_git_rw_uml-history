@@ -318,30 +318,6 @@ void tracer_panic(char *format, ...)
 	while(1) sleep(10);
 }
 
-#ifdef PROFILING
-void remap_profiling_buffers(void)
-{
-	unsigned long low = 1 << 31, high = 0;
-
-	if((unsigned long) _gmonparam.kcount < low) 
-		low = (unsigned long) _gmonparam.kcount;
-	if((unsigned long) _gmonparam.froms < low) 
-		low = (unsigned long) _gmonparam.froms;
-	if((unsigned long) _gmonparam.tos < low) 
-		low = (unsigned long) _gmonparam.tos;
-
-	if((unsigned long) _gmonparam.kcount + _gmonparam.kcountsize > high)
-		high = (unsigned long) _gmonparam.kcount + 
-			_gmonparam.kcountsize;
-	if((unsigned long) _gmonparam.froms + _gmonparam.fromssize > high)
-		high = (unsigned long) _gmonparam.froms + _gmonparam.fromssize;
-	if((unsigned long) _gmonparam.tos + _gmonparam.tossize > high)
-		high = (unsigned long) _gmonparam.tos + _gmonparam.tossize;
-
-	remap_data((void *) round_down(low), (void *) round_up(high));
-}
-#endif
-
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.
  * Emacs will notice this stuff at the end of the file and automatically

@@ -7,10 +7,12 @@
 
 extern unsigned long stacksizelim;
 
+extern unsigned long host_task_size;
+
 extern int honeypot;
 
 #define STACK_ROOM (honeypot ? (0) : (stacksizelim * (NESTING + 1)))
 
-#define STACK_TOP (TASK_SIZE - STACK_ROOM)
+#define STACK_TOP (host_task_size - STACK_ROOM)
 
 #endif

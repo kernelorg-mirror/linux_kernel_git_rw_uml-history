@@ -329,7 +329,9 @@ long execute_syscall(struct sys_pt_regs regs)
 		panic("syscall thread activated without a system call");
 	if((syscall >= NR_syscalls) || (syscall < 0))
 		return(-ENOSYS);
+	set_fs(KERNEL_DS);
 	res = EXECUTE_SYSCALL(syscall, regs);
+	set_fs(USER_DS);
 	return(res);
 }
 

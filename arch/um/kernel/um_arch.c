@@ -82,7 +82,7 @@ static int start_kernel_proc(void *unused)
 
 extern unsigned long high_physmem;
 
-unsigned long physmem = 0x50000000 + NESTING * 0x10000000;
+unsigned long physmem = 0xa8000000 + NESTING * 0x10000000;
 
 unsigned long start_vm;
 unsigned long end_vm;
@@ -183,6 +183,7 @@ static void read_initrd(char *initrd)
 extern unsigned long _stext, _etext, _sdata, _edata, __bss_start, _end;
 extern int debug_trace;
 
+unsigned long host_task_size;
 unsigned long task_size;
 
 int linux_main(int argc, char **argv)
@@ -201,11 +202,11 @@ int linux_main(int argc, char **argv)
 	remap_data(ROUND_DOWN(&_sdata), ROUND_UP(&_edata));
 	brk_start = sbrk(0);
 	remap_data(ROUND_DOWN(&__bss_start), ROUND_UP(brk_start));
-#ifdef CONFIG_GPROF
-	remap_profiling_buffers();
-#endif
+
 	/* Round up to the nearest 4M */
-	task_size = ((((unsigned long) &argc) + (1 << 22)) & ~((1 << 22) - 1));
+	host_task_size = 
+		((((unsigned long) &argc) + (1 << 22)) & ~((1 << 22) - 1));
+	task_size = host_task_size - 0x20000000;
 
 	/* Create fake command line from argv[]. */
 	have_root = 0;
@@ -267,15 +268,12 @@ int linux_main(int argc, char **argv)
 	argv1_begin = argv[1];
 	argv1_end = &argv[1][strlen(argv[1])];
   
-	add_process_vmas();
-	unblock_shlib_mem();
 	setup_range(-1, NULL, physmem, physmem_size, 
 		    physmem_size + VMALLOC_OFFSET + virtmem_size);
 	setup_memory();
 	high_physmem = physmem + physmem_size;
 	start_vm = physmem + physmem_size + VMALLOC_OFFSET;
 	end_vm = start_vm + virtmem_size;
-	add_perm_vma(physmem, end_vm, 'r', 'w', 'x', '-');
 
 	start_pfn = PFN_UP(__pa(physmem));
 	end_pfn = PFN_DOWN(__pa(high_physmem));

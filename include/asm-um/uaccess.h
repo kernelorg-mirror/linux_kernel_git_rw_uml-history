@@ -25,9 +25,10 @@
 
 #define MAKE_MM_SEG(s)	((mm_segment_t) { (s) })
 
+#define ABOVE_KMEM (16 * 1024 * 1024)
 
 #define KERNEL_DS	MAKE_MM_SEG(0xFFFFFFFF)
-#define USER_DS		MAKE_MM_SEG(PAGE_OFFSET)
+#define USER_DS		MAKE_MM_SEG(TASK_SIZE)
 
 #define get_ds()	(KERNEL_DS)
 #define get_fs()	(current->addr_limit)
@@ -40,17 +41,26 @@ extern unsigned long physmem;
         ((((addr) <= physmem) && ((addr) + (size) > physmem)) || \
 	 ((physmem <= (addr)) && (end_vm > (addr))))
 
-#define access_ok(type, addr, size) \
-        (((unsigned long) (addr) <= ((unsigned long) (addr) + (size))) && \
-         ((unsigned long) (addr) < TASK_SIZE) && \
+#define under_task_size(addr, size) \
+	(((unsigned long) (addr) < TASK_SIZE) && \
          (((unsigned long) (addr) + (size)) < TASK_SIZE))
+
+#define is_stack(addr, size) \
+	(((unsigned long) (addr) < STACK_TOP) && \
+	 ((unsigned long) (addr) >= STACK_TOP - ABOVE_KMEM) && \
+	 (((unsigned long) (addr) + (size)) <= STACK_TOP))
+
+#define segment_eq(a, b) ((a).seg == (b).seg)
+
+#define access_ok(type, addr, size) \
+	((type == VERIFY_READ) || (segment_eq(get_ds(), KERNEL_DS)) || \
+         (((unsigned long) (addr) <= ((unsigned long) (addr) + (size))) && \
+          (under_task_size(addr, size) || is_stack(addr, size))))
 
 static inline int verify_area(int type, const void * addr, unsigned long size)
 {
 	return(access_ok(type, addr, size) ? 0 : -EFAULT);
 }
-
-#define segment_eq(a, b) (1)
 
 extern unsigned long get_fault_addr(void);
 

@@ -14,6 +14,7 @@
 #include "asm/pgtable.h"
 #include "asm/pgalloc.h"
 #include "asm/bitops.h"
+#include "asm/uaccess.h"
 #include "user_util.h"
 #include "kern_util.h"
 #include "kern.h"
@@ -177,6 +178,11 @@ void show_mem(void)
         printk("%d pages swap cached\n",cached);
         printk("%ld pages in page table cache\n",pgtable_cache_size);
         show_buffers();
+}
+
+unsigned long kmem_end(void)
+{
+	return(STACK_TOP - ABOVE_KMEM);
 }
 
 /*

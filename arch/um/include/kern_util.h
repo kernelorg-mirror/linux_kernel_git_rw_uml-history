@@ -43,8 +43,6 @@ extern void set_tracing(void *t, int tracing);
 extern int is_tracing(void *task);
 extern int segv_syscall(void);
 extern void ret_from_sys_call(void *t);
-extern void add_perm_vma(unsigned long start, unsigned long end, char rperm,
-			 char wperm, char xperm, char private);
 extern void kern_finish_exec(void *task, int new_pid, unsigned long stack);
 extern int page_size(void);
 extern int page_mask(void);
@@ -95,7 +93,6 @@ extern void probe_stack(unsigned long sp);
 extern void debugger_signal(int status, int pid);
 extern void child_signal(int pid, int status);
 extern int init_ptrace_proxy(int idle_pid, int startup, int stop);
-extern void add_process_vmas(void);
 extern void check_stack_overflow(void *ptr);
 extern void relay_signal(int sig, void *sc, int usermode);
 extern int singlestepping(void *t);
@@ -124,6 +121,7 @@ extern int remove_gdb(void);
 extern char *uml_strdup(char *string);
 extern void unprotect_kernel_mem(void);
 extern void protect_kernel_mem(void);
+extern unsigned long kmem_end(void);
 #endif
 
 /*
