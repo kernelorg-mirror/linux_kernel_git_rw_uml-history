@@ -248,21 +248,21 @@ int run_kernel_thread(int (*fn)(void *), void *arg, void **jmp_ptr)
 int can_do_skas(void)
 {
 #ifdef CONFIG_MODE_SKAS
-	struct faultinfo fi;
+	struct ptrace_faultinfo fi;
 	void *stack;
 	int pid, n, ret = 1;
 
-	printk("Checking whether the host supports skas mode...");
+	printk("Checking for the skas2 patch in the host...");
 	pid = start_ptraced_child(&stack);
 
 	n = ptrace(PTRACE_FAULTINFO, pid, 0, &fi);
 	if(n < 0){
 		if(errno == EIO)
-			printk("No\n");
+			printk("not found\n");
 		else printk("No (unexpected errno - %d)\n", errno);
 		ret = 0;
 	}
-	else printk("Yes\n");
+	else printk("found\n");
 		
 	stop_ptraced_child(pid, stack, 1);
 	return(ret);
