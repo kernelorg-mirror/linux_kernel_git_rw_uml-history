@@ -92,6 +92,8 @@ int signals(int (*init_proc)(void *), void *sp)
 	int status, pid = 0, sig, cont_type, tracing = 0, op;
 	int last_index, proc_id, save_errno = 0;
 
+	setup_kernel_stack();
+	calc_sigframe_size();
 	signal(SIGSEGV, signal_segv);
 	signal(SIGUSR1, signal_usr1);
 	signal(SIGPIPE, SIG_IGN);
@@ -183,7 +185,8 @@ int signals(int (*init_proc)(void *), void *sp)
 				case OP_SWITCH:
 					continue;
 				case OP_TRACE_ON:
-					tracing = exit_kernel(pid, task, &sig);
+					tracing = exit_kernel(pid, task, 
+							      &sig);
 					break;
 				case OP_TRACE_OFF:
 					tracing = 0;

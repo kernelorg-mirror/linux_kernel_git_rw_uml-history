@@ -76,7 +76,6 @@ extern int do_syscall(void *task, int pid);
 extern int wait_for_stop(int pid, int sig, int cont_type);
 extern void *add_signal_handler(int sig, void (*handler)(int));
 extern void signal_init(void);
-extern void start_syscall_thread(void);
 extern void finish_exec(int pid, unsigned long ip, unsigned long sp);
 extern int start_fork_tramp(struct sys_pt_regs *saved_regs, 
 			    unsigned long sig_stack, unsigned long temp_stack);
@@ -102,7 +101,6 @@ extern void continue_fork(void *task, int pid, struct sys_pt_regs *regs);
 extern void input_cb(void (*proc)(void *), void *arg, int arg_len);
 extern void setup_input(void);
 extern int exit_kernel(int pid, void *task, int *signal_out);
-extern void start_syscall(void *task, int pid);
 extern int alt_stack_handler(void *arg);
 extern int setup_altstack(unsigned long stack, int stack_size);
 extern void process_stack_handler(int sig);
@@ -126,7 +124,7 @@ extern int create_vm_file(unsigned long len);
 extern void *update_brk(void);
 extern void check_brk(void *process_brk);
 extern void idle_sleep(int secs);
-extern int identity(int n);
+extern int get_one_stack(char **stack_out, struct sys_pt_regs *regs_out);
 #endif
 
 /*

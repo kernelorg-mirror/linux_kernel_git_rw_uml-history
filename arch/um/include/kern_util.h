@@ -51,6 +51,7 @@ extern void add_perm_vma(unsigned long start, unsigned long end, char rperm,
 extern void kern_finish_exec(void *task, unsigned long ip, unsigned long sp, 
 			     int pid);
 extern int page_size(void);
+extern int page_mask(void);
 extern int need_finish_fork(void);
 extern int do_proc_op(void *t, int proc_id);
 extern void free_stack(unsigned long stack);
@@ -84,8 +85,6 @@ extern void *process_state(void *t, unsigned long *cr2_out, int *err_out);
 extern struct sys_pt_regs *syscall_state(void *t, void **stack_out, 
 					 int *size_out);
 extern int have_signals(void *t, int altstack);
-extern void save_syscall_stack(void *t, unsigned long sp);
-extern void set_address(unsigned long sp, int n);
 extern void syscall_trace(void);
 extern void save_altstack(void *t, unsigned long sp);
 extern struct sys_pt_regs *altstack_state(void *t, void **stack_out, 
@@ -114,6 +113,8 @@ extern void check_stack_overflow(void *ptr);
 extern void trap_handler(int sig);
 extern int singlestepping(void *t);
 extern void not_implemented(void);
+extern void setup_kernel_stack(void);
+extern void set_syscall_regs(void *t);
 #endif
 
 /*

@@ -53,10 +53,17 @@ void start_thread(struct pt_regs * regs, unsigned long eip, unsigned long esp)
 	current->thread.starting_exec = 0;
 	add_kernel_vma(current);
 	flush_tlb_mm(current->mm);
-	set_signal_handler(SIGSEGV, segv_handler);
 	current->thread.request.op = OP_EXEC;
 	current->thread.request.u.exec.ip = eip;
 	current->thread.request.u.exec.sp = esp;
+	if(current->pid == 1){
+		set_sigstack(current_sigstack(NULL));
+		set_handler(SIGSEGV, segv_handler, SA_ONSTACK, SIGVTALRM, 
+			    SIGUSR1, SIGIO, -1);
+		set_handler(SIGTRAP, trap_handler, SA_ONSTACK, SIGVTALRM, 
+			    SIGUSR1, SIGIO, -1);
+		init_irq_signals(1);
+	}
 }
 
 void kern_finish_exec(void *t, unsigned long ip, unsigned long sp, int pid)
@@ -64,8 +71,8 @@ void kern_finish_exec(void *t, unsigned long ip, unsigned long sp, int pid)
 	struct task_struct *task;
 
 	task = t;
-	if(task->thread.syscall_stack == NULL) start_syscall(t, pid);
 	set_tracing(task, 1);
+	set_syscall_regs(task);
 	finish_exec(pid, ip, sp);
 }
 

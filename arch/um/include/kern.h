@@ -24,6 +24,7 @@ extern char *ptsname(int __fd);
 extern int munmap(void *, int);
 extern void *sbrk(int increment);
 extern void *malloc(int size);
+extern void perror(char *err);
 
 #endif __KERN_H__
 

@@ -91,13 +91,6 @@ void set_handler(int sig, void (*handler)(int), int flags, ...)
 		panic("sigaction failed");
 }
 
-void fork_handler(int sig)
-{  
-	finish_fork();
-	unblock_signals();
-	syscall_handler(0);
-}
-
 static int trampoline(void *sig_stack)
 {
 	block_signals();
@@ -106,14 +99,16 @@ static int trampoline(void *sig_stack)
 		    SIGALRM, SIGIO, -1);
 	set_handler(SIGTRAP, trap_handler, SA_ONSTACK, SIGVTALRM, SIGUSR1, 
 		    SIGALRM, SIGIO, -1);
-	set_handler(SIGUSR1, fork_handler, SA_ONSTACK | SA_NODEFER, -1);
-	set_handler(SIGUSR2, process_stack_handler, SA_NODEFER, SIGUSR1, -1);
+	set_handler(SIGUSR2, process_stack_handler, SA_NODEFER, -1);
 	set_timers(1);
 	init_irq_signals(1);
 	if(ptrace(PTRACE_TRACEME, 0, 0, 0) < 0)
 		panic("ptrace PTRACE_TRACEME failed");
 	set_cmdline(current_cmd());
   
+	kill(getpid(), SIGSTOP);
+	finish_fork();
+	unblock_signals();
 	kill(getpid(), SIGSTOP);
 	return(0);
 }
@@ -134,7 +129,7 @@ int start_fork_tramp(struct sys_pt_regs *saved_regs, unsigned long sig_stack,
 	wait_for_stop(new_pid, SIGSTOP, PTRACE_CONT);
 
 	/* Set the child return value to 0 */
-	UM_SYSCALL_RET(saved_regs) = 0;
+	if(saved_regs != NULL) UM_SYSCALL_RET(saved_regs) = 0;
 
 	return(new_pid);
 }
@@ -169,22 +164,11 @@ void (*set_signal_handler(int sig, void (*new_handler)(int)))(int)
 	return(old_handler);
 }
 
-void start_syscall(void *task, int pid)
-{
-	struct sys_pt_regs *syscall_regs;
-
-	if(ptrace(PTRACE_CONT, pid, 0, SIGUSR1) < 0)
-		panic("Couldn't continue forked process");
-	wait_for_stop(pid, SIGSTOP, PTRACE_CONT);
-	syscall_regs = syscall_state(task, NULL, NULL);
-	if(ptrace(PTRACE_GETREGS, pid, 0, syscall_regs) < 0)
-		panic("Couldn't get syscall state");
-	save_syscall_stack(task, UM_SP(syscall_regs));
-}
-
 void continue_fork(void *task, int pid, struct sys_pt_regs *regs)
 {
-	start_syscall(task, pid);
+	if(ptrace(PTRACE_CONT, pid, 0, 0) < 0)
+		panic("Couldn't continue forked process");
+	wait_for_stop(pid, SIGSTOP, PTRACE_CONT);
 	if(ptrace(PTRACE_SETREGS, pid, 0, regs) < 0)
 		panic("Couldn't restore registers");
 }
@@ -206,7 +190,8 @@ int setup_altstack(unsigned long stack, int stack_size)
 	save_altstack(NULL, UM_SP(regs));
 	kill(pid, SIGKILL);
 	if(waitpid(pid, NULL, WNOHANG) < 0) 
-		printk("setup_altstack : waitpid failed, errno = %d\n", errno);
+		printk("setup_altstack : waitpid failed, errno = %d\n",
+		       errno);
 	return(0);
 }
 
@@ -248,6 +233,50 @@ void check_brk(void *process_brk)
 		brk_fd, process_brk - brk_start) != process_brk){
 		panic("check_brk : mmap failed - errno = %d", errno);
 	}
+}
+
+int get_one_stack(char **stack_out, struct sys_pt_regs *regs_out)
+{
+	void *stack;
+	unsigned long sp;
+	int pid, n;
+
+	if((stack = mmap(NULL, page_size(), 
+			 PROT_READ | PROT_WRITE | PROT_EXEC,
+			 MAP_PRIVATE | MAP_ANONYMOUS, -1, 0)) == MAP_FAILED){
+		perror("setup_kernel_stack : couldn't mmap stack");
+		exit(1);		
+	}
+	sp = stack_sp((unsigned long) stack);
+	pid = clone(syscall_handler, (void *) sp, SIGCHLD, NULL);
+	if(pid < 0){
+		perror("setup_kernel_stack : couldn't start thread");
+		exit(1);
+	}
+	if(ptrace(PTRACE_ATTACH, pid, 0, 0) < 0){
+		perror("setup_kernel_stack : couldn't attach to child");
+		exit(1);
+	}
+	wait_for_stop(pid, SIGSTOP, PTRACE_CONT);
+	ptrace(PTRACE_CONT, pid, 0, 0);
+	wait_for_stop(pid, SIGSTOP, PTRACE_CONT);
+	if(ptrace(PTRACE_GETREGS, pid, 0, regs_out) < 0){
+		perror("setup_kernel_stack : couldn't get registers");
+		exit(1);
+	}
+	sp = regs_out->regs[UESP];
+	sp &= ~sizeof(unsigned long);
+	while(sp < (unsigned long) stack + page_size()){
+		*((unsigned long *) sp) = ptrace(PTRACE_PEEKDATA, pid, 
+						  (void *) sp, NULL);
+		sp += sizeof(unsigned long);
+	}
+	ptrace(PTRACE_KILL, pid, 0, 0);
+	waitpid(pid, NULL, 0);
+	n = page_size() - (regs_out->regs[UESP] & ~page_mask());
+	*stack_out = stack;
+	
+	return(n);
 }
 
 /*

@@ -35,8 +35,6 @@ struct thread_struct {
 	int nsyscalls;
 	struct sys_pt_regs process_regs;
 	struct sys_pt_regs syscall_regs;
-	void *syscall_stack;
-	int syscall_stack_size;
 	struct sys_pt_regs altstack_regs;
 	void *altstack;
 	int altstack_size;
@@ -102,8 +100,8 @@ struct thread_struct {
 
 #define INIT_THREAD { -1, 0, 0, 0, NULL, 0, \
                       { 0, 0, 0 }, 0, { { 0 } }, 0, \
-                      EMPTY_REGS, EMPTY_REGS, NULL, 0, \
-                      EMPTY_REGS, NULL, 0, 0, 0, 0, 0, 0, NULL, NULL, \
+                      EMPTY_REGS, EMPTY_REGS, EMPTY_REGS, NULL, 0, 0, 0, 0, \
+                      0, 0, NULL, NULL, \
                       { -1, { [ 0 ... 5 ] = -1 }, 0, -1, 0 }, { 0 } }
 
 #define THREAD_SIZE (2*PAGE_SIZE)

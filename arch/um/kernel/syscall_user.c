@@ -83,14 +83,6 @@ void syscall_handler(int unused)
 	long result;
 	int index, syscall, again;
 
-	if(current_pid(NULL) == 1){
-		set_sigstack(current_sigstack(NULL));
-		set_handler(SIGSEGV, segv_handler, SA_ONSTACK, SIGVTALRM, 
-			    SIGUSR1, SIGIO, -1);
-		set_handler(SIGTRAP, trap_handler, SA_ONSTACK, SIGVTALRM, 
-			    SIGUSR1, SIGIO, -1);
-		init_irq_signals(1);
-	}
 	kill(getpid(), SIGSTOP);
 	if(checking_sigs()){
 		set_checking_sigs(NULL, 0);

@@ -272,24 +272,47 @@ void exit_thread(void)
 	}
 	free_page((unsigned long) current->thread.real_mm->pgd);
 	kfree(current->thread.real_mm);
-	kfree(current->thread.syscall_stack);
+}
+
+char *generic_stack = NULL;
+int generic_stack_size = 0;
+struct sys_pt_regs generic_regs;
+struct sys_pt_regs generic_regs_mask;
+
+void set_syscall_regs(void *t)
+{
+	struct sys_pt_regs *regs;
+	int i;
+	struct task_struct *task = t;
+
+	regs = &task->thread.syscall_regs;
+	for(i = 0; i < sizeof(regs->regs)/sizeof(regs->regs[0]); i++){
+		task->thread.syscall_regs.regs[i] = generic_regs.regs[i];
+		if(generic_regs_mask.regs[i]) 
+			task->thread.syscall_regs.regs[i] += 
+				task->thread.kernel_stack + PAGE_SIZE;
+	}
 }
 
 int copy_thread(int nr, unsigned long clone_flags, unsigned long sp,
 		unsigned long stack_top, struct task_struct * p, 
 		struct pt_regs * regs)
 {
+	unsigned long stack;
+
 	p->thread = (struct thread_struct) INIT_THREAD;
 	p->thread.kernel_stack = (unsigned long) p + 2 * PAGE_SIZE;
 	p->thread.tracing = current->thread.forking;
 	p->thread.real_mm = kmalloc(sizeof(*p->thread.real_mm), GFP_KERNEL);
 	*p->thread.real_mm = ((struct mm_struct) EMPTY_MM);
+	set_syscall_regs(p);
 	if(current->thread.forking){
 		p->thread.tracing = 0;
+		stack = alloc_stack();
 		current->thread.request.op = OP_FORK;
 		current->thread.request.u.fork.task = p;
 		current->thread.request.u.fork.sp = sp;
-		current->thread.request.u.fork.tramp_stack = alloc_stack();
+		current->thread.request.u.fork.tramp_stack = stack;
 		usr1_pid(getpid());
 		if(current->thread.request.u.fork.new_pid < 0){
 			printk("copy_thread : clone failed with errno = %d",
@@ -479,6 +502,11 @@ int page_size(void)
 	return(PAGE_SIZE);
 }
 
+int page_mask(void)
+{
+	return(PAGE_MASK);
+}
+
 char *current_comm(void)
 {
 	return(current->comm);
@@ -566,34 +594,9 @@ struct sys_pt_regs *syscall_state(void *t, void **stack_out, int *size_out)
 	struct task_struct *task;
 
 	task = t;
-	if(stack_out != NULL) *stack_out = task->thread.syscall_stack;
-	if(size_out != NULL) *size_out = task->thread.syscall_stack_size;
+	*stack_out = generic_stack;
+	*size_out = generic_stack_size;
 	return(&task->thread.syscall_regs);
-}
-
-static void *save_stack(struct task_struct *task, unsigned long sp, 
-			int *size_out)
-{
-	void *stack;
-	int n;
-
-	n = PAGE_SIZE - (sp & ~PAGE_MASK);
-	stack = kmalloc(n, GFP_KERNEL);
-	memcpy(stack, (void *) sp, n);
-	*size_out = n;
-	return(stack);
-}
-
-void save_syscall_stack(void *t, unsigned long sp)
-{
-	struct task_struct *task;
-	void *stack;
-	int n;
-
-	task = t;
-	stack = save_stack(task, sp, &n);
-	task->thread.syscall_stack = stack;
-	task->thread.syscall_stack_size = n;
 }
 
 void save_altstack(void *t, unsigned long sp)
@@ -605,7 +608,10 @@ void save_altstack(void *t, unsigned long sp)
 	if(t == NULL) task = current;
 	else task = t;
 	if(task->thread.altstack != NULL) kfree(task->thread.altstack);
-	stack = save_stack(task, sp, &n);
+	n = PAGE_SIZE - (sp & ~PAGE_MASK);
+	stack = kmalloc(n, GFP_KERNEL);
+	if(stack == NULL) panic("save_altstack : kmalloc failed");
+	memcpy(stack, (void *) sp, n);
 	task->thread.altstack = stack;
 	task->thread.altstack_size = n;
 }
@@ -621,16 +627,13 @@ struct sys_pt_regs *altstack_state(void *t, void **stack_out, int *size_out)
 	return(&task->thread.altstack_regs);
 }
 
-void set_address(unsigned long sp, int n)
-{
-	*((int *) sp) = n;
-}
+int signal_frame_size;
 
 void probe_stack(unsigned long sp)
 {
 	int n, delta;
 
-	delta = current->thread.syscall_stack_size;
+	delta = signal_frame_size;
 	get_user(n, (int *) sp);
 	put_user(n, (int *) sp);
 	get_user(n, (int *) (sp - delta));
@@ -746,6 +749,89 @@ void not_implemented(void)
 }
 
 EXPORT_SYMBOL(not_implemented);
+
+void setup_kernel_stack(void)
+{
+	struct sys_pt_regs regs1, regs2;
+	char *stack1, *stack2;
+	unsigned long s1, s2, n1, n2, off1, off2;
+	int size, i;
+
+	size = get_one_stack(&stack1, &regs1);
+	if(get_one_stack(&stack2, &regs2) != size){
+		printf("setup_kernel_stack : differing stack sizes\n");
+		exit(1);
+	}
+	s1 = (unsigned long) stack1;
+	s2 = (unsigned long) stack2;
+	generic_stack = malloc(size);
+	generic_stack_size = size;
+	if(generic_stack == NULL){
+		perror("setup_kernel_stack : allocating new stack");
+		exit(1);
+	}
+	for(i = PAGE_SIZE - size; i < PAGE_SIZE - sizeof(void *); i++){
+		/* This is horribly word-length- and byte-order-dependent */
+		n1 = stack1[i] | (stack1[i + 1] << 8) |
+			(stack1[i + 2] << 16) | stack1[i + 3] << 24;
+		n2 = stack2[i] | (stack2[i + 1] << 8) |
+			(stack2[i + 2] << 16) | stack2[i + 3] << 24;
+
+		/* Internal pointers have to be different on different
+		 * stacks, and they have to point to the stack page.  If not,
+		 * then keep looking.
+		 */
+		if((n1 == n2) || ((n1 & PAGE_MASK) != s1) || 
+		   ((n2 & PAGE_MASK) != s2)) continue;
+
+		/* The offsets have to be the same and they have to point
+		 * within the used area of the stack.
+		 */
+		off1 = n1 & ~PAGE_MASK;
+		off2 = n2 & ~PAGE_MASK;
+		if((off1 == off2) && (off1 > PAGE_SIZE - size)){
+			printf("Found a frame pointer on the stack\n");
+			exit(1);
+		}
+	}
+	memcpy(generic_stack, &stack1[PAGE_SIZE - size], size);
+	if((munmap(stack1, PAGE_SIZE) < 0) || 
+	   (munmap(stack2, PAGE_SIZE) < 0)){
+		perror("setup_kernel_stack : unmapping temp stacks");
+		exit(1);
+	}
+	for(i = 0; i < sizeof(regs1.regs)/sizeof(regs1.regs[0]); i++){
+		generic_regs.regs[i] = regs1.regs[i];
+		generic_regs_mask.regs[i] = 0;
+		if((regs1.regs[i] == regs2.regs[i]) || 
+		   ((regs1.regs[i] & PAGE_MASK) != s1) || 
+		   ((regs2.regs[i] & PAGE_MASK) != s2)) continue;
+		off1 = regs1.regs[i] & ~PAGE_MASK;
+		off2 = regs2.regs[i] & ~PAGE_MASK;
+		if((off1 == off2) && (off1 >= PAGE_SIZE - size)){
+			generic_regs.regs[i] = regs1.regs[i] - s1;
+			generic_regs_mask.regs[i] = 1;
+		}
+	}
+}
+
+void *local_addr;
+
+static void frame_size(int sig)
+{
+	int n;
+
+	signal_frame_size = (unsigned long) local_addr - (unsigned long) &n;
+}
+
+void calc_sigframe_size(void)
+{
+	int n;
+
+	signal(SIGUSR1, frame_size);
+	local_addr = &n;
+	usr1_pid(getpid());
+}
 
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.
