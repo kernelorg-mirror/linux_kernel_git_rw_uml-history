@@ -9,13 +9,7 @@
 #ifndef __ASSEMBLY__
 
 #include "linux/config.h"
-
-#ifdef CONFIG_MODE_SKAS
-
 #include "skas_ptrace.h"
-
-#endif
-
 #include "asm/current.h"
 
 #define pt_regs pt_regs_subarch
