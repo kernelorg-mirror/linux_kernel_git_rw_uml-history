@@ -507,9 +507,9 @@ int hostfs_create(struct inode *dir, struct dentry *dentry, int mode)
 		return(-ENOMEM);
 	}
 	error = file_create(name, 
-			    mode | S_IRUSR, mode | S_IWUSR, mode | S_IXUSR, 
-			    mode | S_IRGRP, mode | S_IWGRP, mode | S_IXGRP, 
-			    mode | S_IROTH, mode | S_IWOTH, mode | S_IXOTH);
+			    mode & S_IRUSR, mode & S_IWUSR, mode & S_IXUSR, 
+			    mode & S_IRGRP, mode & S_IWGRP, mode & S_IXGRP, 
+			    mode & S_IROTH, mode & S_IWOTH, mode & S_IXOTH);
 	if(!error) error = read_name(inode, name);
 	kfree(name);
 	if(error){
