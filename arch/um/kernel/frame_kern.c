@@ -44,25 +44,37 @@ int copy_siginfo_to_user(siginfo_t *to, siginfo_t *from)
 	}
 }
 
+static int copy_restorer(void (*restorer)(void), unsigned long start, 
+			 unsigned long sr_index, int sr_relative)
+{
+	if(restorer != 0){
+		if(copy_to_user((void *) (start + sr_index), &restorer, 
+				sizeof(restorer)))
+			return(1);
+	}
+	else if(sr_relative){
+		unsigned long *sr = (unsigned long *) (start + sr_index);
+		*sr += (unsigned long) sr;
+	}
+	return(0);
+}
+
 int setup_signal_stack_si(unsigned long stack_top, int sig, 
 			  unsigned long handler, void (*restorer)(void), 
 			  struct sys_pt_regs *regs, siginfo_t *info)
 {
 	unsigned long start = stack_top - signal_frame_si.len;
-	void *sip = (void *) start + signal_frame_si.si_index;
+	void *sip = (void *) (start + signal_frame_si.si_index);
 
 	if(copy_to_user((void *) start, signal_frame_si.data, 
 			signal_frame_si.len) ||
-	   copy_to_user((void *) start + signal_frame_si.sig_index, &sig, 
+	   copy_to_user((void *) (start + signal_frame_si.sig_index), &sig, 
 				 sizeof(sig)) ||
 	   copy_siginfo_to_user(sip, info) ||
-	   copy_to_user((void *) start + signal_frame_si.sip_index, &sip,
-			sizeof(sip)))
-		return(1);
-
-	if((restorer != 0) && 
-	   (copy_to_user((void *) start + signal_frame_si.sr_index, &restorer, 
-			 sizeof(restorer))))
+	   copy_to_user((void *) (start + signal_frame_si.sip_index), &sip,
+			sizeof(sip)) ||
+	   copy_restorer(restorer, start, signal_frame_si.sr_index,
+			 signal_frame_si.sr_relative))
 		return(1);
 	
 	UM_IP(regs) = handler;
@@ -75,19 +87,16 @@ int setup_signal_stack_sc(unsigned long stack_top, int sig,
 			  struct sys_pt_regs *regs, void *sc, void *context_sc)
 {
 	unsigned long start = stack_top - signal_frame_sc.len;
-	void *user_sc = (void *) start + signal_frame_sc.sc_index;
+	void *user_sc = (void *) (start + signal_frame_sc.sc_index);
 	
 	if(copy_to_user((void *) start, signal_frame_sc.data, 
 			signal_frame_sc.len) ||
-	   copy_to_user((void *) start + signal_frame_sc.sig_index, &sig,
+	   copy_to_user((void *) (start + signal_frame_sc.sig_index), &sig,
 			sizeof(sig)) ||
-	   copy_sc_to_user(user_sc, sc) ||
-	   copy_to_user(context_sc, &user_sc, sizeof(user_sc)))
-		return(1);
-
-	if((restorer != 0) && 
-	   (copy_to_user((void *) start + signal_frame_sc.sr_index, &restorer, 
-			 sizeof(restorer))))
+	   copy_sc_to_user(user_sc, sc, &signal_frame_sc.arch) ||
+	   copy_to_user(context_sc, &user_sc, sizeof(user_sc)) ||
+	   copy_restorer(restorer, start, signal_frame_sc.sr_index,
+			 signal_frame_sc.sr_relative))
 		return(1);
 
 	UM_IP(regs) = handler;
