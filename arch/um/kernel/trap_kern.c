@@ -90,12 +90,26 @@ unsigned long segv(unsigned long address, unsigned long ip, int is_write,
 	} while(is_write && !pte_write(*pte));
 	if(is_write && !pte_write(*pte)) panic("page not writeable");
 	if(!is_write && !pte_present(*pte)){
-		printk("Page disappeared while handling fault");
+		printk(KERN_ERR "Page disappeared while handling fault");
 		force_sigbus();
 	}
 	flush_tlb_page(vma, page);
 	up_read(&mm->mmap_sem);
 	return(0);
+}
+
+void bad_segv(unsigned long address, unsigned long ip, int is_write)
+{
+	struct siginfo si;
+
+	printk(KERN_ERR "Unfixable SEGV in '%s' (pid %d) at 0x%lx "
+	       "(ip 0x%lx)\n", current->comm, current->pid, address, ip);
+	si.si_signo = SIGSEGV;
+	si.si_code = SEGV_ACCERR;
+	si.si_addr = (void *) address;
+	current->thread.cr2 = address;
+	current->thread.err = is_write;
+	force_sig_info(SIGSEGV, &si, current);
 }
 
 void relay_signal(int sig, void *sc, int usermode)
@@ -152,7 +166,7 @@ static struct chan_opts opts = {
 void signal_usr1(int sig)
 {
 	if(debugger_pid != -1){
-		printk("The debugger is already running\n");
+		printk(KERN_ERR "The debugger is already running\n");
 		return;
 	}
 	if(parse_chan_pair(gdb_init, 0, &gdb_chan, INIT_ONE, &opts)) return;
@@ -204,7 +218,7 @@ void debugger_signal(int status, pid_t pid){ }
 void child_signal(pid_t pid, int status){ }
 int init_ptrace_proxy(int idle_pid, int startup, int stop)
 {
-	printk("debug requested when CONFIG_PT_PROXY is off\n");
+	printk(KERN_ERR "debug requested when CONFIG_PT_PROXY is off\n");
 	wait_for_stop(idle_pid, SIGSTOP, PTRACE_CONT);
 	ptrace(PTRACE_CONT, idle_pid, 0, 0);
 	return(-1);
@@ -212,12 +226,12 @@ int init_ptrace_proxy(int idle_pid, int startup, int stop)
 
 void signal_usr1(int sig)
 {
-	printk("debug requested when CONFIG_PT_PROXY is off\n");
+	printk(KERN_ERR "debug requested when CONFIG_PT_PROXY is off\n");
 }
 
 int attach_debugger(int idle_pid, int pid)
 {
-	printk("attach_debugger called when CONFIG_PT_PROXY is off\n");
+	printk(KERN_ERR "attach_debugger called when CONFIG_PT_PROXY is off\n");
 	return(-1);
 }
 #endif

@@ -33,6 +33,7 @@
 
 #define SC_IP(sc) ((sc)->regs->nip)
 #define SC_SP(sc) ((sc)->regs->gpr[1])
+#define SEGV_IS_FIXABLE(sc) (1)
 
 #endif
 
