@@ -110,6 +110,8 @@ static void tuntap_add_addr(unsigned char *addr, unsigned char *netmask,
 {
 	struct tuntap_data *pri = data;
 
+	tap_check_mac(&pri->hw_setup, pri->hw_addr, pri->gate_addr, addr, 
+		      pri->dev);
 	if((pri->fd == -1) || pri->fixed_config) return;
 	open_addr(addr, netmask, pri->dev_name);
 }
@@ -193,6 +195,7 @@ static void tuntap_close(int fd, void *data)
 	if(!pri->fixed_config) 
 		iter_addresses(pri->dev, close_addr, pri->dev_name);
 	close(fd);
+	pri->fd = -1;
 }
 
 static int tuntap_set_mtu(int mtu, void *data)

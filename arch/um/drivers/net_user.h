@@ -29,6 +29,8 @@ extern void *get_output_buffer(int *len_out);
 extern void free_output_buffer(void *buffer);
 
 extern int tap_open_common(void *dev, int hw_setup, char *gate_addr);
+extern void tap_check_mac(int *setup, char *mac, char *gate_addr, 
+			  char *eth_addr, void *dev);
 
 extern int read_output(int fd, char **output_out);
 

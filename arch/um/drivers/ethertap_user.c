@@ -189,6 +189,8 @@ static void etap_add_addr(unsigned char *addr, unsigned char *netmask,
 {
 	struct ethertap_data *pri = data;
 
+	tap_check_mac(&pri->hw_setup, pri->hw_addr, pri->gate_addr, addr, 
+		      pri->dev);
 	if(pri->control_fd == -1) return;
 	etap_open_addr(addr, netmask, &pri->control_fd);
 }

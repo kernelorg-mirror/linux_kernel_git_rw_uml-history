@@ -23,7 +23,7 @@ struct tuntap_setup tuntap_priv[MAX_UML_NETDEV] = {
 	[ 0 ... MAX_UML_NETDEV - 1 ] =
 	{
 		dev_name:	NULL,
-		hw_addr:	{ 0x0, 0x0, 0x0, 0x0, 0x0, 0x0 },
+		hw_addr:	{ 0xfe, 0xfd, 0x0, 0x0, 0x0, 0x0 },
 		hw_setup:	0,
 		gate_addr:	NULL,
 	}

@@ -495,7 +495,6 @@ static int uml_inetaddr_event(struct notifier_block *this, unsigned long event,
 	if(dev->open != uml_net_open) return(NOTIFY_DONE);
 
 	lp = dev->priv;
-	if(lp->fd == -1) return(NOTIFY_DONE);
 
 	proc = NULL;
 	switch (event){
