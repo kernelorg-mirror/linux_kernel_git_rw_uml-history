@@ -349,7 +349,7 @@ static void console_exit(void)
 	}
 }
 
-__exitcall(console_exit);
+__uml_exitcall(console_exit);
 
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.

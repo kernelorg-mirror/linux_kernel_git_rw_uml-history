@@ -199,7 +199,7 @@ static void exit_debugger(void)
 	if(xterm_data != NULL) tracing_cb(exit_debugger_cb, NULL);
 }
 
-__exitcall(exit_debugger);
+__uml_exitcall(exit_debugger);
 
 struct gdb_data {
 	char *str;

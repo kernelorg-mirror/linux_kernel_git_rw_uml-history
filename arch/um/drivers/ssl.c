@@ -331,7 +331,7 @@ static void ssl_exit(void)
 	}
 }
 
-__exitcall(ssl_exit);
+__uml_exitcall(ssl_exit);
 
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.

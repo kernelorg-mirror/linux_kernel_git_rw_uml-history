@@ -24,19 +24,21 @@ static void kill_off_processes(void)
 void uml_cleanup(void)
 {
 	kill_off_processes();
-	do_exitcalls();
+	do_uml_exitcalls();
 }
 
 void machine_restart(char * __unused)
 {
-	uml_cleanup();
+	kill_off_processes();
+	do_exitcalls();
 	tracing_reboot();
 	kill_pid(getpid());
 }
 
 void machine_power_off(void)
 {
-	uml_cleanup();
+	kill_off_processes();
+	do_exitcalls();
 	tracing_halt();
 	kill_pid(getpid());
 }

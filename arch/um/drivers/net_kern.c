@@ -543,7 +543,7 @@ static void close_devices(void)
 	}
 }
 
-__exitcall(close_devices);
+__uml_exitcall(close_devices);
 
 int setup_etheraddr(char *str, unsigned char *addr)
 {

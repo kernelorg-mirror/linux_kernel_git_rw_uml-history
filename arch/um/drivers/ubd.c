@@ -369,7 +369,7 @@ void kill_io_thread(void)
 	if(io_pid != -1) kill(io_pid, SIGKILL);
 }
 
-__exitcall(kill_io_thread);
+__uml_exitcall(kill_io_thread);
 
 int sync = 0;
 
