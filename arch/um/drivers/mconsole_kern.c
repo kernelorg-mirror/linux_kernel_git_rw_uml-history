@@ -100,6 +100,8 @@ void mconsole_version(struct mc_request *req)
     config <dev>=<config> - Add a new device to UML; 
 	same syntax as command line
     remove <dev> - Remove a device from the client
+    sysrq <letter> - Performs the SysRq action controlled by the letter
+    cad - invoke the Ctl-Alt-Del handler
 "
 
 void mconsole_help(struct mc_request *req)
