@@ -11,3 +11,5 @@ mk_task_kern.o : mk_task_kern.c
 
 clean :
 	$(RM) mk_task *.o *~
+
+archmrproper : clean
