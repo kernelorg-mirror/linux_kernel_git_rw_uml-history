@@ -8,7 +8,7 @@
 
 #include "net_kern.h"
 
-extern void tuntap_setup(char *arg, struct uml_net *dev);
+extern int tuntap_setup(char *arg, struct uml_net *dev);
 
 #endif
 

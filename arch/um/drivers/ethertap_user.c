@@ -113,13 +113,13 @@ static void etap_tramp(void *arg)
 	else if(pid < 0) data->err = errno;
 	close(data->data_remote);
 	close(data->control_remote);
-	data->output = NULL;
 	if(read(data->control_me, &c, sizeof(c)) != sizeof(c)){
 		printk("etap_tramp : read of status failed, errno = %d\n",
 		       errno);
 		data->err = EINVAL;
 		return;
 	}
+	read_output(data->control_me, data->output, data->output_len);
 	if(c != 1){
 		printk("etap_tramp : uml_net failed\n");
 		data->err = EINVAL;
@@ -127,9 +127,7 @@ static void etap_tramp(void *arg)
 		else if(!WIFEXITED(status) || (WEXITSTATUS(status) != 1)){
 			printk("uml_net didn't exit with status 1\n");
 		}
-		return;
 	}
-	read_output(data->control_me, data->output, data->output_len);
 }
 
 static int etap_open(void *data)
@@ -138,7 +136,7 @@ static int etap_open(void *data)
 	struct etap_open_data tap_data;
 	int data_fds[2], control_fds[2], err;
 
-	err = tap_open_common(pri->dev, pri->hw_setup, pri->gate_addr);
+	err = tap_open_common(pri->dev, pri->gate_addr);
 	if(err) return(err);
 
 	tap_data.name = pri->dev_name;
@@ -201,8 +199,7 @@ static void etap_add_addr(unsigned char *addr, unsigned char *netmask,
 {
 	struct ethertap_data *pri = data;
 
-	tap_check_mac(&pri->hw_setup, pri->hw_addr, pri->gate_addr, addr, 
-		      pri->dev);
+	tap_check_ips(pri->gate_addr, addr);
 	if(pri->control_fd == -1) return;
 	etap_open_addr(addr, netmask, &pri->control_fd);
 }

@@ -16,7 +16,7 @@
 #include "kern_util.h"
 #include "net_user.h"
 
-int tap_open_common(void *dev, int hw_setup, char *gate_addr)
+int tap_open_common(void *dev, char *gate_addr)
 {
 	int tap_addr[4];
 
@@ -30,12 +30,10 @@ int tap_open_common(void *dev, int hw_setup, char *gate_addr)
 	return(0);
 }
 
-void tap_check_mac(int *setup, char *mac, char *gate_addr, char *eth_addr,
-		   void *dev)
+void tap_check_ips(char *gate_addr, char *eth_addr)
 {
 	int tap_addr[4];
 
-	if(*setup) return;
 	if((gate_addr != NULL) && 
 	   (sscanf(gate_addr, "%d.%d.%d.%d", &tap_addr[0], 
 		   &tap_addr[1], &tap_addr[2], &tap_addr[3]) == 4) &&
@@ -46,9 +44,6 @@ void tap_check_mac(int *setup, char *mac, char *gate_addr, char *eth_addr,
 		printk("The tap IP address and the UML eth IP address"
 		       " must be different\n");
 	}
-	memcpy(&mac[2], eth_addr, 4);
-	set_ether_mac(dev, mac);
-	*setup = 1;
 }
 
 void read_output(int fd, char *output, int len)

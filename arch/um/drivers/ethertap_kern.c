@@ -15,8 +15,6 @@
 
 struct ethertap_setup {
 	char *dev_name;
-	unsigned char hw_addr[ETH_ALEN];
-	int hw_setup;
 	char *gate_addr;
 };
 
@@ -24,8 +22,6 @@ struct ethertap_setup ethertap_priv[MAX_UML_NETDEV] = {
 	[ 0 ... MAX_UML_NETDEV - 1 ] =
 	{
 		dev_name:	NULL,
-		hw_addr:	{ 0x0, 0x0, 0x0, 0x0, 0x0, 0x0 },
-		hw_setup:	0,
 		gate_addr:	NULL,
 	}
 };
@@ -42,17 +38,9 @@ struct net_device *etap_init(int private_size, int index)
 	epri = (struct ethertap_data *) pri->user;
 	epri->dev_name = ethertap_priv[index].dev_name;
 	epri->gate_addr = ethertap_priv[index].gate_addr;
-	memcpy(dev->dev_addr, ethertap_priv[index].hw_addr, ETH_ALEN);
-	memcpy(epri->hw_addr, ethertap_priv[index].hw_addr, 
-	       sizeof(epri->hw_addr));
 	printk("ethertap backend - %s", epri->dev_name);
 	if(epri->gate_addr != NULL) 
 		printk(", IP = %s", epri->gate_addr);
-	epri->hw_setup = ethertap_priv[index].hw_setup;
-	if(epri->hw_setup)
-		printk(", ether = %x:%x:%x:%x:%x:%x",
-		       epri->hw_addr[0], epri->hw_addr[1], epri->hw_addr[2],
-		       epri->hw_addr[3], epri->hw_addr[4], epri->hw_addr[5]);
 	printk("\n");
 	epri->data_fd = -1;
 	epri->control_fd = -1;
@@ -101,17 +89,25 @@ struct net_kern_info ethertap_kern_info = {
 
 static int ethertap_count = 0;
 
-void ethertap_setup(char *str, struct uml_net *dev)
+int ethertap_setup(char *str, struct uml_net *dev)
 {
 	struct ethertap_setup *pri;
+	int err;
+
+	pri = &ethertap_priv[ethertap_count];
+	err = tap_setup_common(str, "ethertap", &pri->dev_name, dev->mac,
+			       &dev->have_mac, &pri->gate_addr);
+	if(err) return(err);
+	if(pri->dev_name == NULL){
+		printk("ethertap_setup : Missing tap device name\n");
+		return(1);
+	}
 
 	dev->user = &ethertap_user_info;
 	dev->kern = &ethertap_kern_info;
 	dev->private_size = sizeof(struct ethertap_data);
-	pri = &ethertap_priv[ethertap_count];
 	dev->transport_index = ethertap_count++;
-	tap_setup_common(str, "ethertap", &pri->dev_name, dev->mac,
-			 &dev->have_mac, &pri->gate_addr);
+	return(0);
 }
 
 /*

@@ -11,8 +11,6 @@ struct ethertap_data {
 	int data_fd;
 	int control_fd;
 	void *dev;
-	unsigned char hw_addr[ETH_ADDR_LEN];
-	int hw_setup;
 };
 
 extern struct net_user_info ethertap_user_info;

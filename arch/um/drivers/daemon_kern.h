@@ -3,6 +3,6 @@
 
 #include "net_kern.h"
 
-extern void daemon_setup(char *arg, struct uml_net *dev);
+extern int daemon_setup(char *arg, struct uml_net *dev);
 
 #endif

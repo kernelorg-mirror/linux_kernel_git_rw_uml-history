@@ -13,8 +13,6 @@ struct daemon_data {
 	void *ctl_addr;
 	void *data_addr;
 	void *local_addr;
- 	unsigned char hwaddr[ETH_ADDR_LEN];
- 	int hw_setup;
 	int fd;
 	int control;
 	void *dev;

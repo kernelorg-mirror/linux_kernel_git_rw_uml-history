@@ -54,20 +54,8 @@ static int mcast_open(void *data)
 	struct mcast_data *pri = data;
 	struct sockaddr_in *sin = pri->mcast_addr;
 	struct ip_mreq mreq;
-	char addr[sizeof("255.255.255.255\0")];
 	int fd, yes = 1;
 
-
-	if(!pri->hw_setup){
-		pri->hwaddr[0] = 0xfe;
-		pri->hwaddr[1] = 0xfd;
-		pri->hwaddr[2] = 0x0;
-		pri->hwaddr[3] = 0x0;
-		pri->hwaddr[4] = 0x0;
-		pri->hwaddr[5] = 0x0;
-		dev_ip_addr(pri->dev, addr, &pri->hwaddr[2]);
-		set_ether_mac(pri->dev, pri->hwaddr);
-	}
 
 	if ((sin->sin_addr.s_addr == 0) || (sin->sin_port == 0)) {
 		fd = -EINVAL;

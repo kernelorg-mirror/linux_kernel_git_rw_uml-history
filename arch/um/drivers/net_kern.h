@@ -51,8 +51,8 @@ extern struct net_device *ether_init(int);
 extern unsigned short ether_protocol(struct sk_buff *);
 extern int setup_etheraddr(char *str, unsigned char *addr);
 extern struct sk_buff *ether_adjust_skb(struct sk_buff *skb, int extra);
-extern void tap_setup_common(char *str, char *type, char **dev_name, 
-			     char *hw_addr, int *hw_setup, char **gate_addr);
+extern int tap_setup_common(char *str, char *type, char **dev_name, 
+			    char *hw_addr, int *hw_setup, char **gate_addr);
 
 #endif
 

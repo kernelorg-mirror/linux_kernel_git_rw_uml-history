@@ -3,6 +3,6 @@
 
 #include "net_kern.h"
 
-extern void slip_setup(char *arg, struct uml_net *dev);
+extern int slip_setup(char *arg, struct uml_net *dev);
 
 #endif

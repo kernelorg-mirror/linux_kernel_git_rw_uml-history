@@ -75,34 +75,24 @@ static int eth_setup_common(char *str, int *index_out)
 	}
 	if(index_out) *index_out = n;
 #ifdef CONFIG_UML_NET_ETHERTAP
-	if(!strncmp(str, "ethertap", strlen("ethertap"))){
-		ethertap_setup(&str[strlen("ethertap")], &devices[n]);
-		return(0);
-	}
+	if(!strncmp(str, "ethertap", strlen("ethertap")))
+		return(ethertap_setup(&str[strlen("ethertap")], &devices[n]));
 #endif
 #ifdef CONFIG_UML_NET_TUNTAP
-	if(!strncmp(str, "tuntap", strlen("tuntap"))){
-		tuntap_setup(&str[strlen("tuntap")], &devices[n]);
-		return(0);
-	}
+	if(!strncmp(str, "tuntap", strlen("tuntap")))
+		return(tuntap_setup(&str[strlen("tuntap")], &devices[n]));
 #endif
 #ifdef CONFIG_UML_NET_DAEMON
-	if(!strncmp(str, "daemon", strlen("daemon"))){
-		daemon_setup(&str[strlen("daemon")], &devices[n]);
-		return(0);
-	}
+	if(!strncmp(str, "daemon", strlen("daemon")))
+		return(daemon_setup(&str[strlen("daemon")], &devices[n]));
 #endif
 #ifdef CONFIG_UML_NET_SLIP
-	if(!strncmp(str, "slip", strlen("slip"))){
-		slip_setup(&str[strlen("slip")], &devices[n]);
-		return(0);
-	}
+	if(!strncmp(str, "slip", strlen("slip")))
+		return(slip_setup(&str[strlen("slip")], &devices[n]));
 #endif
 #ifdef CONFIG_UML_NET_MCAST
-	if(!strncmp(str, "mcast", strlen("mcast"))){
-		mcast_setup(&str[strlen("mcast")], &devices[n]);
-		return(0);
-	}
+	if(!strncmp(str, "mcast", strlen("mcast")))
+		return(mcast_setup(&str[strlen("mcast")], &devices[n]));
 #endif
 	printk(KERN_ERR "Unknown transport in eth_setup : %s\n", str);
 	return(1);
@@ -219,6 +209,7 @@ void uml_net_interrupt(int irq, void *dev_id, struct pt_regs *regs)
 static int uml_net_open(struct net_device *dev)
 {
 	struct uml_net_private *lp = dev->priv;
+	char addr[sizeof("255.255.255.255\0")];
 	int err;
 
 	spin_lock(&lp->lock);
@@ -226,6 +217,11 @@ static int uml_net_open(struct net_device *dev)
 	if(lp->fd >= 0){
 		err = -ENXIO;
 		goto out;
+	}
+
+	if(!lp->have_mac){
+ 		dev_ip_addr(dev, addr, &lp->mac[2]);
+ 		set_ether_mac(dev, lp->mac);
 	}
 
 	lp->fd = (*lp->open)(&lp->user);
@@ -377,19 +373,25 @@ static int eth_configure(struct uml_net *device, int n)
 {
 	struct net_device *dev;
 	struct uml_net_private *lp;
+	int save;
 
 	device->private_size += sizeof(struct uml_net_private) + 
 		sizeof(((struct uml_net_private *) 0)->user);
-	printk(KERN_INFO "Netdevice %d : ", n);
+
+	printk(KERN_INFO "Netdevice %d ", n);
+	if(device->have_mac) printk("(%02x:%02x:%02x:%02x:%02x:%02x) ",
+				    device->mac[0], device->mac[1], 
+				    device->mac[2], device->mac[3], 
+				    device->mac[4], device->mac[5]);
+	printk(": ");
 	dev = (*device->kern->init)(device->private_size,
 				    device->transport_index);
-	device->dev = dev;
-
 	if (dev == NULL){
 		printk(KERN_ERR "eth_configure: Out of memory on device %d\n",
 		       n);
 		return(1);
 	}
+	device->dev = dev;
 
 	dev->mtu = device->user->max_packet;
 	dev->open = uml_net_open;
@@ -405,27 +407,39 @@ static int eth_configure(struct uml_net *device, int n)
 	dev->irq = UM_ETH_IRQ;
 
 	lp = dev->priv;
-	lp->list = ((struct list_head) LIST_HEAD_INIT(lp->list));
-	spin_lock_init(&lp->lock);
-	lp->dev = dev;
+
+	/* lp.user is the first four bytes of the transport data, which
+	 * has already been initialized.  This structure assignment will
+	 * overwrite that, so we make sure that .user gets overwritten with
+	 * what it already has.
+	 */
+	save = lp->user[0];
+	*lp = ((struct uml_net_private) 
+		{ list : 		LIST_HEAD_INIT(lp->list),
+		  lock :		SPIN_LOCK_UNLOCKED,
+		  dev :			dev,
+		  fd :			-1,
+		  mac :			{ 0xfd, 0xfe, 0x0, 0x0, 0x0, 0x0},
+		  have_mac :		device->have_mac,
+		  protocol :		device->kern->protocol,
+		  open :		device->user->open,
+		  close :		device->user->close,
+		  remove :		device->user->remove,
+		  read :		device->kern->read,
+		  write :		device->kern->write,
+		  add_address :		device->user->add_address,
+		  delete_address : 	device->user->delete_address,
+		  set_mtu :		device->user->set_mtu,
+		  user : 		{ save } });
 	init_timer(&lp->tl);
 	lp->tl.function = uml_net_user_timer_expire;
 	memset(&lp->stats, 0, sizeof(lp->stats));
-	lp->fd = -1;
-	memcpy(lp->mac, device->mac, sizeof(lp->mac));
-	lp->have_mac = device->have_mac;
-	lp->protocol = device->kern->protocol;
-	lp->open = device->user->open;
-	lp->close = device->user->close;
-	lp->remove = device->user->remove;
-	lp->read = device->kern->read;
-	lp->write = device->kern->write;
-	lp->add_address = device->user->add_address;
-	lp->delete_address = device->user->delete_address;
-	lp->set_mtu = device->user->set_mtu;
-		
+	if(lp->have_mac) memcpy(lp->mac, device->mac, sizeof(lp->mac));
+
 	if(device->user->init) 
 		(*device->user->init)(&lp->user, dev);
+	if(device->have_mac)
+		set_ether_mac(dev, device->mac);
 	return(0);
 }
 
@@ -676,29 +690,30 @@ void free_output_buffer(void *buffer)
 	free_pages((unsigned long) buffer, 0);
 }
 
-void tap_setup_common(char *str, char *type, char **dev_name, char *hw_addr, 
-		      int *hw_setup, char **gate_addr)
+int tap_setup_common(char *str, char *type, char **dev_name, char *mac, 
+		     int *have_mac, char **gate_addr)
 {
 	int err;
 
 	if(*str != ','){
 		printk(KERN_ERR 
 		       "ethertap_setup: expected ',' after '%s'\n", type);
-		return;
+		return(1);
 	}
 	str++;
 	if(*str != ',') *dev_name = str;
 	str = strchr(str, ',');
-	if(str == NULL) return;
+	if(str == NULL) return(0);
 	*str++ = '\0';
 	if(*str != ','){
-		err = setup_etheraddr(str, hw_addr);
-		if(!err) *hw_setup = 1;
+		err = setup_etheraddr(str, mac);
+		if(!err) *have_mac = 1;
 	}
 	str = strchr(str, ',');
-	if(str == NULL) return;
+	if(str == NULL) return(0);
 	*str++ = '\0';
 	if(*str != '\0') *gate_addr = str;
+	return(0);
 }
 
 /*

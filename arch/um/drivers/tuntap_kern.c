@@ -14,8 +14,6 @@
 
 struct tuntap_setup {
 	char *dev_name;
-	unsigned char hw_addr[ETH_ALEN];
-	int hw_setup;
 	char *gate_addr;
 };
 
@@ -23,8 +21,6 @@ struct tuntap_setup tuntap_priv[MAX_UML_NETDEV] = {
 	[ 0 ... MAX_UML_NETDEV - 1 ] =
 	{
 		dev_name:	NULL,
-		hw_addr:	{ 0xfe, 0xfd, 0x0, 0x0, 0x0, 0x0 },
-		hw_setup:	0,
 		gate_addr:	NULL,
 	}
 };
@@ -42,17 +38,9 @@ struct net_device *tuntap_init(int private_size, int index)
 	tpri->dev_name = tuntap_priv[index].dev_name;
 	tpri->fixed_config = (tpri->dev_name != NULL);
 	tpri->gate_addr = tuntap_priv[index].gate_addr;
-	memcpy(dev->dev_addr, tuntap_priv[index].hw_addr, ETH_ALEN);
-	memcpy(tpri->hw_addr, tuntap_priv[index].hw_addr, 
-	       sizeof(tpri->hw_addr));
 	printk("TUN/TAP backend - ");
 	if(tpri->gate_addr != NULL) 
 		printk("IP = %s", tpri->gate_addr);
-	tpri->hw_setup = tuntap_priv[index].hw_setup;
-	if(tpri->hw_setup)
-		printk(" ether = %x:%x:%x:%x:%x:%x",
-		       tpri->hw_addr[0], tpri->hw_addr[1], tpri->hw_addr[2],
-		       tpri->hw_addr[3], tpri->hw_addr[4], tpri->hw_addr[5]);
 	printk("\n");
 	tpri->fd = -1;
 	return(dev);
@@ -87,17 +75,21 @@ struct net_kern_info tuntap_kern_info = {
 
 static int tuntap_count = 0;
 
-void tuntap_setup(char *str, struct uml_net *dev)
+int tuntap_setup(char *str, struct uml_net *dev)
 {
 	struct tuntap_setup *pri;
+	int err;
+
+	pri = &tuntap_priv[tuntap_count];
+	err = tap_setup_common(str, "tuntap", &pri->dev_name, dev->mac,  
+			       &dev->have_mac, &pri->gate_addr);
+	if(err) return(err);
 
 	dev->user = &tuntap_user_info;
 	dev->kern = &tuntap_kern_info;
 	dev->private_size = sizeof(struct tuntap_data);
-	pri = &tuntap_priv[tuntap_count];
 	dev->transport_index = tuntap_count++;
-	tap_setup_common(str, "tuntap", &pri->dev_name, dev->mac,  
-			 &dev->have_mac, &pri->gate_addr);
+	return(0);
 }
 
 /*

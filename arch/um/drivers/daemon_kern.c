@@ -22,8 +22,6 @@ struct daemon_data daemon_priv[MAX_UML_NETDEV] = {
 		ctl_addr :	NULL,
 		data_addr :	NULL,
 		local_addr :	NULL,
- 		hwaddr:		{ 0x0, 0x0, 0x0, 0x0, 0x0, 0x0 },
- 		hw_setup:	0,
 		fd :		-1,
 		control :	-1,
 		dev :		NULL,
@@ -43,10 +41,6 @@ struct net_device *daemon_init(int private_size, int index)
 	*dpri = daemon_priv[index];
 	printk("daemon backend (uml_switch version %d) - %s:%s", 
 	       SWITCH_VERSION, dpri->sock_type, dpri->ctl_sock);
- 	if(dpri->hw_setup)
- 		printk(", ethernet address = %x:%x:%x:%x:%x:%x",
- 		       dpri->hwaddr[0], dpri->hwaddr[1], dpri->hwaddr[2], 
- 		       dpri->hwaddr[3], dpri->hwaddr[4], dpri->hwaddr[5]);
 	printk("\n");
 	return(dev);
 }
@@ -81,7 +75,7 @@ static struct net_kern_info daemon_kern_info = {
 
 static int daemon_count = 0;
 
-void daemon_setup(char *str, struct uml_net *dev)
+int daemon_setup(char *str, struct uml_net *dev)
 {
 	int err, n = daemon_count;
 
@@ -89,25 +83,26 @@ void daemon_setup(char *str, struct uml_net *dev)
 	dev->kern = &daemon_kern_info;
 	dev->private_size = sizeof(struct daemon_data);
 	dev->transport_index = daemon_count++;
-	if(*str != ',') return;
+	if(*str != ',') return(0);
 	str++;
  	if(*str != ','){
  		err = setup_etheraddr(str, dev->mac);
  		if(!err) dev->have_mac = 1;
  	}
 	str = strchr(str, ',');
-	if(str == NULL) return;
+	if(str == NULL) return(0);
 	*str++ = '\0';
 	if(*str != ',') daemon_priv[n].sock_type = str;
 	str = strchr(str, ',');
-	if(str == NULL) return;
+	if(str == NULL) return(0);
 	*str++ = '\0';
 	if(*str != ',') daemon_priv[n].ctl_sock = str;
 	str = strchr(str, ',');
-	if(str == NULL) return;
+	if(str == NULL) return(0);
 	*str = '\0';
 	printk(KERN_WARNING "daemon_setup : Ignoring data socket "
 	       "specification\n");
+	return(0);
 }
 
 /*

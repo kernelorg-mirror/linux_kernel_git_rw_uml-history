@@ -27,8 +27,6 @@ struct mcast_data mcast_priv[MAX_UML_NETDEV] = {
 		addr:		"239.192.168.1",
 		port:		1102,
 		ttl:		1,
-		hwaddr:		{ 0x0, 0x0, 0x0, 0x0, 0x0, 0x0 },
-		hw_setup:	0,
 	}
 };
 
@@ -45,13 +43,7 @@ struct net_device *mcast_init(int private_size, int index)
 	pri = dev->priv;
 	dpri = (struct mcast_data *) pri->user;
 	*dpri = mcast_priv[index];
-	memcpy(dev->dev_addr, dpri->hwaddr, ETH_ALEN);
 	printk("mcast backend ");
-	if(dpri->hw_setup)
-		printk("ethernet address=%x:%x:%x:%x:%x:%x ",
-		       dpri->hwaddr[0], dpri->hwaddr[1], dpri->hwaddr[2], 
-		       dpri->hwaddr[3], dpri->hwaddr[4], dpri->hwaddr[5]);
-		
 	printk("multicast adddress: %s:%u, TTL:%u ",
 	       dpri->addr, dpri->port, dpri->ttl);
 
@@ -88,7 +80,7 @@ static struct net_kern_info mcast_kern_info = {
 
 static int mcast_count = 0;
 
-void mcast_setup(char *str, struct uml_net *dev)
+int mcast_setup(char *str, struct uml_net *dev)
 {
 	int err, n = mcast_count;
 	int num = 0;
@@ -139,7 +131,7 @@ void mcast_setup(char *str, struct uml_net *dev)
 		mcast_priv[n].addr, mcast_priv[n].port,
 		mcast_priv[n].ttl);
 
-	return;
+	return(0);
 }
 
 /*
