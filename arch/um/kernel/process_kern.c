@@ -52,9 +52,8 @@ static struct task_struct *get_task(int pid, int require)
 
 int external_pid(void *t)
 {
-	struct task_struct *task = t;
-	if(task == NULL) task = current;
-	return(task->thread.extern_pid);
+	return ((t) ? ((struct task_struct *)t)->thread.extern_pid : 
+		current->thread.extern_pid);
 }
 
 void free_stack(unsigned long stack)
@@ -90,11 +89,8 @@ void set_tracing(void *task, int tracing)
 
 int is_tracing(void *t)
 {
-	struct task_struct *task;
-
-	if(t == NULL) task = current;
-	else task = t;
-	return(task->thread.tracing);
+	return ((t) ? ((struct task_struct *)t)->thread.tracing : 
+		current->thread.tracing);
 }
 
 extern void schedule_tail(struct task_struct *prev);
@@ -221,10 +217,8 @@ void *_switch_to(void *prev, void *next)
 
 void ret_from_sys_call(void *t)
 {
-	struct task_struct *task;
+	struct task_struct *task = ((t) ? t : current);
 
-	task = t;
-	if(task == NULL) task = current;
 	if(task->need_resched) schedule();
 	if(task->sigpending != 0) do_signal(NULL, NULL);
 }
@@ -510,7 +504,7 @@ void finish_fork_handler(int sig)
 {
 	force_flush_all();
 	if(current->mm != current->p_pptr->mm)
-		protect(physmem, high_physmem - physmem, 1, 1, 0);
+		protect(uml_physmem, high_physmem - uml_physmem, 1, 1, 0);
 	task_protections((unsigned long) current);
 	if(current->thread.request.u.fork_finish.from)
 		schedule_tail(current->thread.request.u.fork_finish.from);
@@ -758,7 +752,7 @@ void unprotect_kernel_mem(void)
 	if(current_task == &init_task) return;
 	start_stack = (unsigned long) current + PAGE_SIZE;
 	end_stack = (unsigned long) current + PAGE_SIZE * 4;
-	protect(physmem, start_stack - physmem, 1, 1, 1);
+	protect(uml_physmem, start_stack - uml_physmem, 1, 1, 1);
 	protect(end_stack, high_physmem - end_stack, 1, 1, 1);
 }
 
@@ -769,7 +763,7 @@ void protect_kernel_mem(void)
 	if(current_task == &init_task) return;
 	start_stack = (unsigned long) current + PAGE_SIZE;
 	end_stack = (unsigned long) current + PAGE_SIZE * 4;
-	protect(physmem, start_stack - physmem, 1, 0, 1);
+	protect(uml_physmem, start_stack - uml_physmem, 1, 0, 1);
 	protect(end_stack, high_physmem - end_stack, 1, 0, 1);
 }
 
