@@ -53,7 +53,8 @@ void flush_thread(void)
 		do_exit(SIGKILL);
 	}
 
-	forward_interrupts(new_pid);
+	if (current->processor == 0)
+		forward_interrupts(new_pid);
 	current->thread.request.op = OP_EXEC;
 	current->thread.request.u.exec.pid = new_pid;
 	unprotect_stack((unsigned long) current);
