@@ -128,6 +128,7 @@ static void new_thread_handler(int sig)
 
 	fn = current->thread.request.u.thread.proc;
 	arg = current->thread.request.u.thread.arg;
+	current->thread.regs.regs.sc = (void *) (&sig + 1);
 	suspend_new_thread(current->thread.switch_pipe[0]);
 
 	free_page(current->thread.temp_stack);
@@ -136,7 +137,6 @@ static void new_thread_handler(int sig)
 	if(current->thread.prev_sched != NULL)
 		schedule_tail(current->thread.prev_sched);
 	current->thread.prev_sched = NULL;
-	current->thread.regs.regs.sc = (void *) (&sig + 1);
 	change_sig(SIGUSR1, 1);
 	unblock_signals();
 	if(!run_kernel_thread(fn, arg, &current->thread.jmp))
@@ -209,6 +209,8 @@ void *_switch_to(void *prev, void *next)
 
 	change_sig(SIGVTALRM, vtalrm);
 	change_sig(SIGALRM, alrm);
+
+	arch_switch();
 
 	flush_tlb_all();
 	local_irq_restore(flags);
