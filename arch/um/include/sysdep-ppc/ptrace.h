@@ -1,3 +1,7 @@
+/* 
+ * Licensed under the GPL
+ */
+
 #ifndef __SYS_PTRACE_PPC_H
 #define __SYS_PTRACE_PPC_H
 
@@ -26,10 +30,10 @@ struct sys_pt_regs_s {
 };
 
 struct sys_pt_regs {
-    union {
-	struct sys_pt_regs_s s;
-	PPC_REG regs[sizeof(struct sys_pt_regs_s) / sizeof(PPC_REG)];
-    } u;
+	union {
+		struct sys_pt_regs_s s;
+		PPC_REG regs[sizeof(struct sys_pt_regs_s) / sizeof(PPC_REG)];
+	} u;
 };
 
 #define EMPTY_REGS { { { { [ 0 ... 31 ] = 0 }, \
@@ -50,3 +54,14 @@ struct sys_pt_regs {
 #define UM_IP_OFFSET (PT_NIP * sizeof(PPC_REG))
 
 #endif
+
+/*
+ * Overrides for Emacs so that we follow Linus's tabbing style.
+ * Emacs will notice this stuff at the end of the file and automatically
+ * adjust the settings for this buffer only.  This must remain at the end
+ * of the file.
+ * ---------------------------------------------------------------------------
+ * Local variables:
+ * c-file-style: "linux"
+ * End:
+ */

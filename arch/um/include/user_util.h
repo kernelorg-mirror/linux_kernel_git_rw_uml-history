@@ -1,3 +1,8 @@
+/* 
+ * Copyright (C) 2000 Jeff Dike (jdike@karaya.com)
+ * Licensed under the GPL
+ */
+
 #ifndef __USER_UTIL_H__
 #define __USER_UTIL_H__
 
@@ -32,38 +37,38 @@ extern int write(int, const char *, int);
   } while(0)
 
 struct input_info {
-  enum { INPUT_REBOOT, INPUT_HALT, INPUT_NEW_FD, INPUT_FORGET_FD, INPUT_CB, 
-	 INPUT_ENABLE_FD } op;
-  union {
-    struct {
-      int fd;
-      void (*proc)(int);
-    } new_fd;
-    struct {
-      void (*proc)(void *);
-      int size;
-      char data[128];
-    } cb;
-    int fd;
-  } u;
+	enum { INPUT_REBOOT, INPUT_HALT, INPUT_NEW_FD, INPUT_FORGET_FD, INPUT_CB, 
+	       INPUT_ENABLE_FD } op;
+	union {
+		struct {
+			int fd;
+			void (*proc)(int);
+		} new_fd;
+		struct {
+			void (*proc)(void *);
+			int size;
+			char data[128];
+		} cb;
+		int fd;
+	} u;
 };
 
 enum { OP_NONE, OP_EXEC, OP_SWITCH, OP_THREAD, OP_FORK, OP_FORK_FINISH,
        OP_TRACE_ON, OP_TRACE_OFF };
 
 struct init_thread {
-  int (*proc)(void *);
-  void *sp;
+	int (*proc)(void *);
+	void *sp;
 };
 
 struct cpu_task {
-  int pid;
-  void *task;
+	int pid;
+	void *task;
 };
 
 struct reg_fd {
-  int fd;
-  void (*proc)(int);
+	int fd;
+	void (*proc)(int);
 };
 
 extern struct reg_fd reg_fd[];
@@ -160,3 +165,14 @@ extern void fill_in_regs(struct sys_pt_regs *regs, void *sc);
 extern void fill_in_sigcontext(void *sc, struct sys_pt_regs *regs,
 			       unsigned long cr2, int err);
 #endif
+
+/*
+ * Overrides for Emacs so that we follow Linus's tabbing style.
+ * Emacs will notice this stuff at the end of the file and automatically
+ * adjust the settings for this buffer only.  This must remain at the end
+ * of the file.
+ * ---------------------------------------------------------------------------
+ * Local variables:
+ * c-file-style: "linux"
+ * End:
+ */
