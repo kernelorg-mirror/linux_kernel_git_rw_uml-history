@@ -45,6 +45,8 @@ typedef void (*exitcall_t)(void);
 #define __initdata      __attribute__ ((__section__ (".data.init")))
 
 #endif
+
+#ifndef MODULE
 struct uml_param {
         const char *str;
         int (*setup_func)(char *, int *);
@@ -53,6 +55,7 @@ struct uml_param {
 extern initcall_t __uml_initcall_start, __uml_initcall_end;
 extern initcall_t __uml_postsetup_start, __uml_postsetup_end;
 extern const char *__uml_help_start, *__uml_help_end;
+#endif
 
 #define __uml_initcall(fn)					  	\
 	static initcall_t __uml_initcall_##fn __uml_init_call = fn
@@ -71,11 +74,16 @@ extern struct uml_param __uml_setup_start, __uml_setup_end;
 		char _string[sizeof(string)-2];				\
 	}
 
+#ifndef MODULE
 #define __uml_setup(str, fn, help...)					\
 	__non_empty_string(fn ##_setup, str);				\
 	__uml_help(fn, help);						\
 	static char __uml_setup_str_##fn[] __initdata = str;		\
 	static struct uml_param __uml_setup_##fn __uml_init_setup = { __uml_setup_str_##fn, fn }
+#else
+#define __uml_setup(str, fn, help...)					\
+
+#endif
 
 #define __uml_help(fn, help...)						\
 	__non_empty_string(fn ##__help, help);				\

@@ -18,6 +18,7 @@
 char *dsp = HOSTAUDIO_DEV_DSP;
 char *mixer = HOSTAUDIO_DEV_MIXER;
 
+#ifndef MODULE
 static int set_dsp(char *name, int *add)
 {
 	dsp = uml_strdup(name);
@@ -41,6 +42,7 @@ __uml_setup("mixer=", set_mixer,
 "    This is used to specify the host mixer device to the hostaudio driver.\n"
 "    The default is \"" HOSTAUDIO_DEV_MIXER "\".\n\n"
 );
+#endif
 
 /* /dev/dsp file operations */
 
