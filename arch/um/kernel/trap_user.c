@@ -62,18 +62,17 @@ int nsignals = 0;
 
 int signals(void *arg)
 {
-  struct init_thread *init_info;
+  struct init_thread init_info;
   void *task;
-  long result;
-  int status, pid, sig, cont_type, tracing, want_tracing, op, again;
+  int status, pid, sig, cont_type, tracing, op;
   int last_index, proc_id;
 
+  init_info = *((struct init_thread *) arg);
   signal(SIGSEGV, signal_segv);
   signal(SIGUSR1, signal_usr1);
   register_pid(getpid(), 0);
   printk("signal thread pid = %d\n", getpid());
-  init_info = arg;
-  clone(signal_tramp, init_info->sp, CLONE_FILES | SIGCHLD, init_info->proc);
+  clone(signal_tramp, init_info.sp, CLONE_FILES | SIGCHLD, init_info.proc);
   set_cmdline("(tracing thread)");
   while(1){
     if((pid = linux_wait(-1, &status, WUNTRACED)) <= 0){
@@ -107,7 +106,8 @@ int signals(void *arg)
 	signal_index = last_index;
       signal_record[signal_index].pid = pid;
       gettimeofday(&signal_record[signal_index].time, NULL);
-      signal_record[signal_index].addr = 0;
+      signal_record[signal_index].addr = 
+	ptrace(PTRACE_PEEKUSER, pid, EIP * 4, 0);
       signal_record[signal_index++].signal = sig;
 #ifdef __SMP__
       proc_id = pid_to_processor_id(pid);
@@ -117,12 +117,15 @@ int signals(void *arg)
       task = get_current_task();
 #endif
       tracing = is_tracing(task);
-      want_tracing = get_want_tracing(task);
       switch(sig){
       case SIGUSR1:
 	sig = 0;
 	if((op = do_proc_op(task, proc_id)) != OP_NONE){
 	  if((op == OP_EXEC) || (op == OP_SWITCH)) continue;
+	  else if(op == OP_TRACE_ON){
+	    tracing = exit_kernel(pid, task, &sig);
+	  }
+	  else if(op == OP_TRACE_OFF) tracing = 0;
 	}
 	else {
 	  printk("Detaching pid %d\n", pid);
@@ -131,25 +134,22 @@ int signals(void *arg)
 	}
 	break;
       case SIGSTOP:
-	if(have_syscall_result(task, &result, &again))
-	  finish_syscall(pid, task, result, again);
 	continue;
       case SIGBUS:
       case SIGILL:
-	PROC_UNTESTED();
+	panic("Unexpectedly got signal %d in signals", sig);
 	break;
       case SIGTRAP:
 	sig = 0;
-	if((tracing == want_tracing) && (tracing != 0)){
+	if(switching_modes(task)) tracing = 0;
+	else {
 	  do_syscall(task, pid);
 	  continue;
 	}
 	break;
       case SIGUSR2:
-	if(is_tracing(task)) panic("tracing in a system call");
 	break;
       case SIGVTALRM:
-	/* XXX this causes interrupts to be lost */
 	if(sigs_blocked(task)){
 	  extern int blocked_timers;
 	  blocked_timers++;
@@ -164,13 +164,11 @@ int signals(void *arg)
       default:
 	break;
       }
-      tracing = want_tracing;
-      set_tracing(task, want_tracing);
+      set_tracing(task, tracing);
       if(tracing != 0) cont_type = PTRACE_SYSCALL;
       else cont_type = PTRACE_CONT;
       if(ptrace(cont_type, pid, 0, sig) != 0){
-	PROC_UNTESTED();
-	printk("ptrace failed\n");
+	panic("ptrace failed to continue process - errno = %d\n", errno);
       }
     }
   }
@@ -179,10 +177,14 @@ int signals(void *arg)
 
 int nsegfaults = 0;
 
-static void segv_handler(struct sigcontext_struct *sc)
+void segv_handler(int sig)
 {
-  int index;
+  struct sigcontext_struct *sc;
+  int is_user, index;
 
+  sc = (struct sigcontext_struct *) (&sig + 1);
+  is_user = set_user_thread(NULL, 0, 0);
+  if(is_user) fill_in_regs(process_state(NULL, NULL, NULL), (void *) sc);
   lock_trap();
   index = segfault_index++;
   if(segfault_index == 1024) segfault_index = 0;
@@ -191,35 +193,8 @@ static void segv_handler(struct sigcontext_struct *sc)
   segfault_record[index].address = sc->cr2;
   segfault_record[index].pid = getpid();
   segfault_record[index].is_write = sc->err & 2;
-  segv(sc->cr2, sc->eip, sc->err & 2);
-}
-
-void kern_segv_handler(int sig)
-{
-  struct sigcontext_struct *sc;
-
-  sc = (struct sigcontext_struct *) (&sig + 1);
-  segv_handler(sc);
-}
-
-void user_segv_handler(int sig)
-{
-  struct sigcontext_struct *sc;
-  unsigned long addr;
-  int is_user;
-
-  sc = (struct sigcontext_struct *) (&sig + 1);
-  if((addr = forced_fault()) != 0){
-    sc->cr2 = addr;
-    sc->err = 2;
-    segv_handler(sc);
-    kill(getpid(), SIGSTOP);
-  }
-  else {
-    block_signals(NULL);
-    is_user = set_user_thread(NULL, 0);
-    segv_handler(sc);
-    set_user_thread(NULL, is_user);
-    unblock_signals(NULL);
-  }
+  change_sig(SIGUSR1, 1);
+  segv(sc->cr2, sc->eip, sc->err & 2, is_user);
+  change_sig(SIGUSR1, 0);
+  set_user_thread(NULL, is_user, 0);
 }
