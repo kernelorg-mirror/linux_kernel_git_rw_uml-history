@@ -9,6 +9,7 @@
 #include "linux/module.h"
 #include "linux/msg.h"
 #include "linux/shm.h"
+#include "linux/spinlock.h"
 #include "asm/segment.h"
 #include "asm/mman.h"
 #include "asm/uaccess.h"
@@ -319,6 +320,7 @@ int execute_syscall(int syscall, unsigned long *args)
   unsigned long arg1, arg2, arg3, arg4, arg5;
   int res;
 
+  current->thread.nsyscalls++;
   nsyscalls++;
   if(syscall == -1)
     panic("syscall thread activated without a system call");
@@ -725,4 +727,16 @@ int current_syscall(void *t, unsigned long *args_out)
   args_out[3] = task->thread.syscall.args[3];
   args_out[4] = task->thread.syscall.args[4];
   return(task->thread.syscall.id);
+}
+
+spinlock_t syscall_lock = SPIN_LOCK_UNLOCKED;
+
+void lock_syscall(void)
+{
+  spin_lock(&syscall_lock);
+}
+
+void unlock_syscall(void)
+{
+  spin_unlock(&syscall_lock);
 }
