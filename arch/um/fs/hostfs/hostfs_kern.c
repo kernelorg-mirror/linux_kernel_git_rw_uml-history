@@ -10,6 +10,7 @@
 #include <linux/init.h>
 #include <linux/slab.h>
 #include <linux/pagemap.h>
+#include <asm/uaccess.h>
 #include "hostfs.h"
 #include "kern_util.h"
 #include "user_util.h"
@@ -48,25 +49,6 @@ static int read_inode(struct inode *ino)
 void hostfs_read_inode(struct inode *ino)
 {
 	read_inode(ino);
-}
-
-static int probe_user_buf(const char *buf, size_t len)
-{
-	int i;
-
-	/* Probe the buffer, since it is a user buffer and may not be mapped
-	 * in yet.  In that case, the probes will cause segfaults, which will
-	 * cause the pages to be mapped in.
-	 */
-	current->thread.fault_addr = &&out;
-	for(i = 0; i < len; i += PAGE_SIZE) 
-		((char *) buf)[i] = identity(buf[i]);
-	((char *) buf)[len - 1] = identity(buf[len - 1]);
-	current->thread.fault_addr = NULL;
-	return(0);
- out:
-	return(-EFAULT);
-
 }
 
 void hostfs_write_inode(struct inode *ino, int wait)
@@ -120,22 +102,57 @@ loff_t hostfs_llseek(struct file *file, loff_t off, int whence)
 
 ssize_t hostfs_read(struct file *file, char *buf, size_t len, loff_t *start)
 {
-	int err;
+	unsigned long page = __get_free_page(GFP_KERNEL);
+	int ret, one_len, n;
 
-	err = probe_user_buf(buf, len);
-	if(err) return(err);
-	return(read_file((int) file->private_data, start, buf, len));
+	if(page == 0) return(-ENOMEM);
+	ret = 0;
+	while(len > 0){
+		one_len = (len < PAGE_SIZE) ? len : PAGE_SIZE;
+		n = read_file((int) file->private_data, start, (void *) page,
+			      one_len);
+		if(n < 0){
+			ret = n;
+			break;
+		}
+		if(copy_to_user(&buf[ret], (void *) page, n)){
+			ret = -EFAULT;
+			break;
+		}
+		ret += n;
+		len -= n;
+		if(n < one_len) break;
+	}
+	free_page(page);
+	return(ret);
 }
 
 ssize_t hostfs_write(struct file *file, const char *buf, size_t len, 
 		     loff_t *start)
 {
-	int err, append;
+	unsigned long page = __get_free_page(GFP_KERNEL);
+	int ret, one_len, n;
 
-	err = probe_user_buf(buf, len);
-	if(err) return(err);
-	append = file->f_flags & O_APPEND;
-	return(write_file((int) file->private_data, start, buf, len, append));
+	if(page == 0) return(-ENOMEM);
+	ret = 0;
+	while(len > 0){
+		one_len = (len < PAGE_SIZE) ? len : PAGE_SIZE;
+		if(copy_from_user((void *) page, &buf[ret], one_len)){
+			ret = -EFAULT;
+			break;
+		}		
+		n = write_file((int) file->private_data, start, (void *) page,
+			       one_len, file->f_flags & O_APPEND);
+		if(n < 0){
+			ret = n;
+			break;
+		}
+		ret += n;
+		len -= n;
+		if(n < one_len) break;
+	}
+	free_page(page);
+	return(ret);
 }
 
 int hostfs_readdir(struct file *file, void *ent, filldir_t filldir)
@@ -577,8 +594,22 @@ static struct inode_operations hostfs_iops = {
 
 int hostfs_readlink(struct dentry *dentry, char *buf, int size)
 {
-	probe_user_buf(buf, size);
-	return(do_readlink(dentry->d_inode->u.generic_ip, buf, size));
+	unsigned long page;
+	int err, ret;
+
+	if(size > PAGE_SIZE) return(-EINVAL);
+	page = __get_free_page(GFP_KERNEL);
+	if(page == 0) return(-ENOMEM);
+	err = do_readlink(dentry->d_inode->u.generic_ip, (char *) page, size);
+	if(err){
+		free_page(page);
+		return(err);
+	}
+	ret = strlen((void *) page);
+	if(copy_to_user(buf, (void *) page, strlen((void *) page)))
+		ret = -EFAULT;
+	free_page(page);
+	return(ret);
 }
 
 int hostfs_follow_link(struct dentry *dentry, struct nameidata *nd)
