@@ -287,7 +287,9 @@ __uml_help(ubd_setup,
 "    filesystem can have its contents read in the virtual \n"
 "    machine by running dd on the device. n must be in the range\n"
 "    0 to 7. Appending an 'r' to the number will cause that device\n"
-"    to be mounted read-only. For example ubd1r=./ext_fs\n\n"
+"    to be mounted read-only. For example ubd1r=./ext_fs. Appending\n"
+"    an 's' (has to be _after_ 'r', if there is one) will cause data\n"
+"    to be written to disk on the host immediately.\n\n"
 );
 
 static int fakehd(char *str)
@@ -806,7 +808,7 @@ static int ubd_ioctl(struct inode * inode, struct file * file,
 		volume.channel1 = 255;
 		volume.channel2 = 255;
 		volume.channel3 = 255;
-		if(copy_from_user((char *) arg, &volume, sizeof(volume)))
+		if(copy_to_user((char *) arg, &volume, sizeof(volume)))
 			return -EFAULT;		
 		return 0;
 
