@@ -7,27 +7,36 @@ struct task_struct;
 
 #include "asm/segment.h"
 #include "asm/ptrace.h"
+#include "asm/arch/signal.h"
 
 struct mm_struct;
 
 #define current_text_addr() (0L)
+
+struct pending_sig {
+  int signal;
+  unsigned long handler;
+};
 
 struct thread_struct {
   int extern_pid;
   int tracing;
   int want_tracing;
   int forking;
-  unsigned long kernel_stack_page;
-  unsigned long signal_stack;
+  unsigned long kernel_stack;
   struct mm_struct *real_mm;
   unsigned long forced_fault;
   int block_sigs;
   int starting_exec;
+  struct pending_sig signals[32];
+  int npending;
+  sigset_t saved_sigs;
   struct {
     int id;
     unsigned long args[5];
     int have_result;
     int result;
+    int again;
   } syscall;
   struct {
     int op;
@@ -48,6 +57,7 @@ struct thread_struct {
 	void *arg;
 	int flags;
 	int new_pid;
+	struct task_struct *new_task;
       } thread;
       struct {
 	int op;
@@ -68,8 +78,9 @@ struct thread_struct {
 { &init_mm, 0, 0, NULL, PAGE_SHARED, VM_READ | VM_WRITE | VM_EXEC, 1, NULL, \
     NULL }
 
-#define INIT_THREAD { -1, 0, 0, 0, 0, 0, NULL, 0, 0, 0, \
-                      { -1, { -1, -1, -1, -1, -1 }, 0, -1 }, { 0 } }
+#define INIT_THREAD { -1, 0, 0, 0, 0, NULL, 0, 0, 0, \
+                      { [ 0 ... 31 ] = { 0, 0 } }, 0, { { 0 } }, \
+                      { -1, { -1, -1, -1, -1, -1 }, 0, -1, 0 }, { 0 } }
 
 #define THREAD_SIZE (2*PAGE_SIZE)
 
@@ -77,8 +88,8 @@ typedef struct {
 	unsigned long seg;
 } mm_segment_t;
 
-#define alloc_task_struct() \
-  ((struct task_struct *) __get_free_pages(GFP_KERNEL,1))
+extern struct task_struct *alloc_task_struct(void);
+
 #define free_task_struct(task) free_pages((unsigned long) task, 1)
 
 extern void release_thread(struct task_struct *);
@@ -91,6 +102,11 @@ extern void release_segments(struct mm_struct * mm);
 
 extern unsigned long thread_saved_pc(struct thread_struct *t);
 
+/*
+extern unsigned long init_task_ptr;
+
+#define init_task_u (*((union task_union *) init_task_ptr))
+*/
 #define init_task	(init_task_union.task)
 #define init_stack	(init_task_union.stack)
 
@@ -117,7 +133,7 @@ struct cpuinfo_um {
 extern struct cpuinfo_um boot_cpu_data;
 
 #ifdef __SMP__
-extern struct cpuinfo_x86 cpu_data[];
+extern struct cpuinfo_um cpu_data[];
 #define current_cpu_data cpu_data[smp_processor_id()]
 #else
 #define cpu_data &boot_cpu_data
