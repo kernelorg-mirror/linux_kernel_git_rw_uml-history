@@ -43,6 +43,7 @@ SECTIONS
   .remap : { arch/um/kernel/unmap_fin.o (.text) }
 
   . = ALIGN(4096);		/* Init code and data */
+  _stext = .;
   __init_begin = .;
   .text.init : { *(.text.init) }
   .data.init : { *(.data.init) }
@@ -59,7 +60,6 @@ SECTIONS
   .exitcall : { *(.exitcall.exit) }
   __exitcall_end = .;
 
-  _stext = .;
   .text      :
   {
     *(.text)
