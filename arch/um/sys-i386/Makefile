@@ -1,6 +1,6 @@
 OBJ = sys.o
 
-OBJS = checksum.o old-checksum.o ptrace.o semaphore.o sigcontext.o
+OBJS = checksum.o ldt.o old-checksum.o ptrace.o semaphore.o sigcontext.o
 OX_OBJS = ksyms.o
 
 USER_CFLAGS = $(patsubst -I%,,$(CFLAGS))
