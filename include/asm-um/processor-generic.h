@@ -14,6 +14,7 @@ struct task_struct;
 #include "linux/signal.h"
 #include "asm/ptrace.h"
 #include "asm/siginfo.h"
+#include "choose-mode.h"
 
 struct mm_struct;
 
@@ -23,24 +24,22 @@ struct mm_struct;
 
 #ifdef CONFIG_MODE_TT
 struct proc_tt_mode {
+	int extern_pid;
 	int tracing;
 	int switch_pipe[2];
 	int singlestep_syscall;
+	int vm_seq;
 };
 #endif
 
 #ifdef CONFIG_MODE_SKAS
-struct thread_mmu;
-
 struct proc_skas_mode {
 	void *switch_buf;
 	void *fork_buf;
-	struct thread_mmu *mmu;
 };
 #endif
 
 struct thread_struct {
-	int extern_pid;
 	int forking;
 	unsigned long kernel_stack;
 	int nsyscalls;
@@ -49,7 +48,6 @@ struct thread_struct {
 	int err;
 	void *fault_addr;
 	void *fault_catcher;
-	int vm_seq;
 	struct task_struct *prev_sched;
 	unsigned long temp_stack;
 	void *exec_buf;
@@ -82,7 +80,6 @@ struct thread_struct {
 
 #define INIT_THREAD \
 { \
-	extern_pid:		-1, \
 	forking:		0, \
 	kernel_stack:		0, \
 	nsyscalls:		0, \
@@ -90,7 +87,6 @@ struct thread_struct {
 	cr2:			0, \
 	err:			0, \
 	fault_addr:		NULL, \
-	vm_seq:			0, \
 	prev_sched:		NULL, \
 	temp_stack:		0, \
 	exec_buf:		NULL, \
@@ -115,11 +111,20 @@ extern void dump_thread(struct pt_regs *regs, struct user *u);
 
 extern unsigned long thread_saved_pc(struct thread_struct *t);
 
-/*
-extern unsigned long init_task_ptr;
+static inline void mm_copy_segments(struct mm_struct *from_mm, 
+				    struct mm_struct *new_mm)
+{
+}
 
-#define init_task_u (*((union task_union *) init_task_ptr))
-*/
+static inline void copy_segments(struct task_struct *p, 
+				 struct mm_struct *new_mm)
+{
+}
+
+static inline void release_segments(struct mm_struct *mm)
+{
+}
+
 #define init_task	(init_task_union.task)
 #define init_stack	(init_task_union.stack)
 

@@ -106,11 +106,8 @@ extern int timer_irq_inited, missed_ticks[];
 
 void alarm_handler(int sig, struct sigcontext sc)
 {
-	int user;
-
 	if(!timer_irq_inited) return;
 	missed_ticks[cpu()]++;
-	user = user_context(SC_SP(&sc));
 
 	if(sig == SIGALRM)
 		switch_timers(0);

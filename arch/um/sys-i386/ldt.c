@@ -47,10 +47,6 @@ int sys_modify_ldt_skas(int func, void *ptr, unsigned long bytecount)
 		goto out;
 	}
 
-	res = modify_ldt(func, buf, bytecount);
-	if(res)
-		return(res);
-
 	ldt = ((struct ptrace_ldt) { .func	= func,
 				     .ptr	= buf,
 				     .bytecount = bytecount });
