@@ -26,10 +26,16 @@ static int tty_log_fd = -1;
 #define TTY_LOG_CLOSE 2
 #define TTY_LOG_WRITE 3
 
+#define TTY_READ 1
+#define TTY_WRITE 2
+
 struct tty_log_buf {
 	int what;
 	unsigned long tty;
 	int len;
+	int direction;
+	unsigned long sec;
+	unsigned long usec;
 };
 
 int open_tty_log(void *tty, void *current_tty)
@@ -39,16 +45,19 @@ int open_tty_log(void *tty, void *current_tty)
 	char buf[strlen(tty_log_dir) + sizeof("01234567890-01234567\0")];
 	int fd;
 
+	gettimeofday(&tv, NULL);
 	if(tty_log_fd != -1){
 		data = ((struct tty_log_buf) { .what 	= TTY_LOG_OPEN,
 					       .tty  = (unsigned long) tty,
-					       .len  = sizeof(current_tty) });
+					       .len  = sizeof(current_tty),
+					       .direction = 0,
+					       .sec = tv.tv_sec,
+					       .usec = tv.tv_usec } );
 		write(tty_log_fd, &data, sizeof(data));
 		write(tty_log_fd, &current_tty, data.len);
 		return(tty_log_fd);
 	}
 
-	gettimeofday(&tv, NULL);
 	sprintf(buf, "%s/%0u-%0u", tty_log_dir, (unsigned int) tv.tv_sec, 
  		(unsigned int) tv.tv_usec);
 
@@ -64,40 +73,45 @@ int open_tty_log(void *tty, void *current_tty)
 void close_tty_log(int fd, void *tty)
 {
 	struct tty_log_buf data;
+	struct timeval tv;
 
 	if(tty_log_fd != -1){
+		gettimeofday(&tv, NULL);
 		data = ((struct tty_log_buf) { .what 	= TTY_LOG_CLOSE,
 					       .tty  = (unsigned long) tty,
-					       .len  = 0 });
+					       .len  = 0,
+					       .direction = 0,
+					       .sec = tv.tv_sec,
+					       .usec = tv.tv_usec } );
 		write(tty_log_fd, &data, sizeof(data));
 		return;
 	}
 	close(fd);
 }
 
-static int write_tty_log_chunk(int fd, char *buf, int len, void *tty)
+int write_tty_log(int fd, char *buf, int len, void *tty, int is_read)
 {
+	struct timeval tv;
 	struct tty_log_buf data;
-
-	if(fd == tty_log_fd){
-		data = ((struct tty_log_buf) { .what 	= TTY_LOG_WRITE,
-					       .tty  = (unsigned long) tty,
-					       .len  = len });
-		write(tty_log_fd, &data, sizeof(data));
-	}
-	return(write(fd, buf, len));
-}
-
-int write_tty_log(int fd, char *buf, int len, void *tty)
-{
-	int total = 0, try, missed, n;
+	int total = 0, try, missed, n, direction;
 	char chunk[64];
 
+	if(fd == tty_log_fd){
+		gettimeofday(&tv, NULL);
+		direction = is_read ? TTY_READ : TTY_WRITE;
+		data = ((struct tty_log_buf) { .what 	= TTY_LOG_WRITE,
+					       .tty  = (unsigned long) tty,
+					       .len  = len,
+					       .direction = direction,
+					       .sec = tv.tv_sec,
+					       .usec = tv.tv_usec } );
+		write(tty_log_fd, &data, sizeof(data));
+	}
 	while(len > 0){
 		try = (len > sizeof(chunk)) ? sizeof(chunk) : len;
 		missed = copy_from_user_proc(chunk, buf, try);
 		try -= missed;
-		n = write_tty_log_chunk(fd, chunk, try, tty);
+		n = write(fd, chunk, try);
 		if(n != try)
 			return(-errno);
 		if(missed != 0)
@@ -105,6 +119,7 @@ int write_tty_log(int fd, char *buf, int len, void *tty)
 
 		len -= try;
 		total += try;
+		buf += try;
 	}
 	return(total);
 }

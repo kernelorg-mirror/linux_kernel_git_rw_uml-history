@@ -635,7 +635,8 @@ void start_tty(struct tty_struct *tty)
 	wake_up_interruptible(&tty->write_wait);
 }
 
-extern int write_tty_log(int fd, const unsigned char *buf, int len, void *tty);
+extern int write_tty_log(int fd, const unsigned char *buf, int len, void *tty,
+			 int direction);
 
 static ssize_t tty_read(struct file * file, char * buf, size_t count, 
 			loff_t *ppos)
@@ -680,7 +681,8 @@ static ssize_t tty_read(struct file * file, char * buf, size_t count,
 	if (i > 0){
 		inode->i_atime = CURRENT_TIME;
 #ifdef CONFIG_TTY_LOG
-		if(tty->log_fd >= 0) write_tty_log(tty->log_fd, buf, i, tty);
+		if(tty->log_fd >= 0) 
+		  write_tty_log(tty->log_fd, buf, i, tty, 1);
 #endif
 	}
 	return i;
@@ -738,7 +740,7 @@ static inline ssize_t do_tty_write(
 		ret = written;
 #ifdef CONFIG_TTY_LOG
 		if(tty->log_fd >= 0) 
-		  write_tty_log(tty->log_fd, buf - ret, ret, tty);
+		  write_tty_log(tty->log_fd, buf - ret, ret, tty, 0);
 #endif
 	}
 	up(&tty->atomic_write);
