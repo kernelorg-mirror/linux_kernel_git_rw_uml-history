@@ -13952,6 +13952,12 @@ CONFIG_FD_CHAN
   so it would be wise to leave this enabled unless you intend to
   attach it to some other host device.
 
+null device channel support
+CONFIG_NULL_CHAN
+  This option enables support for attaching UML consoles and serial
+  lines to a device similar to /dev/null.  Data written to it disappears
+  and there is never any data to be read.
+
 port channel support
 CONFIG_PORT_CHAN
   This option enables support for attaching UML consoles and serial
