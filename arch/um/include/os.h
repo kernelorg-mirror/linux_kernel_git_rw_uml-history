@@ -120,6 +120,7 @@ extern int os_map_memory(void *virt, int fd, unsigned long off,
 extern int os_protect_memory(void *addr, unsigned long len, 
 			     int r, int w, int x);
 extern int os_unmap_memory(void *addr, int len);
+extern void os_flush_stdout(void);
 
 #endif
 
