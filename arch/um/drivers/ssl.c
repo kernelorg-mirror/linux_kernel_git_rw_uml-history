@@ -217,6 +217,13 @@ int ssl_init(void)
 	err = devfs_mk_symlink(NULL, "serial", 0, "tts", NULL, NULL);
 	if(err) printk("Symlink creation from /dev/serial to /dev/tts "
 		       "returned %d\n", err);
+
+	for(i = 0; i < sizeof(serial_lines)/sizeof(serial_lines[0]); i++){
+		if(!serial_lines[i].valid) 
+			tty_unregister_devfs(&ssl_driver, 
+					     ssl_driver.minor_start + i);
+	}
+
 	for(i = 0; i < sizeof(serial_lines)/sizeof(serial_lines[0]); i++){
 		INIT_LIST_HEAD(&serial_lines[i].chan_list);
 		sema_init(&serial_lines[i].sem, 1);

@@ -145,11 +145,11 @@ int stdio_init(void)
 	console_driver.name = "vc/%d";
 	console_driver.major = TTY_MAJOR;
 	console_driver.minor_start = 0;
-	console_driver.num = 8;
+	console_driver.num = MAX_TTYS;
 	console_driver.type = TTY_DRIVER_TYPE_CONSOLE;
 	console_driver.subtype = SYSTEM_TYPE_CONSOLE;
 	console_driver.init_termios = tty_std_termios;
-	console_driver.flags = TTY_DRIVER_REAL_RAW | TTY_DRIVER_NO_DEVFS;
+	console_driver.flags = TTY_DRIVER_REAL_RAW;
 	console_driver.refcount = &console_refcount;
 	console_driver.table = console_table;
 	console_driver.termios = console_termios;
@@ -180,8 +180,11 @@ int stdio_init(void)
 	err = devfs_mk_symlink(NULL, "ttys", 0, "vc", NULL, NULL);
 	if(err) printk("Symlink creation from /dev/ttys to /dev/vc "
 		       "returned %d\n", err);
-	for(i=0;i<MAX_TTYS;i++){
-		tty_register_devfs(&console_driver, 0, i);
+
+	for(i = 0; i < sizeof(vts)/sizeof(vts[0]); i++){
+		if(!vts[i].valid) 
+			tty_unregister_devfs(&console_driver, 
+					     console_driver.minor_start + i);
 	}
 
 	for(i = 0; i < sizeof(vts)/sizeof(vts[0]); i++){

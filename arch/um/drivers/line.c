@@ -23,6 +23,10 @@ int line_open(struct line *lines, int n, struct tty_struct *tty,
 
 	down(&line->sem);
 	if(line->count == 0){
+		if(!line->valid){
+			err = -ENODEV;
+			goto out;
+		}
 		if(list_empty(&line->chan_list)){
 			err = parse_chan_pair(line->init_str, &line->chan_list,
 					      line->init_pri, n, opts);
@@ -74,14 +78,16 @@ void line_setup(struct line *lines, int num, char *init)
 	if(n == -1){
 		for(i = 0; i < num; i++){
 			if(lines[i].init_pri <= INIT_ALL){
-				lines[i].init_str = init;
 				lines[i].init_pri = INIT_ALL;
+				if(!strcmp(init, "none")) lines[i].valid = 0;
+				else lines[i].init_str = init;
 			}
 		}
 	}
 	else if(lines[n].init_pri <= INIT_ONE){
-		lines[n].init_str = init;
 		lines[n].init_pri = INIT_ONE;
+		if(!strcmp(init, "none")) lines[n].valid = 0;
+		else lines[n].init_str = init;
 	}
 }
 

@@ -14,6 +14,7 @@ struct line {
 	char *init_str;
 	int init_pri;
 	struct list_head chan_list;
+	int valid;
 	int count;
 	struct tty_struct *tty;
 	struct semaphore sem;
@@ -24,6 +25,7 @@ struct line {
 	{ init_str :	str, \
 	  init_pri :	INIT_STATIC, \
 	  chan_list : 	{ }, \
+	  valid :	1, \
 	  count :	0, \
 	  tty :	NULL, \
 	  sem : { } }
