@@ -35,7 +35,7 @@ struct openpty_arg {
 	int err;
 };
 
-void openpty_cb(void *arg)
+static void openpty_cb(void *arg)
 {
 	struct openpty_arg *info = arg;
 
@@ -59,13 +59,6 @@ void __init check_sigio(void)
 	}
 	printk("Checking that host ptys support output SIGIO...");
 
-#ifdef notdef
-	err = run_helper_thread(openpty_cb, &pty, CLONE_FILES, NULL);
-	if(err < 0){
-		printk("run_helper_thread failed, errno = %d\n", err);
-		return;
-	}
-#endif
 	tracing_cb(openpty_cb, &pty);
 	if(pty.err){
 		printk("openpty failed, errno = %d\n", pty.err);
