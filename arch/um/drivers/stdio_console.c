@@ -52,7 +52,7 @@ static int open_console(int line)
 	if(vts[line].count == 0){
 		vts[line].fd = open_vt(line, &vts[line].xterm_pid);
 		if((err = um_request_irq(CONSOLE_IRQ, vts[line].fd, 
-					 con_handler, SA_SHIRQ, 
+					 con_handler, SA_SHIRQ | SA_INTERRUPT, 
 					 "console", &vts[line])) != 0)
 			printk("stdio_init : request_irq failed - "
 			       "errno = %d\n", -err);

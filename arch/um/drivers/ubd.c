@@ -138,13 +138,19 @@ int thread_fds[2] = { -1, -1 };
 
 int intr_count = 0;
 
+extern int errno;
+
 static void ubd_handler(void)
 {
 	char c, nsect;
 
 	DEVICE_INTR = NULL;
 	intr_count++;
-	read_ubd_fs(thread_fds[0], &c, sizeof(c));
+	if(read_ubd_fs(thread_fds[0], &c, sizeof(c)) == -1){
+		printk("Pid %d - spurious interrupt in ubd_handler, "
+		       "errno = %d\n", getpid(), errno);
+		return;
+	}
 	nsect = CURRENT->current_nr_sectors;
 	CURRENT->sector += nsect;
 	CURRENT->buffer += nsect << 9;
@@ -211,8 +217,8 @@ int ubd_init(void)
 	if(start_io_thread(stack + PAGE_SIZE - sizeof(void *), 
 			   thread_fds) != 0)
 		return(-1);
-	err = um_request_irq(UBD_IRQ, thread_fds[0], ubd_intr, 0, "ubd",
-			     ubd_dev);
+	err = um_request_irq(UBD_IRQ, thread_fds[0], ubd_intr, SA_INTERRUPT, 
+			     "ubd", ubd_dev);
 	if(err != 0) printk("um_request_irq failed - errno = %d\n", -err);
 	return(err);
 }

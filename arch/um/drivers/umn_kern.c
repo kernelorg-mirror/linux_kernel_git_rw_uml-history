@@ -114,8 +114,8 @@ static int umn_open(struct net_device *dev)
 	umn.rcount = 0;
 	umn.esc = 0;
 	umn.buffsize = sizeof(umn.rbuff)/sizeof(umn.rbuff[0]);
-	if((err = um_request_irq(UMN_IRQ, umn.tty_fd, umn_handler, 0, "umn",
-				 &umn)) != 0)
+	if((err = um_request_irq(UMN_IRQ, umn.tty_fd, umn_handler, 
+				 SA_INTERRUPT, "umn", &umn)) != 0)
 		printk("umn_init : request_irq failed - errno = %d\n", -err);
 	if(umn.tty_fd == -1) return(-1);
 	else return(0);
