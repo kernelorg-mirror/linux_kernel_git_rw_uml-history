@@ -11,10 +11,6 @@ extern int cpu_has_cmov;
 
 #include "asm/arch/user.h"
 
-struct arch_thread {
-	struct user_fxsr_struct fpx;
-};
-
 #include "asm/processor-generic.h"
 
 #endif

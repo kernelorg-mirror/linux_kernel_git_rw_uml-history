@@ -70,17 +70,6 @@ unsigned long getreg(struct task_struct *child, int regno)
 	return retval;
 }
 
-void arch_syscall_trace(int pid, void *t)
-{
-	struct task_struct *task = t;
-	int err;
-
-	err = ptrace_getfpxregs(pid, (unsigned long *) &task->thread.arch.fpx);
-	if(err < 0)
-		printk("arch_syscall_trace - ptrace_getfpxregs failed, "
-		       "errno = %d\n", -err);
-}
-
 struct i387_fxsave_struct {
 	unsigned short	cwd;
 	unsigned short	swd;

@@ -42,7 +42,6 @@ struct thread_struct {
 	unsigned long temp_stack;
 	int switch_pipe[2];
 	void *jmp;
-	struct arch_thread arch;
 	struct {
 		int op;
 		union {

@@ -112,8 +112,6 @@ int do_syscall(void *task, int pid)
 
 	if(syscall < 1) return(0);
 
-	arch_syscall_trace(pid, task);
-
 	if((syscall != __NR_sigreturn) &&
 	   ((unsigned long *) PT_IP(proc_regs) >= &_stext) && 
 	   ((unsigned long *) PT_IP(proc_regs) <= &_etext))
