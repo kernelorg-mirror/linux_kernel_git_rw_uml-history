@@ -60,18 +60,13 @@ static int daemon_set_mac(struct sockaddr *addr, void *data)
 	return(daemon_user_set_mac(pri, hwaddr->sa_data, ETH_ALEN));
 }
 
-static int daemon_read(int fd, struct sk_buff *skb, 
+static int daemon_read(int fd, struct sk_buff **skb, 
 		       struct uml_net_private *lp)
 {
-	if((skb != NULL) && (skb_tailroom(skb) < 14)){
-	  	struct sk_buff *skb2;
-
-		skb2 = skb_copy_expand(skb, 0, 14, GFP_ATOMIC);
-		dev_kfree_skb(skb);
-		skb = skb2;
-	}
-	if(skb != NULL) skb_put(skb, 14);
-	return(daemon_user_read(fd, skb->mac.raw, skb->dev->mtu + 14, 
+	*skb = ether_adjust_skb(*skb, ETH_HEADER_OTHER);
+	if(*skb == NULL) return(-ENOMEM);
+	return(daemon_user_read(fd, (*skb)->mac.raw, 
+				(*skb)->dev->mtu + ETH_HEADER_OTHER, 
 				(struct daemon_data *) &lp->user));
 }
 

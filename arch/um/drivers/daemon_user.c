@@ -16,7 +16,7 @@
 #include "user_util.h"
 #include "user.h"
 
-#define MAX_PACKET 1514
+#define MAX_PACKET (ETH_MAX_PACKET + ETH_HEADER_OTHER)
 
 enum request_type { REQ_NEW_CONTROL };
 
@@ -163,7 +163,10 @@ int daemon_user_write(int fd, void *buf, int len, struct daemon_data *pri)
 	struct sockaddr_un *data_addr = pri->data_addr;
 
 	n = sendto(fd, buf, len, 0, data_addr, sizeof(*data_addr));
-	if(n < 0) return(-errno);
+	if(n < 0){
+		if(errno == EAGAIN) return(0);
+		return(-errno);
+	}
 	return(n);
 }
 
@@ -184,7 +187,7 @@ struct net_user_info daemon_user_info = {
 	open:		daemon_open,
 	close:	 	daemon_close,
 	set_mtu:	daemon_set_mtu,
-	max_packet:	MAX_PACKET - DAEMON_HEADER
+	max_packet:	MAX_PACKET - ETH_HEADER_OTHER
 };
 
 /*

@@ -81,10 +81,10 @@ static int etap_read(int fd, struct sk_buff **skb, struct uml_net_private *lp)
 {
 	int len;
 
-	*skb = ether_adjust_skb(*skb, ETHERTAP_HEADER);
+	*skb = ether_adjust_skb(*skb, ETH_HEADER_ETHERTAP);
 	if(*skb == NULL) return(-ENOMEM);
 	len = etap_user_read(fd, (*skb)->mac.raw, 
-			     (*skb)->dev->mtu + 2 * ETHERTAP_HEADER, 
+			     (*skb)->dev->mtu + 2 * ETH_HEADER_ETHERTAP, 
 			     (struct ethertap_data *) &lp->user);
 	if(len <= 0) return(len);
 	skb_pull(*skb, 2);

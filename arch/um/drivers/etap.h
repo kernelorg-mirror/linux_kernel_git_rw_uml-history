@@ -3,14 +3,14 @@
  * Licensed under the GPL
  */
 
-#define ETHERTAP_HEADER (16)
+#include "net_user.h"
 
 struct ethertap_data {
 	char *dev_name;
 	char *gate_addr;
 	int helper_fd;
 	void *dev;
-	unsigned char hw_addr[6];
+	unsigned char hw_addr[ETH_ADDR_LEN];
 	int hw_setup;
 };
 
