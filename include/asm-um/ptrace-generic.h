@@ -38,6 +38,7 @@ struct ptrace_mprotect {
 #define PTRACE_MMAP 34
 #define PTRACE_MUNMAP 35
 #define PTRACE_MPROTECT 36
+#define PTRACE_JOIN_MM 37
 
 #include "asm/current.h"
 

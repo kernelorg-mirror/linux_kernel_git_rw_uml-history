@@ -274,7 +274,58 @@ int sys_ptrace(long request, long pid, long addr, long data)
 		ret = do_munmap(child->mm, unmap.addr, unmap.len);
 		up_write(&child->mm->mmap_sem);
 		break;
-	}		
+	}
+
+	case PTRACE_JOIN_MM: {
+		struct task_struct *sib;
+		struct mm_struct *mm = child->mm;
+
+		/* This needs host support to work, so if we are in tt mode,
+		 * just return -EIO.
+		 */
+		CHOOSE_MODE(({ ret = -EIO; break; }), (void *) 0);
+
+		/* Locking - we grab the tasklist_lock to hold the task in 
+		 * place.  Once we have the task, we need to task_lock() since
+		 * that protects task->mm.  That should hold the mm in place.
+		 * This can race with exec or exit.  With exec, we will get 
+		 * either the old mm which the process is abandoning or the
+		 * new one which it has just created, depending on who wins
+		 * the task_lock race.  With exit, we will get a NULL mm if it
+		 * beats us.  In that case, we return -EINVAL.
+		 */
+		ret = -EINVAL;
+		read_lock(&tasklist_lock);
+		sib = find_task_by_pid(data);
+		if(sib == NULL)
+			goto out_unlock_tasklist;
+
+		if(!(sib->ptrace & PT_PTRACED) || 
+		   (sib->p_pptr != child->p_pptr))
+			goto out_unlock_tasklist;
+
+		task_lock(sib);
+		if(sib->mm == NULL)
+			goto out_unlock_task;
+
+		atomic_inc(&sib->mm->mm_users);
+		task_unlock(sib);
+
+		spin_unlock(&tasklist_lock);
+
+		child->mm = sib->mm;
+		child->active_mm = child->mm;
+		mmput(mm);
+
+		ret = 0;
+		break;
+
+	out_unlock_task:
+		task_unlock(sib);
+	out_unlock_tasklist:
+		spin_unlock(&tasklist_lock);
+		break;
+	}
 
 	default:
 		ret = -EIO;
