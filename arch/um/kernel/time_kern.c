@@ -16,6 +16,8 @@
 #include "kern_util.h"
 #include "user_util.h"
 
+extern rwlock_t xtime_lock;
+
 int hz(void)
 {
 	return(HZ);
@@ -43,6 +45,8 @@ void boot_timer_handler(int sig)
 	regs.user_mode = 0;
 	do_timer(&regs);
 }
+
+
 
 void um_timer(int irq, void *dev, struct pt_regs *regs)
 {
