@@ -229,7 +229,7 @@ void *update_brk(void)
 	current_brk = sbrk(0);
 	if(current_brk == last_brk) return(current_brk);
 	off = last_brk - brk_start;
-	if(lseek(brk_fd, SEEK_SET, off) != off){
+	if(lseek(brk_fd, off, SEEK_SET) != off){
 		panic("update_brk : lseek failed - errno = %d", errno);
 	}
 	len = current_brk - last_brk;
