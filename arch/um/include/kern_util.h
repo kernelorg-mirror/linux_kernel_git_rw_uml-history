@@ -116,6 +116,7 @@ extern int attach_debugger(int idle_pid, int pid);
 extern void *round_up(unsigned long addr);
 extern void *round_down(unsigned long addr);
 extern void bad_segv(unsigned long address, unsigned long ip, int is_write);
+extern void handling_signal(void *t);
 #endif
 
 /*

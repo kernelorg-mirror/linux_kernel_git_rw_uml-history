@@ -56,6 +56,8 @@ int alt_stack_handler(void *arg)
 	return(0);
 }
 
+extern int timer_ready;
+
 int syscall_handler(void *unused)
 {
 	struct sys_pt_regs *regs;
@@ -63,6 +65,7 @@ int syscall_handler(void *unused)
 	int index, syscall, again;
 
 	kill(getpid(), SIGSTOP);
+	timer_ready = 1;
 	syscall_trace();
 	lock_syscall();
 	if(syscall_index == 1024) syscall_index = 0;
@@ -90,6 +93,7 @@ int syscall_handler(void *unused)
 	/* XXX 
 	 * This is a race, set_user_thread has to be called with signals off
 	 */
+	timer_ready = 0;
 	set_user_thread(NULL, 1, 1);
 	return(0);
 }
@@ -106,14 +110,19 @@ int exit_kernel(int pid, void *task, int *signal_out)
 	again = get_repeat_syscall(task);
 	set_repeat_syscall(0);
 	restore = get_restore_regs(task);
+	regs = process_state(task, NULL, NULL);
 	if(restore){
-		regs = process_state(task, NULL, NULL);
 		if(ptrace_setregs(pid, regs) < 0)
 			tracer_panic("Couldn't restore registers");
 	}
-	if(have_signals(task, 0))
+	if(have_signals(task, 0)){
+		handling_signal(task);
+		if(!restore) ptrace_getregs(pid, regs);
 		*signal_out = SIGUSR2;
+	}
 	else if(have_signals(task, 1)){
+		handling_signal(task);
+		if(!restore) ptrace_getregs(pid, regs);
 		regs = altstack_state(task, &stack, &n);
 		if(ptrace_setregs(pid, regs) < 0)
 			panic("Couldn't set alternate stack state");
@@ -148,10 +157,13 @@ int do_syscall(void *task, int pid)
 	   ((unsigned long *) UM_IP(&proc_regs) >= &_stext) && 
 	   ((unsigned long *) UM_IP(&proc_regs) <= &_etext))
 		tracer_panic("I'm tracing myself and I can't get out");
+
 	regs = process_state(task, NULL, NULL);
 	if(syscall == __NR_sigreturn){
 		set_sigreturn_syscall(UM_SYSCALL_NR(regs));
 		UM_SYSCALL_NR(regs) = __NR_sigreturn;
+		if(UM_SP(regs) < UM_SP(&proc_regs)) 
+			tracer_panic("stack corruption in sigreturn");
 	}
 	else *regs = proc_regs;
 	set_tracing(task, 0);

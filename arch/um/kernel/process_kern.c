@@ -237,7 +237,8 @@ void ret_from_sys_call(void *t)
 	if(task == NULL) task = current;
 	do_bh();
 	if(task->need_resched) schedule();
-	if((task->sigpending != 0) && (task->thread.npending == 0)){
+	if((task->sigpending != 0) && 
+	   (task->thread.signal.state == SIGNAL_NONE)){
 		block_signals();
 		do_signal(task, NULL, NULL);
 		unblock_signals();
@@ -624,13 +625,20 @@ void dump_thread(struct pt_regs *regs, struct user *u)
 {
 }
 
+void handling_signal(void *t)
+{
+	struct task_struct *task = t;
+
+	task->thread.signal.state = SIGNAL_HANDLING;
+}
+
 int have_signals(void *t, int altstack)
 {
 	struct task_struct *task;
 
 	if(t == NULL) task = current;
 	else task = t;
-	if(task->thread.npending == 1){
+	if(task->thread.signal.state == SIGNAL_PENDING){
 		if((altstack && (task->thread.signal.sp != 0)) ||
 		    (!altstack && (task->thread.signal.sp == 0)))
 			return(1);
@@ -659,8 +667,9 @@ void disable_hlt(void)
 void interrupt_end(void)
 {
 	if(current->need_resched) schedule();
-	if(current->thread.npending == 0) do_signal(current, NULL, NULL);
-	if(current->thread.npending > 0) 
+	if(current->thread.signal.state == SIGNAL_NONE)
+		do_signal(current, NULL, NULL);
+	if(current->thread.signal.state > SIGNAL_PENDING) 
 		probe_stack(UM_SP(&current->thread.process_regs));
 }
 
