@@ -13,6 +13,7 @@ ifdef(`MODE_TT', `
     __start_thread_private = .;
     errno = .;
     . += 4;
+    arch/um/kernel/tt/unmap_fin.o (.data)
     __end_thread_private = .;
   }
   . = ALIGN(4096);
