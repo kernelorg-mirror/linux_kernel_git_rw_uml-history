@@ -90,7 +90,7 @@ int signals(int (*init_proc)(void *), void *sp)
 	void *task = NULL;
 	unsigned long eip = 0;
 	int status, pid = 0, sig, cont_type, tracing = 0, op;
-	int last_index, proc_id;
+	int last_index, proc_id, save_errno = 0;
 
 	signal(SIGSEGV, signal_segv);
 	signal(SIGUSR1, signal_usr1);
@@ -111,6 +111,7 @@ int signals(int (*init_proc)(void *), void *sp)
 			}
 			continue;
 		}
+		save_errno = errno;
 		if(pid == debugger_pid){
 			if(WIFEXITED(status) || WIFSIGNALED(status)){
 				kill(xterm_pid, SIGKILL);
@@ -254,11 +255,19 @@ int signals(int (*init_proc)(void *), void *sp)
 				else cont_type = PTRACE_SYSCALL;
 			}
 			else cont_type = PTRACE_CONT;
+
+			/* XXX This doesn't close the hole totally - there
+			 * is still a race between the ptrace and the child
+			 * continuing.  This thread needs separate data from
+			 * the children.
+			 */
+			errno = save_errno;
 			if(ptrace(cont_type, pid, 0, sig) != 0){
 				sleep(1);
 				if(ptrace(cont_type, pid, 0, sig) != 0){
 					panic("ptrace failed to continue "
-					      "process - errno = %d\n", errno);
+					      "process - errno = %d\n", 
+					      errno);
 				}
 			}
 		}
