@@ -2,8 +2,9 @@ ARCH_DIR = arch/um
 OS := $(shell uname -s)
 
 include $(ARCH_DIR)/Makefile-$(SUBARCH)
+include $(ARCH_DIR)/Makefile-os-$(OS)
 
-EXTRAVERSION := $(EXTRAVERSION)-37um
+EXTRAVERSION := $(EXTRAVERSION)-38um
 include/linux/version.h: arch/$(ARCH)/Makefile
 
 # Recalculate MODLIB to reflect the EXTRAVERSION changes (via KERNELRELEASE)
@@ -30,7 +31,7 @@ LINK_PROFILE = $(PROFILE) -Wl,--wrap,__monstartup
 endif
 
 ARCH_SUBDIRS = $(ARCH_DIR)/fs $(ARCH_DIR)/drivers $(ARCH_DIR)/kernel \
-	$(ARCH_DIR)/sys-$(SUBARCH) $(ARCH_DIR)/os
+	$(ARCH_DIR)/sys-$(SUBARCH) $(ARCH_DIR)/os-$(OS)
 
 SUBDIRS += $(ARCH_SUBDIRS)
 
