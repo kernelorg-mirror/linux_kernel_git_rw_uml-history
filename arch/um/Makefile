@@ -19,7 +19,7 @@ endif
 
 NESTING = 0
 
-CFLAGS += $(DEBUG) $(PROFILE) $(COVER) -U__$(SUBARCH)__ -D__arch_um__ \
+CFLAGS += $(DEBUG) $(PROFILE) $(COVER) $(ARCH_CFLAGS) -D__arch_um__ \
 	-fwritable-strings -DSUBARCH=\"$(SUBARCH)\" -DNESTING=$(NESTING)
 
 LINKFLAGS += -r
@@ -28,8 +28,6 @@ SUBDIRS += $(ARCH_DIR)/drivers $(ARCH_DIR)/kernel $(ARCH_DIR)/sys-$(SUBARCH)
 
 LIBS += $(ARCH_DIR)/kernel/um.a $(ARCH_DIR)/drivers/um_drivers.o \
 	$(ARCH_DIR)/sys-$(SUBARCH)/sys.o
-
-KERN_SYMLINKS = semaphore.c old-checksum.c checksum.S
 
 $(ARCH_DIR)/link.ld:
 	m4 -DSTART=$(shell echo $$((($(NESTING) + 1) * $(START_ADDR)))) \
@@ -75,6 +73,7 @@ $(ARCH_DIR)/main.o: $(ARCH_DIR)/main.c
 	gcc -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
 
 archmrproper:
+	$(MAKE) -C $(ARCH_DIR)/sys-$(SUBARCH) archmrproper
 	rm -f linux x.i $(ARCH_SYMLINKS) include/asm \
 		$(addprefix $(ARCH_DIR)/kernel/,$(KERN_SYMLINKS))
 
@@ -84,10 +83,6 @@ archclean:
 
 archdep:
 	@$(MAKEBOOT) dep
-
-patch: distclean
-	cd .. && { diff -Naur -X ../exclude-files orig um > ../um.diff || \
-		   [ $$? = 1 ]; }
 
 include/asm-um/arch:
 	cd $(TOPDIR)/include/asm-um && ln -sf ../asm-$(SUBARCH) arch
