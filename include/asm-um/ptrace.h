@@ -3,7 +3,7 @@
 
 #include "asm/current.h"
 
-#define pt_regs pt_regs_i386
+#define pt_regs pt_regs_subarch
 
 #include "asm/arch/ptrace.h"
 
