@@ -49,7 +49,7 @@ int fd_open(int input, int output, void *d)
 struct chan_ops fd_ops = {
 	init:		fd_init,
 	open:		fd_open,
-	close:		generic_close,
+	close:		NULL,
 	read:		generic_read,
 	write:		generic_write,
 	console_write:	generic_console_write,
