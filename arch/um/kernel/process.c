@@ -291,8 +291,10 @@ int get_one_stack(char **stack_out, struct sys_pt_regs *regs_out)
 
 void attach_process(int pid)
 {
-	if(ptrace(PTRACE_ATTACH, pid, 0, 0) < 0)
+	if((ptrace(PTRACE_ATTACH, pid, 0, 0) < 0) ||
+	   (ptrace(PTRACE_CONT, pid, 0, 0) < 0))
 		tracer_panic("OP_FORK failed to attach pid");
+	wait_for_stop(pid, SIGSTOP, PTRACE_CONT);
 }
 
 int signal_frame_size;
