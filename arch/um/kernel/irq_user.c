@@ -33,12 +33,12 @@ struct irq_fd {
 	int freed;
 };
 
-static struct irq_fd *active_fds = NULL;
-static struct irq_fd **last_irq_ptr = &active_fds;
+static struct irq_fd *active_fds = NULL; /* XXX SMP */
+static struct irq_fd **last_irq_ptr = &active_fds; /* XXX SMP */
 
-static struct pollfd *pollfds = NULL;
-static int pollfds_num = 0;
-static int pollfds_size = 0;
+static struct pollfd *pollfds = NULL; /* XXX SMP */
+static int pollfds_num = 0; /* XXX SMP */
+static int pollfds_size = 0; /* XXX SMP */
 
 extern int io_count, intr_count;
 

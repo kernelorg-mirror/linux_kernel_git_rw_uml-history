@@ -34,7 +34,7 @@ struct {
 	struct timeval end;
 } syscall_record[1024];
 
-int syscall_index = 0;
+int syscall_index = 0; /* XXX SMP */
 
 extern int kern_timer_on;
 

@@ -141,7 +141,7 @@ void trap_init(void)
 {
 }
 
-spinlock_t trap_lock = SPIN_LOCK_UNLOCKED;
+spinlock_t trap_lock = SPIN_LOCK_UNLOCKED; /* XXX SMP */
 
 void lock_trap(void)
 {
@@ -181,8 +181,8 @@ static struct chan_opts opts = {
 	tramp_stack :	0,
 };
 
-static void *xterm_data;
-static int xterm_fd;
+static void *xterm_data; /* XXX SMP */
+static int xterm_fd; /* XXX SMP */
 
 extern void *xterm_init(char *, int, struct chan_opts *);
 extern int xterm_open(int, int, int, void *);

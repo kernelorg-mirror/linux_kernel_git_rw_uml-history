@@ -32,8 +32,8 @@
 
 #define COMMAND_LINE_SIZE _POSIX_ARG_MAX
 
-char saved_command_line[COMMAND_LINE_SIZE] = { 0 };
-char command_line[COMMAND_LINE_SIZE] = { 0 };
+char saved_command_line[COMMAND_LINE_SIZE] = { 0 }; /* XXX SMP */
+char command_line[COMMAND_LINE_SIZE] = { 0 }; /* XXX SMP */
 
 void add_arg(char *cmd_line, char *arg)
 {
@@ -189,7 +189,7 @@ void close_fd(int fd)
 	close(fd);
 }
 
-char *tempdir = NULL;
+char *tempdir = NULL; /* XXX SMP */
 
 static void __init find_tempdir(void)
 {

@@ -31,7 +31,7 @@
 
 static void register_irq_proc (unsigned int irq);
 
-irq_desc_t irq_desc[NR_IRQS] __cacheline_aligned =
+irq_desc_t irq_desc[NR_IRQS] __cacheline_aligned = /* XXX SMP */
         { [0 ... NR_IRQS-1] = { 0, &no_irq_type, NULL, 0, SPIN_LOCK_UNLOCKED}};
 
 /*
@@ -78,7 +78,7 @@ struct hw_interrupt_type no_irq_type = {
 	end_none
 };
 
-volatile unsigned long irq_err_count;
+volatile unsigned long irq_err_count; /* XXX SMP */
 
 /*
  * Generic, controller-independent functions:
@@ -544,11 +544,11 @@ void free_irq(unsigned int irq, void *dev_id)
 	}
 }
 
-static struct proc_dir_entry * root_irq_dir;
-static struct proc_dir_entry * irq_dir [NR_IRQS];
-static struct proc_dir_entry * smp_affinity_entry [NR_IRQS];
+static struct proc_dir_entry * root_irq_dir; /* XXX SMP */
+static struct proc_dir_entry * irq_dir [NR_IRQS]; /* XXX SMP */
+static struct proc_dir_entry * smp_affinity_entry [NR_IRQS]; /* XXX SMP */
 
-static unsigned long irq_affinity [NR_IRQS] = { [0 ... NR_IRQS-1] = ~0UL };
+static unsigned long irq_affinity [NR_IRQS] = { [0 ... NR_IRQS-1] = ~0UL }; /* XXX SMP */
 
 #define HEX_DIGITS 8
 
@@ -675,7 +675,7 @@ static void register_irq_proc (unsigned int irq)
 	smp_affinity_entry[irq] = entry;
 }
 
-unsigned long prof_cpu_mask = -1;
+unsigned long prof_cpu_mask = -1; /* XXX SMP */
 
 void __init init_irq_proc (void)
 {

@@ -391,7 +391,7 @@ static int check_bogosity(struct pt_regs *regs)
 	return(0);
 }
 
-int nsyscalls = 0;
+int nsyscalls = 0; /* XXX SMP */
 
 extern syscall_handler_t *sys_call_table[];
 
@@ -422,7 +422,7 @@ long execute_syscall(void *r)
 	return(res);
 }
 
-spinlock_t syscall_lock = SPIN_LOCK_UNLOCKED;
+spinlock_t syscall_lock = SPIN_LOCK_UNLOCKED; /* XXX SMP */
 
 void lock_syscall(void)
 {

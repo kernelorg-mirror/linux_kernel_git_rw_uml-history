@@ -119,8 +119,8 @@ static int start_kernel_proc(void *unused)
 #define SIZE ((CONFIG_NEST_LEVEL + CONFIG_KERNEL_HALF_GIGS) * 0x20000000)
 #define START (TOP - SIZE)
 
-unsigned long host_task_size;
-unsigned long task_size;
+unsigned long host_task_size; /* XXX SMP */
+unsigned long task_size; /* XXX SMP */
 
 void set_task_sizes(int arg)
 {
@@ -129,19 +129,19 @@ void set_task_sizes(int arg)
 	task_size = START;
 }
 
-unsigned long uml_physmem;
-unsigned long uml_reserved;
+unsigned long uml_physmem; /* XXX SMP */
+unsigned long uml_reserved; /* XXX SMP */
 
-unsigned long start_vm;
-unsigned long end_vm;
+unsigned long start_vm; /* XXX SMP */
+unsigned long end_vm; /* XXX SMP */
 
-int ncpus = 1;
+int ncpus = 1; /* XXX SMP */
 
-static char *argv1_begin = NULL;
-static char *argv1_end = NULL;
+static char *argv1_begin = NULL; /* XXX SMP */
+static char *argv1_end = NULL; /* XXX SMP */
 
-static int have_root __initdata = 0;
-long physmem_size = 32 * 1024 * 1024;
+static int have_root __initdata = 0; /* XXX SMP */
+long physmem_size = 32 * 1024 * 1024; /* XXX SMP */
 
 void set_cmdline(char *cmd)
 {
@@ -258,9 +258,9 @@ static void __init uml_postsetup(void)
 }
 
 extern int debug_trace;
-unsigned long brk_start;
+unsigned long brk_start; /* XXX SMP */
 
-static struct vm_reserved kernel_vm_reserved;
+static struct vm_reserved kernel_vm_reserved; /* XXX SMP */
 
 #define MIN_VMALLOC (32 * 1024 * 1024)
 
@@ -365,7 +365,7 @@ void __init check_bugs(void)
 	check_sigio();
 }
 
-spinlock_t pid_lock = SPIN_LOCK_UNLOCKED;
+spinlock_t pid_lock = SPIN_LOCK_UNLOCKED; /* XXX SMP */
 
 void lock_pid(void)
 {

@@ -5,7 +5,7 @@
 
 #include "asm/processor.h"
 
-struct cpuinfo_um boot_cpu_data = { 0, 0, 0, 0 };
+struct cpuinfo_um boot_cpu_data = { 0, 0, 0, 0 }; /* XXX SMP */
 
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.

@@ -3,7 +3,7 @@
 #include "linux/elf.h"  // for AT_NULL
 
 /* unsigned int local_bh_count[NR_CPUS]; */
-unsigned long isa_io_base = 0;
+unsigned long isa_io_base = 0; /* XXX SMP */
 
 /* The following function nicked from arch/ppc/kernel/process.c and
  * adapted slightly */

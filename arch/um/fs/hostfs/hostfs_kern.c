@@ -29,6 +29,7 @@ struct dentry_operations hostfs_dentry_ops = {
 	d_delete:		hostfs_d_delete,
 };
 
+/* Not changed */
 static char *root_ino = "/";
 
 #define HOSTFS_SUPER_MAGIC 0x00c0ffee

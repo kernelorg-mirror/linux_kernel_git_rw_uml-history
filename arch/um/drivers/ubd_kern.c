@@ -25,6 +25,7 @@
 #include "linux/vmalloc.h"
 #include "linux/blkpg.h"
 #include "linux/genhd.h"
+#include "linux/spinlock.h"
 #include "asm/segment.h"
 #include "asm/uaccess.h"
 #include "asm/irq.h"
@@ -49,13 +50,11 @@ static int ubd_revalidate(kdev_t rdev);
 #define MAX_DEV (8)
 #define MAX_MINOR (MAX_DEV << UBD_SHIFT)
 
-/* block size in bytes */
+/* Not modified by this driver*/
 static int blk_sizes[MAX_MINOR] = { [ 0 ... MAX_MINOR - 1 ] = BLOCK_SIZE };
-
-/* number of bytes per sector */
 static int hardsect_sizes[MAX_MINOR] = { [ 0 ... MAX_MINOR - 1 ] = 512 };
 
-/* device size in KB */
+/* Protected by ubd_lock */
 static int sizes[MAX_MINOR] = { [ 0 ... MAX_MINOR - 1 ] = 0 };
 
 static struct block_device_operations ubd_blops = {
@@ -65,12 +64,19 @@ static struct block_device_operations ubd_blops = {
         revalidate:	ubd_revalidate,
 };
 
-static struct hd_struct	ubd_part[MAX_MINOR] = 
+/* Protected by ubd_lock, except in prepare_request and ubd_ioctl because 
+ * the block layer should ensure that the device is idle before closing it.
+ */
+static struct hd_struct	ubd_part[MAX_MINOR] =
 	{ [ 0 ... MAX_MINOR - 1 ] = { 0, 0, 0 } };
 
+/* Protected by io_request_lock */
 static request_queue_t *ubd_queue;
 
+/* Protected by ubd_lock */
 static int fake_major = 0;
+
+static spinlock_t ubd_lock = SPIN_LOCK_UNLOCKED;
 
 #define INIT_GENDISK(maj, name, parts, shift, bsizes, max, blops) \
 { \
@@ -101,6 +107,9 @@ static struct gendisk fake_gendisk = INIT_GENDISK(0, "ubd", ubd_part,
 #define OPEN_FLAGS ((struct openflags) { r : 1, w : 1, s : 0, c : 0 })
 #endif
 
+/* Not protected - changed only in ubd_setup_common and then only to
+ * to enable O_SYNC.
+ */
 static struct openflags global_openflags = OPEN_FLAGS;
 
 struct cow {
@@ -146,7 +155,7 @@ struct ubd {
         cow:			DEFAULT_COW, \
 }
 
-struct ubd ubd_dev[MAX_DEV] = { [ 0 ... MAX_DEV - 1 ] = DEFAULT_UBD };
+struct ubd ubd_dev[MAX_DEV] = { [ 0 ... MAX_DEV - 1 ] = DEFAULT_UBD }; /* XXX SMP */
 
 static int ubd0_init(void)
 {
@@ -157,15 +166,16 @@ static int ubd0_init(void)
 
 __initcall(ubd0_init);
 
-static struct hd_driveid ubd_id = {
+static struct hd_driveid ubd_id = { /* XXX SMP */
         cyls:		0,
 	heads:		128,
 	sectors:	32,
 };
 
+/* Only changed by fake_ide_setupm which is a setup */
 static int fake_ide = 0;
-static struct proc_dir_entry *proc_ide_root = NULL;
-static struct proc_dir_entry *proc_ide = NULL;
+static struct proc_dir_entry *proc_ide_root = NULL; /* XXX SMP */
+static struct proc_dir_entry *proc_ide = NULL; /* XXX SMP */
 
 static void make_proc_ide(void)
 {
@@ -231,8 +241,9 @@ static int ubd_setup_common(char *str, int *index_out)
 	if(index_out) *index_out = -1;
 	n = *str++;
 	if(n == '='){
+		static int fake_major_allowed = 1;
 		char *end;
-		int major;
+		int major, err = 1;
 
 		if(!strcmp(str, "sync")){
 			global_openflags.s = 1;
@@ -244,11 +255,23 @@ static int ubd_setup_common(char *str, int *index_out)
 			       "ubd_setup : didn't parse major number\n");
 			return(1);
 		}
+
+		spin_lock(&ubd_lock);
+		if(!fake_major_allowed){
+			printk(KERN_ERR "Can't assign a fake major twice\n");
+			goto out;
+		}
+
 		fake_gendisk.major = major;
 		fake_major = major;
+		fake_major_allowed = 0;
+	
 		printk(KERN_INFO "Setting extra ubd major number to %d\n",
 		       major);
-		return(0);
+		err = 0;
+	out:
+		spin_unlock(&ubd_lock);
+		return(err);
 	}
 
 	if(n < '0'){
@@ -335,8 +358,12 @@ __uml_help(fakehd,
 
 static void do_ubd_request(request_queue_t * q);
 
+/* Only changed by ubd_init, which is an initcall. */
 int thread_fd = -1;
 
+/* Changed by ubd_handler, which is serialized because interrupts only
+ * happen on CPU 0.
+ */
 int intr_count = 0;
 
 static void ubd_finish(int error)
@@ -367,9 +394,9 @@ static void ubd_handler(void)
 	if(n != sizeof(req)){
 		printk(KERN_ERR "Pid %d - spurious interrupt in ubd_handler, "
 		       "errno = %d\n", os_getpid(), -n);
-		spin_lock(&REQUEST_LOCK);
+		spin_lock(&io_request_lock);
 		end_request(0);
-		spin_unlock(&REQUEST_LOCK);
+		spin_unlock(&io_request_lock);
 		return;
 	}
         
@@ -377,11 +404,11 @@ static void ubd_handler(void)
 	   (req.length != (CURRENT->current_nr_sectors) << 9))
 		panic("I/O op mismatch");
 	
-	spin_lock(&REQUEST_LOCK);
+	spin_lock(&io_request_lock);
 	ubd_finish(req.error);
 	reactivate_fd(thread_fd, UBD_IRQ);	
 	do_ubd_request(ubd_queue);
-	spin_unlock(&REQUEST_LOCK);
+	spin_unlock(&io_request_lock);
 }
 
 static void ubd_intr(int irq, void *dev, struct pt_regs *unused)
@@ -389,6 +416,7 @@ static void ubd_intr(int irq, void *dev, struct pt_regs *unused)
 	ubd_handler();
 }
 
+/* Only changed by ubd_init, which is an initcall. */
 static int io_pid = -1;
 
 void kill_io_thread(void)
@@ -398,10 +426,8 @@ void kill_io_thread(void)
 
 __uml_exitcall(kill_io_thread);
 
-int sync = 0;
-
-devfs_handle_t ubd_dir_handle;
-devfs_handle_t ubd_fake_dir_handle;
+devfs_handle_t ubd_dir_handle; /* XXX SMP */
+devfs_handle_t ubd_fake_dir_handle; /* XXX SMP */
 
 static int ubd_add(int n)
 {
@@ -421,15 +447,17 @@ static int ubd_add(int n)
 			      S_IFBLK | S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP,
 			      &ubd_blops, NULL);
 
+	spin_lock(&ubd_lock);
 	if(fake_major != 0){
 		fake = devfs_register(ubd_fake_dir_handle, name, 
 				      DEVFS_FL_REMOVABLE, fake_major,
 				      n << UBD_SHIFT, 
 				      S_IFBLK | S_IRUSR | S_IWUSR | S_IRGRP | 
 				      S_IWGRP, &ubd_blops, NULL);
-		if(fake == NULL) return(-1);
+		if(fake == NULL) return(-1); /* XXX Fix this */
 		ubd_dev[n].fake = fake;
 	}
+	spin_unlock(&ubd_lock);
 
 	if(real == NULL) return(-1);
 	ubd_dev[n].real = real;
@@ -515,7 +543,7 @@ int ubd_init(void)
 		return -1;
 	}
 	ubd_queue = BLK_DEFAULT_QUEUE(MAJOR_NR);
-	INIT_QUEUE(ubd_queue, DEVICE_REQUEST, &ubd_lock);
+	blk_init_queue(ubd_queue, DEVICE_REQUEST);
 	INIT_ELV(ubd_queue, &ubd_queue->elevator);
 	read_ahead[MAJOR_NR] = 8;		/* 8 sector (4kB) read-ahead */
 	blksize_size[MAJOR_NR] = blk_sizes;
@@ -540,7 +568,7 @@ int ubd_init(void)
                 add_gendisk(&fake_gendisk);
 	}
 	for(i=0;i<MAX_DEV;i++) ubd_add(i);
-	if(sync){
+	if(global_openflags.s){
 		printk(KERN_INFO "ubd : Synchronous mode\n");
 		return(0);
 	}
@@ -633,15 +661,17 @@ static int ubd_file_size(struct ubd *dev, __u64 *size_out)
 static int ubd_open(struct inode *inode, struct file *filp)
 {
 	struct ubd *dev;
-	int n, offset, err;
+	int n, offset, err = 0;
 
 	n = DEVICE_NR(inode->i_rdev);
 	dev = &ubd_dev[n];
 	if(n > MAX_DEV)
 		return -ENODEV;
+
+	spin_lock(&ubd_lock);
 	offset = n << UBD_SHIFT;
 	if(dev->is_dir == 1)
-		return(0);
+		goto out;
 
 	if(dev->count == 0){
 		dev->openflags = dev->boot_openflags;
@@ -650,19 +680,23 @@ static int ubd_open(struct inode *inode, struct file *filp)
 		if(err){
 			printk(KERN_ERR "ubd%d: Can't open \"%s\": "
 			       "errno = %d\n", n, dev->file, -err);
-			return(err);
+			goto out;
 		}
 		err = ubd_file_size(dev, &dev->size);
-		if(err) return(err);
+		if(err)
+			goto out;
 		sizes[offset] = dev->size / BLOCK_SIZE;
 		ubd_part[offset].nr_sects = dev->size / hardsect_sizes[offset];
 	}
 	dev->count++;
 	if((filp->f_mode & FMODE_WRITE) && !dev->openflags.w){
 	        if(--dev->count == 0) ubd_close(dev);
-	        return -EROFS;
+	        err = -EROFS;
+		goto out;
 	}
-	return(0);
+ out:
+	spin_unlock(&ubd_lock);
+	return(err);
 }
 
 static int ubd_release(struct inode * inode, struct file * file)
@@ -673,16 +707,16 @@ static int ubd_release(struct inode * inode, struct file * file)
 	offset = n << UBD_SHIFT;
 	if(n > MAX_DEV)
 		return -ENODEV;
+
+	spin_lock(&ubd_lock);
 	if(--ubd_dev[n].count == 0){
 		ubd_close(&ubd_dev[n]);
 		sizes[offset] = 0;
 		ubd_part[offset].nr_sects = 0;
 	}
+	spin_unlock(&ubd_lock);
 	return(0);
 }
-
-int cow_read = 0;
-int cow_write = 0;
 
 void cowify_req(struct io_thread_req *req, struct ubd *dev)
 {
@@ -696,14 +730,12 @@ void cowify_req(struct io_thread_req *req, struct ubd *dev)
 					dev->cow.bitmap)){
 				ubd_set_bit(i, (unsigned char *) 
 					    &req->sector_mask);
-				cow_read++;
 			}
                 }
         } 
         else {
 		update_bitmap = 0;
 		for(i = 0; i < req->length >> 9; i++){
-			cow_write++;
 			ubd_set_bit(i, (unsigned char *) 
 				    &req->sector_mask);
 			if(!ubd_test_bit(sector + i, (unsigned char *) 
@@ -881,15 +913,17 @@ static int ubd_ioctl(struct inode * inode, struct file * file,
 
 static int ubd_revalidate(kdev_t rdev)
 {
-	int i, n, offset, err, pcount = 1 << UBD_SHIFT;
+	int i, n, offset, err = 0, pcount = 1 << UBD_SHIFT;
 	struct ubd *dev;
 	struct hd_struct *part;
 
 	n = DEVICE_NR(rdev);
 	offset = n << UBD_SHIFT;
 	dev = &ubd_dev[n];
+
+	spin_lock(&ubd_lock);
 	if(dev->is_dir) 
-		return(0);
+		goto out;
 	
 	part = &ubd_part[offset];
 
@@ -912,14 +946,14 @@ static int ubd_revalidate(kdev_t rdev)
 		if(err){
 			printk(KERN_ERR "unable to open %s for validation\n",
 			       dev->file);
-			return(err);
+			goto out;
 		}
 
 		/* have to recompute sizes since we opened it */
 		err = ubd_file_size(dev, &dev->size);
 		if(err) {
 			ubd_close(dev);
-			return(err);
+			goto out;
 		}
 		part->start_sect = 0;
 		part->nr_sects = dev->size / hardsect_sizes[offset];
@@ -929,8 +963,10 @@ static int ubd_revalidate(kdev_t rdev)
 		/* we are done so close it */
 		ubd_close(dev);
 	} 
-	else return(-ENODEV);
-	return(0);
+	else err = -ENODEV;
+ out:
+	spin_unlock(&ubd_lock);
+	return(err);
 }
 
 /*

@@ -27,7 +27,7 @@ void timer(void)
 	gettimeofday(&xtime, NULL);
 }
 
-static struct itimerval profile_interval;
+static struct itimerval profile_interval; /* XXX SMP */
 
 void get_profile_timer(void)
 {
@@ -106,7 +106,7 @@ void set_timers(int set_signal)
 		panic("setitimer ITIMER_PROF failed - errno = %d\n", errno);
 }
 
-struct timeval local_offset = { 0, 0 };
+struct timeval local_offset = { 0, 0 }; /* XXX SMP */
 
 void do_gettimeofday(struct timeval *tv)
 {

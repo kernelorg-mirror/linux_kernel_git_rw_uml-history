@@ -122,7 +122,7 @@ int debugger_syscall(debugger_state *debugger, pid_t child)
 	return(0);
 }
 
-static debugger_state parent;
+static debugger_state parent; /* XXX SMP */
 static int parent_syscall(debugger_state *debugger, int pid);
 
 int init_parent_proxy(int pid)
@@ -178,8 +178,8 @@ void debugger_cancelled_return(debugger_state *debugger, int result)
 #error need to make these arrays
 #endif
 
-static debugger_state debugger;
-static debugee_state debugee;
+static debugger_state debugger; /* XXX SMP */
+static debugee_state debugee; /* XXX SMP */
 
 void init_proxy (pid_t debugger_pid, int stopped, int status)
 {

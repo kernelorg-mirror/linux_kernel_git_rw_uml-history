@@ -59,8 +59,8 @@ static void read_debugregs(int pid, unsigned long *regs)
 	}
 }
 
-static unsigned long kernel_debugregs[8] = { [ 0 ... 7 ] = 0 };
-static int debugregs_seq = 0;
+static unsigned long kernel_debugregs[8] = { [ 0 ... 7 ] = 0 }; /* XXX SMP */
+static int debugregs_seq = 0; /* XXX SMP */
 
 void arch_enter_kernel(void *task, int pid)
 {

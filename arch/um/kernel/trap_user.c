@@ -70,11 +70,11 @@ void kill_child_dead(int pid)
 	while(waitpid(pid, NULL, 0) > 0) kill(pid, SIGCONT);
 }
 
-int debug = 0;
-int debug_stop = 1;
-int debug_parent = 0;
+int debug = 0; /* XXX SMP */
+int debug_stop = 1; /* XXX SMP */
+int debug_parent = 0; /* XXX SMP */
 
-int honeypot = 0;
+int honeypot = 0; /* XXX SMP */
 
 static int signal_tramp(void *arg)
 {
@@ -146,10 +146,10 @@ static void sleeping_process_signal(int pid, int sig)
 #error need to make these arrays
 #endif
 
-int debugger_pid = -1;
-int debugger_parent = -1;
-int debugger_fd = -1;
-int gdb_pid = -1;
+int debugger_pid = -1; /* XXX SMP */
+int debugger_parent = -1; /* XXX SMP */
+int debugger_fd = -1; /* XXX SMP */
+int gdb_pid = -1; /* XXX SMP */
 
 struct {
 	unsigned long address;
@@ -159,23 +159,23 @@ struct {
 	int is_user;
 } segfault_record[1024];
 
-int segfault_index = 0;
+int segfault_index = 0; /* XXX SMP */
 
-struct {
+struct { /* XXX SMP */
 	int pid;
 	int signal;
 	unsigned long addr;
 	struct timeval time;
 } signal_record[1024];
 
-int signal_index = 0;
-int nsignals = 0;
-int debug_trace = 0;
+int signal_index = 0; /* XXX SMP */
+int nsignals = 0; /* XXX SMP */
+int debug_trace = 0; /* XXX SMP */
 extern int io_nsignals, io_count, intr_count;
 
 extern void signal_usr1(int sig);
 
-int tracing_pid = -1;
+int tracing_pid = -1; /* XXX SMP */
 
 int signals(int (*init_proc)(void *), void *sp)
 {
@@ -413,7 +413,7 @@ __uml_setup("honeypot", uml_honeypot_setup,
 "    UML.  This implies 'jail'.\n\n"
 );
 
-int nsegfaults = 0;
+int nsegfaults = 0; /* XXX SMP */
 
 void segv_handler(int sig, struct uml_pt_regs *regs)
 {

@@ -15,8 +15,8 @@
 
 #define MAXTOKEN 64
 
-int cpu_has_cmov = 1;
-int cpu_has_xmm = 0;
+int cpu_has_cmov = 1; /* XXX SMP */
+int cpu_has_xmm = 0; /* XXX SMP */
 
 static char token(int fd, char *buf, int len, char stop)
 {

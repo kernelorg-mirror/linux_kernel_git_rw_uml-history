@@ -19,29 +19,28 @@
 #include "user_util.h"
 #include "kern_util.h"
 #include "kern.h"
+#include "os.h"
 
-/* Total count of live CPUs */
+/* Total count of live CPUs, set by smp_boot_cpus */
 int smp_num_cpus = 1;
 
 /* The 'big kernel lock' */
 spinlock_cacheline_t kernel_flag_cacheline = {SPIN_LOCK_UNLOCKED};
 
 /* Per CPU bogomips and other parameters */
-struct cpuinfo_um cpu_data[NR_CPUS];
+struct cpuinfo_um cpu_data[NR_CPUS]; /* XXX SMP */
 
-/* CPU online map */
+/* CPU online map, set by smp_boot_cpus */
 unsigned long cpu_online_map;
 
-spinlock_t um_bh_lock = SPIN_LOCK_UNLOCKED;
+atomic_t global_bh_count; /* XXX SMP */
 
-atomic_t global_bh_count;
-
-unsigned char global_irq_holder = NO_PROC_ID;
-unsigned volatile long global_irq_lock;
+unsigned char global_irq_holder = NO_PROC_ID; /* XXX SMP */
+unsigned volatile long global_irq_lock; /* XXX SMP */
 
 /* Set when the idlers are all forked */
-int smp_threads_ready = 0;
-int num_reschedules_sent = 0;
+int smp_threads_ready = 0; /* XXX SMP */
+int num_reschedules_sent = 0; /* XXX SMP */
 
 void smp_send_reschedule(int cpu)
 {
@@ -90,8 +89,8 @@ void smp_send_stop(void)
 }
 
 
-static atomic_t smp_commenced = ATOMIC_INIT(0);
-static volatile unsigned long smp_callin_map = 0;
+static atomic_t smp_commenced = ATOMIC_INIT(0);  /* XXX SMP */
+static volatile unsigned long smp_callin_map = 0; /* XXX SMP */
 
 void smp_commence(void)
 {
@@ -131,7 +130,7 @@ static int idle_proc(void *unused)
 	return(0);
 }
 
-int inited_cpus = 1;
+int inited_cpus = 1; /* XXX SMP */
 
 static int idle_thread(int (*fn)(void *), int cpu)
 {
@@ -245,11 +244,11 @@ int hard_smp_processor_id(void)
 	return(pid_to_processor_id(os_getpid()));
 }
 
-static spinlock_t call_lock = SPIN_LOCK_UNLOCKED;
-static atomic_t scf_started;
-static atomic_t scf_finished;
+static spinlock_t call_lock = SPIN_LOCK_UNLOCKED; /* XXX SMP */
+static atomic_t scf_started; /* XXX SMP */
+static atomic_t scf_finished; /* XXX SMP */
 static void (*func)(void *info);
-static void *info;
+static void *info; /* XXX SMP */
 
 void smp_call_function_slave(int cpu)
 {

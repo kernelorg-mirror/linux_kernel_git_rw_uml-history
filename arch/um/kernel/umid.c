@@ -21,11 +21,11 @@
 #define UMID_LEN 64
 #define UML_DIR "~/.uml/"
 
-static char umid[UMID_LEN] = { 0 };
-static char *uml_dir = UML_DIR;
+static char umid[UMID_LEN] = { 0 }; /* XXX SMP */
+static char *uml_dir = UML_DIR; /* XXX SMP */
 
-static int umid_is_random = 1;
-static int umid_inited = 0;
+static int umid_is_random = 1; /* XXX SMP */
+static int umid_inited = 0; /* XXX SMP */
 
 static int make_umid(void);
 

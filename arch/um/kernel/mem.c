@@ -26,37 +26,38 @@
 #include "kern.h"
 #include "init.h"
 
-unsigned long high_physmem;
-unsigned long low_physmem;
+pgd_t swapper_pg_dir[1024]; /* XXX SMP */
 
+/* Changed during early boot */
+unsigned long high_physmem;
 unsigned long vm_start;
 unsigned long vm_end;
-
 unsigned long highmem;
-
-pgd_t swapper_pg_dir[1024];
-
 unsigned long *empty_zero_page = NULL;
-
 unsigned long *empty_bad_page = NULL;
 
+/* Not modified */
 const char bad_pmd_string[] = "Bad pmd in pte_alloc: %08lx\n";
 
+/* Changed during early boot */
 static unsigned long totalram_pages = 0;
 
 extern char __init_begin, __init_end;
 extern long physmem_size;
 
 #ifdef CONFIG_SMP
+/* Not changed by UML */
 mmu_gather_t mmu_gathers[NR_CPUS];
 #endif
 
+/* Changed during early boot */
 int kmalloc_ok = 0;
 
 #define NREGIONS (phys_region_index(0xffffffff) - phys_region_index(0x0) + 1)
-struct mem_region *regions[NREGIONS] = { [ 0 ... NREGIONS - 1 ] = NULL };
+struct mem_region *regions[NREGIONS] = { [ 0 ... NREGIONS - 1 ] = NULL }; /* XXX SMP */
 #define REGION_SIZE ((0xffffffff & ~REGION_MASK) + 1)
 
+/* Changed during early boot */
 static unsigned long brk_end;
 
 static void map_cb(void *unused)
@@ -109,6 +110,7 @@ void mem_init(void)
 }
 
 #if CONFIG_HIGHMEM
+/* Changed during early boot */
 pte_t *kmap_pte;
 pgprot_t kmap_prot;
 
@@ -312,6 +314,7 @@ void paging_init(void)
 #endif
 }
 
+/* Changed by meminfo_compat, which is a setup */
 static int meminfo_22 = 0;
 
 static int meminfo_compat(char *str)
@@ -423,7 +426,7 @@ void show_mem(void)
         show_buffers();
 }
 
-unsigned long kmem_top = 0;
+unsigned long kmem_top = 0; /* XXX SMP */
 
 unsigned long get_kmem_end(void)
 {
@@ -480,13 +483,13 @@ struct page *arch_validate(struct page *page, int mask, int order)
 
 static struct list_head vm_reserved = LIST_HEAD_INIT(vm_reserved);
 
-static struct vm_reserved head = {
+static struct vm_reserved head = { /* XXX SMP */
 	list :		LIST_HEAD_INIT(head.list),
 	start :		0,
 	end :		0xffffffff
 };
 
-static struct vm_reserved tail = {
+static struct vm_reserved tail = { /* XXX SMP */
 	list :		LIST_HEAD_INIT(tail.list),
 	start :		0,
 	end :		0xffffffff
@@ -583,12 +586,12 @@ struct iomem {
 	unsigned long size;
 };
 
-struct iomem iomem_regions[NREGIONS] = { [ 0 ... NREGIONS - 1 ] = 
+struct iomem iomem_regions[NREGIONS] = { [ 0 ... NREGIONS - 1 ] =  /* XXX SMP */
 					 { name : 	NULL,
 					   fd : 	-1,
 					   size :	0 } };
 
-int num_iomem_regions = 0;
+int num_iomem_regions = 0; /* XXX SMP */
 
 void add_iomem(char *name, int fd, size_t size)
 {
@@ -619,8 +622,8 @@ __initcall(setup_iomem);
 #define PFN_UP(x)	(((x) + PAGE_SIZE-1) >> PAGE_SHIFT)
 #define PFN_DOWN(x)	((x) >> PAGE_SHIFT)
 
-static struct mem_region physmem_region;
-static struct vm_reserved physmem_reserved;
+static struct mem_region physmem_region; /* XXX SMP */
+static struct vm_reserved physmem_reserved; /* XXX SMP */
 
 void setup_physmem(unsigned long start, unsigned long reserve_end,
 		   unsigned long len)

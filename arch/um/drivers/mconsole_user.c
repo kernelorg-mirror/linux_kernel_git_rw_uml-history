@@ -30,6 +30,7 @@ static struct mconsole_command commands[] = {
 	{ "go", mconsole_go, 1 },
 };
 
+/* Initialized in mconsole_init, which is an initcall */
 char mconsole_socket_name[256];
 
 int mconsole_reply_v0(struct mc_request *req, char *reply)
@@ -156,7 +157,7 @@ int mconsole_unlink_socket(void)
 	return 0;
 }
 
-static int notify_sock = -1;
+static int notify_sock = -1; /* XXX SMP */
 
 int mconsole_notify(char *sock_name, int type, const void *data, int len)
 {

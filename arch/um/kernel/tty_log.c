@@ -17,9 +17,9 @@
 
 #define TTY_LOG_DIR "./"
 
-char *tty_log_dir = TTY_LOG_DIR;
+char *tty_log_dir = TTY_LOG_DIR; /* XXX SMP */
 
-static int tty_log_fd = -1;
+static int tty_log_fd = -1; /* XXX SMP */
 
 #define TTY_LOG_OPEN 1
 #define TTY_LOG_CLOSE 2

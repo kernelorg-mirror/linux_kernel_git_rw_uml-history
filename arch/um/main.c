@@ -18,15 +18,15 @@
 #include "user.h"
 #include "init.h"
 
-unsigned long stacksizelim;
+unsigned long stacksizelim; /* XXX SMP */
 
-char *linux_prog;
+char *linux_prog; /* XXX SMP */
 
 #define PGD_BOUND (4 * 1024 * 1024)
 #define STACKSIZE (8 * 1024 * 1024)
 #define THREAD_NAME_LEN (256)
 
-char padding[THREAD_NAME_LEN] = { [ 0 ...  THREAD_NAME_LEN - 2] = ' ', '\0' };
+char padding[THREAD_NAME_LEN] = { [ 0 ...  THREAD_NAME_LEN - 2] = ' ', '\0' }; /* XXX SMP */
 
 static void set_stklim(void)
 {
@@ -129,7 +129,7 @@ int main(int argc, char **argv, char **envp)
 	return(uml_exitcode);
 }
 
-int allocating_monbuf = 0;
+int allocating_monbuf = 0; /* XXX SMP */
 
 #ifdef PROFILING
 extern void __real___monstartup (unsigned long, unsigned long);
@@ -146,7 +146,7 @@ void __wrap___monstartup (unsigned long lowpc, unsigned long highpc)
 extern void *__real_malloc(int);
 extern unsigned long host_task_size;
 
-static void *gmon_buf = NULL;
+static void *gmon_buf = NULL; /* XXX SMP */
 
 void *__wrap_malloc(int size)
 {

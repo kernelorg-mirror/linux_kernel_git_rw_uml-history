@@ -47,9 +47,9 @@
 #include "init.h"
 #include "os.h"
 
-struct mem_region physmem_region;
+struct mem_region physmem_region; /* XXX SMP */
 
-struct mem_region *mem_list = &physmem_region;
+struct mem_region *mem_list = &physmem_region; /* XXX SMP */
 
 #define TEMPNAME_TEMPLATE "vm_file-XXXXXX"
 
