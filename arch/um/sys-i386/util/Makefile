@@ -1,6 +1,10 @@
 all : mk_sc mk_thread
 
-mk_sc : mk_sc.c
+mk_sc : mk_sc.o
+	$(CC) -o mk_sc mk_sc.o
+
+mk_sc.o : mk_sc.c
+	$(CC) -c $< 
 
 mk_thread : mk_thread_user.o mk_thread_kern.o
 	$(CC) -o mk_thread mk_thread_user.o mk_thread_kern.o
@@ -17,3 +21,5 @@ clean :
 archmrproper : clean
 
 fastdep :
+
+include $(TOPDIR)/Rules.make
