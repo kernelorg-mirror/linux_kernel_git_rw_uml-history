@@ -958,7 +958,7 @@ S: London SE16 1GD
 S: United Kingdom
 
 N: Kai Harrekilde-Petersen
-E: khp@olicom.dk
+E: kai.harrekilde@get2net.dk
 D: Original author of the ftape-HOWTO, i82078 fdc detection code.
 
 N: Bart Hartgers
@@ -1120,6 +1120,15 @@ S: Alleenstrasse 27
 S: D-71679 Asperg
 S: Germany
 
+N: Jan Hubicka
+E: hubicka@freesoft.cz
+E: hubicka@suse.cz
+W: http://www.paru.cas.cz/~hubicka/
+D: Random kernel tweaks and fixes.
+S: Dukelskych bojovniku 1944
+S: Tabor 390 03
+S: Czech Republic
+
 N: Gareth Hughes
 E: gareth@valinux.com
 E: gareth@precisioninsight.com
@@ -1223,6 +1232,10 @@ S: 28, Laura Street,
 S: Treforest, Pontypridd,
 S: Mid Glamorgan, CF37 1NW,
 S: Wales, United Kingdom
+
+N: Ani Joshi
+E: ajoshi@shell.unixbox.com
+D: fbdev hacking
 
 N: Bernhard Kaindl
 E: bkaindl@netway.at
@@ -2596,7 +2609,7 @@ S: Germany
 
 N: Geert Uytterhoeven
 E: geert@linux-m68k.org
-W: http://www.cs.kuleuven.ac.be/~geert/
+W: http://home.tvd.be/cr26864/
 P: 1024/EC4A1EE1 8B 88 38 35 88 1E 95 A1  CD 9E AE DC 4B 4A 2F 41
 D: m68k/Amiga and PPC/CHRP Longtrail coordinator
 D: Frame buffer device and XF68_FBDev maintainer
@@ -2670,10 +2683,10 @@ S: USA
 N: Tim Waugh
 E: tim@cyberelk.demon.co.uk
 D: Co-architect of the parallel-port sharing system
-S: 34 Bladon Close
+S: 17 Curling Vale
 S: GUILDFORD
 S: Surrey
-S: GU1 1TY
+S: GU2 7PJ
 S: United Kingdom
 
 N: Juergen Weigert
@@ -2738,7 +2751,7 @@ S: USA
 
 N: Steven Whitehouse
 E: SteveW@ACM.org
-W: http://www-sigproc.eng.cam.ac.uk/~sjw44/
+W: http://www.chygwyn.com/~steve
 D: Linux DECnet project: http://www.sucs.swan.ac.uk/~rohan/DECnet/index.html
 D: Minor debugging of other networking protocols.
 D: Misc bug fixes and filesystem development

@@ -417,7 +417,7 @@ static void do_idle(void)
 	
 	while(1){
 		/* endless idle loop with no priority at all */
-		current->priority = 0;
+		current->nice = 20;
 		current->counter = -100;
 
 		/*

@@ -181,7 +181,7 @@ int ubd_init(void)
 	char name[6];
 	devfs_handle_t devfs_handle;
 
-	devfs_handle = devfs_mk_dir (NULL, "ubd", 0, NULL);
+	devfs_handle = devfs_mk_dir (NULL, "ubd", NULL);
 	if (devfs_register_blkdev(MAJOR_NR, "ubd", &ubd_blops)) {
 		printk("ubd: unable to get major %d\n", MAJOR_NR);
 		return -1;

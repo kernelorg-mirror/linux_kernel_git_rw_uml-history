@@ -252,7 +252,6 @@ int do_signal(void *t, sigset_t *oldset, unsigned long *error, int *again_out)
 				/* FALLTHRU */
 
 			default:
-				lock_kernel();
 				sigaddset(&task->signal, signr);
 				recalc_sigpending(task);
 				task->flags |= PF_SIGNALED;
