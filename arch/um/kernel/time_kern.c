@@ -25,10 +25,16 @@ int hz(void)
 
 int timer_irq_inited = 0;
 
+int timer_on = 0;
+int timer_ready = 0;
+int missed_ticks = 0;
+
 void timer_irq(int user_mode)
 {
-	if(!timer_irq_inited) return;
-	do_IRQ(TIMER_IRQ, user_mode);
+	int ticks = missed_ticks;
+
+	missed_ticks = 0;
+	while(ticks--) do_IRQ(TIMER_IRQ, user_mode);
 }
 
 void boot_timer_handler(int sig)

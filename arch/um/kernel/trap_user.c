@@ -301,6 +301,8 @@ void segv_handler(int sig, void *sc, int usermode)
 	     usermode);
 }
 
+extern int timer_ready, timer_on;
+
 static void (*handlers[])(int, void *, int) = {
 	[ SIGTRAP ] relay_signal,
 	[ SIGFPE ] relay_signal,
@@ -312,9 +314,11 @@ static void (*handlers[])(int, void *, int) = {
 
 void irq_handler(int sig, struct sigcontext sc)
 {
-	int user_mode, save_errno = errno;
+	int user_mode, save_errno = errno, save_timer = timer_on;
 
+	timer_on = 0;
 	user_mode = user_context(SC_SP(&sc));
+	if(user_mode) timer_ready = 1;
 	change_sig(SIGUSR1, 1);
 	(*handlers[sig])(sig, &sc, user_mode);
 	if(user_mode) interrupt_end();
@@ -322,23 +326,42 @@ void irq_handler(int sig, struct sigcontext sc)
 	change_sig(SIGUSR1, 0);
 	set_user_thread(NULL, user_mode, 0);
 	errno = save_errno;
+	if(user_mode) timer_ready = 0;
+	timer_on = save_timer;
 }
 
 void sig_handler(int sig, struct sigcontext sc)
 {
-	int user_mode, save_errno = errno;
+	int user_mode, save_errno = errno, save_timer = timer_on;
 
+	timer_on = 0;
 	user_mode = user_context(SC_SP(&sc));
+	if(user_mode) timer_ready = 1;
 	change_sig(SIGUSR1, 1);
 	unblock_signals();
 	(*handlers[sig])(sig, &sc, user_mode);
-	if(user_mode){
-		interrupt_end();
-		block_signals();
-	}
+	if(user_mode) interrupt_end();
+	block_signals();
 	change_sig(SIGUSR1, 0);
 	set_user_thread(NULL, user_mode, 0);
 	errno = save_errno;
+	if(user_mode) timer_ready = 0;
+	timer_on = save_timer;
+}
+
+extern int timer_irq_inited, missed_ticks;
+
+void alarm_handler(int sig, struct sigcontext sc)
+{
+	int user_mode;
+
+	if(!timer_irq_inited) return;
+	missed_ticks++;
+	user_mode = user_context(SC_SP(&sc));
+	if(!user_mode && !timer_ready) return;
+	if(!timer_on) return;
+	irq_handler(sig, sc);
+	timer_ready = 1;
 }
 
 void do_longjmp(void *p)

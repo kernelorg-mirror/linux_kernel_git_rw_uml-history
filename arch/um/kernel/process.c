@@ -83,17 +83,17 @@ void init_new_thread(void *sig_stack, void (*usr1_handler)(int))
 		set_sigstack(sig_stack);
 		flags = SA_ONSTACK;
 	}
-	set_handler(SIGSEGV, (__sighandler_t) sig_handler, flags, SIGVTALRM, 
-		    SIGUSR1, SIGALRM, SIGIO, -1);
-	set_handler(SIGTRAP, (__sighandler_t) sig_handler, flags, SIGVTALRM, 
-		    SIGUSR1, SIGALRM, SIGIO, -1);
-	set_handler(SIGFPE, (__sighandler_t) sig_handler, flags, SIGVTALRM, 
-		    SIGUSR1, SIGALRM, SIGIO, -1);
+	set_handler(SIGSEGV, (__sighandler_t) sig_handler, flags,
+		    SIGUSR1, SIGIO, -1);
+	set_handler(SIGTRAP, (__sighandler_t) sig_handler, flags, 
+		    SIGUSR1, SIGIO, -1);
+	set_handler(SIGFPE, (__sighandler_t) sig_handler, flags, 
+		    SIGUSR1, SIGIO, -1);
 	set_handler(SIGUSR2, process_stack_handler, SA_NODEFER, SIGUSR1, -1);
 	change_sig(SIGUSR2, 1);
 	if(usr1_handler) set_handler(SIGUSR1, usr1_handler, flags, -1);
 	signal(SIGCHLD, SIG_IGN);
-	set_timers(1);
+	set_timers(1);  /* XXX A bit of a race here */
 	init_irq_signals(sig_stack != NULL);
 }
 

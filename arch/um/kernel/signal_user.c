@@ -8,13 +8,20 @@
 #include "user_util.h"
 #include "user.h"
 
+extern int timer_on;
+
 static void change_signals(int type)
 {
 	sigset_t mask;
 
 	sigemptyset(&mask);
-	sigaddset(&mask, SIGVTALRM);
-	sigaddset(&mask, SIGALRM);
+	if(type == SIG_BLOCK)
+		timer_on = 0;
+	else {
+		timer_on = 1;
+		sigaddset(&mask, SIGVTALRM);
+		sigaddset(&mask, SIGALRM);
+	}
 	sigaddset(&mask, SIGIO);
 	if(sigprocmask(type, &mask, NULL) < 0)
 		panic("Failed to change signal mask");
@@ -40,6 +47,7 @@ static int enable_mask(sigset_t *mask)
 	sigs = sigismember(mask, SIGIO) ? 0 : 1 << SIGIO_BIT;
 	sigs |= sigismember(mask, SIGVTALRM) ? 0 : 1 << SIGVTALRM_BIT;
 	sigs |= sigismember(mask, SIGALRM) ? 0 : 1 << SIGVTALRM_BIT;
+	if(timer_on) sigs |= 1 << SIGVTALRM_BIT;
 	return(sigs);
 }
 
@@ -51,6 +59,7 @@ int set_signals(int enable)
 	sigemptyset(&mask);
 	if(enable & (1 << SIGIO_BIT)) sigaddset(&mask, SIGIO);
 	if(enable & (1 << SIGVTALRM_BIT)){
+		timer_on = 1;
 		sigaddset(&mask, SIGVTALRM);
 		sigaddset(&mask, SIGALRM);
 	}
@@ -60,8 +69,7 @@ int set_signals(int enable)
 	sigemptyset(&mask);
 	if((enable & (1 << SIGIO_BIT)) == 0) sigaddset(&mask, SIGIO);
 	if((enable & (1 << SIGVTALRM_BIT)) == 0){
-		sigaddset(&mask, SIGVTALRM);
-		sigaddset(&mask, SIGALRM);
+		timer_on = 0;
 	}
 	if(sigprocmask(SIG_BLOCK, &mask, NULL) < 0)
 		panic("Failed to block signals");
