@@ -11,7 +11,6 @@
 #include "linux/fs.h"
 #include "linux/utime.h"
 #include "linux/smp_lock.h"
-#include "linux/module.h"
 #include "asm/unistd.h"
 #include "asm/mman.h"
 #include "asm/segment.h"
@@ -22,12 +21,6 @@
 #include "user_util.h"
 #include "kern_util.h"
 #include "kern.h"
-
-EXPORT_SYMBOL(__up_wakeup);
-EXPORT_SYMBOL(__down_failed);
-EXPORT_SYMBOL(stop);
-EXPORT_SYMBOL(strtok);
-EXPORT_SYMBOL(physmem);
 
 struct cpu_task cpu_tasks[NR_CPUS] = { [0 ... NR_CPUS - 1] = { -1, NULL } };
 
@@ -242,7 +235,7 @@ void ret_from_sys_call(void *t)
 	if(task->need_resched) schedule();
 	if((task->sigpending != 0) && (task->thread.npending == 0)){
 		block_signals();
-		do_signal(task, NULL, NULL, NULL);
+		do_signal(task, NULL, NULL);
 		unblock_signals();
 	}
 }
@@ -685,7 +678,7 @@ void disable_hlt(void)
 void interrupt_end(void)
 {
 	if(current->need_resched) schedule();
-	if(current->thread.npending == 0) do_signal(current, NULL, NULL, NULL);
+	if(current->thread.npending == 0) do_signal(current, NULL, NULL);
 	if(current->thread.npending > 0) 
 		probe_stack(current->thread.process_regs.regs[UESP]);
 }
