@@ -419,7 +419,7 @@ static int eth_configure(struct uml_net *device, int n)
 		  lock :		SPIN_LOCK_UNLOCKED,
 		  dev :			dev,
 		  fd :			-1,
-		  mac :			{ 0xfd, 0xfe, 0x0, 0x0, 0x0, 0x0},
+		  mac :			{ 0xfe, 0xfd, 0x0, 0x0, 0x0, 0x0},
 		  have_mac :		device->have_mac,
 		  protocol :		device->kern->protocol,
 		  open :		device->user->open,
