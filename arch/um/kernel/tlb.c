@@ -23,7 +23,7 @@ static void fix_range(struct mm_struct *proc_mm, unsigned long start_addr,
   if(current->thread.extern_pid != getpid()) 
     panic("fix_range fixing wrong address space");
   if(current->thread.real_mm->pgd == NULL){
-    current->thread.real_mm->pgd = (pgd_t *) get_free_page(GFP_KERNEL);
+    current->thread.real_mm->pgd = (pgd_t *) get_zeroed_page(GFP_KERNEL);
     if(current->thread.real_mm->pgd == NULL) 
       panic("fix_range couldn't allocate pgd");
   }
