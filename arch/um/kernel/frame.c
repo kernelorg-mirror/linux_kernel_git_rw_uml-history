@@ -90,6 +90,7 @@ static int capture_stack(int (*child)(void *arg), void *arg, void *sp,
 	}
 
 	/* The frame that we want is the top of the signal stack */
+
 	len = top - PT_SP(regs);
 	*data_out = malloc(len);
 	if(*data_out == NULL){
@@ -222,6 +223,7 @@ void capture_signal_stack(void)
 	/* These are the offsets within signal_frame_sc.data (counting from
 	 * the bottom) of sig, sc, SA_RESTORER, and the initial sp.
 	 */
+
 	base = sig_top - signal_frame_sc.len;
 	signal_frame_sc.sig_index = raw_sc.sig - base;
 	signal_frame_sc.sc_index = raw_sc.sc - base;

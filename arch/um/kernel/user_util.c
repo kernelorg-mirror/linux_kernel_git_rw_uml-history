@@ -14,6 +14,7 @@
 #include <sys/mount.h>
 #include <sys/utsname.h>
 #include <sys/param.h>
+#include <sys/time.h>
 #include "asm/types.h"
 #include <ctype.h>
 #include <signal.h>
