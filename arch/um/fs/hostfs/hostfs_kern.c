@@ -643,7 +643,7 @@ struct super_block *hostfs_read_super(struct super_block *sb, void *data,
 	sb->s_blocksize_bits = 10;
 	sb->s_magic = HOSTFS_SUPER_MAGIC;
 	sb->s_op = &hostfs_sbops;
-	if(data == NULL) data = root_ino;
+	if((data == NULL) || (*((char *) data) == '\0')) data = root_ino;
 	root_inode = get_inode(sb, NULL, data, strlen(data), 1, NULL);
 	if(root_inode == NULL) return(NULL);
 	sb->s_root = d_alloc_root(root_inode);
