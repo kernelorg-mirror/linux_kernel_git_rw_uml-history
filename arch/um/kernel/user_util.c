@@ -147,11 +147,6 @@ void stop(void)
 	while(1) sleep(1000000);
 }
 
-int linux_wait(int pid, int *status, int flags)
-{
-	return(waitpid(pid, status, flags)); 
-}
-
 void stack_protections(unsigned long address, int len)
 {
 	mprotect((void *) address, len, PROT_READ | PROT_WRITE | PROT_EXEC);
@@ -221,7 +216,7 @@ int wait_for_stop(int pid, int sig, int cont_type)
 	int status, ret;
 
 	while(1){
-		if(((ret = linux_wait(pid, &status, WUNTRACED)) < 0) ||
+		if(((ret = waitpid(pid, &status, WUNTRACED)) < 0) ||
 		   !WIFSTOPPED(status) || (WSTOPSIG(status) != sig)){
 			if(ret < 0) printk("wait failed, errno = %d\n", errno);
 			else if(WIFEXITED(status)) 

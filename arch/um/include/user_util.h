@@ -59,7 +59,6 @@ extern int file_size(char *file);
 extern void stop(void);
 extern int proc_start_thread(unsigned long ip, unsigned long sp);
 extern void child_handler(int sig);
-extern int linux_wait(int pid, int *status, int flags);
 extern void stack_protections(unsigned long address, int len);
 extern void abandon_proc_space(int (*proc)(void *), unsigned long sp);
 extern int signals(int (*init_proc)(void *), void *sp);
