@@ -124,7 +124,9 @@ void remap_data(void *segment_start, void *segment_end)
 			return;
 		}
 	}
-	fprintf(stderr, "remap_data couldn't find data segment\n");
+	fprintf(stderr, "remap_data couldn't find data segment 0x%lx - 0x%lx"
+		"in /proc/self/maps\n", (unsigned long) segment_start, 
+		(unsigned long) segment_end);
 	exit(1);
 }
 
