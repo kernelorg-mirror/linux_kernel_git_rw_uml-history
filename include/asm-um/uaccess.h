@@ -80,7 +80,7 @@ extern int __do_copy_to_user(void *to, const void *from, int n,
 static inline int copy_to_user(void *to, const void *from, int n)
 {
 	return(access_ok(VERIFY_WRITE, to, n) ?
-	       __do_copy_from_user(to, from, n, 
+	       __do_copy_to_user(to, from, n, 
 				   &current->thread.fault_addr,
 				   &current->thread.fault_catcher) : n);
 }
