@@ -34,7 +34,7 @@ int lseek_ubd_fs(int fd, int offset)
 	return(lseek(fd, offset, SEEK_SET));
 }
 
-int read_ubd_fs(int fd, char *buffer, int len)
+int read_ubd_fs(int fd, void *buffer, int len)
 {
 	return(read(fd, buffer, len));
 }
