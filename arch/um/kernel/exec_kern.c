@@ -3,7 +3,7 @@
  * Licensed under the GPL
  */
 
-#include "linux/malloc.h"
+#include "linux/slab.h"
 #include "linux/smp_lock.h"
 #include "asm/ptrace.h"
 #include "asm/pgtable.h"

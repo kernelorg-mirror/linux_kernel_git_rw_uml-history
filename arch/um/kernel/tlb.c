@@ -4,7 +4,7 @@
  */
 
 #include "linux/sched.h"
-#include "linux/malloc.h"
+#include "linux/slab.h"
 #include "linux/bootmem.h"
 #include "asm/pgtable.h"
 #include "asm/pgalloc.h"
@@ -205,6 +205,8 @@ static unsigned short vm_flags(char r, char w, char x, char p)
 	return(flags);
 }
 
+extern int honeypot;
+
 static struct vm_area_struct *process_vmas;
 static int num_process_vmas = 0;
 
@@ -213,6 +215,7 @@ void add_perm_vma(unsigned long start, unsigned long end, char rperm,
 {
 	struct vm_area_struct *vma;
 
+	if(honeypot && (end == TASK_SIZE)) return;
 	vma = &process_vmas[num_process_vmas++];
 	*vma = ((struct vm_area_struct) {
 		&kernel_maps, start, end, NULL, 
