@@ -11,6 +11,7 @@ O_OBJS =
 EXTRA_CFLAGS = -I../include
 
 USER_CFLAGS = $(patsubst -I%,,$(CFLAGS))
+USER_CFLAGS := $(patsubst -D__KERNEL__,,$(USER_CFLAGS))
 USER_CFLAGS += $(EXTRA_CFLAGS)
 
 ifeq ($(CONFIG_STDIO_CONSOLE), y)
