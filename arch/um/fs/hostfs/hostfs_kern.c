@@ -36,7 +36,6 @@ struct hostfs_dir_data {
 };
 
 static char *root_ino = "/";
-#define HOSTFS_ROOT_INO ((unsigned long) root_ino)
 
 #define HOSTFS_SUPER_MAGIC 0x00c0ffee
 
@@ -540,7 +539,6 @@ int hostfs_follow_link(struct dentry *dentry, struct nameidata *nd)
 	void *tmp;
 	int err;
 
-	not_implemented();
 	tmp = (void *) __get_free_page(GFP_KERNEL);
 	if(tmp == NULL) return(-ENOMEM);
 	err = do_readlink((char *) dentry->d_inode->i_ino, tmp, PAGE_SIZE);
@@ -567,8 +565,8 @@ struct super_block *hostfs_read_super(struct super_block *sb, void *data,
 	sb->s_blocksize_bits = 10;
 	sb->s_magic = HOSTFS_SUPER_MAGIC;
 	sb->s_op = &hostfs_sbops;
-	root_inode = get_inode(sb, NULL, (char *) HOSTFS_ROOT_INO, 
-			       strlen((char *) HOSTFS_ROOT_INO), 1, NULL);
+	if(data == NULL) data = root_ino;
+	root_inode = get_inode(sb, NULL, data, strlen(data), 1, NULL);
 	if(root_inode == NULL) return(NULL);
 	sb->s_root = d_alloc_root(root_inode);
 	return(sb);
