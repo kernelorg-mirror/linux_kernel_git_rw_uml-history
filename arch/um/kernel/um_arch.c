@@ -125,10 +125,13 @@ static int start_kernel_proc(void *unused)
 extern unsigned long high_physmem;
 
 #ifdef CONFIG_HOST_2G_2G
-#define START (0x60000000 - (NESTING) * 0x10000000)
+#define TOP 0x80000000
 #else
-#define START (0xa0000000 - (NESTING) * 0x10000000)
+#define TOP 0xc0000000
 #endif
+
+#define SIZE ((CONFIG_NEST_LEVEL + CONFIG_KERNEL_HALF_GIGS) * 0x20000000)
+#define START (TOP - SIZE)
 
 unsigned long host_task_size;
 unsigned long task_size;
@@ -304,6 +307,7 @@ int linux_main(int argc, char **argv)
   
 	set_usable_vm(uml_physmem, get_kmem_end());
 	high_physmem = uml_physmem + physmem_size;
+	high_memory = (void *) high_physmem;
 	setup_physmem(uml_physmem, physmem_size);
 
 	/* Kernel vm starts after physical memory and is either the size
@@ -339,7 +343,7 @@ int linux_main(int argc, char **argv)
 	return(signals(start_kernel_proc, sp));
 }
 
-#ifndef CONFIG_PTPROXY
+#ifndef CONFIG_PT_PROXY
 static int panic_exit(struct notifier_block *self, unsigned long unused1,
 		      void *unused2)
 {
@@ -355,7 +359,7 @@ static struct notifier_block panic_exit_notifier = {
 
 void __init setup_arch(char **cmdline_p)
 {
-#ifndef CONFIG_PTPROXY
+#ifndef CONFIG_PT_PROXY
 	notifier_chain_register(&panic_notifier_list, &panic_exit_notifier);
 #endif
 	paging_init();

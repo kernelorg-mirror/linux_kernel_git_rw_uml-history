@@ -40,6 +40,8 @@ string 'Default main console channel initialization' CONFIG_CON_ZERO_CHAN \
 	"fd:0,fd:1"
 string 'Default console channel initialization' CONFIG_CON_CHAN "xterm"
 string 'Default serial line channel initialization' CONFIG_SSL_CHAN "pty"
+int 'Nesting level' CONFIG_NEST_LEVEL 0
+int 'Kernel address space size (in .5G units)' CONFIG_KERNEL_HALF_GIGS 1
 endmenu
 
 mainmenu_option next_comment

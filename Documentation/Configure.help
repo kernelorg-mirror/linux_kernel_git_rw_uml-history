@@ -13906,6 +13906,25 @@ CONFIG_SSL_CHAN
   this if you expect the UML that you build to be run in environments
   which don't have a set of /dev/pty* devices.
 
+Nesting level
+CONFIG_NEST_LEVEL
+  This is set to the number of layers of UMLs that this UML will be run
+  in.  Normally, this is zero, meaning that it will run directly on the
+  host.  Setting it to one will build a UML that can run inside a UML
+  that is running on the host.  Generally, if you intend this UML to run
+  inside another UML, set CONFIG_NEST_LEVEL to one more than the host UML.
+  Note that if the hosting UML has its CONFIG_KERNEL_HALF_GIGS set to 
+  greater than one, then the guest UML should have its CONFIG_NEST_LEVEL 
+  set to the host's CONFIG_NEST_LEVEL + CONFIG_KERNEL_HALF_GIGS.
+  Only change this if you are running nested UMLs.
+
+Kernel address space size (in .5G units)
+CONFIG_KERNEL_HALF_GIGS
+  This determines the amount of address space that UML will allocate for
+  its own, measured in half Gigabyte units.  The default is 1.
+  Change this only if you need to boot UML with an unusually large amount
+  of physical memory.
+
 UML sound support
 CONFIG_UML_SOUND
   This option enables UML sound support.  If enabled, it will pull in
