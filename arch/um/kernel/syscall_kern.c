@@ -130,6 +130,12 @@ extern long sys_getpgid(pid_t pid);
 extern unsigned long sys_mremap(unsigned long addr,
 				unsigned long old_len, unsigned long new_len,
 				unsigned long flags, unsigned long new_addr);
+extern long sys_msync(unsigned long start, size_t len, int flags);
+extern long sys_sysinfo(struct sysinfo *info);
+extern long sys_stat64(char * filename, struct stat64 * statbuf, long flags);
+extern long sys_lstat64(char * filename, struct stat64 * statbuf, long flags);
+extern long sys_fstat64(unsigned long fd, struct stat64 * statbuf, long flags);
+extern long sys_times(struct tms * tbuf);
 
 static int sys_fork(void)
 {
@@ -431,6 +437,11 @@ int execute_syscall(int syscall, unsigned long *args)
   case __NR_pipe:				/* 42 */
     res = sys_pipe((unsigned long *) arg1);
     break;
+  case __NR_times:				/* 43 */
+    printk("times returning : ");
+    res = sys_times((struct tms *) arg1);
+    printk("%d\n", res);
+    break;
   case __NR_brk:				/* 45 */
     res = sys_brk(arg1);
     break;
@@ -571,6 +582,9 @@ int execute_syscall(int syscall, unsigned long *args)
   case __NR_swapoff:				/* 115 */
     res = sys_swapoff((char *) arg1);
     break;
+  case __NR_sysinfo:				/* 116 */
+    res = sys_sysinfo((struct sysinfo *) arg1);
+    break;
   case __NR_ipc:				/* 117 */
     res = sys_ipc(arg1, arg2, arg3, arg4, (void *) arg5, 0);
     break;
@@ -629,6 +643,9 @@ int execute_syscall(int syscall, unsigned long *args)
   case __NR_flock:				/* 143 */
     res = sys_flock(arg1, arg2);
     break;
+  case __NR_msync:				/* 144 */
+    res = sys_msync(arg1, arg2, arg3);
+    break;
   case __NR_writev:				/* 146 */
     res = sys_writev(arg1, (const struct iovec *) arg2, arg3);
     break;
@@ -665,6 +682,15 @@ int execute_syscall(int syscall, unsigned long *args)
     current->thread.forking = 1;
     res = sys_vfork();
     current->thread.forking = 0;
+    break;
+  case __NR_stat64:				/* 195 */
+    res = sys_stat64((char *) arg1, (struct stat64 *) arg2, arg3);
+    break;
+  case __NR_lstat64:				/* 196 */
+    res = sys_lstat64((char *) arg1, (struct stat64 *) arg2, arg3);
+    break;
+  case __NR_fstat64:				/* 197 */
+    res = sys_fstat64(arg1, (struct stat64 *) arg2, arg3);
     break;
   default: 
     printk("Unimplemented syscall : %d\n", syscall);
@@ -749,4 +775,16 @@ void lock_syscall(void)
 void unlock_syscall(void)
 {
   spin_unlock(&syscall_lock);
+}
+
+int doing_syscall(struct task_struct *task, unsigned long ip)
+{
+  if((ip > high_physmem) || (ip < physmem)) ip = virt_to_phys(task, ip);
+  if(ip == 0xffffffff) panic("virt_to_phys failed in doing_syscall");
+  if(*((unsigned short *)(ip - 2)) != 0x80cd){
+    printk("Process %d (%s) got a SIGTRAP while not executing a system "
+	   "call.\n", task->pid, task->comm);
+    return(0);
+  }
+  return(1);
 }
