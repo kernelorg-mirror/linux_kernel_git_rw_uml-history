@@ -14,6 +14,7 @@
 #include <termios.h>
 #include "proc_arch.h"
 #include "user_util.h"
+#include "kern_util.h"
 #include "user.h"
 
 int open_maps(void)
@@ -298,7 +299,9 @@ void register_pid(int pid, int is_main)
   else {
     if(aux_pid_index == sizeof(aux_pids)/sizeof(aux_pids[0]))
       panic("Too many auxiliary pids");
+    lock_pid();
     aux_pids[aux_pid_index++] = pid;
+    unlock_pid();
   }
 }
 
