@@ -359,9 +359,8 @@ void child_signal(pid_t pid, int status){ }
 int init_ptrace_proxy(int idle_pid, int startup, int stop)
 {
 	printk(KERN_ERR "debug requested when CONFIG_PT_PROXY is off\n");
-	wait_for_stop(idle_pid, SIGSTOP, PTRACE_CONT, NULL);
-	cont(idle_pid);
-	return(-1);
+	kill_child_dead(idle_pid);
+	exit(1);
 }
 
 void signal_usr1(int sig)
