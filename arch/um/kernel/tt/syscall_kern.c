@@ -1,5 +1,5 @@
 /* 
- * Copyright (C) 2000 Jeff Dike (jdike@karaya.com)
+ * Copyright (C) 2000 - 2003 Jeff Dike (jdike@addtoit.com)
  * Licensed under the GPL
  */
 
@@ -113,8 +113,7 @@ long execute_syscall_tt(void *r)
 	nsyscalls++;
 	syscall = UPT_SYSCALL_NR(&regs->regs);
 
-	if((syscall >= NR_syscalls) || (syscall < 0) || 
-	   (sys_call_table[syscall] == NULL))
+	if((syscall >= NR_syscalls) || (syscall < 0))
 		res = -ENOSYS;
 	else if(honeypot && check_bogosity(regs))
 		res = -EFAULT;

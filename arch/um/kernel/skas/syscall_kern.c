@@ -1,5 +1,5 @@
 /* 
- * Copyright (C) 2002 Jeff Dike (jdike@karaya.com)
+ * Copyright (C) 2002 - 2003 Jeff Dike (jdike@addtoit.com)
  * Licensed under the GPL
  */
 
@@ -23,8 +23,7 @@ long execute_syscall_skas(void *r)
 	nsyscalls++;
 	syscall = UPT_SYSCALL_NR(&regs->regs);
 
-	if((syscall >= NR_syscalls) || (syscall < 0) || 
-	   (sys_call_table[syscall] == NULL))
+	if((syscall >= NR_syscalls) || (syscall < 0))
 		res = -ENOSYS;
 	else res = EXECUTE_SYSCALL(syscall, regs);
 
