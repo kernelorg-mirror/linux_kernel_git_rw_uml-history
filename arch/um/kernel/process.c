@@ -104,7 +104,7 @@ static int trampoline(void *sig_stack)
 	set_handler(SIGUSR1, fork_handler, SA_ONSTACK | SA_NODEFER, SIGVTALRM,
 		    -1);
 	set_handler(SIGUSR2, process_stack_handler, SA_NODEFER, -1);
-	set_timers();
+	set_timers(1);
 	init_irq_signals(1);
 	if(ptrace(PTRACE_TRACEME, 0, 0, 0) < 0)
 		panic("ptrace PTRACE_TRACEME failed");

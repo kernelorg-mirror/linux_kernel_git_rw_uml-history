@@ -50,12 +50,16 @@ void time_init(void)
 	set_interval(ITIMER_VIRTUAL);
 }
 
-void set_timers(void)
+void set_timers(int set_signal)
 {
 	__sighandler_t handler;
 	struct sigaction action;
 
-	set_interval(ITIMER_VIRTUAL);
+	if(set_signal){
+		if(signal(SIGVTALRM, timer_handler) == SIG_ERR)
+			panic("Couldn't set SIGVTALRM handler");
+		set_interval(ITIMER_VIRTUAL);
+	}
 	handler = signal(SIGPROF, SIG_DFL);
 	action.sa_handler = handler;
 	sigemptyset(&action.sa_mask);

@@ -116,7 +116,7 @@ static int new_thread_proc(void *t)
 	set_handler(SIGUSR1, syscall_handler, SA_NODEFER, SIGVTALRM, -1);
 	set_handler(SIGUSR2, process_stack_handler, SA_NODEFER, -1);
 	set_handler(SIGSEGV, segv_handler, 0, SIGVTALRM, SIGUSR1, SIGIO, -1);
-	set_timers();
+	set_timers(1);
 	init_irq_signals(0);
 	pid = getpid();
 	fn = task->thread.request.u.thread.proc;
@@ -677,6 +677,16 @@ void interrupt_end(void)
 void *um_kmalloc(int size)
 {
 	return(kmalloc(size, GFP_KERNEL));
+}
+
+void *get_fault_addr(void)
+{
+	return(current->thread.fault_addr);
+}
+
+void set_fault_addr(void *addr)
+{
+	current->thread.fault_addr = addr;
 }
 
 /*

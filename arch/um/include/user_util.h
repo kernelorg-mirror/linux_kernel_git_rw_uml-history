@@ -102,7 +102,7 @@ extern void trace_myself(void);
 extern void block_shlib_mem(void);
 extern void unblock_shlib_mem(void);
 extern void get_profile_timer(void);
-extern void set_timers(void);
+extern void set_timers(int set_signal);
 extern int clone_and_wait(int (*fn)(void *), void *arg, void *sp, int flags);
 extern int input_loop(void);
 extern void usr1_and_wait(int pid);
