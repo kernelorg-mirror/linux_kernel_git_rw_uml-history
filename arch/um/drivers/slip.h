@@ -5,6 +5,7 @@
 
 struct slip_data {
 	void *dev;
+	char name[sizeof("slnnnnn\0")];
 	char *addr;
 	char *gate_addr;
 	int slave;

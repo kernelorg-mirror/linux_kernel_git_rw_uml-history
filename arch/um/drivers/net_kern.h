@@ -30,8 +30,8 @@ struct uml_net_private {
 	int (*read)(int, struct sk_buff **skb, struct uml_net_private *);
 	int (*write)(int, struct sk_buff **skb, struct uml_net_private *);
 	
-	void (*add_address)(unsigned char *, void *);
-	void (*delete_address)(unsigned char *, void *);
+	void (*add_address)(unsigned char *, unsigned char *, void *);
+	void (*delete_address)(unsigned char *, unsigned char *, void *);
 	int (*set_mtu)(int mtu, void *);
 	int user[1];
 };
