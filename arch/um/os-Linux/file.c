@@ -103,11 +103,14 @@ int os_seek_file(int fd, __u64 offset)
 int os_read_file(int fd, char *buf, int len)
 {
 	int n;
-	char c;
 
 	/* Force buf into memory if it's not already. */
+
+	/* XXX This fails if buf is kernel memory */
+#ifdef notdef
 	if(copy_to_user_proc(buf, &c, sizeof(c)))
 		return(-EFAULT);
+#endif
 
 	n = read(fd, buf, len);
 	if(n < 0)
@@ -120,9 +123,13 @@ int os_write_file(int fd, char *buf, int count)
 	int n;
 
 	/* Force buf into memory if it's not already. */
+	
+	/* XXX This fails if buf is kernel memory */
+#ifdef notdef
 	if(copy_to_user_proc(buf, buf, buf[0]))
 		return(-EFAULT);
-	
+#endif
+
 	n = write(fd, buf, count);
 	if(n < 0)
 		return(-errno);
@@ -220,22 +227,26 @@ int os_accept_connection(int fd)
 	int err;
 
 	err = accept(fd, NULL, 0);
-	if(err) return(-errno);
+	if(err) 
+		return(-errno);
 	return(0);
 }
 
-void os_shutdown_socket(int fd, int r, int w)
+int os_shutdown_socket(int fd, int r, int w)
 {
-	int what;
+	int what, err;
 
 	if(r && w) what = SHUT_RDWR;
 	else if(r) what = SHUT_RD;
 	else if(w) what = SHUT_WR;
 	else {
 		printk("os_shutdown_socket : neither r or w was set\n");
-		return;
+		return(-EINVAL);
 	}
-	shutdown(fd, what);
+	err = shutdown(fd, what);
+	if(err)
+		return(-errno);
+	return(0);
 }
 
 int os_rcv_fd(int fd, int *helper_pid_out)
