@@ -360,7 +360,7 @@ int clone_and_wait(int (*fn)(void *), void *arg, void *sp, int flags)
 	return(pid);
 }
 
-int getmaster(char *line)
+int getmaster(char *line, int raw)
 {
         struct termios tt;
 	struct stat stb;
@@ -385,9 +385,12 @@ int getmaster(char *line)
 				ok = access(line, R_OK|W_OK) == 0;
 				*tp = 'p';
 				if (ok) {
-				        tcgetattr(master, &tt);
-					cfmakeraw(&tt);
-					tcsetattr(master, TCSADRAIN, &tt);
+					if(raw){
+						tcgetattr(master, &tt);
+						cfmakeraw(&tt);
+						tcsetattr(master, TCSADRAIN, 
+							  &tt);
+					}
 					return(master);
 				}
 				(void) close(master);

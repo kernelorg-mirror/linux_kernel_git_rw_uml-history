@@ -81,7 +81,7 @@ int open_vt(int n, int *pid_out)
 
 	if(n == 0) slave = 0;
 	else {
-		master = getmaster(dev);
+		master = getmaster(dev, 1);
 		if(!stdio_xterm){
 			printk("Virtual console #%d opened on %s\n",
 			       n, dev);

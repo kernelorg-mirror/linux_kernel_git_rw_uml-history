@@ -51,7 +51,7 @@ static int ssl_rcv_proc(void *unused)
 					n = read(i, &ch, sizeof(ch));
 					if(n != 1){
 						close(i);
-						n = getmaster(dev);
+						n = getmaster(dev, 1);
 						printk("ssl : Line closed, reopened on %s\n", dev);
 						if(dup2(n, i) < 0) panic("ssl couldn't dup");
 						continue;
