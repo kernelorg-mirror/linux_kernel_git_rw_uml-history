@@ -40,26 +40,7 @@ struct list_head ports = LIST_HEAD_INIT(ports);
 static void port_interrupt(int irq, void *data, struct pt_regs *regs)
 {
 	struct port_list *port = data;
-	struct connection *conn;
-	int fd, socket[2];
 
-	reactivate_fd(port->fd, ACCEPT_IRQ);
-	fd = port_connection(port->fd, socket);
-	if(fd < 0){
-		printk("port_connection returned %d\n", -fd);
-		return;
-	}
-	conn = kmalloc(sizeof(*conn), GFP_ATOMIC);
-	if(conn == NULL){
-		printk("port_interrupt : failed to allocate connection\n");
-		close(fd);
-		return;
-	}
-	*conn = ((struct connection) 
-		{ list :	LIST_HEAD_INIT(conn->list),
-		  fd :		fd,
-		  socket : 	{ socket[0], socket[1] } });
-	list_add(&conn->list, &port->connections);
 	up(&port->sem);
 } 
 
@@ -119,13 +100,33 @@ int port_wait(void *data, int *socket_out)
 {
 	struct port_dev *dev = data;
 	struct connection *conn;
+	struct port_list *port = dev->port;
+	int fd, socket[2];
 
-	if(down_interruptible(&dev->port->sem)) return(-ERESTARTSYS);
-	spin_lock(&dev->port->lock);
-	conn = list_entry(dev->port->connections.next, struct connection, 
-			  list);
+	if(down_interruptible(&port->sem)) return(-ERESTARTSYS);
+	spin_lock(&port->lock);
+	reactivate_fd(port->fd, ACCEPT_IRQ);
+
+	fd = port_connection(port->fd, socket);
+	if(fd < 0){
+		printk("port_connection returned %d\n", -fd);
+		return(fd);
+	}
+	conn = kmalloc(sizeof(*conn), GFP_ATOMIC);
+	if(conn == NULL){
+		printk("port_wait : failed to allocate connection\n");
+		close(fd);
+		return(-ENOMEM);
+	}
+	*conn = ((struct connection) 
+		{ list :	LIST_HEAD_INIT(conn->list),
+		  fd :		fd,
+		  socket : 	{ socket[0], socket[1] } });
+	list_add(&conn->list, &port->connections);
+
+	conn = list_entry(port->connections.next, struct connection, list);
 	list_del(&conn->list);
-	spin_unlock(&dev->port->lock);
+	spin_unlock(&port->lock);
 
 	dev->fd = conn->fd;
 	socket_out[0] = conn->socket[0];
