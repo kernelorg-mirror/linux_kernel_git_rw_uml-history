@@ -37,9 +37,10 @@ extern int start_io_thread(unsigned long sp, int *fds_out);
 extern void do_io(struct io_thread_req *req);
 extern int ubd_is_dir(char *file);
 
-static inline int ubd_test_bit(int bit, unsigned long *data)
+static inline int ubd_test_bit(__u64 bit, unsigned char *data)
 {
-	int bits, n, off;
+	__u64 n;
+	int bits, off;
 
 	bits = sizeof(data[0]) * 8;
 	n = bit / bits;
@@ -47,9 +48,10 @@ static inline int ubd_test_bit(int bit, unsigned long *data)
 	return((data[n] & (1 << off)) != 0);
 }
 
-static inline void ubd_set_bit(int bit, unsigned long *data)
+static inline void ubd_set_bit(__u64 bit, unsigned char *data)
 {
-	int bits, n, off;
+	__u64 n;
+	int bits, off;
 
 	bits = sizeof(data[0]) * 8;
 	n = bit / bits;

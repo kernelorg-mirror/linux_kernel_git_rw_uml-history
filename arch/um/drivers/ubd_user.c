@@ -285,15 +285,11 @@ int create_cow_file(char *cow_file, char *backing_file, int sectorsize,
 	int err, fd, i, flags;
 	__u64 size;
 
-	flags = O_RDWR | O_CREAT;
-	fd = open_ubd_file(cow_file, &flags, NULL, NULL, NULL, NULL, NULL);
-	if(fd < 0) return(fd);
-
 	err = -ENOMEM;
 	header = um_kmalloc(sizeof(*header));
 	if(header == NULL){
 		printk("Failed to allocate COW V2 header\n");
-		goto out_close;
+		goto out_free;
 	}
 	header->magic = htonl(COW_MAGIC);
 	header->version = htonl(COW_VERSION);
@@ -323,12 +319,20 @@ int create_cow_file(char *cow_file, char *backing_file, int sectorsize,
 	header->sectorsize = htonl(sectorsize);
 	size = buf.st_size;
 
+	flags = O_RDWR | O_CREAT;
+	fd = open_ubd_file(cow_file, &flags, NULL, NULL, NULL, NULL, NULL);
+	if(fd < 0){
+		err = fd;
+		printk("Open of COW file '%s' failed, errno = %d\n", -err);
+		goto out_free;
+	}
+
 	err = write(fd, header, sizeof(*header));
 	
 	if(err != sizeof(*header)){
 		printk("Write of header to new COW file '%s' failed, "
 		       "errno = %d\n", cow_file, errno);
-		goto out_free;
+		goto out_close;
 	}
 
 	blocks = (size + sectorsize - 1) / sectorsize;
@@ -339,7 +343,7 @@ int create_cow_file(char *cow_file, char *backing_file, int sectorsize,
 		if(err != sizeof(zero)){
 			printk("Write of bitmap to new COW file '%s' failed, "
 			       "errno = %d\n", cow_file, errno);
-			goto out_free;
+			goto out_close;
 		}
 	}
 
@@ -350,10 +354,10 @@ int create_cow_file(char *cow_file, char *backing_file, int sectorsize,
 	kfree(header);
 	return(fd);
 
- out_free:
-	kfree(header);
  out_close:
 	close(fd);
+ out_free:
+	kfree(header);
 	return(err);
 }
 
@@ -385,10 +389,11 @@ void do_io(struct io_thread_req *req)
 	nsectors = req->length / req->sectorsize;
 	start = 0;
 	do {
-		bit = ubd_test_bit(start, &req->sector_mask);
+		bit = ubd_test_bit(start, (unsigned char *) &req->sector_mask);
 		end = start;
 		while((end < nsectors) && 
-		      (ubd_test_bit(end, &req->sector_mask) == bit))
+		      (ubd_test_bit(end, (unsigned char *) 
+				    &req->sector_mask) == bit))
 			end++;
 
 		if(end != nsectors)

@@ -3,7 +3,6 @@
  * Licensed under the GPL
  */
 
-#include "ubd_user.h"
 #define MAJOR_NR UBD_MAJOR
 #include "linux/config.h"
 #include "linux/blk.h"
@@ -29,6 +28,7 @@
 #include "mconsole_kern.h"
 #include "init.h"
 #include "irq_user.h"
+#include "ubd_user.h"
 #include "2_5compat.h"
 
 extern __u64 file_size(char *file);
@@ -521,16 +521,14 @@ static int ubd_open_dev(struct ubd *dev)
 				&dev->cow.data_offset, create_ptr);
 
 	if((dev->fd == -ENOENT) && create_cow){
-		printk(KERN_INFO "Creating \"%s\" as COW file for \"%s\"\n",
-		       dev->file, dev->cow.file);
 		n = dev - ubd_dev;
 		dev->fd = create_cow_file(dev->file, dev->cow.file, 1 << 9,
 					  &dev->cow.bitmap_offset, 
 					  &dev->cow.bitmap_len,
 					  &dev->cow.data_offset);
-		if(dev->fd < 0){
-			printk(KERN_ERR "Creation of COW file \"%s\" failed, "
-			       "errno = %d\n", dev->file, -dev->fd);
+		if(dev->fd >= 0){
+			printk(KERN_INFO "Creating \"%s\" as COW file for "
+			       "\"%s\"\n", dev->file, dev->cow.file);
 		}
 	}
 
@@ -622,8 +620,10 @@ void cowify_req(struct io_thread_req *req, struct ubd *dev)
 		panic("Operation too long");
 	if(req->op == UBD_READ) {
 		for(i = 0; i < req->length >> 9; i++){
-			if(ubd_test_bit(sector + i, dev->cow.bitmap)){
-				ubd_set_bit(i, &req->sector_mask);
+			if(ubd_test_bit(sector + i, (unsigned char *) 
+					dev->cow.bitmap)){
+				ubd_set_bit(i, (unsigned char *) 
+					    &req->sector_mask);
 				cow_read++;
 			}
                 }
@@ -632,10 +632,13 @@ void cowify_req(struct io_thread_req *req, struct ubd *dev)
 		update_bitmap = 0;
 		for(i = 0; i < req->length >> 9; i++){
 			cow_write++;
-			ubd_set_bit(i, &req->sector_mask);
-			if(!ubd_test_bit(sector + i, dev->cow.bitmap))
+			ubd_set_bit(i, (unsigned char *) 
+				    &req->sector_mask);
+			if(!ubd_test_bit(sector + i, (unsigned char *) 
+					 dev->cow.bitmap))
 				update_bitmap = 1;
-			ubd_set_bit(sector + i, dev->cow.bitmap);
+			ubd_set_bit(sector + i, (unsigned char *) 
+				    dev->cow.bitmap);
 		}
 		if(update_bitmap){
 			req->cow_offset = sector / (sizeof(unsigned long) * 8);
