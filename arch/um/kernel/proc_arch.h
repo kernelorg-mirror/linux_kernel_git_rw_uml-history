@@ -18,5 +18,4 @@
   UNDEFINED_BODY(#func); \
 } 
 
-extern void ret_from_sys_call(void);
 #endif
