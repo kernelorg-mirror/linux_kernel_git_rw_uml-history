@@ -42,9 +42,6 @@ struct thread_struct {
 	struct task_struct *prev_sched;
 	unsigned long temp_stack;
 	int switch_pipe[2];
-	unsigned long saved_res;
-	int saved_syscall;
-	int saved_index;
 	struct {
 		int op;
 		union {
