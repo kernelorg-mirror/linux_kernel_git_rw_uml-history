@@ -126,7 +126,7 @@ int xterm_open(int input, int output, int primary, void *d)
 	int pid, fd, new;
 	char title[256], file[] = "/tmp/xterm-pipeXXXXXX";
 	char *argv[] = { terminal_emulator, title_switch, title, exec_switch, 
-			 "/home/jdike/linux/cvs/tools/port-helper/port-helper",
+			 "/usr/lib/uml/port-helper", "-uml-socket",
 			 file, NULL };
 
 	fd = mkstemp(file);
