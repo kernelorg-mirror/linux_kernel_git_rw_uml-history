@@ -40,15 +40,16 @@ static void handle_trap(int pid, struct uml_pt_regs *regs)
 		panic("handle_trap - couldn't read registers, errno = %d\n",
 		      -err);
 
-	syscall_nr = UPT_SYSCALL_NR(regs);
+	syscall_nr = PT_SYSCALL_NR(regs->mode.skas);
 	if(syscall_nr < 1){
-	        printk("Non-syscall SIGTRAP");
+	        printk("Non-syscall SIGTRAP\n");
 		return;
 	}
+	UPT_SYSCALL_NR(regs) = syscall_nr;
 
 	err = ptrace(PTRACE_POKEUSER, pid, PT_SYSCALL_NR_OFFSET, __NR_getpid);
 	if(err < 0)
-	        panic("handle_trap - nullifying syscall failed errno = %d", 
+	        panic("handle_trap - nullifying syscall failed errno = %d\n", 
 		      errno);
 
 	err = ptrace(PTRACE_SYSCALL, pid, 0, 0);
@@ -143,15 +144,26 @@ void switch_threads(void *me, void *next)
 
 static jmp_buf initial_jmpbuf;
 
+/* XXX Make these percpu */
+static void (*cb_proc)(void *arg);
+static void *cb_arg;
+static jmp_buf *cb_back;
+
 void start_idle_thread(void *stack, void *switch_buf_ptr, void **fork_buf_ptr)
 {
 	jmp_buf **switch_buf = switch_buf_ptr;
+	int n;
 
 	*fork_buf_ptr = &initial_jmpbuf;
-	if(setjmp(initial_jmpbuf) == 0)
+	n = setjmp(initial_jmpbuf);
+	if(n == 0)
 		new_thread_proc((void *) stack, new_thread_handler);
-	else
+	else if(n == 1)
 		remove_sigstack();
+	else {
+		(*cb_proc)(cb_arg);
+		longjmp(*cb_back, 1);
+	}
 	longjmp(**switch_buf, 1);
 }
 
@@ -163,6 +175,18 @@ void remove_sigstack(void)
 
 	if(sigaltstack(&stack, NULL) != 0)
 		panic("disabling signal stack failed, errno = %d\n", errno);
+}
+
+void initial_thread_cb_skas(void (*proc)(void *), void *arg)
+{
+	jmp_buf here;
+
+	cb_proc = proc;
+	cb_arg = arg;
+	cb_back = &here;
+	if(setjmp(here) == 0)
+		longjmp(initial_jmpbuf, 2);
+	
 }
 
 /*
