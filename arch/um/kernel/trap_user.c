@@ -43,6 +43,7 @@ static int signal_tramp(void *arg)
 	if(ptrace(PTRACE_TRACEME, 0, 0, 0) < 0)
 		panic("ptrace PTRACE_TRACEME failed");
 	signal(SIGUSR1, SIG_IGN);
+	signal(SIGSEGV, segv_handler);
 	set_timers(0);
 	set_cmdline("(idle thread)");
 	set_extern_pid(0, getpid());
