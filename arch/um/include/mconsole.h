@@ -8,7 +8,7 @@
 
 #define MCONSOLE_MAGIC (0xcafebabe)
 #define MCONSOLE_MAX_DATA (512)
-#define MCONSOLE_VERSION (1)
+#define MCONSOLE_VERSION 1
 
 struct mconsole_request {
 	unsigned long magic;

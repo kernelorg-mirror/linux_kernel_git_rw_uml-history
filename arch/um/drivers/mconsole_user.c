@@ -66,6 +66,9 @@ static struct mconsole_command *mconsole_parse(struct mc_request *req)
 
 #define MIN(a,b) ((a)<(b) ? (a):(b))
 
+#define STRINGX(x) #x
+#define STRING(x) STRINGX(x)
+
 int mconsole_get_request(int fd, struct mc_request *req)
 {
 	int len;
@@ -95,11 +98,14 @@ int mconsole_get_request(int fd, struct mc_request *req)
 	}
 
 	if(req->request.len >= MCONSOLE_MAX_DATA){
-		printk("mconsole_get_request : truncating request from "
-		       "%d to %dbytes\n", req->request.len, 
-		       MCONSOLE_MAX_DATA - 1);
-		req->request.len = MCONSOLE_MAX_DATA - 1;
+		mconsole_reply(req, "Request too large", 1, 0);
+		return(0);
 	}
+	if(req->request.version != MCONSOLE_VERSION){
+		mconsole_reply(req, "This driver only supports version " 
+                               STRING(MCONSOLE_VERSION) " clients", 1, 0);
+	}
+	
 	req->request.data[req->request.len] = '\0';
 	req->cmd = mconsole_parse(req);
 	if(req->cmd == NULL){
