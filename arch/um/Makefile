@@ -1,6 +1,6 @@
 include arch/$(ARCH)/Makefile-$(SUBARCH)
 
-EXTRAVERSION := $(EXTRAVERSION)-4um
+EXTRAVERSION := $(EXTRAVERSION)-5um
 include/linux/version.h: arch/$(ARCH)/Makefile
 
 # Recalculate MODLIB to reflect the EXTRAVERSION changes (via KERNELRELEASE)
@@ -77,7 +77,7 @@ $(ARCH_DIR)/main.o: $(ARCH_DIR)/main.c
 
 archmrproper:
 	$(MAKE) -C $(ARCH_DIR)/sys-$(SUBARCH) archmrproper
-	rm -f $(ARCH_SYMLINKS) include/asm \
+	rm -f $(SYMLINK_HEADERS) $(ARCH_SYMLINKS) include/asm \
 		$(addprefix $(ARCH_DIR)/kernel/,$(KERN_SYMLINKS))
 
 archclean:
