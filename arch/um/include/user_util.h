@@ -145,6 +145,7 @@ extern void tracer_panic(char *msg, ...);
 extern void close_fd(int);
 extern char *get_umid(void);
 extern void ptrace_cont_pid(int pid);
+extern void create_pid_file(char *name);
 #endif
 
 /*
