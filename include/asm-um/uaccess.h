@@ -153,8 +153,8 @@ extern int __do_strnlen_user(const char *str, unsigned long n,
 static inline int strnlen_user(void *str, int len)
 {
 	return(__do_strnlen_user(str, len,
-				 &current_task->thread.fault_addr,
-				 &current_task->thread.fault_catcher));
+				 &current->thread.fault_addr,
+				 &current->thread.fault_catcher));
 }
 
 #define strlen_user(str) strnlen_user(str, ~0UL >> 1)
