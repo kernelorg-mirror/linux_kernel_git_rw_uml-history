@@ -644,15 +644,13 @@ static int ubd_open(struct inode *inode, struct file *filp)
 	}
 	if(dev->count == 0){
 		dev->openflags = dev->boot_openflags;
-		/* XXX This error is wrong when errno isn't stored in
-		 * dev->fd
-		 */
-		if(ubd_open_dev(dev) < 0){
+
+		err = ubd_open_dev(dev);
+		if(err){
 			printk(KERN_ERR "ubd%d: Can't open \"%s\": "
-			       "errno = %d\n", n, dev->file, -dev->fd);
+			       "errno = %d\n", n, dev->file, -err);
+			return(err);
 		}
-		if(dev->fd < 0)
-			return -ENODEV;
 		err = ubd_file_size(dev, &dev->size);
 		if(err) return(err);
 		sizes[offset] = dev->size / BLOCK_SIZE;
@@ -906,17 +904,18 @@ static int ubd_revalidate(kdev_t rdev)
 			      &ubd_blops, part->nr_sects);
 	} 
 	else if(dev->file){
-		if(ubd_open_dev(dev) < 0){
+		err = ubd_open_dev(dev);
+		if(err){
 			printk(KERN_ERR "unable to open %s for validation\n",
 			       dev->file);
-			return 1;
+			return(err);
 		}
 
 		/* have to recompute sizes since we opened it */
 		err = ubd_file_size(dev, &dev->size);
 		if(err) {
 			ubd_close(dev);
-			return 1;
+			return(err);
 		}
 		part->start_sect = 0;
 		part->nr_sects = dev->size / hardsect_sizes[offset];
@@ -926,7 +925,7 @@ static int ubd_revalidate(kdev_t rdev)
 		/* we are done so close it */
 		ubd_close(dev);
 	} 
-	else return(1);
+	else return(-ENODEV);
 	return(0);
 }
 
