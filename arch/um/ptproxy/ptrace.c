@@ -81,6 +81,7 @@ proxy_ptrace (struct debugger *debugger, int arg1, pid_t arg2,
 			debugger->result = -EPERM;
 		break;
 
+#ifdef UM_HAVE_GETFPREGS
 	case PTRACE_GETFPREGS:
 	{
 		long regs[27];
@@ -97,7 +98,9 @@ proxy_ptrace (struct debugger *debugger, int arg1, pid_t arg2,
 		}
 	}
 	break;
+#endif
 
+#ifdef UM_HAVE_GETREGS
 	case PTRACE_GETREGS:
 	{
 		long regs[17];
@@ -114,6 +117,7 @@ proxy_ptrace (struct debugger *debugger, int arg1, pid_t arg2,
 		}
 	}
 	break;
+#endif
 
 	case PTRACE_KILL:
 		debugger->result = ptrace (PTRACE_KILL, child, arg3, arg4);
@@ -143,6 +147,7 @@ proxy_ptrace (struct debugger *debugger, int arg1, pid_t arg2,
 			debugger->result = -errno;
 		break;
 
+#ifdef UM_HAVE_SETFPREGS
 	case PTRACE_SETFPREGS:
 	{
 		long regs[27];
@@ -156,7 +161,9 @@ proxy_ptrace (struct debugger *debugger, int arg1, pid_t arg2,
 			debugger->result = -errno;
 	}
 	break;
+#endif
 
+#ifdef UM_HAVE_SETREGS
 	case PTRACE_SETREGS:
 	{
 		long regs[17];
@@ -170,6 +177,7 @@ proxy_ptrace (struct debugger *debugger, int arg1, pid_t arg2,
 			debugger->result = -errno;
 	}
 	break;
+#endif
 
 	case PTRACE_SINGLESTEP:
 		debugger->result = ptrace (PTRACE_SINGLESTEP, child, arg3, 

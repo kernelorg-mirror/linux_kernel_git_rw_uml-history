@@ -49,6 +49,11 @@ struct sys_pt_regs {
 
 #define UM_FIX_EXEC_STACK(sp) do ; while(0)
 
+#define UM_HAVE_GETREGS
+#define UM_HAVE_GETFPREGS
+#define UM_HAVE_SETREGS
+#define UM_HAVE_SETFPREGS
+
 #endif
 
 /*

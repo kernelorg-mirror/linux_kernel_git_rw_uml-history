@@ -82,6 +82,14 @@ do {                                                    \
 extern void shove_aux_table(unsigned long sp);
 #define UM_FIX_EXEC_STACK(sp) shove_aux_table(sp);
 
+/* These aren't actually defined.  The undefs are just to make sure
+ * everyone's clear on the concept.
+ */
+#undef UML_HAVE_GETREGS
+#undef UML_HAVE_GETFPREGS
+#undef UML_HAVE_SETREGS
+#undef UML_HAVE_SETFPREGS
+
 #endif
 
 /*

@@ -11,6 +11,11 @@ struct page;
 #undef __va
 #undef virt_to_page
 #undef VALID_PAGE
+#undef PAGE_OFFSET
+#undef KERNELBASE
+
+#define PAGE_OFFSET (uml_physmem)
+#define KERNELBASE PAGE_OFFSET
 
 #ifndef __ASSEMBLY__
 
