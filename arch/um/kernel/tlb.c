@@ -30,11 +30,6 @@ static void fix_range(struct mm_struct *proc_mm, unsigned long start_addr,
 	if((current->thread.extern_pid != -1) && 
 	   (current->thread.extern_pid != getpid()))
 		panic("fix_range fixing wrong address space");
-	if(current->thread.real_mm->pgd == NULL){
-		current->thread.real_mm->pgd = pgd_alloc();
-		if(current->thread.real_mm->pgd == NULL) 
-			panic("fix_range couldn't allocate pgd");
-	}
 	mm = proc_mm;
 	if(mm == NULL){
 		start_addr = start_vm;

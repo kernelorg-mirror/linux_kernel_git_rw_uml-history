@@ -23,7 +23,6 @@ struct thread_struct {
 	int tracing;
 	int forking;
 	unsigned long kernel_stack;
-	struct mm_struct *real_mm;
 	int starting_exec;
 	struct {
 		int signal;
@@ -77,12 +76,56 @@ struct thread_struct {
 };
 
 #define EMPTY_MM \
-{ NULL, NULL, NULL, NULL, { 0 }, { 0 }, 0, { { 0 }, 0, { { } } }, { }, { }, \
- 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, { NULL } }
+{ \
+	mmap:		NULL,  \
+	mmap_avl:	NULL,  \
+	mmap_cache:	NULL,  \
+	pgd:		NULL,  \
+	mm_users:	{ 0 },  \
+	mm_count:	{ 0 },  \
+	map_count:	0,  \
+	mmap_sem:	{ { 0 }, 0, { { } } },  \
+	page_table_lock:{ },  \
+	mmlist:		{ }, \
+	start_code:	0,  \
+	end_code:	0,  \
+	start_data:	0,  \
+	end_data:	0,  \
+	start_brk:	0,  \
+	brk:		0,  \
+	start_stack:	0,  \
+	arg_start:	0,  \
+	arg_end:	0,  \
+	env_start:	0,  \
+	env_end:	0,  \
+	rss:		0,  \
+	total_vm:	0,  \
+	locked_vm:	0,  \
+	def_flags:	0,  \
+	cpu_vm_mask:	0,  \
+	swap_address:	0,  \
+	context:	{ NULL } \
+}
 
 #define INIT_MMAP \
-{ &init_mm, 0, 0, NULL, PAGE_SHARED, VM_READ | VM_WRITE | VM_EXEC, 1, NULL, \
-    NULL }
+{ \
+	vm_mm:		&init_mm, \
+        vm_start:	0, \
+	vm_end:		0, \
+        vm_next:	NULL, \
+        vm_page_prot:	PAGE_SHARED, \
+        vm_flags: 	VM_READ | VM_WRITE | VM_EXEC, \
+        vm_avl_height:	0, \
+        vm_avl_left:	NULL, \
+        vm_avl_right:	NULL, \
+        vm_next_share:	NULL, \
+	vm_pprev_share:	NULL, \
+	vm_ops:		NULL, \
+	vm_pgoff:	0, \
+	vm_file:	NULL, \
+	vm_raend:	0, \
+	vm_private_data:NULL \
+}
 
 #define INIT_THREAD \
 { \
@@ -90,7 +133,6 @@ struct thread_struct {
 	tracing:	0, \
 	forking:	0, \
 	kernel_stack:	0, \
-	real_mm:	NULL, \
 	starting_exec:	0, \
 	signal: { \
 		signal: 0, \

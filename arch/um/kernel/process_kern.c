@@ -253,17 +253,6 @@ void release_thread(struct task_struct *task)
 
 void exit_thread(void)
 {
-	pgd_t *pgd;
-	pmd_t *pmd;
-	int i;
-
-	pgd = (pgd_t *) current->thread.real_mm->pgd;
-	for(i=0;i<USER_PGD_PTRS;i++){
-		pmd = pmd_offset(&pgd[i], 0);
-		if(pmd_present(*pmd)) free_page(pmd_page(*pmd));
-	}
-	free_page((unsigned long) current->thread.real_mm->pgd);
-	kfree(current->thread.real_mm);
 }
 
 char *generic_stack = NULL;
@@ -296,8 +285,6 @@ int copy_thread(int nr, unsigned long clone_flags, unsigned long sp,
 	p->thread = (struct thread_struct) INIT_THREAD;
 	p->thread.kernel_stack = (unsigned long) p + 2 * PAGE_SIZE;
 	p->thread.tracing = current->thread.forking;
-	p->thread.real_mm = kmalloc(sizeof(*p->thread.real_mm), GFP_KERNEL);
-	*p->thread.real_mm = ((struct mm_struct) EMPTY_MM);
 	set_syscall_regs(p);
 	if(current->thread.forking){
 		p->thread.tracing = 0;
