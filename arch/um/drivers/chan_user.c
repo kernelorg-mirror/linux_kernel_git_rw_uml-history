@@ -9,6 +9,7 @@
 #include <unistd.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <termios.h>
 #include <sys/types.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
@@ -72,13 +73,53 @@ static void xterm_tramp(void *arg)
 	}
 }
 
+static int getmaster(char *line, int raw)
+{
+        struct termios tt;
+	struct stat stb;
+	char *pty, *bank, *cp;
+	int master;
+
+	pty = &line[strlen("/dev/ptyp")];
+	for (bank = "pqrs"; *bank; bank++) {
+		line[strlen("/dev/pty")] = *bank;
+		*pty = '0';
+		if (stat(line, &stb) < 0)
+			break;
+		for (cp = "0123456789abcdef"; *cp; cp++) {
+			*pty = *cp;
+			master = open(line, O_RDWR);
+			if (master >= 0) {
+				char *tp = &line[strlen("/dev/")];
+				int ok;
+
+				/* verify slave side is usable */
+				*tp = 't';
+				ok = access(line, R_OK|W_OK) == 0;
+				*tp = 'p';
+				if (ok) {
+					if(raw){
+						tcgetattr(master, &tt);
+						cfmakeraw(&tt);
+						tcsetattr(master, TCSADRAIN, 
+							  &tt);
+					}
+					return(master);
+				}
+				(void) close(master);
+			}
+		}
+	}
+	return(-1);
+}
+
 int open_xterm(struct chan *chan)
 {
 	struct xterm_info info;
 	int master, slave;
 	char dev[] = "/dev/ptyXX", c;
 
-	master = getmaster(dev, 1);
+	master = getmaster(dev, chan->data.xterm.raw);
 	if(master == -1) return(-ENODEV);
 	dev[strlen("/dev/")] = 't';
 	slave = open(dev, O_RDWR);
@@ -90,9 +131,8 @@ int open_xterm(struct chan *chan)
 	info.pid_out = &chan->data.xterm.pid;
 	info.title = chan->data.xterm.title;
 	tracing_cb(xterm_tramp, &info);
-	while((read(slave, &c, sizeof(c)) == sizeof(c)) && 
-	      (c != '\n')) ;
-	raw(slave, 1);
+	while((read(slave, &c, sizeof(c)) == sizeof(c)) && (c != '\n')) ;
+	if(chan->data.xterm.raw) raw(slave, 1);
 	chan->fd = slave;
 	register_pid(chan->data.xterm.pid);
 	return(0);
@@ -102,7 +142,7 @@ int open_pty(struct chan *chan)
 {
 	char dev[sizeof("/dev/ptyxx\0")] = "/dev/ptyxx";
 
-	chan->fd = getmaster(dev, 1);
+	chan->fd = getmaster(dev, chan->data.pty.raw);
 	if(chan->fd < 0) return(-errno);
 	if(chan->data.pty.announce) 
 		(*chan->data.pty.announce)(dev, chan->data.pty.dev);
@@ -113,10 +153,10 @@ int open_tty(struct chan *chan)
 {
 	int fd;
 
-	fd = open(chan->data.tty, O_RDWR);
+	fd = open(chan->data.tty.dev, O_RDWR);
 	if(fd < 0) return(-errno);
 	chan->fd = fd;
-	raw(fd, 1);
+	if(chan->data.tty.raw) raw(fd, 1);
 	return(0);
 }
 
@@ -129,7 +169,7 @@ int open_pts(struct chan *chan)
 		return(-errno);
 	}
 	chan->fd = fd;
-	raw(fd, 1);
+	if(chan->data.tty.raw) raw(fd, 1);
 	if(chan->data.pts.announce)
 		(*chan->data.pts.announce)(ptsname(fd), chan->data.pts.dev);
 	return(0);

@@ -82,7 +82,7 @@ static int open_chan(struct chan *chan, int (*irq_setup)(int fd, void *data),
 		break;
 	case SOCKET:
 		subchan = ((struct io_chan) 
-			   PTS_IO_CHAN_INIT(NULL, -1, INIT_STATIC));
+			   PTS_IO_CHAN_INIT(NULL, -1, 1, INIT_STATIC));
 		err = open_chan_pair(&subchan, irq_setup, data);
 		if(err) return(err);
 		chan->data.sock.pty = subchan.in.fd;
@@ -134,7 +134,8 @@ static int parse_chan(char *str, int device, struct chan *chan, int pri,
 	if(pri <= chan->init_pri) return(0);
 	if(!strncmp(str, "pty", strlen("pty"))){
 		*chan = ((struct chan) PTY_CHAN_INIT(opts->announce, 
-						     opts->dev, pri));
+						     opts->dev, opts->raw_pty,
+						     pri));
 	}
 	else if(!strncmp(str, "tty", strlen("tty"))){
 		char *tty_name;
@@ -146,15 +147,18 @@ static int parse_chan(char *str, int device, struct chan *chan, int pri,
 			return(-1);
 		}
 		tty_name++;
-		*chan = ((struct chan) TTY_CHAN_INIT(tty_name, pri));
+		*chan = ((struct chan) TTY_CHAN_INIT(tty_name, opts->raw_pty,
+						     pri));
 	}
 	else if(!strncmp(str, "pts", strlen("pts"))){
 		*chan = ((struct chan) PTS_CHAN_INIT(opts->announce, 
-						     opts->dev, pri));
+						     opts->dev, opts->raw_pty,
+						     pri));
 	}	
 	else if(!strncmp(str, "xterm", strlen("xterm"))){
 		*chan = ((struct chan) 
-			 XTERM_CHAN_INIT(device, opts->xterm_title, pri));
+			 XTERM_CHAN_INIT(device, opts->xterm_title,
+					 opts->raw_pty, pri));
 	}
 	else if(!strncmp(str, "socket", strlen("socket"))){
 		char *sock;

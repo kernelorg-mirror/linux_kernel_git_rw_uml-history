@@ -9,6 +9,7 @@ Jeff Dike (jdike@karaya.com) : Modified for integration into uml
 
 #include <errno.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <unistd.h>
 #include <signal.h>
 #include <string.h>
@@ -25,6 +26,7 @@ Jeff Dike (jdike@karaya.com) : Modified for integration into uml
 #include "wait.h"
 
 #include "user_util.h"
+#include "chan.h"
 #include "user.h"
 
 static void debugger_normal_return (debugger_state *, pid_t);
@@ -199,65 +201,60 @@ void child_proxy(pid_t pid, int status)
 	}
 }
 
-int start_debugger(char *prog, int *xterm_pid, int startup, int stop,
-		   int *fd_out)
-{
-	int master, slave, child;
-	char dev[] = "/dev/ptyXX";
-	char title[sizeof("Kernel debugger\0")], flag[sizeof("Sxxnn\0")], c;
+extern struct io_chan gdb_chan;
 
-	master = getmaster(dev, 0);
-	if(master == -1) return(-1);
-	sprintf(flag, "-S%c%c%d", dev[strlen("/dev/pty")], 
-		dev[strlen("/dev/ptyX")], master);
-	strcpy(title, "UML kernel debugger");
+int start_debugger(char *prog, int startup, int stop, int *fd_out)
+{
+	int err, slave, child;
+
+	err = open_chan_pair(&gdb_chan, NULL, NULL);
+	if(err) return(err);
+	slave = CHAN_OUT_FD(gdb_chan);
 	if((child = fork()) == 0){
-		execlp("xterm", "xterm", flag, "-T", title, NULL);
-		printk("start_debugger : exec of xterm failed, errno = %d\n", 
-		       errno);
-		exit(1);
-	}
-	if(child < 0){
-		printk("start_debugger : fork for xterm failed, errno = %d\n", 
-		       errno);
-		return(-1);
-	}
-	*xterm_pid = child;
-	dev[strlen("/dev/")] = 't';
-	slave = open(dev, O_RDWR);
-	if(slave == -1){
-	  printk("start_debugger : open of slave failed, errno = %d\n", errno);
-	  return(-1);
-	}
-	if((child = fork()) == 0){
+		char tempname[sizeof("/tmp/gdb_init-XXXXXX")];
+		char arg[sizeof("--command=/tmp/gdb_init-XXXXXX")];
+		int fd;
+
 	        if(setsid() < 0) perror("setsid");
-		if(ptrace(PTRACE_TRACEME, 0, 0, 0) < 0){
-			printk("start_debugger :  PTRACE_TRACEME failed, "
-			       "errno = %d\n", errno);
-			exit(1);
-		}
 		if((dup2(slave, 0) < 0) || (dup2(slave, 1) < 0) || 
 		   (dup2(slave, 2) < 0)){
 			printk("start_debugger : dup2 failed, errno = %d\n",
 			       errno);
 			exit(1);
 		}
-		if(ioctl(0, TIOCSCTTY, 0) < 0)
+		if(ioctl(0, TIOCSCTTY, 0) < 0){
 			printk("start_debugger : TIOCSCTTY failed, errno = %d",
 			       errno);
-		while((read(0, &c, sizeof(c)) == sizeof(c)) && (c != '\n')) ;
-		write(master, "att 1\n", strlen("att 1\n"));
-		if(startup){
-			if(stop){
-				write(master, "b start_kernel\n",
-				      strlen("b start_kernel\n"));
-			}
-			write(master, "c\n", strlen("c\n"));
+			exit(1);
 		}
-		if(tcsetpgrp (0, getpid()) < 0)
+		if(tcsetpgrp (1, getpid()) < 0){
 			printk("start_debugger : tcsetpgrp failed, errno = %d",
 			       errno);
-		execlp("gdb", "gdb", prog, NULL);
+#ifdef notdef
+			exit(1);
+#endif
+		}
+		strcpy(tempname, "/tmp/gdb_init-XXXXXX");
+		if((fd = mkstemp(tempname)) < 0){
+			printk("start_debugger : mkstmp failed, errno = %d",
+			       errno);
+			exit(1);
+		}
+		sprintf(arg, "--command=%s", tempname);
+		write(fd, "att 1\n", strlen("att 1\n"));
+		if(startup){
+			if(stop){
+				write(fd, "b start_kernel\n",
+				      strlen("b start_kernel\n"));
+			}
+			write(fd, "c\n", strlen("c\n"));
+		}
+		if(ptrace(PTRACE_TRACEME, 0, 0, 0) < 0){
+			printk("start_debugger :  PTRACE_TRACEME failed, "
+			       "errno = %d\n", errno);
+			exit(1);
+		}
+		execlp("gdb", "gdb", arg, prog, NULL);
 		printk("start_debugger : exec of gdb failed, errno = %d\n", 
 		       errno);
 	}
@@ -266,7 +263,7 @@ int start_debugger(char *prog, int *xterm_pid, int startup, int stop,
 		       errno);
 		return(-1);
 	}
-	*fd_out = master;
+	*fd_out = slave;
 	return(child);
 }
 

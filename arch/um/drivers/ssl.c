@@ -34,7 +34,8 @@ static struct ssl {
 	int count;
 	struct tty_struct *tty;
 } private[NR_PORTS] = { [0 ... NR_PORTS - 1] = 
-			{ PTY_IO_CHAN_INIT(NULL, 0, INIT_STATIC), 0, NULL } };
+			{ PTY_IO_CHAN_INIT(NULL, 0, 1, INIT_STATIC),
+			  0, NULL } };
 
 static void ssl_interrupt(int irq, void *dev, struct pt_regs *unused)
 {
@@ -195,7 +196,7 @@ int ssl_init(void)
 		if(private[i].chan.in.init_pri == INIT_STATIC)
 			private[i].chan = ((struct io_chan) 
 					   PTY_IO_CHAN_INIT(ssl_announce, 
-							    i, 
+							    i, 1,
 							    INIT_STATIC));
 	}
 
@@ -246,7 +247,8 @@ __initcall(ssl_init);
 static struct chan_opts opts = {
 	announce: 	ssl_announce,
 	dev:		-1,
-	xterm_title:	"Serial Line #%d"
+	xterm_title:	"Serial Line #%d",
+	raw_pty:	1
 };
 
 static int ssl_chan_setup(char *str)

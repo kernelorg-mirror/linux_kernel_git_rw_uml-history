@@ -29,7 +29,7 @@ static struct termios *console_termios_locked[MAX_TTYS];
 static int console_refcount;
 
 #define INIT_VT \
-        { XTERM_IO_CHAN_INIT(-1, "Virtual Console #%d", INIT_STATIC), 0, \
+        { XTERM_IO_CHAN_INIT(-1, "Virtual Console #%d", 1, INIT_STATIC), 0, \
           NULL }
 
 static struct vt {
@@ -128,7 +128,7 @@ int stdio_init(void)
 			vts[i].chan = 
 				((struct io_chan) 
 				 XTERM_IO_CHAN_INIT(i, "Virtual Console #%d",
-						    INIT_STATIC));
+						    1, INIT_STATIC));
 	}
 
 	printk(KERN_INFO "Initializing stdio console driver\n");
@@ -224,7 +224,8 @@ void stdio_announce(char *dev_name, int dev)
 static struct chan_opts opts = {
 	announce: 	stdio_announce,
 	dev:		-1,
-	xterm_title:	"Virtual Console #%d"
+	xterm_title:	"Virtual Console #%d",
+	raw_pty:	1
 };
 
 static int console_chan_setup(char *str)

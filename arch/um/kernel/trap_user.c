@@ -55,7 +55,6 @@ static int signal_tramp(void *arg)
 #error need to make these arrays
 #endif
 
-int xterm_pid = -1;
 int debugger_pid = -1;
 int debugger_fd = -1;
 
@@ -88,6 +87,8 @@ struct timeval last_exit;
 int last_status;
 int last_pid;
 
+int tracing_pid;
+
 int signals(int (*init_proc)(void *), void *sp)
 {
 	void *task = NULL;
@@ -100,10 +101,10 @@ int signals(int (*init_proc)(void *), void *sp)
 	signal(SIGSEGV, signal_segv);
 	signal(SIGUSR1, signal_usr1);
 	signal(SIGPIPE, SIG_IGN);
-	printk("tracing thread pid = %d\n", getpid());
+	tracing_pid = getpid();
+	printk("tracing thread pid = %d\n", tracing_pid);
 	pid = clone(signal_tramp, sp, CLONE_FILES | SIGCHLD, init_proc);
-	if(debug) debugger_pid = init_ptrace_proxy(pid, &xterm_pid, 1,
-						   debug_stop);
+	if(debug) debugger_pid = init_ptrace_proxy(pid, 1, debug_stop);
 	set_cmdline("(tracing thread)");
 	if(debug_trace){
 		printk("Tracing thread pausing to be attached\n");
@@ -118,11 +119,8 @@ int signals(int (*init_proc)(void *), void *sp)
 		}
 		save_errno = errno;
 		if(pid == debugger_pid){
-			if(WIFEXITED(status) || WIFSIGNALED(status)){
-				kill(xterm_pid, SIGKILL);
-				xterm_pid = -1;
+			if(WIFEXITED(status) || WIFSIGNALED(status))
 				debugger_pid = -1;
-			}
 			debugger_signal(status, current_external_pid());
 			continue;
 		}
@@ -199,7 +197,6 @@ int signals(int (*init_proc)(void *), void *sp)
 					ptrace(PTRACE_KILL, pid, 0, 0);
 					if(debugger_pid != -1){
 						kill(debugger_pid, SIGKILL);
-						kill(xterm_pid, SIGKILL);
 						close(debugger_fd);
 					}
 					return(op == OP_REBOOT);

@@ -1,5 +1,5 @@
 /* 
- * Copyright (C) 2000 Jeff Dike (jdike@karaya.com)
+ * Copyright (C) 2000, 2001 Jeff Dike (jdike@karaya.com)
  * Licensed under the GPL
  */
 
@@ -14,6 +14,8 @@
 #include "asm/a.out.h"
 #include "user_util.h"
 #include "kern_util.h"
+#include "kern.h"
+#include "chan.h"
 #include "debug.h"
 
 extern int nsyscalls;
@@ -133,7 +135,6 @@ void unlock_trap(void)
 	spin_unlock(&trap_lock);
 }
 
-extern int xterm_pid;
 extern int debugger_pid;
 extern int debugger_fd;
 
@@ -141,8 +142,7 @@ void signal_usr1(int sig)
 {
 #ifdef CONFIG_PT_PROXY
 	if(debugger_pid == -1){
-		debugger_pid = start_debugger(linux_prog, &xterm_pid, 
-					      0, 0, &debugger_fd);
+		debugger_pid = start_debugger(linux_prog, 0, 0, &debugger_fd);
 		init_proxy(debugger_pid, 0, 0);
 	}
 #endif
@@ -160,14 +160,35 @@ void child_signal(pid_t pid, int status)
 	child_proxy(pid, status);
 }
 
-int init_ptrace_proxy(int idle_pid, int *xterm_pid_out, int startup, int stop)
+struct io_chan gdb_chan;
+char *gdb_init = "xterm";
+
+static void gdb_announce(char *dev_name, int dev)
+{
+	printf("gdb assigned device '%s'\n", dev_name);
+}
+
+static struct chan_opts opts = {
+	announce: 	gdb_announce,
+	dev:		-1,
+	xterm_title:	"UML kernel debugger",
+	raw_pty:	0
+};
+
+int init_ptrace_proxy(int idle_pid, int startup, int stop)
 {
 	int pid, status;
 
-	pid = start_debugger(linux_prog, xterm_pid_out, startup, stop,
-			     &debugger_fd);
- 	if(pid < 0) return(-1);
+	if(parse_chan_pair(gdb_init, 0, &gdb_chan, INIT_ONE, &opts)){
+		ptrace(PTRACE_CONT, idle_pid, 0, 0);
+		return(-1);
+	}
+	pid = start_debugger(linux_prog, startup, stop, &debugger_fd);
 	status = wait_for_stop(idle_pid, SIGSTOP, PTRACE_CONT);
+ 	if(pid < 0){
+		ptrace(PTRACE_CONT, idle_pid, 0, 0);
+		return(-1);
+	}
 	init_proxy(pid, 1, status);
 	return(pid);
 }
@@ -176,10 +197,12 @@ int init_ptrace_proxy(int idle_pid, int *xterm_pid_out, int startup, int stop)
 
 void debugger_signal(int status, pid_t pid){ }
 void child_signal(pid_t pid, int status){ }
-int init_ptrace_proxy(int idle_pid, int *xterm_pid_out, int startup, int stop)
+int init_ptrace_proxy(int idle_pid, int startup, int stop)
 {
-	printk("init_ptrace_proxy called when CONFIG_PT_PROXY is off\n");
-	return(0);
+	printk("debug requested when CONFIG_PT_PROXY is off\n");
+	wait_for_stop(idle_pid, SIGSTOP, PTRACE_CONT);
+	ptrace(PTRACE_CONT, idle_pid, 0, 0);
+	return(-1);
 }
 
 #endif

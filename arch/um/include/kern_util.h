@@ -15,6 +15,7 @@ extern int write(int, const char *, int);
 
 extern int ncpus;
 extern char *linux_prog;
+extern char *gdb_init;
 
 typedef long syscall_handler_t(int, int, int, int, int, int);
 extern syscall_handler_t *sys_call_table[];
@@ -107,8 +108,7 @@ extern void tracing_cb(void (*proc)(void *), void *arg);
 extern void probe_stack(unsigned long sp);
 extern void debugger_signal(int status, int pid);
 extern void child_signal(int pid, int status);
-extern int init_ptrace_proxy(int idle_pid, int *xterm_pid_out, int startup,
-			     int stop);
+extern int init_ptrace_proxy(int idle_pid, int startup, int stop);
 extern void add_process_vmas(void);
 extern void check_stack_overflow(void *ptr);
 extern void deliver_sig(int sig);
