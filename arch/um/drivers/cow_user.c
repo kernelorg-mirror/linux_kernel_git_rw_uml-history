@@ -165,7 +165,15 @@ int write_cow_header(char *cow_file, int fd, char *backing_file,
 	return(err);
 }
 
-int read_cow_header(int fd, __u32 *magic_out, char **backing_file_out, 
+int file_reader(__u64 offset, char *buf, int len, void *arg)
+{
+	int fd = *((int *) arg);
+
+	return(pread(fd, buf, len, offset));
+}
+
+int read_cow_header(int (*reader)(__u64, char *, int, void *), void *arg, 
+		    __u32 *magic_out, char **backing_file_out, 
 		    time_t *mtime_out, __u64 *size_out, 
 		    int *sectorsize_out, int *bitmap_offset_out)
 {
@@ -180,7 +188,7 @@ int read_cow_header(int fd, __u32 *magic_out, char **backing_file_out,
 		return(-ENOMEM);
 	}
 	err = -EINVAL;
-	n = read(fd, header, sizeof(*header));
+	n = (*reader)(0, (char *) header, sizeof(*header), arg);
 	if(n < offsetof(typeof(header->v1), backing_file)){
 		cow_printf("read_cow_header - short header\n");
 		goto out;
@@ -193,6 +201,7 @@ int read_cow_header(int fd, __u32 *magic_out, char **backing_file_out,
 	else if(magic == ntohl(COW_MAGIC)){
 		version = ntohl(header->v1.version);
 	}
+	/* No error printed because the non-COW case comes through here */
 	else goto out;
 
 	*magic_out = COW_MAGIC;

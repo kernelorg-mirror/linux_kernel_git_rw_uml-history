@@ -329,6 +329,15 @@ static void floppy_off(unsigned int nr);
 #define DEVICE_ON(device)
 #define DEVICE_OFF(device)
 
+#elif (MAJOR_NR == COW_MAJOR)
+
+#define DEVICE_NAME "COW device"
+#define DEVICE_INTR do_cow
+#define DEVICE_REQUEST do_cow_request
+#define DEVICE_NR(device) (MINOR(device) >> COW_SHIFT)
+#define DEVICE_ON(device)
+#define DEVICE_OFF(device)
+
 #endif /* MAJOR_NR == whatever */
 
 /* provide DEVICE_xxx defaults, if not explicitly defined

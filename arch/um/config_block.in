@@ -3,6 +3,12 @@ comment 'Block Devices'
 
 bool 'Virtual block device' CONFIG_BLK_DEV_UBD
 dep_bool '  Always do synchronous disk IO for UBD' CONFIG_BLK_DEV_UBD_SYNC $CONFIG_BLK_DEV_UBD
+bool 'COW device' CONFIG_COW
+
+if [ "$CONFIG_BLK_DEV_UBD" = "y" -o "$CONFIG_COW" = "y" ] ; then
+	define_bool CONFIG_COW_COMMON y
+fi
+
 tristate 'Loopback device support' CONFIG_BLK_DEV_LOOP
 dep_tristate 'Network block device support' CONFIG_BLK_DEV_NBD $CONFIG_NET
 tristate 'RAM disk support' CONFIG_BLK_DEV_RAM
