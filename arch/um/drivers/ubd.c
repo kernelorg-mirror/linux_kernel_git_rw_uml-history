@@ -71,6 +71,8 @@ static struct gendisk fake_gendisk = INIT_GENDISK(0, "ubd", ubd_part,
 #define OPEN_FLAGS O_RDWR
 #endif
 
+static int global_openflags = OPEN_FLAGS;
+
 struct cow {
 	char *file;
 	int fd;
@@ -206,7 +208,7 @@ static int ubd_setup_common(char *str, int *index_out)
 		int major;
 
 		if(!strcmp(str, "sync")){
-			sync = 1;
+			global_openflags |= O_SYNC;
 			return(0);
 		}
 		major = simple_strtoul(str, &end, 0);
@@ -251,7 +253,7 @@ static int ubd_setup_common(char *str, int *index_out)
 	}
 	ubd_dev[n].file = str;
 	ubd_dev[n].cow.file = backing_file;
-	ubd_dev[n].boot_openflags = perm | sync;
+	ubd_dev[n].boot_openflags = global_openflags | perm | sync;
 	return(0);
 }
 
