@@ -54,31 +54,32 @@ extern initcall_t __uml_initcall_start, __uml_initcall_end;
 extern initcall_t __uml_postsetup_start, __uml_postsetup_end;
 extern const char *__uml_help_start, *__uml_help_end;
 
-#define __uml_initcall(fn)								\
+#define __uml_initcall(fn)					  	\
 	static initcall_t __uml_initcall_##fn __uml_init_call = fn
-#define __uml_exitcall(fn)								\
+
+#define __uml_exitcall(fn)						\
 	static exitcall_t __uml_exitcall_##fn __uml_exit_call = fn
 
 extern struct uml_param __uml_setup_start, __uml_setup_end;
 
-#define __uml_postsetup(fn)								\
+#define __uml_postsetup(fn)						\
 	static initcall_t __uml_postsetup_##fn __uml_postsetup_call = fn
 
-#define __non_empty_string(dummyname,string)						\
-	struct __uml_non_empty_string_struct_##dummyname				\
-	{										\
-		char _string[sizeof(string)-2];						\
+#define __non_empty_string(dummyname,string)				\
+	struct __uml_non_empty_string_struct_##dummyname		\
+	{								\
+		char _string[sizeof(string)-2];				\
 	}
 
-#define __uml_setup(str, fn, help...)							\
-	__non_empty_string(fn ##_setup, str);						\
-	__uml_help(fn, help);								\
-	static char __uml_setup_str_##fn[] __initdata = str;				\
-	static struct uml_param __uml_setup_##fn __uml_init_setup = { __uml_setup_str_##fn, fn }\
+#define __uml_setup(str, fn, help...)					\
+	__non_empty_string(fn ##_setup, str);				\
+	__uml_help(fn, help);						\
+	static char __uml_setup_str_##fn[] __initdata = str;		\
+	static struct uml_param __uml_setup_##fn __uml_init_setup = { __uml_setup_str_##fn, fn }
 
-#define __uml_help(fn, help...)								\
-	__non_empty_string(fn ##__help, help);						\
-	static char __uml_help_str_##fn[] __initdata = help;				\
+#define __uml_help(fn, help...)						\
+	__non_empty_string(fn ##__help, help);				\
+	static char __uml_help_str_##fn[] __initdata = help;		\
 	static const char *__uml_help_##fn __uml_setup_help = __uml_help_str_##fn
 
 /*
@@ -92,3 +93,14 @@ extern struct uml_param __uml_setup_start, __uml_setup_end;
 #define __uml_exit_call		__attribute__ ((unused,__section__ (".uml.exitcall.exit")))
 
 #endif /* _LINUX_UML_INIT_H */
+
+/*
+ * Overrides for Emacs so that we follow Linus's tabbing style.
+ * Emacs will notice this stuff at the end of the file and automatically
+ * adjust the settings for this buffer only.  This must remain at the end
+ * of the file.
+ * ---------------------------------------------------------------------------
+ * Local variables:
+ * c-file-style: "linux"
+ * End:
+ */
