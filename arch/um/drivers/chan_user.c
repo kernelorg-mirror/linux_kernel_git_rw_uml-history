@@ -28,6 +28,7 @@ int generic_read(int fd, void *unused)
 		if(errno == EAGAIN) return(0);
 		return(-errno);
 	}
+	else if(n == 0) return(-EIO);
 	return(c);
 }
 

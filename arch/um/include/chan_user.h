@@ -27,7 +27,8 @@ struct chan_ops {
 	void (*free)(void *);
 };
 
-extern struct chan_ops pty_ops, pts_ops, tty_ops, xterm_ops, fd_ops;
+extern struct chan_ops pty_ops, pts_ops, tty_ops, xterm_ops, fd_ops, 
+	port_ops;
 
 extern void generic_close(int fd, void *unused);
 extern int generic_read(int fd, void *unused);

@@ -5,7 +5,8 @@
 
 OBJ := um_drivers.o
 
-CHAN_OBJS = chan_kern.o chan_user.o fd.o pty.o tty.o xterm.o 
+CHAN_OBJS = chan_kern.o chan_user.o fd.o port.o port_kern.o pty.o \
+	tty.o xterm.o 
 
 OBJS-y = 
 OBJS-$(CONFIG_SSL) += ssl.o 
@@ -17,10 +18,11 @@ OBJS-$(CONFIG_UML_NET_MCAST) += mcast_user.o mcast_kern.o
 OBJS-$(CONFIG_UML_NET) += net_kern.o net_user.o 
 OBJS-$(CONFIG_MCONSOLE) += mconsole_kern.o mconsole_user.o
 OBJS-$(CONFIG_MMAPPER) += mmapper_kern.o 
+OBJS-$(CONFIG_BLK_DEV_UBD) += ubd.o ubd_user.o 
 
-OBJS = stdio_console.o ubd.o ubd_user.o $(OBJS-y) $(CHAN_OBJS)
+OBJS = stdio_console.o $(OBJS-y) $(CHAN_OBJS)
 
-USER_OBJS = $(filter %_user.o,$(OBJS)) fd.o pty.o tty.o xterm.o
+USER_OBJS = $(filter %_user.o,$(OBJS)) fd.o pty.o socket.o tty.o xterm.o
 
 all : $(OBJ)
 

@@ -110,6 +110,7 @@ void close_chan(struct list_head *chans)
 		chan = list_entry(ele, struct chan, list);
 		if(chan->ops->close != NULL)
 			(*chan->ops->close)(chan->fd, chan->data);
+		free_irq_by_fd(chan->fd);
 	}
 }
 
@@ -175,6 +176,7 @@ struct chan_type chan_table[] = {
 	{ "tty", &tty_ops },
 	{ "xterm", &xterm_ops },
 	{ "fd", &fd_ops },
+	{ "port", &port_ops },
 };
 
 static struct chan *parse_chan(char *str, int pri, int device, 
