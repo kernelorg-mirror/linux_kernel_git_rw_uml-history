@@ -1,41 +1,11 @@
 #include "asm/uaccess.h"
 #include "linux/errno.h"
 
-/*
- * computes a partial checksum, e.g. for TCP/UDP fragments
- */
+extern unsigned int arch_csum_partial(const char *buff, int len, int sum);
 
-unsigned int csum_partial(const unsigned char *buff, int len, 
-			  unsigned int sum)
+extern unsigned int csum_partial(char *buff, int len, int sum)
 {
-	unsigned long n;
-	int i, s;
-
-	s = sizeof(unsigned long);
-	for(i = 0; i <= len - s; i += s){
-		n = sum + *((unsigned long *) buff)++;
-		if(n < sum)
-			n++;
-		sum = n;
-	}
-
-	s = sizeof(unsigned short);
-	for(; i <= len - s; i += s){
-		n = sum + *((unsigned short *) buff)++;
-		if(n < sum)
-			n++;
-		sum = n;
-	}
-
-	s = sizeof(unsigned char);
-	for(; i <= len - s; i += s){
-		n = sum + *((unsigned char *) buff)++;
-		if(n < sum)
-			n++;
-		sum = n;
-	}
-
-	return(sum);
+	return(arch_csum_partial(buff, len, sum));
 }
 
 unsigned int csum_partial_copy_to(const char *src, char *dst, int len, 
@@ -46,7 +16,7 @@ unsigned int csum_partial_copy_to(const char *src, char *dst, int len,
 		return(-1);
 	}
 
-	return(csum_partial(dst, len, sum));
+	return(arch_csum_partial(src, len, sum));
 }
 
 unsigned int csum_partial_copy_from(const char *src, char *dst, int len, 
@@ -57,7 +27,7 @@ unsigned int csum_partial_copy_from(const char *src, char *dst, int len,
 		return(-1);
 	}
 
-	return(csum_partial(dst, len, sum));
+	return(arch_csum_partial(dst, len, sum));
 }
 
 /*
