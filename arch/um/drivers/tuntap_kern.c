@@ -40,6 +40,7 @@ struct net_device *tuntap_init(int private_size, int index)
 	pri = dev->priv;
 	tpri = (struct tuntap_data *) pri->user;
 	tpri->dev_name = tuntap_priv[index].dev_name;
+	tpri->fixed_config = (tpri->dev_name != NULL);
 	tpri->gate_addr = tuntap_priv[index].gate_addr;
 	memcpy(dev->dev_addr, tuntap_priv[index].hw_addr, ETH_ALEN);
 	memcpy(tpri->hw_addr, tuntap_priv[index].hw_addr, 

@@ -1,5 +1,5 @@
 /* 
- * Copyright (C) 2001 Jeff Dike (jdike@karaya.com)
+ * Copyright (C) 2001, 2002 Jeff Dike (jdike@karaya.com)
  * Licensed under the GPL
  */
 
@@ -10,6 +10,7 @@
 
 struct tuntap_data {
 	char *dev_name;
+	int fixed_config;
 	char *gate_addr;
 	int fd;
 	void *dev;

@@ -1,5 +1,5 @@
 /* 
- * Copyright (C) 2001 Jeff Dike (jdike@karaya.com)
+ * Copyright (C) 2001, 2002 Jeff Dike (jdike@karaya.com)
  * Licensed under the GPL
  */
 
@@ -8,11 +8,14 @@
 #include <stdlib.h>
 #include <unistd.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <sys/wait.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <sys/uio.h>
+#include <sys/ioctl.h>
 #include <net/if.h>
+#include <linux/if_tun.h>
 #include "net_user.h"
 #include "tuntap.h"
 #include "kern_util.h"
@@ -107,7 +110,7 @@ static void tuntap_add_addr(unsigned char *addr, unsigned char *netmask,
 {
 	struct tuntap_data *pri = data;
 
-	if(pri->fd == -1) return;
+	if((pri->fd == -1) || pri->fixed_config) return;
 	open_addr(addr, netmask, pri->dev_name);
 }
 
@@ -116,12 +119,13 @@ static void tuntap_del_addr(unsigned char *addr, unsigned char *netmask,
 {
 	struct tuntap_data *pri = data;
 
-	if(pri->fd == -1) return;
+	if((pri->fd == -1) || pri->fixed_config) return;
 	close_addr(addr, netmask, pri->dev_name);
 }
 
 static int tuntap_open(void *data)
 {
+	struct ifreq ifr;
 	struct tuntap_data *pri = data;
 	struct tuntap_open_data tap_data;
 	char *output;
@@ -130,46 +134,64 @@ static int tuntap_open(void *data)
 	err = tap_open_common(pri->dev, pri->hw_setup, pri->gate_addr);
 	if(err) return(err);
 
-	if(socketpair(PF_UNIX, SOCK_DGRAM, 0, fds) < 0){
-		printk("data socketpair failed - errno = %d\n", errno);
-		return(-errno);
-	}
-
-	tap_data.me = fds[0];
-	tap_data.remote = fds[1];
-	tap_data.data_fd = -1;
-	tap_data.gate = pri->gate_addr;
-	tap_data.buffer = get_output_buffer(&tap_data.len);
-	if(tap_data.buffer != NULL) tap_data.len--;
-	tap_data.used = 0;
-
-	tracing_cb(tuntap_open_tramp, &tap_data);
-	output = tap_data.buffer;
-	if(tap_data.err == 0){
-		pri->dev_name = uml_strdup(tap_data.buffer);
-		output += IFNAMSIZ;
-		printk(output);
-		free_output_buffer(tap_data.buffer);
+	if(pri->fixed_config){
+		if((pri->fd = open("/dev/net/tun", O_RDWR)) < 0){
+			printk("Failed to open /dev/net/tun, errno = %d\n",
+			       errno);
+			return(-errno);
+		}
+		memset(&ifr, 0, sizeof(ifr));
+		ifr.ifr_flags = IFF_TAP;
+		strncpy(ifr.ifr_name, pri->dev_name, sizeof(ifr.ifr_name) - 1);
+		if(ioctl(pri->fd, TUNSETIFF, (void *) &ifr) < 0){
+			printk("TUNSETIFF failed, errno = %d", errno);
+			close(pri->fd);
+			return(-errno);
+		}
 	}
 	else {
-		printk(output);
-		free_output_buffer(tap_data.buffer);
-		printk("tuntap_open_tramp failed - errno = %d\n", 
-		       tap_data.err);
-		return(-tap_data.err);
-	}
-	close(fds[0]);
+		if(socketpair(PF_UNIX, SOCK_DGRAM, 0, fds) < 0){
+			printk("data socketpair failed - errno = %d\n", errno);
+			return(-errno);
+		}
 
-	pri->fd = tap_data.data_fd;
-	iter_addresses(pri->dev, open_addr, pri->dev_name);
-	return(tap_data.data_fd);	
+		tap_data.me = fds[0];
+		tap_data.remote = fds[1];
+		tap_data.data_fd = -1;
+		tap_data.gate = pri->gate_addr;
+		tap_data.buffer = get_output_buffer(&tap_data.len);
+		if(tap_data.buffer != NULL) tap_data.len--;
+		tap_data.used = 0;
+
+		tracing_cb(tuntap_open_tramp, &tap_data);
+		output = tap_data.buffer;
+		if(tap_data.err == 0){
+			pri->dev_name = uml_strdup(tap_data.buffer);
+			output += IFNAMSIZ;
+			printk(output);
+			free_output_buffer(tap_data.buffer);
+		}
+		else {
+			printk(output);
+			free_output_buffer(tap_data.buffer);
+			printk("tuntap_open_tramp failed - errno = %d\n", 
+			       tap_data.err);
+			return(-tap_data.err);
+		}
+		close(fds[0]);
+		pri->fd = tap_data.data_fd;
+		iter_addresses(pri->dev, open_addr, pri->dev_name);
+	}
+
+	return(pri->fd);
 }
 
 static void tuntap_close(int fd, void *data)
 {
 	struct tuntap_data *pri = data;
 
-	iter_addresses(pri->dev, close_addr, pri->dev_name);
+	if(!pri->fixed_config) 
+		iter_addresses(pri->dev, close_addr, pri->dev_name);
 	close(fd);
 }
 
