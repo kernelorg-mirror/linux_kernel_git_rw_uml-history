@@ -179,6 +179,7 @@ int ssl_init(void)
 {
         unsigned long stack, sp;
         int i, pid;
+	char dev[sizeof("/dev/ptyxx\0")] = "/dev/ptyxx";
 
         printk(KERN_INFO "Initializing software serial port version %d\n", 
 	       ssl_version);
@@ -222,9 +223,8 @@ int ssl_init(void)
 	for(i=0;i<NR_PORTS;i++){
 	  private[i].master_fd = -1;
 	}
-	private[0].master_fd = get_pty();
-	printk("serial line %d assigned pty %s\n", 0, 
-	       ptsname(private[0].master_fd));
+	private[0].master_fd = getmaster(dev);
+	printk("serial line %d assigned pty %s\n", 0, dev);
 	ssl_add_fd(private[0].master_fd);
 	stack = __get_free_page(GFP_KERNEL);
 	if(stack == 0)

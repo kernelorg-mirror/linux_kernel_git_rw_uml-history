@@ -28,7 +28,7 @@ static int ssl_rcv_proc(void *unused)
 {
   fd_set r;
   int i, n;
-  char ch;
+  char ch, dev[sizeof("/dev/ptyxx\0")] = "/dev/ptyxx";
 
   set_cmdline("(serial line receive thread)");
   while(1){
@@ -46,8 +46,8 @@ static int ssl_rcv_proc(void *unused)
 	  n = read(i, &ch, sizeof(ch));
 	  if(n != 1){
 	    close(i);
-	    n = get_pty();
-	    printk("ssl : Line closed, reopened on %s\n", ptsname(n));
+	    n = getmaster(dev);
+	    printk("ssl : Line closed, reopened on %s\n", dev);
 	    if(dup2(n, i) < 0) panic("ssl couldn't dup");
 	    continue;
 	  }
