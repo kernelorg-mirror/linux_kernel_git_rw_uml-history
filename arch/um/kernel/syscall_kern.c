@@ -11,6 +11,7 @@
 #include "linux/msg.h"
 #include "linux/shm.h"
 #include "linux/sys.h"
+#include "linux/unistd.h"
 #include "asm/mman.h"
 #include "asm/uaccess.h"
 #include "asm/ipc.h"
