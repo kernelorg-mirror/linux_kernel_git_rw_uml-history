@@ -13,26 +13,23 @@ struct mm_struct;
 
 #define current_text_addr() (0L)
 
-struct pending_sig {
-  int signal;
-  unsigned long sp;
-  unsigned long handler;
-};
-
 struct thread_struct {
   int extern_pid;
   int tracing;
-  int want_tracing;
   int forking;
   unsigned long kernel_stack;
   struct mm_struct *real_mm;
-  unsigned long forced_fault;
   int block_sigs;
   int starting_exec;
-  struct pending_sig signals[32];
+  struct {
+    int signal;
+    unsigned long sp;
+    unsigned long handler;
+  } signal;
   int npending;
   sigset_t saved_sigs;
   int nsyscalls;
+  int finishing_trap;
   unsigned long process_regs[17];
   unsigned long syscall_regs[17];
   void *syscall_stack;
@@ -40,6 +37,10 @@ struct thread_struct {
   unsigned long altstack_regs[17];
   void *altstack;
   int altstack_size;
+  unsigned long cr2;
+  int err;
+  int check_sigs;
+  int restore_state;
   struct {
     int id;
     unsigned long args[6];
@@ -89,11 +90,11 @@ struct thread_struct {
 { &init_mm, 0, 0, NULL, PAGE_SHARED, VM_READ | VM_WRITE | VM_EXEC, 1, NULL, \
     NULL }
 
-#define INIT_THREAD { -1, 0, 0, 0, 0, NULL, 0, 0, 0, \
-                      { [ 0 ... 31 ] = { 0, 0 } }, 0, { { 0 } }, 0, \
+#define INIT_THREAD { -1, 0, 0, 0, NULL, 0, 0, \
+                      { 0, 0, 0 }, 0, { { 0 } }, 0, 0, \
                       { [ 0 ... 16 ] = 0 }, { [ 0 ... 16 ] = 0 }, NULL, 0, \
-                      { [ 0 ... 16 ] = 0 }, NULL, 0, \
-                      { -1, { -1, -1, -1, -1, -1, -1 }, 0, -1, 0 }, { 0 } }
+                      { [ 0 ... 16 ] = 0 }, NULL, 0, 0, 0, 0, 0, \
+                      { -1, { [ 0 ... 5 ] = -1 }, 0, -1, 0 }, { 0 } }
 
 #define THREAD_SIZE (2*PAGE_SIZE)
 
