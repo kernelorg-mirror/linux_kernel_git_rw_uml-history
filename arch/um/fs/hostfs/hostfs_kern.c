@@ -251,7 +251,7 @@ int hostfs_writepage(struct page *page)
 		count = inode->i_size & (PAGE_CACHE_SIZE-1);
 
 	buffer = kmap(page);
-	base = 	((unsigned long long) page->index) << PAGE_CACHE_SHIFT;
+	base = ((unsigned long long) page->index) << PAGE_CACHE_SHIFT;
 
 	err = write_file(inode->u.hostfs_i.fd, &base, buffer, count);
 	if(err != count){
@@ -264,6 +264,7 @@ int hostfs_writepage(struct page *page)
 
 	if (PageError(page))
 		ClearPageError(page);	
+	err = 0;
 
  out:	
 	kunmap(page);
