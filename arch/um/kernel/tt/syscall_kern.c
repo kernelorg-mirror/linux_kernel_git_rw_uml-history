@@ -113,7 +113,8 @@ long execute_syscall_tt(void *r)
 	nsyscalls++;
 	syscall = UPT_SYSCALL_NR(&regs->regs);
 
-	if((syscall >= NR_syscalls) || (syscall < 0))
+	if((syscall >= NR_syscalls) || (syscall < 0) || 
+	   (sys_call_table[syscall] == NULL))
 		res = -ENOSYS;
 	else if(honeypot && check_bogosity(regs))
 		res = -EFAULT;
