@@ -67,7 +67,7 @@ int syscall_handler(void *unused)
 	regs = process_state(NULL, NULL, NULL);
 	syscall = UM_SYSCALL_NR(regs);
 	syscall_record[index].syscall = UM_SYSCALL_NR(regs);
-	syscall_record[index].pid = current_pid(NULL);
+	syscall_record[index].pid = current_pid();
 	syscall_record[index].result = 0xdeadbeef;
 	gettimeofday(&syscall_record[index].start, NULL);
 	result = execute_syscall(*regs);
@@ -85,7 +85,7 @@ int syscall_handler(void *unused)
 	/* XXX 
 	 * This is a race, set_user_thread has to be called with signals off
 	 */
-	set_user_thread(NULL, 1);
+	set_user_thread(NULL, 1, 1);
 	return(0);
 }
 
@@ -94,15 +94,18 @@ int exit_kernel(int pid, void *task, int *signal_out)
 	void *stack;
 	struct sys_pt_regs *regs;
 	unsigned long sp;
-	int tracing, again, n;
+	int tracing, again, n, restore;
 
 	tracing = 1;
 	*signal_out = 0;
 	again = get_repeat_syscall(task);
 	set_repeat_syscall(0);
-	regs = process_state(task, NULL, NULL);
-	if(ptrace(PTRACE_SETREGS, pid, 0, regs) < 0)
-		tracer_panic("Couldn't restore registers");
+	restore = get_restore_regs(task);
+	if(restore){
+		regs = process_state(task, NULL, NULL);
+		if(ptrace(PTRACE_SETREGS, pid, 0, regs) < 0)
+			tracer_panic("Couldn't restore registers");
+	}
 	if(have_signals(task, 0))
 		*signal_out = SIGUSR2;
 	else if(have_signals(task, 1)){

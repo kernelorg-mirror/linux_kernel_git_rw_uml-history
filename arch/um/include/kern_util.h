@@ -27,16 +27,15 @@ extern unsigned long stack_sp(unsigned long page);
 extern int kernel_thread_proc(void *data);
 extern long execute_syscall(struct sys_pt_regs regs);
 extern void syscall_segv(int sig);
-extern int current_pid(void *t);
+extern int current_pid(void);
 extern void do_bh(void);
-extern void set_extern_pid(int task_pid, int pid);
+extern void set_init_pid(int pid);
 extern unsigned long alloc_stack(void);
 extern int do_signal(void *t, unsigned long *error, int *again_out);
-extern int current_external_pid(void);
 extern int is_stack_fault(unsigned long sp);
 extern unsigned long segv(unsigned long address, unsigned long ip, 
 			  int is_write, int is_user);
-extern int set_user_thread(void *task, int on);
+extern int set_user_thread(void *task, int on, int restore_regs);
 extern void syscall_ready(void);
 extern void set_tracing(void *t, int tracing);
 extern int is_tracing(void *task);
@@ -69,8 +68,6 @@ extern void unlock_trap(void);
 extern void lock_pid(void);
 extern void unlock_pid(void);
 extern int cpu_idle(void);
-extern int kernel_thread1(int (*fn)(void *), void * arg, unsigned long flags, 
-			  int cpu, int *extern_pid_out);
 extern void finish_fork(void);
 extern void *get_current_task(void);
 extern void paging_init(void);
@@ -116,6 +113,7 @@ extern void force_flush_all(void);
 extern void unprotect_stack(unsigned long stack);
 extern void kern_start_exec(int new_pid);
 extern void do_exitcalls(void);
+extern int get_restore_regs(void *t);
 #endif
 
 /*

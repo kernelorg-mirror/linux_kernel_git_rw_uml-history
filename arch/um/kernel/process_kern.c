@@ -52,26 +52,17 @@ int external_pid(void *t)
 	return(task->thread.extern_pid);
 }
 
-int current_external_pid(void)
-{
-	return(external_pid(NULL));
-}
-
 void free_stack(unsigned long stack)
 {
 	free_page(stack);
 }
 
-void set_extern_pid(int task_pid, int pid)
+void set_init_pid(int pid)
 {
-	struct task_struct *task;
-
-	if(task_pid == 0) task = &init_task;
-	else task = get_task(task_pid, 1);
-	task->thread.extern_pid = pid;
+	init_task.thread.extern_pid = pid;
 }
 
-int set_user_thread(void *t, int on)
+int set_user_thread(void *t, int on, int restore_regs)
 {
 	struct task_struct *task;
 	int ret;
@@ -81,6 +72,7 @@ int set_user_thread(void *t, int on)
 	if(on == task->thread.tracing) return(on);
 	ret = task->thread.tracing;
 	task->thread.request.op = on ? OP_TRACE_ON : OP_TRACE_OFF;
+	task->thread.request.u.tracing.restore_regs = restore_regs;
 	usr1_pid(getpid());
 	return(ret);
 }
@@ -166,8 +158,8 @@ static int start_kernel_thread(struct task_struct *task, int (*fn)(void *),
 	return(extern_pid);
 }
 
-int kernel_thread1(int (*fn)(void *), void * arg, unsigned long flags, 
-		   int cpu, int *extern_pid_out)
+static int kernel_thread1(int (*fn)(void *), void * arg, unsigned long flags, 
+			  int cpu, int *extern_pid_out)
 {
 	struct task_struct *new_task;
 	int pid, extern_pid;
@@ -421,13 +413,9 @@ unsigned long stack_sp(unsigned long page)
 	return(page + PAGE_SIZE - sizeof(void *));
 }
 
-int current_pid(void *t)
+int current_pid(void)
 {
-	struct task_struct *task;
-
-	if(t == NULL) task = current;
-	else task = t;
-	return(task->pid);
+	return(current->pid);
 }
 
 static void do_idle(void)
@@ -791,6 +779,13 @@ void setup_kernel_stack(void)
 int user_context(unsigned long sp)
 {
 	return((sp & (PAGE_MASK << 1)) != current->thread.kernel_stack);
+}
+
+int get_restore_regs(void *t)
+{
+	struct task_struct *task = t;
+
+	return(task->thread.request.u.tracing.restore_regs);
 }
 
 extern void remove_pid_file(void);

@@ -71,6 +71,9 @@ struct thread_struct {
 				void (*proc)(void *);
 				void *arg;
 			} cb;
+			struct {
+				int restore_regs;
+			} tracing;
 		} u;
 	} request;
 };

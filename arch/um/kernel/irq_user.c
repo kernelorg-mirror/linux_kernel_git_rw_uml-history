@@ -91,7 +91,7 @@ int activate_fd(int irq, int fd, void *dev_id)
 	new_fd->id = dev_id;
 	new_fd->irq = irq;
 	new_fd->fd = fd;
-	new_fd->pid = current_external_pid();
+	new_fd->pid = external_pid(NULL);
 	active_fds = new_fd;
 	if(fd > max_fd) max_fd = fd;
 	FD_SET(fd, &active_fd_mask);
