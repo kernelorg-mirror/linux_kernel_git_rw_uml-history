@@ -3,8 +3,6 @@
  * Licensed under the GPL
  */
 
-#define _GNU_SOURCE /* to get timeradd and timersub */
-
 #include <stdio.h>
 #include <unistd.h>
 #include <time.h>

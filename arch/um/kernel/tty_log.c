@@ -13,6 +13,7 @@
 #include <sys/time.h>
 #include "init.h"
 #include "user.h"
+#include "os.h"
 
 #define TTY_LOG_DIR "./"
 

@@ -6,6 +6,7 @@
 #include "linux/sched.h"
 #include "linux/slab.h"
 #include "linux/bootmem.h"
+#include "asm-generic/tlb.h"
 #include "asm/pgtable.h"
 #include "asm/pgalloc.h"
 #include "asm/a.out.h"

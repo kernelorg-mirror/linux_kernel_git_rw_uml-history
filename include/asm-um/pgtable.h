@@ -1,3 +1,9 @@
+/* 
+ * Copyright (C) 2000, 2001, 2002 Jeff Dike (jdike@karaya.com)
+ * Derived from include/asm-i386/pgtable.h
+ * Licensed under the GPL
+ */
+
 #ifndef __UM_PGTABLE_H
 #define __UM_PGTABLE_H
 
@@ -9,7 +15,7 @@ extern pgd_t swapper_pg_dir[1024];
 
 #define flush_cache_all() do ; while (0)
 #define flush_cache_mm(mm) do ; while (0)
-#define flush_cache_range(mm, start, end) do ; while (0)
+#define flush_cache_range(vma, start, end) do ; while (0)
 #define flush_cache_page(vma, vmaddr) do ; while (0)
 #define flush_page_to_ram(page) do ; while (0)
 #define flush_dcache_page(page)	do ; while (0)
