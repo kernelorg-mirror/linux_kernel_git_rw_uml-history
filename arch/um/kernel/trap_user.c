@@ -208,11 +208,6 @@ int signals(int (*init_proc)(void *), void *sp)
 				if(debugger_pid != -1)
 					child_signal(pid, status);
 				continue;
-			case SIGBUS:
-			case SIGILL:
-				tracer_panic("Unexpectedly got signal %d in "
-					     "signals", sig);
-				break;
 			case SIGTRAP:
 				sig = 0;
 				if(switching_modes(task)) tracing = 0;
@@ -236,7 +231,7 @@ int signals(int (*init_proc)(void *), void *sp)
 			case SIGALRM:
 			case SIGVTALRM:
 			case SIGFPE:
-				if(!tracing && debugger_pid != -1){
+				if(!tracing && (debugger_pid != -1)){
 					child_signal(pid, status);
 					continue;
 				}
@@ -248,11 +243,14 @@ int signals(int (*init_proc)(void *), void *sp)
 			case SIGCHLD:
 				sig = 0;
 				break;
+			case SIGBUS:
+			case SIGILL:
 			default:
 				if(debugger_pid != -1){
 					child_signal(pid, status);
 					continue;
 				}
+				tracing = 0;
 				break;
 			}
 			set_tracing(task, tracing);
