@@ -77,4 +77,15 @@ extern void unblock_signals(void *t);
 extern void deliver_signals(void *t);
 extern void input_handler(void);
 extern void input_notify(int index);
+extern void lock_syscall(void);
+extern void unlock_syscall(void);
+extern void lock_trap(void);
+extern void unlock_trap(void);
+extern void lock_pid(void);
+extern void unlock_pid(void);
+extern int cpu_idle(void);
+extern int kernel_thread1(int (*fn)(void *), void * arg, unsigned long flags, 
+			  int cpu, int *extern_pid_out);
+extern void finish_fork(void);
+extern void *get_current_task(void);
 #endif
