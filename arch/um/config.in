@@ -2,9 +2,6 @@ define_bool CONFIG_USERMODE y
 
 mainmenu_name "Linux/Usermode Kernel Configuration"
 
-define_bool CONFIG_MODE_TT y
-define_bool CONFIG_MODE_SKAS y
-
 define_bool CONFIG_ISA n
 define_bool CONFIG_SBUS n
 define_bool CONFIG_PCI n
@@ -20,6 +17,8 @@ endmenu
 
 mainmenu_option next_comment
 comment 'General Setup'
+bool 'Tracing thread support' CONFIG_MODE_TT
+bool 'Separate kernel address space support' CONFIG_MODE_SKAS
 bool 'Networking support' CONFIG_NET
 bool 'System V IPC' CONFIG_SYSVIPC
 bool 'BSD Process Accounting' CONFIG_BSD_PROCESS_ACCT
