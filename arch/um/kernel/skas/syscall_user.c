@@ -20,6 +20,7 @@ void handle_syscall(struct uml_pt_regs *regs)
 	long result;
 	int index;
 
+	host_to_regs(regs);
 	index = record_syscall_start(UPT_SYSCALL_NR(regs));
 
 	syscall_trace();

@@ -25,8 +25,7 @@ long execute_syscall_skas(void *r)
 
 	if((syscall >= NR_syscalls) || (syscall < 0))
 		res = -ENOSYS;
-	else res = EXECUTE_SYSCALL(syscall, 
-				   (struct pt_regs *) &regs->regs.mode.skas);
+	else res = EXECUTE_SYSCALL(syscall, regs);
 
 	return(res);
 }
