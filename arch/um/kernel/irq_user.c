@@ -25,6 +25,7 @@ struct irq_fd {
 	int irq;
 	int pid;
 	int events;
+	int current_events;
 };
 
 static struct irq_fd *active_fds = NULL;
@@ -43,8 +44,8 @@ void sigio_handler(int sig, void *sc, int usermode)
 
 #ifdef CONFIG_SMP
 	IPI_handler(hard_smp_processor_id());
+	if (hard_smp_processor_id() != 0) return;
 #endif
-
 	while(1){
 		if((n = poll(pollfds, pollfds_num, 0)) < 0){
 			if(errno == EINTR) continue;
@@ -53,18 +54,25 @@ void sigio_handler(int sig, void *sc, int usermode)
 			break;
 		}
 		if(n == 0) break;
+
+		irq_fd = active_fds;
 		for(i = 0; i < pollfds_num; i++){
-			if(pollfds[i].revents != 0) pollfds[i].events = 0;
+			if(pollfds[i].revents != 0){
+				irq_fd->current_events = pollfds[i].events;
+				pollfds[i].events = 0;
+			}
+			irq_fd = irq_fd->next;
 		}
-		i = 0;
+
 		for(irq_fd = active_fds; irq_fd != NULL; irq_fd = next){
 			/* This mysterious assignment protects us against
 			 * the irq handler freeing the irq from under us.
 			 */
 			next = irq_fd->next;
-			if(pollfds[i].revents != 0)
+			if(irq_fd->current_events != 0){
+				irq_fd->current_events = 0;
 				do_IRQ(irq_fd->irq, usermode);
-			i++;
+			}
 		}
 	}
 }
@@ -129,12 +137,14 @@ int activate_fd(int irq, int fd, void *dev_id)
 		pollfds = tmp_pfd;
 		pollfds_size = pollfds_num;
 	}
-	new_fd->next = NULL;
-	new_fd->id = dev_id;
-	new_fd->irq = irq;
-	new_fd->fd = fd;
-	new_fd->pid = pid;
-	new_fd->events = events;
+	*new_fd = ((struct irq_fd) { next : 		NULL,
+				     id :		dev_id,
+				     fd :		fd,
+				     irq :		irq,
+				     pid : 		pid,
+				     events :		events,
+				     current_events: 	0 } );
+
 	*last_irq_ptr = new_fd;
 	last_irq_ptr = &new_fd->next;
 
