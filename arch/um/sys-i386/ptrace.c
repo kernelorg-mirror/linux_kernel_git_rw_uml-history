@@ -11,6 +11,11 @@
 #include "sysdep/sigcontext.h"
 #include "sysdep/sc.h"
 
+void arch_switch(void)
+{
+	update_debugregs(current->thread.arch.debugregs_seq);
+}
+
 int is_syscall(unsigned long addr)
 {
 	unsigned short instr;

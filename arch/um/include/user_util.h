@@ -111,8 +111,7 @@ extern void arch_check_bugs(void);
 extern int arch_handle_signal(int sig, struct uml_pt_regs *regs);
 extern int file_size(char *file, long long *size_out);
 extern void user_time_init(void);
-extern void arch_enter_kernel(void *task, int pid);
-extern void arch_leave_kernel(void *task, int pid);
+extern unsigned long pid_pc(int pid);
 
 #endif
 

@@ -131,6 +131,7 @@ long proxy_ptrace(struct debugger *debugger, int arg1, pid_t arg2,
 		result = ptrace(arg1, child, arg3, arg4);
 		if(result == -1) return(-errno);
 
+		if(arg1 == PTRACE_POKEUSER) ptrace_pokeuser(arg3, arg4);
 		return(result);
 
 #ifdef UM_HAVE_SETFPREGS

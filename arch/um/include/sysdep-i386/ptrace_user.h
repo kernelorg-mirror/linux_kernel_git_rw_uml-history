@@ -57,4 +57,6 @@
 #define UM_HAVE_SETFPXREGS
 #endif
 
+extern void update_debugregs(int seq);
+
 #endif

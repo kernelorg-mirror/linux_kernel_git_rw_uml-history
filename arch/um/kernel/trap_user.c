@@ -209,7 +209,7 @@ int signals(int (*init_proc)(void *), void *sp)
 	void *task = NULL;
 	unsigned long eip = 0;
 	int status, pid = 0, sig, cont_type, tracing = 0, op = 0;
-	int last_index, proc_id, n, err, strace = 0;
+	int last_index, proc_id, n, err, old_tracing, strace = 0;
 
 	capture_signal_stack();
 	signal(SIGPIPE, SIG_IGN);
@@ -323,6 +323,7 @@ int signals(int (*init_proc)(void *), void *sp)
 
 			task = cpu_tasks[proc_id].task;
 			tracing = is_tracing(task);
+			old_tracing = tracing;
 
 			switch(sig){
 			case SIGUSR1:
@@ -379,6 +380,9 @@ int signals(int (*init_proc)(void *), void *sp)
 				break;
 			}
 			set_tracing(task, tracing);
+
+			if(!tracing && old_tracing)
+				arch_enter_kernel(task, pid);
 
 			if(!tracing && (debugger_pid != -1) && (sig != 0) &&
 				(sig != SIGALRM) && (sig != SIGVTALRM) &&
