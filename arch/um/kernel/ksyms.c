@@ -32,3 +32,5 @@ EXPORT_SYMBOL(phys_mem_map);
  * call instruction.
  */
 EXPORT_SYMBOL(sys_open);
+EXPORT_SYMBOL(sys_lseek);
+EXPORT_SYMBOL(sys_read);
