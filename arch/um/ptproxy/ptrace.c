@@ -58,6 +58,7 @@ long proxy_ptrace(struct debugger *debugger, int arg1, pid_t arg2,
 		if(!debugger->debugee->traced) return(-EPERM);
 		
 		debugger->debugee->traced = 0;
+		debugger->debugee->pid = 0;
 		if(!debugger->debugee->in_context)
 			kill(child, SIGCONT);
 

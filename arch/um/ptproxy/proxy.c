@@ -197,7 +197,7 @@ void init_proxy (pid_t debugger_pid, int stopped, int status)
 	debugee.zombie = 0;
 	debugee.died = 0;
 	debugee.wait_status = status;
-	debugee.in_context = 0;
+	debugee.in_context = 1;
 }
 
 int debugger_proxy(int status, int pid)
