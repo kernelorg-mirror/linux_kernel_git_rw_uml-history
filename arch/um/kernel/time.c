@@ -45,7 +45,7 @@ void idle_timer(void)
 
 void time_init(void)
 {
-	if(signal(SIGVTALRM, timer_handler) == SIG_ERR)
+	if(signal(SIGVTALRM, boot_timer_handler) == SIG_ERR)
 		panic("Couldn't set SIGVTALRM handler");
 	set_interval(ITIMER_VIRTUAL);
 }
