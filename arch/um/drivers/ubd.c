@@ -427,13 +427,11 @@ static int ubd_ioctl(struct inode * inode, struct file * file,
 		g.start = 2;
 		return copy_to_user(loc, &g, sizeof g) ? -EFAULT : 0; 
 	case BLKRASET:
-		KERN_UNTESTED();
 		if(!suser())  return -EACCES;
 		if(arg > 0xff) return -EINVAL;
 		read_ahead[MAJOR(inode->i_rdev)] = arg;
 		return 0;
 	case BLKRAGET:
-		KERN_UNTESTED();
 		if (!arg)  return -EINVAL;
 		err = verify_area(VERIFY_WRITE, (long *) arg, sizeof(long));
 		if (err)
@@ -447,7 +445,6 @@ static int ubd_ioctl(struct inode * inode, struct file * file,
 		put_user(ubd_dev[dev].size >> 9, (long *) arg);
 		return 0;
 	case BLKFLSBUF:
-		KERN_UNTESTED();
 		if(!suser())  return -EACCES;
 		return 0;
 
@@ -455,14 +452,12 @@ static int ubd_ioctl(struct inode * inode, struct file * file,
 		return 0; /* revalidate_hddisk(inode->i_rdev, 1); */
 
 	case HDIO_SET_UNMASKINTR:
-		KERN_UNTESTED();
 		if (!suser()) return -EACCES;
 		if ((arg > 1) || (MINOR(inode->i_rdev) & 0x3F))
 			return -EINVAL;
 		return 0;
 
 	case HDIO_GET_UNMASKINTR:
-		KERN_UNTESTED();
 		if (!arg)  return -EINVAL;
 		err = verify_area(VERIFY_WRITE, (long *) arg, sizeof(long));
 		if (err)
@@ -470,7 +465,6 @@ static int ubd_ioctl(struct inode * inode, struct file * file,
 		return 0;
 
 	case HDIO_GET_MULTCOUNT:
-		KERN_UNTESTED();
 		if (!arg)  return -EINVAL;
 		err = verify_area(VERIFY_WRITE, (long *) arg, sizeof(long));
 		if (err)
@@ -478,7 +472,6 @@ static int ubd_ioctl(struct inode * inode, struct file * file,
 		return 0;
 
 	case HDIO_SET_MULTCOUNT:
-		KERN_UNTESTED();
 		if (!suser()) return -EACCES;
 		if (MINOR(inode->i_rdev) & 0x3F) return -EINVAL;
 		return 0;

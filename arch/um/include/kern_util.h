@@ -13,17 +13,6 @@
 extern int write(int, const char *, int);
 #endif
 
-#define KERN_UNTESTED() \
-  do { char buf[100]; \
-       static int stop_here = 1; \
-       if(stop_here){ \
-         sprintf(buf, "Untested (%d) [0x%p]: " __FILE__ " line " xx(__LINE__) \
-                 "\n", getpid(), &stop_here); \
-         write(1, buf, strlen(buf)); \
-         stop(); \
-       } \
-  } while(0)
-
 extern int ncpus;
 
 typedef long syscall_handler_t(int, int, int, int, int, int);

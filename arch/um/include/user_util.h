@@ -19,17 +19,6 @@ extern int write(int, const char *, int);
 #define y(s) #s
 #define yy(s) y(s)
 
-#define PROC_UNTESTED() \
-  do { char buf[100]; \
-       static int stop_here = 1; \
-       if(stop_here){ \
-         sprintf(buf, "Untested (%d) [0x%p]: " __FILE__ " line " yy(__LINE__) \
-		 "\n", getpid(), &stop_here); \
-         write(1, buf, strlen(buf)); \
-         stop(); \
-      } \
-  } while(0)
-
 enum { OP_NONE, OP_EXEC, OP_SWITCH, OP_THREAD, OP_FORK, OP_FORK_FINISH,
        OP_TRACE_ON, OP_TRACE_OFF, OP_REBOOT, OP_HALT, OP_CB };
 
