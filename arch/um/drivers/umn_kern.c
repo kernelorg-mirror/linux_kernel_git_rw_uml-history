@@ -5,6 +5,7 @@
 #include "linux/init.h"
 #include "umn.h"
 #include "user_util.h"
+#include "kern.h"
 #include "kern_util.h"
 
 struct umn {
@@ -18,9 +19,10 @@ struct umn {
   char rbuff[3000];
   int buffsize;
   struct net_device dev;
+  char *ptp_addr;
 };
 
-struct umn umn = { 0, -1, -1, -1 };
+struct umn umn = { 0, -1, -1, -1, -1, -1, 0, { }, 0, { }, "192.168.0.254" };
 
 static int xmit(struct sk_buff *skb, struct net_device *dev)
 {
@@ -86,7 +88,7 @@ void slip_unesc(unsigned char s)
 
 spinlock_t umn_lock = SPIN_LOCK_UNLOCKED;
 
-static int open(struct net_device *dev)
+static int umn_open(struct net_device *dev)
 {
   spin_lock(&umn_lock);
   if(umn.used){
@@ -103,7 +105,7 @@ static int open(struct net_device *dev)
   else return(0);
 }
 
-static int close (struct net_device *dev)
+static int umn_close (struct net_device *dev)
 {
   spin_lock(&umn_lock);
   if(!umn.used){
@@ -116,7 +118,7 @@ static int close (struct net_device *dev)
   return(0);
 }
 
-static int ioctl (struct net_device *dev, struct ifreq *ifr, int cmd)
+static int umn_ioctl (struct net_device *dev, struct ifreq *ifr, int cmd)
 {
   printk("umn ioctl = %d\n", cmd);
   if((cmd >= SIOCDEVPRIVATE) && (cmd <= SIOCDEVPRIVATE + 15))
@@ -135,17 +137,17 @@ static int set_addr(struct net_device *dev, void *addr)
   eth_addr = (unsigned char *) sa->sa_data;
   sprintf(in_addr, "%d.%d.%d.%d", eth_addr[0], eth_addr[1], eth_addr[2], 
 	  eth_addr[3]);
-  return(set_umn_addr(umn.slipno, in_addr));
+  return(set_umn_addr(umn.slipno, in_addr, umn.ptp_addr));
 }
 
 static int init_dev(struct net_device *dev)
 {
   dev->mtu = 1500;
   dev->hard_start_xmit = xmit;
-  dev->open = open;
-  dev->stop = close;
+  dev->open = umn_open;
+  dev->stop = umn_close;
   dev->get_stats = NULL;
-  dev->do_ioctl = ioctl;
+  dev->do_ioctl = umn_ioctl;
   dev->hard_header_len = 0;
   dev->addr_len	= 4;
   dev->type = ARPHRD_ETHER;
@@ -168,3 +170,15 @@ int __init umn_init(void)
   return(0);
 }
 __initcall(umn_init);
+
+static int umn_setup(char *str)
+{
+  if(*str++ != '='){
+    printk("umn_setup : Expected '='\n");
+    return(1);
+  }
+  umn.ptp_addr = str;
+  return(1);
+}
+
+__setup("umn", umn_setup);
