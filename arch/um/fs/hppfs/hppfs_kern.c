@@ -72,7 +72,7 @@ static int file_removed(struct dentry *dentry, const char *file)
 
 	host_file = dentry_name(dentry, extra + strlen("/remove"));
 	if(host_file == NULL){
-		printk("hppfs_lookup : allocation failed\n");
+		printk("file_removed : allocation failed\n");
 		return(-ENOMEM);
 	}
 
@@ -124,19 +124,20 @@ static struct inode_operations hppfs_dir_iops = {
 };
 
 static ssize_t read_proc(struct file *file, char *buf, ssize_t count, 
-			 loff_t *ppos)
+			 loff_t *ppos, int is_user)
 {
 	ssize_t (*read)(struct file *, char *, size_t, loff_t *);
 	ssize_t n;
 
 	read = file->f_dentry->d_inode->i_fop->read;
+
+	if(!is_user)
+		set_fs(KERNEL_DS);
 		
-	/* procfs expects to be copying into userspace buffers.  So, we
-	 * set KERNEL_DS in order to fake it out.
-	 */
-	set_fs(KERNEL_DS);
 	n = (*read)(file, buf, count, &file->f_pos);
-	set_fs(USER_DS);
+
+	if(!is_user)
+		set_fs(USER_DS);
 
 	if(ppos) *ppos = file->f_pos;
 	return(n);
@@ -201,7 +202,7 @@ static ssize_t hppfs_read(struct file *file, char *buf, size_t count,
 
 		if(off + count > hppfs->len)
 			count = hppfs->len - off;
-		memcpy(buf, &data->contents[off], count);
+		copy_to_user(buf, &data->contents[off], count);
 		*ppos += count;
 	}
 	else if(hppfs->host_fd != -1){
@@ -214,7 +215,7 @@ static ssize_t hppfs_read(struct file *file, char *buf, size_t count,
 		if(count > 0)
 			*ppos += count;
 	}
-	else count = read_proc(&hppfs->proc_file, buf, count, ppos);
+	else count = read_proc(&hppfs->proc_file, buf, count, ppos, 1);
 
 	return(count);
 }
@@ -290,7 +291,7 @@ static struct hppfs_data *hppfs_get_data(int fd, int filter,
 
 	if(filter){
 		while((n = read_proc(proc_file, data->contents,
-				     sizeof(data->contents), NULL)) > 0)
+				     sizeof(data->contents), NULL, 0)) > 0)
 			os_write_file(fd, data->contents, n);
 		err = os_shutdown_socket(fd, 0, 1);
 		if(err){
@@ -543,8 +544,30 @@ static int hppfs_readlink(struct dentry *dentry, char *buffer, int buflen)
 	return(n);
 }
 
+static int hppfs_follow_link(struct dentry *dentry, struct nameidata *nd)
+{
+	struct file proc_file;
+	struct dentry *proc_dentry;
+	int (*follow_link)(struct dentry *, struct nameidata *);
+	int err, n;
+
+	proc_dentry = dentry->d_inode->u.hppfs_i.proc_dentry;
+	err = init_private_file(&proc_file, proc_dentry, FMODE_READ);
+	if(err) 
+		return(err);
+
+	follow_link = proc_dentry->d_inode->i_op->follow_link;
+	n = (*follow_link)(proc_dentry, nd);
+
+	if(proc_file.f_op->release)
+		(*proc_file.f_op->release)(proc_dentry->d_inode, &proc_file);
+	
+	return(n);
+}
+
 static struct inode_operations hppfs_link_iops = {
 	.readlink	= hppfs_readlink,
+	.follow_link	= hppfs_follow_link,
 };
 
 static void read_inode(struct inode *ino)
