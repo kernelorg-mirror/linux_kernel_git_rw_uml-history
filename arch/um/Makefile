@@ -2,7 +2,7 @@ ARCH_DIR = arch/um
 
 include arch/$(ARCH)/Makefile-$(SUBARCH)
 
-EXTRAVERSION := $(EXTRAVERSION)-22um
+EXTRAVERSION := $(EXTRAVERSION)-23um
 include/linux/version.h: arch/$(ARCH)/Makefile
 
 # Recalculate MODLIB to reflect the EXTRAVERSION changes (via KERNELRELEASE)
