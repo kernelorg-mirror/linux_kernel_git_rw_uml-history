@@ -93,7 +93,7 @@ static int execve1(char *file, char **argv, char **env)
 
 int um_execve(char *file, char **argv, char **env)
 {
-	if(execve1(file, argv, env) == 0) do_longjmp(current->thread.jmp);
+	if(execve1(file, argv, env) == 0) do_longjmp(current->thread.jmp, 1);
 	return(-1);
 }
 

@@ -9,6 +9,7 @@
 #include "syscall_user.h"
 
 extern int tracer(int (*init_proc)(void *), void *sp);
+extern void *_switch_to_tt(void *prev, void *next);
 
 #define MODE_TT_HANDLERS \
 	[ SIGUSR2 ] { handler :		syscall_handler, \

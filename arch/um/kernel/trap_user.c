@@ -169,11 +169,11 @@ void alarm_handler(int sig, struct sigcontext sc)
 		switch_timers(1);
 }
 
-void do_longjmp(void *p)
+void do_longjmp(void *b, int val)
 {
-    jmp_buf *jbuf = (jmp_buf *) p;
+	jmp_buf *buf = b;
 
-    longjmp(*jbuf, 1);
+	longjmp(*buf, val);
 }
 
 /*

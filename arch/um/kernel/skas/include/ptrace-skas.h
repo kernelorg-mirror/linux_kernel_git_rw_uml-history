@@ -10,28 +10,26 @@
 
 #ifdef CONFIG_MODE_SKAS
 
-#error Need to write a bunch of macros
+#include "skas_ptregs.h"
 
-#else
+#define UPT_FRAME_SIZE 17
 
-extern unsigned long dummy_reg;
-
-#define REGS_IP(regs) (dummy_reg)
-#define REGS_SP(regs) (dummy_reg)
-#define REGS_EFLAGS(regs) (dummy_reg)
-#define REGS_EAX(regs) (dummy_reg)
-#define REGS_EBX(regs) (dummy_reg)
-#define REGS_ECX(regs) (dummy_reg)
-#define REGS_EDX(regs) (dummy_reg)
-#define REGS_ESI(regs) (dummy_reg)
-#define REGS_EDI(regs) (dummy_reg)
-#define REGS_EBP(regs) (dummy_reg)
-#define REGS_CS(regs) (dummy_reg)
-#define REGS_SS(regs) (dummy_reg)
-#define REGS_DS(regs) (dummy_reg)
-#define REGS_ES(regs) (dummy_reg)
-#define REGS_FS(regs) (dummy_reg)
-#define REGS_GS(regs) (dummy_reg)
+#define REGS_IP(regs) ((regs)[0])
+#define REGS_SP(regs) ((regs)[0])
+#define REGS_EFLAGS(regs) ((regs)[0])
+#define REGS_EAX(regs) ((regs)[0])
+#define REGS_EBX(regs) ((regs)[0])
+#define REGS_ECX(regs) ((regs)[0])
+#define REGS_EDX(regs) ((regs)[0])
+#define REGS_ESI(regs) ((regs)[0])
+#define REGS_EDI(regs) ((regs)[0])
+#define REGS_EBP(regs) ((regs)[0])
+#define REGS_CS(regs) ((regs)[0])
+#define REGS_SS(regs) ((regs)[0])
+#define REGS_DS(regs) ((regs)[0])
+#define REGS_ES(regs) ((regs)[0])
+#define REGS_FS(regs) ((regs)[0])
+#define REGS_GS(regs) ((regs)[0])
 
 #endif
 

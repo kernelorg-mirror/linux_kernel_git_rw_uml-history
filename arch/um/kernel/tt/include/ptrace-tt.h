@@ -6,27 +6,10 @@
 #ifndef __PTRACE_TT_H
 #define __PTRACE_TT_H
 
+#include "uml-config.h"
+
 #ifdef CONFIG_MODE_TT
 #include "sysdep/sc.h"
-#else
-
-#define SC_IP(regs) (0)
-#define SC_SP(regs) (0)
-#define SC_EFLAGS(regs) (0)
-#define SC_EAX(regs) (0)
-#define SC_EBX(regs) (0)
-#define SC_ECX(regs) (0)
-#define SC_EDX(regs) (0)
-#define SC_ESI(regs) (0)
-#define SC_EDI(regs) (0)
-#define SC_EBP(regs) (0)
-#define SC_CS(regs) (0)
-#define SC_SS(regs) (0)
-#define SC_DS(regs) (0)
-#define SC_ES(regs) (0)
-#define SC_FS(regs) (0)
-#define SC_GS(regs) (0)
-
 #endif
 
 #endif

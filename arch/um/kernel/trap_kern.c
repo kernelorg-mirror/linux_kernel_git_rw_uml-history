@@ -89,7 +89,7 @@ unsigned long segv(unsigned long address, unsigned long ip, int is_write,
 	if(catcher != NULL){
 		current->thread.fault_addr = (void *) address;
 		up_read(&mm->mmap_sem);
-		do_longjmp(catcher);
+		do_longjmp(catcher, 1);
 	} 
 	else if(current->thread.fault_addr != NULL){
 		panic("fault_addr set but no fault catcher");
@@ -133,7 +133,7 @@ void relay_signal(int sig, struct uml_pt_regs *regs)
 void bus_handler(int sig, struct uml_pt_regs *regs)
 {
 	if(current->thread.fault_catcher != NULL)
-		do_longjmp(current->thread.fault_catcher);
+		do_longjmp(current->thread.fault_catcher, 1);
 	else relay_signal(sig, regs);
 }
 

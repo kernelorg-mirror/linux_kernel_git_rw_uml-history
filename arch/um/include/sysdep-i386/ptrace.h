@@ -9,6 +9,7 @@
 #include "uml-config.h"
 #include "ptrace-tt.h"
 #include "ptrace-skas.h"
+#include "choose-mode.h"
 
 struct uml_pt_regs {
 	unsigned long args[6];
@@ -19,7 +20,7 @@ struct uml_pt_regs {
 		void *tt;
 #endif
 #ifdef CONFIG_MODE_SKAS
-		unsigned long skas[FRAME_SIZE];
+		unsigned long skas[UPT_FRAME_SIZE];
 #endif
 	} mode;
 };
@@ -31,39 +32,39 @@ struct uml_pt_regs {
 
 extern int mode_tt;
 
-#define UPT_IP(regs) (mode_tt ? SC_IP((regs)->mode.tt) : \
-			        REGS_IP((regs)->mode.skas))
-#define UPT_SP(regs) (mode_tt ? SC_SP((regs)->mode.tt) : \
-			        REGS_SP((regs)->mode.skas))
-#define UPT_EFLAGS(regs) (mode_tt ? SC_EFLAGS((regs)->mode.tt) : \
-			        REGS_EFLAGS((regs)->mode.skas))
-#define UPT_EAX(regs) (mode_tt ? SC_EAX((regs)->mode.tt) : \
-			        REGS_EAX((regs)->mode.skas))
-#define UPT_EBX(regs) (mode_tt ? SC_EBX((regs)->mode.tt) : \
-			        REGS_EBX((regs)->mode.skas))
-#define UPT_ECX(regs) (mode_tt ? SC_ECX((regs)->mode.tt) : \
-			        REGS_ECX((regs)->mode.skas))
-#define UPT_EDX(regs) (mode_tt ? SC_EDX((regs)->mode.tt) : \
-			        REGS_EDX((regs)->mode.skas))
-#define UPT_ESI(regs) (mode_tt ? SC_ESI((regs)->mode.tt) : \
-			        REGS_ESI((regs)->mode.skas))
-#define UPT_EDI(regs) (mode_tt ? SC_EDI((regs)->mode.tt) : \
-			        REGS_EDI((regs)->mode.skas))
-#define UPT_EBP(regs) (mode_tt ? SC_EBP((regs)->mode.tt) : \
-			        REGS_EBP((regs)->mode.skas))
+#define UPT_IP(regs) \
+	CHOOSE_MODE(SC_IP((regs)->mode.tt), REGS_IP((regs)->mode.skas))
+#define UPT_SP(regs) \
+	CHOOSE_MODE(SC_SP((regs)->mode.tt), REGS_SP((regs)->mode.skas))
+#define UPT_EFLAGS(regs) \
+	CHOOSE_MODE(SC_EFLAGS((regs)->mode.tt), REGS_EFLAGS((regs)->mode.skas))
+#define UPT_EAX(regs) \
+	CHOOSE_MODE(SC_EAX((regs)->mode.tt), REGS_EAX((regs)->mode.skas))
+#define UPT_EBX(regs) \
+	CHOOSE_MODE(SC_EBX((regs)->mode.tt), REGS_EBX((regs)->mode.skas))
+#define UPT_ECX(regs) \
+	CHOOSE_MODE(SC_ECX((regs)->mode.tt), REGS_ECX((regs)->mode.skas))
+#define UPT_EDX(regs) \
+	CHOOSE_MODE(SC_EDX((regs)->mode.tt), REGS_EDX((regs)->mode.skas))
+#define UPT_ESI(regs) \
+	CHOOSE_MODE(SC_ESI((regs)->mode.tt), REGS_ESI((regs)->mode.skas))
+#define UPT_EDI(regs) \
+	CHOOSE_MODE(SC_EDI((regs)->mode.tt), REGS_EDI((regs)->mode.skas))
+#define UPT_EBP(regs) \
+	CHOOSE_MODE(SC_EBP((regs)->mode.tt), REGS_EBP((regs)->mode.skas))
 #define UPT_ORIG_EAX(regs) ((regs)->syscall)
-#define UPT_CS(regs) (mode_tt ? SC_CS((regs)->mode.tt) : \
-			        REGS_CS((regs)->mode.skas))
-#define UPT_SS(regs) (mode_tt ? SC_SS((regs)->mode.tt) : \
-			        REGS_SS((regs)->mode.skas))
-#define UPT_DS(regs) (mode_tt ? SC_DS((regs)->mode.tt) : \
-			        REGS_DS((regs)->mode.skas))
-#define UPT_ES(regs) (mode_tt ? SC_ES((regs)->mode.tt) : \
-			        REGS_ES((regs)->mode.skas))
-#define UPT_FS(regs) (mode_tt ? SC_FS((regs)->mode.tt) : \
-			        REGS_FS((regs)->mode.skas))
-#define UPT_GS(regs) (mode_tt ? SC_GS((regs)->mode.tt) : \
-			        REGS_GS((regs)->mode.skas))
+#define UPT_CS(regs) \
+	CHOOSE_MODE(SC_CS((regs)->mode.tt), REGS_CS((regs)->mode.skas))
+#define UPT_SS(regs) \
+	CHOOSE_MODE(SC_SS((regs)->mode.tt), REGS_SS((regs)->mode.skas))
+#define UPT_DS(regs) \
+	CHOOSE_MODE(SC_DS((regs)->mode.tt), REGS_DS((regs)->mode.skas))
+#define UPT_ES(regs) \
+	CHOOSE_MODE(SC_ES((regs)->mode.tt), REGS_ES((regs)->mode.skas))
+#define UPT_FS(regs) \
+	CHOOSE_MODE(SC_FS((regs)->mode.tt), REGS_FS((regs)->mode.skas))
+#define UPT_GS(regs) \
+	CHOOSE_MODE(SC_GS((regs)->mode.tt), REGS_GS((regs)->mode.skas))
 #define UPT_SC(regs) ((regs)->mode.tt)
 
 #define UPT_REG(regs, reg) \

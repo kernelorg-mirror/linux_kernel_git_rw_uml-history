@@ -12,6 +12,10 @@
 #include "../kernel/tt/include/mode.h"
 #endif
 
+#ifdef CONFIG_MODE_SKAS
+#include "../kernel/skas/include/mode.h"
+#endif
+
 #endif
 
 /*

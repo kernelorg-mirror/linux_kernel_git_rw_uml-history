@@ -22,6 +22,15 @@ struct mm_struct;
 
 #define cpu_relax()	do ; while (0)
 
+struct proc_tt_mode {
+};
+
+struct proc_skas_mode {
+	void *switch_buf;
+	void *exec_buf;
+	void *fork_buf;
+};
+
 struct thread_struct {
 	int extern_pid;
 	int tracing;
@@ -40,6 +49,10 @@ struct thread_struct {
 	void *jmp;
 	struct arch_thread arch;
 	int singlestep_syscall;
+	union {
+		struct proc_tt_mode tt;
+		struct proc_skas_mode skas;
+	} mode;
 	struct {
 		int op;
 		union {
