@@ -5,6 +5,7 @@
  * Licensed under the GPL.
  */
 
+#include "linux/kernel.h"
 #include "linux/init.h"
 #include "linux/netdevice.h"
 #include "linux/etherdevice.h"
@@ -18,7 +19,6 @@ struct daemon_data daemon_priv[MAX_UML_NETDEV] = {
 	{
 		sock_type:	"unix",
 		ctl_sock:	"/tmp/uml.ctl",
-		data_sock:	"/tmp/uml.data",
 		hwaddr:		{ 0x0, 0x0, 0x0, 0x0, 0x0, 0x0 },
 		hw_setup:	0,
 		control:	-1,
@@ -111,8 +111,9 @@ void daemon_setup(char *str, struct uml_net *dev)
 	if(*str != ',') daemon_priv[n].ctl_sock = str;
 	str = strchr(str, ',');
 	if(str == NULL) return;
-	*str++ = '\0';
-	if(*str != '\0') daemon_priv[n].data_sock = str;
+	*str = '\0';
+	printk(KERN_WARNING "daemon_setup : Ignoring data socket "
+	       "specification\n");
 }
 
 /*

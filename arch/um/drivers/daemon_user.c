@@ -20,16 +20,16 @@
 
 enum request_type { REQ_NEW_CONTROL };
 
-struct request {
+#define SWITCH_MAGIC 0xfeedface
+
+struct request_v1 {
+  unsigned long magic;
   enum request_type type;
   union {
     struct {
-	    unsigned char addr[ETH_ADDR_LEN];
-	    struct sockaddr_un name;
+      unsigned char addr[ETH_ADDR_LEN];
+      struct sockaddr_un name;
     } new_control;
-    struct {
-	    unsigned long cookie;
-    } new_data;
   } u;
 };
 
@@ -57,12 +57,9 @@ static void daemon_user_init(void *data, void *dev)
 		int usecs;
 	} name;
 
-	if(!strcmp(pri->sock_type, "unix")){
+	if(!strcmp(pri->sock_type, "unix"))
 		pri->ctl_addr = new_addr(pri->ctl_sock, 
 					 strlen(pri->ctl_sock) + 1);
-		pri->data_addr = new_addr(pri->data_sock, 
-					  strlen(pri->data_sock) + 1);
-	}
 	name.zero = 0;
 	name.pid = getpid();
 	gettimeofday(&tv, NULL);
@@ -76,7 +73,8 @@ static int daemon_open(void *data)
 	struct daemon_data *pri = data;
 	struct sockaddr_un *ctl_addr = pri->ctl_addr;
 	struct sockaddr_un *local_addr = pri->local_addr;
-	struct request req;
+	struct sockaddr_un *sun;
+	struct request_v1 req;
 	char addr[sizeof("255.255.255.255\0")];
 	int fd, n, err;
 
@@ -90,24 +88,44 @@ static int daemon_open(void *data)
 		dev_ip_addr(pri->dev, addr, &pri->hwaddr[2]);
 		set_ether_mac(pri->dev, pri->hwaddr);
 	}
-	if((ctl_addr == NULL) || (pri->data_addr == NULL) || 
-	   (pri->local_addr == NULL))
+	if((ctl_addr == NULL) || (pri->local_addr == NULL))
 		return(-EINVAL);
 
 	if((pri->control = socket(AF_UNIX, SOCK_STREAM, 0)) < 0){
 		printk("daemon_open : control socket failed, errno = %d\n", 
 		       errno);		
-		return(-ENOMEM);
+		return(-errno);
 	}
 
 	if(connect(pri->control, (struct sockaddr *) ctl_addr, 
 		   sizeof(*ctl_addr)) < 0){
 		printk("daemon_open : control connect failed, errno = %d\n",
 		       errno);
-		err = -ENOTCONN;
+		err = -errno;
 		goto out;
 	}
 
+	if((fd = socket(AF_UNIX, SOCK_DGRAM, 0)) < 0){
+		printk("daemon_open : data socket failed, errno = %d\n", 
+		       errno);
+		err = -errno;
+		goto out;
+	}
+	if(bind(fd, (struct sockaddr *) local_addr, sizeof(*local_addr)) < 0){
+		printk("daemon_open : data bind failed, errno = %d\n", 
+		       errno);
+		err = -errno;
+		goto out_close;
+	}
+
+	sun = um_kmalloc(sizeof(struct sockaddr_un));
+	if(sun == NULL){
+		printk("new_addr: allocation of sockaddr_un failed\n");
+		err = -ENOMEM;
+		goto out_close;
+	}
+
+	req.magic = SWITCH_MAGIC;
 	req.type = REQ_NEW_CONTROL;
 	memcpy(req.u.new_control.addr, pri->hwaddr, 
 	       sizeof(req.u.new_control.addr));
@@ -120,21 +138,19 @@ static int daemon_open(void *data)
 		goto out;		
 	}
 
-	if((fd = socket(AF_UNIX, SOCK_DGRAM, 0)) < 0){
-		printk("daemon_open : data socket failed, errno = %d\n", 
-		       errno);
-		err = -ENOMEM;
-		goto out;
+	n = read(pri->control, sun, sizeof(*sun));
+	if(n != sizeof(*sun)){
+		printk("daemon_open : read of data socket returned %d, "
+		       "errno = %d\n", n, errno);
+		err = -ENOTCONN;
+		goto out_close;		
 	}
-	if(bind(fd, (struct sockaddr *) local_addr, sizeof(*local_addr)) < 0){
-		printk("daemon_open : data bind failed, errno = %d\n", 
-		       errno);
-		close(fd);
-		err = -EINVAL;
-		goto out;
-	}		
-	
+	pri->data_addr = sun;
+
 	return(fd);
+
+ out_close:
+	close(fd);
  out:
 	close(pri->control);
 	return(err);

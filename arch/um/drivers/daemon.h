@@ -8,7 +8,6 @@
 struct daemon_data {
 	char *sock_type;
 	char *ctl_sock;
-	char *data_sock;
 	void *ctl_addr;
 	void *data_addr;
 	void *local_addr;
