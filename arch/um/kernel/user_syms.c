@@ -87,4 +87,3 @@ EXPORT_SYMBOL(telldir);
 EXPORT_SYMBOL(statfs);
 
 EXPORT_SYMBOL(memcpy);
-EXPORT_SYMBOL(identity);
