@@ -14,6 +14,7 @@ char padding[256] = { [ 0 ... 127 ] = ' ', '\0' };
 
 unsigned long stacksizelim;
 
+#define PGD_BOUND (4 * 1024 * 1024)
 #define STACKSIZE (8 * 1024 * 1024)
 
 int main(int argc, char **argv, char **envp)
@@ -45,7 +46,7 @@ int main(int argc, char **argv, char **envp)
 			exit(1);
 		}
 	}
-	stacksizelim = lim.rlim_cur;
+	stacksizelim = (lim.rlim_cur + PGD_BOUND - 1) & ~(PGD_BOUND - 1);
 	get_profile_timer();
 	tcgetattr(0, &tt);
 	ret = 0;
