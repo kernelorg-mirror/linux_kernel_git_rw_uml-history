@@ -225,8 +225,10 @@ void *_switch_to(void *prev, void *next)
 void do_bh(void)
 {
 #ifndef __SMP__
-	if (softirq_active(0) & softirq_mask(0))
+	if (softirq_active(0) & softirq_mask(0)){
 		do_softirq();
+		unblock_signals();
+	}
 #else
 #error Need to update do_bh
 #endif
