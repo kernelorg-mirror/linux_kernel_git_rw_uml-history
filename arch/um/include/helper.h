@@ -9,7 +9,8 @@
 extern int run_helper(void (*pre_exec)(void *), void *pre_data, char **argv,
 		      unsigned long *stack_out);
 extern int run_helper_thread(int (*proc)(void *), void *arg, 
-			     unsigned int flags, unsigned long *stack_out);
+			     unsigned int flags, unsigned long *stack_out,
+			     int stack_order);
 extern int helper_wait(int pid);
 
 #endif

@@ -35,13 +35,14 @@ struct openpty_arg {
 	int err;
 };
 
-static void openpty_cb(void *arg)
+static int openpty_cb(void *arg)
 {
 	struct openpty_arg *info = arg;
 
 	info->err = 0;
 	if(openpty(&info->master, &info->slave, NULL, NULL, NULL))
 		info->err = errno;
+	return(0);
 }
 
 void __init check_sigio(void)
@@ -49,7 +50,7 @@ void __init check_sigio(void)
 	struct sigaction old, new;
 	struct termios tt;
 	struct openpty_arg pty;
-	int master, slave, flags, n;
+	int master, slave, flags, n, err;
 	char buf[512];
 
 	if(access("/dev/ptmx", R_OK) && access("/dev/ptyp0", R_OK)){
@@ -59,7 +60,11 @@ void __init check_sigio(void)
 	}
 	printk("Checking that host ptys support output SIGIO...");
 
-	tracing_cb(openpty_cb, &pty);
+	err = run_helper_thread(openpty_cb, &pty, CLONE_FILES, NULL, 2);
+	if(err < 0){
+		printk("run_helper_thread failed, errno = %d\n", -err);
+		return;
+	}
 	if(pty.err){
 		printk("openpty failed, errno = %d\n", pty.err);
 		return;
@@ -317,7 +322,7 @@ void write_sigio_workaround(int fd)
 		goto out_close2;
 
 	write_sigio_pid = run_helper_thread(write_sigio_thread, NULL, 
-					    CLONE_FILES, &stack);
+					    CLONE_FILES, &stack, 0);
 
 	if(write_sigio_pid < 0) goto out_close2;
 

@@ -333,6 +333,15 @@ int user_write(int fd, char *buf, int len)
 	else return(err);
 }
 
+int user_pipe(int *fds)
+{
+	int err;
+
+	err = pipe(fds);
+	if(err < 0) return(-errno);
+	return(0);
+}
+
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.
  * Emacs will notice this stuff at the end of the file and automatically

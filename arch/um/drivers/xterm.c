@@ -69,11 +69,10 @@ int xterm_open(int input, int output, int primary, void *d)
 		return(-1);
 	}
 
-	if(data->stack == 0) free_stack(stack);
+	if(data->stack == 0) free_stack(stack, 0);
 	close(master);
 	while((read(slave, &c, sizeof(c)) == sizeof(c)) && (c != '\n')) ;
 
-	if(data->stack == 0) free_stack(stack);
 	tcsetattr(slave, TCSANOW, &data->tt);
 	if(data->raw) raw(slave, 0);
 	data->pid = pid;

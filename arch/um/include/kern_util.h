@@ -23,7 +23,7 @@ extern int kernel_thread_proc(void *data);
 extern void syscall_segv(int sig);
 extern int current_pid(void);
 extern void set_init_pid(int pid);
-extern unsigned long alloc_stack(void);
+extern unsigned long alloc_stack(int order);
 extern int do_signal(int error);
 extern int is_stack_fault(unsigned long sp);
 extern unsigned long segv(unsigned long address, unsigned long ip, 
@@ -39,7 +39,7 @@ extern int page_size(void);
 extern int page_mask(void);
 extern int need_finish_fork(void);
 extern int do_proc_op(void *t, int proc_id);
-extern void free_stack(unsigned long stack);
+extern void free_stack(unsigned long stack, int order);
 extern void add_input_request(int op, void (*proc)(int), void *arg);
 extern int sys_execve(char *file, char **argv, char **env);
 extern char *current_cmd(void);

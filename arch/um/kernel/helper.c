@@ -53,7 +53,7 @@ int run_helper(void (*pre_exec)(void *), void *pre_data, char **argv,
 
 	if((stack_out != NULL) && (*stack_out != 0))
 		stack = *stack_out;
-	else stack = alloc_stack();
+	else stack = alloc_stack(0);
 	if(stack == 0) return(-ENOMEM);
 
 	if(pipe(fds) < 0){
@@ -85,21 +85,21 @@ int run_helper(void (*pre_exec)(void *), void *pre_data, char **argv,
 	}
 	else if(n != 0)	pid = -err;
 
-	if(stack_out == NULL) free_stack(stack);
+	if(stack_out == NULL) free_stack(stack, 0);
         else *stack_out = stack;
 	return(pid);
 }
 
 int run_helper_thread(int (*proc)(void *), void *arg, unsigned int flags, 
-		      unsigned long *stack_out)
+		      unsigned long *stack_out, int stack_order)
 {
 	unsigned long stack, sp;
 	int pid, status;
 
-	stack = alloc_stack();
+	stack = alloc_stack(stack_order);
 	if(stack == 0) return(-ENOMEM);
 
-	sp = stack + page_size() - sizeof(void *);
+	sp = stack + (page_size() << stack_order) - sizeof(void *);
 	pid = clone(proc, (void *) sp, flags | SIGCHLD, arg);
 	if(pid < 0){
 		printk("run_helper_thread : clone failed, errno = %d\n", 
@@ -114,7 +114,7 @@ int run_helper_thread(int (*proc)(void *), void *arg, unsigned int flags,
 		if(!WIFEXITED(status) || (WEXITSTATUS(status) != 0))
 			printk("run_helper_thread - thread returned status "
 			       "0x%x\n", status);
-		free_stack(stack);
+		free_stack(stack, stack_order);
 	}
         else *stack_out = stack;
 	return(pid);
