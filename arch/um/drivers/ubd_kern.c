@@ -526,9 +526,11 @@ static int ubd_add(int n)
 				    S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP,
 				    &ubd_blops, NULL);
 
-	if(!strcmp(ubd_gendisk.major_name, "ubd"))
-		sprintf(dev_name, "%s%d", ubd_gendisk.major_name, n);
-	else sprintf(dev_name, "%s%c", ubd_gendisk.major_name, 
+#if 0 /* 2.5 ... */
+	sprintf(disk->disk_name, "ubd%c", 'a' + unit);
+#endif
+
+	sprintf(dev_name, "%s%c", ubd_gendisk.major_name, 
 		     n + 'a');
 
 	make_ide_entries(dev_name);
