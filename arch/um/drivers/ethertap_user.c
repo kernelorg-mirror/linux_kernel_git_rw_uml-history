@@ -9,6 +9,7 @@
 #include <unistd.h>
 #include <stddef.h>
 #include <fcntl.h>
+#include <stdlib.h>
 #include <sys/errno.h>
 #include <sys/socket.h>
 #include <sys/wait.h>
@@ -89,8 +90,15 @@ static int etap_open(void *data)
 	int fds[2];
 	char addr[sizeof("255.255.255.255\0")], ether[6];
 
-	if((pri->gate_addr != NULL) || !pri->hw_setup)
+	if((pri->gate_addr != NULL) || !pri->hw_setup){
+		ether[0] = 0xfe;
+		ether[1] = 0xfd;
+		ether[2] = 0x0;
+		ether[3] = 0x0;
+		ether[4] = 0x0;
+		ether[5] = 0x0;
 		dev_ip_addr(pri->dev, addr, &ether[2]);
+	}
 	if(pri->gate_addr != NULL){
 		int uml_addr[4], tap_addr[4];
 		if(sscanf(addr, "%d.%d.%d.%d", &uml_addr[0], &uml_addr[1], 

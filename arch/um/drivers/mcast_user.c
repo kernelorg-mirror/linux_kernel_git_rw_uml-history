@@ -60,6 +60,10 @@ static int mcast_open(void *data)
 	if(!pri->hw_setup){
 		pri->hwaddr[0] = 0xfe;
 		pri->hwaddr[1] = 0xfd;
+		pri->hwaddr[2] = 0x0;
+		pri->hwaddr[3] = 0x0;
+		pri->hwaddr[4] = 0x0;
+		pri->hwaddr[5] = 0x0;
 		dev_ip_addr(pri->dev, addr, &pri->hwaddr[2]);
 		set_ether_mac(pri->dev, pri->hwaddr);
 	}
