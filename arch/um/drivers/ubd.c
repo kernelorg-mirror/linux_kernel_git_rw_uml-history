@@ -10,6 +10,7 @@
 #include "linux/hdreg.h"
 #include "linux/init.h"
 #include "linux/devfs_fs_kernel.h"
+#include "linux/cdrom.h"
 #include "asm/segment.h"
 #include "asm/uaccess.h"
 #include "user_util.h"
@@ -36,8 +37,23 @@ static struct block_device_operations ubd_blops = {
 static struct hd_struct	ubd_part[MAX_DEV] = 
 { [ 0 ... MAX_DEV - 1 ] = { 0, 0, 0, 0 } };
 
+static int fake_major = 0;
+
 static struct gendisk ubd_gendisk = {
 	MAJOR_NR,		/* Major number */	
+	"ubd",			/* Major name */
+	0,			/* Bits to shift to get real from partition */
+	1,			/* Number of partitions per real */
+	ubd_part,		/* hd struct */
+	sizes,   		/* block sizes */
+	MAX_DEV,		/* number */
+	NULL,           	/* internal */
+	NULL,			/* next */
+	&ubd_blops,		/* file operations */
+};
+
+static struct gendisk fake_gendisk = {
+	0,   			/* Major number */	
 	"ubd",			/* Major name */
 	0,			/* Bits to shift to get real from partition */
 	1,			/* Number of partitions per real */
@@ -72,6 +88,18 @@ static int ubd_setup(char *str)
 	int openflags = O_RDWR;
 
 	n = *str++;
+	if(n == '='){
+		char *end;
+		int major = simple_strtoul(str, &end, 0);
+		if(*end != '\0'){
+			printk("ubd_setup : didn't parse major number\n");
+			return(1);
+		}
+		fake_gendisk.major = major;
+		fake_major = major;
+		printk("Setting extra ubd major number to %d\n", major);
+		return(1);
+	}
 	if(n < '0'){
 		printk("ubd_setup : index out of range\n");
 		return(1);
@@ -120,6 +148,19 @@ int ubd_init(void)
 	blk_init_queue(BLK_DEFAULT_QUEUE(MAJOR_NR), DEVICE_REQUEST);
 	read_ahead[MAJOR_NR] = 8;		/* 8 sector (4kB) read-ahead */
 	blksize_size[MAJOR_NR] = blk_sizes;
+	ubd_gendisk.next = gendisk_head;
+	gendisk_head = &ubd_gendisk;	
+	if (fake_major != 0){
+		if(devfs_register_blkdev(fake_major, "ubd", &ubd_blops)) {
+			printk("ubd: unable to get major %d\n", fake_major);
+			return -1;
+		}
+		blk_init_queue(BLK_DEFAULT_QUEUE(fake_major), DEVICE_REQUEST);
+		read_ahead[fake_major] = 8;	/* 8 sector (4kB) read-ahead */
+		blksize_size[fake_major] = blk_sizes;
+		fake_gendisk.next = gendisk_head;
+		gendisk_head = &fake_gendisk;	
+	}
 	for(i=0;i<MAX_DEV;i++){
   	        if(ubd_dev[i].file == NULL) continue;
 		ubd_dev[i].size = file_size(ubd_dev[i].file);
@@ -131,9 +172,13 @@ int ubd_init(void)
 				MAJOR_NR, i,
 				S_IFBLK | S_IRUSR | S_IWUSR | S_IRGRP |S_IWGRP,
 				0, 0, &ubd_blops, NULL);
+		if(fake_major != 0){
+			devfs_register (devfs_handle, name, 0, 
+					DEVFS_FL_DEFAULT, fake_major, i,
+					S_IFBLK | S_IRUSR | S_IWUSR | S_IRGRP |
+					S_IWGRP, 0, 0, &ubd_blops, NULL);
+		}
 	}
-	ubd_gendisk.next = gendisk_head;
-	gendisk_head = &ubd_gendisk;	
 	return 0;
 }
 
@@ -245,6 +290,7 @@ static int ubd_ioctl(struct inode * inode, struct file * file,
 		return -EINVAL;
 	switch (cmd) {
 	        struct hd_geometry g;
+		struct cdrom_volctrl volume;
 	case HDIO_GETGEO:
 		if (!loc)  return -EINVAL;
 		g.heads = 128;
@@ -314,6 +360,17 @@ static int ubd_ioctl(struct inode * inode, struct file * file,
 		if (copy_to_user((char *) arg, (char *) &ubd_id, 
 				 sizeof(ubd_id)))
 			return -EFAULT;
+		return 0;
+		
+	case CDROMVOLREAD:
+		if(copy_from_user(&volume, (char *) arg, sizeof(volume)))
+			return -EFAULT;
+		volume.channel0 = 255;
+		volume.channel1 = 255;
+		volume.channel2 = 255;
+		volume.channel3 = 255;
+		if(copy_from_user((char *) arg, &volume, sizeof(volume)))
+			return -EFAULT;		
 		return 0;
 
 	default:
