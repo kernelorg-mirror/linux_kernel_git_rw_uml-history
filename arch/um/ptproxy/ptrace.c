@@ -15,6 +15,8 @@ Jeff Dike (jdike@karaya.com) : Modified for integration into uml
 #include <sys/ptrace.h>
 
 #include "ptproxy.h"
+#include "debug.h"
+#include "user_util.h"
 
 struct {
 	int op;

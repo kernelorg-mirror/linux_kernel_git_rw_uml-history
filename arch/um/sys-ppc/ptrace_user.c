@@ -1,6 +1,7 @@
 #include <sys/ptrace.h>
 #include <errno.h>
 #include <asm/ptrace.h>
+#include "sysdep/ptrace.h"
 
 int ptrace_getregs(long pid, struct sys_pt_regs *regs_out)
 {

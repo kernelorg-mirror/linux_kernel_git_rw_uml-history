@@ -31,6 +31,7 @@ static int setup_signal_tramp(void *stack)
 	set_sigstack(stack, page_size());
 	set_handler(SIGUSR1, signal_deliverer, SA_ONSTACK, -1);
 	usr1_pid(getpid());
+	return(0);
 }
 
 void setup_signal_stack(void)

@@ -6,7 +6,6 @@
 #include <asm/ptrace.h>
 #include <asm/sigcontext.h>
 #include "sysdep/ptrace.h"
-#include "user_util.h"
 
 void fill_in_sigcontext(void *sc_ptr, struct sys_pt_regs *regs,
 			unsigned long cr2, int err)

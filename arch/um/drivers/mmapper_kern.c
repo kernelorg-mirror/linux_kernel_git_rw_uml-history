@@ -117,7 +117,7 @@ static int __init mmapper_init(void)
 {
 	printk(KERN_INFO "Mapper v0.1\n");
 
-	p_buf = find_iomem("mmapper", &mmapper_size);
+	p_buf = (char *) find_iomem("mmapper", &mmapper_size);
 
 	v_buf = p_buf;
 
