@@ -50,6 +50,7 @@ echo Making a file system in it...
 sudo mke2fs -F $FSFILE || exit 1
 
 echo Mounting it on $MNTDIR
+[ ! -d $MNTDIR ] && mkdir $MNTDIR
 sudo mount -o loop $FSFILE $MNTDIR || exit 1
 cd $MNTDIR
 
