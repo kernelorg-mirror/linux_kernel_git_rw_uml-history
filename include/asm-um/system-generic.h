@@ -24,11 +24,12 @@ void *_switch_to(void *prev, void *next);
 
 #define switch_to(prev, next, last) prev = _switch_to(prev, next)
 
+extern int get_signals(void);
 extern int set_signals(int enable);
 extern void block_signals(void);
 extern void unblock_signals(void);
 
-#define local_irq_save(flags) do { (flags) = set_signals(0); } while(0)
+#define local_irq_save(flags) do { (flags) = get_signals(); } while(0)
 
 #define local_irq_restore(flags) do { set_signals(flags); } while(0)
 
