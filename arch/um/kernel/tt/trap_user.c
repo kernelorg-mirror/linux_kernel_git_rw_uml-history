@@ -23,7 +23,7 @@ void sig_handler_common_tt(int sig, void *sc_ptr)
 
 	unprotect_kernel_mem();
 
-	r = (struct tt_regs *) &TASK_REGS(get_current())->tt;
+	r = &TASK_REGS(get_current())->tt;
 	save_regs = *r;
 	is_user = user_context(SC_SP(sc));
 	r->sc = sc;
@@ -34,7 +34,7 @@ void sig_handler_common_tt(int sig, void *sc_ptr)
 	info = &sig_info[sig];
 	if(!info->is_irq) unblock_signals();
 
-	(*info->handler)(sig, (union pt_regs *) r);
+	(*info->handler)(sig, (union uml_pt_regs *) r);
 
 	if(is_user){
 		interrupt_end();

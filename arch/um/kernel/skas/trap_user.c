@@ -16,22 +16,22 @@
 void sig_handler_common_skas(int sig, void *sc_ptr)
 {
 	struct sigcontext *sc = sc_ptr;
-	union uml_pt_regs save_regs, *r;
+	struct skas_regs save_regs, *r;
 	struct signal_info *info;
 	int save_errno = errno;
 
-	r = (union uml_pt_regs *) TASK_REGS(get_current());
+	r = &TASK_REGS(get_current())->skas;
 	save_regs = *r;
-	r->skas.is_user = 0;
-	r->skas.fault_addr = SC_FAULT_ADDR(sc);
-	r->skas.fault_type = SC_FAULT_TYPE(sc);
-	r->skas.trap_type = SC_TRAP_TYPE(sc);
+	r->is_user = 0;
+	r->fault_addr = SC_FAULT_ADDR(sc);
+	r->fault_type = SC_FAULT_TYPE(sc);
+	r->trap_type = SC_TRAP_TYPE(sc);
 
 	change_sig(SIGUSR1, 1);
 	info = &sig_info[sig];
 	if(!info->is_irq) unblock_signals();
 
-	(*info->handler)(sig, r);
+	(*info->handler)(sig, (union uml_pt_regs *) r);
 
 	*r = save_regs;
 	errno = save_errno;

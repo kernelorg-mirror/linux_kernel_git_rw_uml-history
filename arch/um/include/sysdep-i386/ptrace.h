@@ -19,7 +19,7 @@ union uml_pt_regs {
 	} tt;
 #endif
 #ifdef CONFIG_MODE_SKAS
-	struct {
+	struct skas_regs {
 		unsigned long regs[HOST_FRAME_SIZE];
 		unsigned long fp[HOST_FP_SIZE];
 		unsigned long xfp[HOST_XFP_SIZE];

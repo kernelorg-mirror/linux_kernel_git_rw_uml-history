@@ -47,9 +47,9 @@ void timer_irq(union uml_pt_regs *regs)
 void boot_timer_handler(int sig)
 {
 	struct pt_regs regs;
-	struct sigcontext *sc = (struct sigcontext *) (&sig + 1);
 
-	CHOOSE_MODE((void) (UPT_SC(&regs.regs) = &sc), 
+	CHOOSE_MODE((void) 
+		    (UPT_SC(&regs.regs) = (struct sigcontext *) (&sig + 1)),
 		    (void) (regs.regs.skas.is_user = 0));
 	do_timer(&regs);
 }
