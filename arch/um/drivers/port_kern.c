@@ -201,9 +201,9 @@ int port_wait(void *data)
 		list_del(&conn->list);
 		spin_unlock(&port->lock);
 
-		os_shutdown_socket(conn->socket[0]);
+		os_shutdown_socket(conn->socket[0], 1, 1);
 		os_close_file(conn->socket[0]);
-		os_shutdown_socket(conn->socket[1]);
+		os_shutdown_socket(conn->socket[1], 1, 1);
 		os_close_file(conn->socket[1]);	
 
 		/* This is done here because freeing an IRQ can't be done

@@ -15,6 +15,38 @@
 #include <sys/uio.h>
 #include "os.h"
 #include "user.h"
+#include "kern_util.h"
+
+int os_file_type(char *file)
+{
+	struct stat64 buf;
+
+	if(stat64(file, &buf) == -1)
+		return(-errno);
+
+	if(S_ISDIR(buf.st_mode)) return(OS_TYPE_DIR);
+	else if(S_ISLNK(buf.st_mode)) return(OS_TYPE_SYMLINK);
+	else if(S_ISCHR(buf.st_mode)) return(OS_TYPE_CHARDEV);
+	else if(S_ISBLK(buf.st_mode)) return(OS_TYPE_BLOCKDEV);
+	else if(S_ISFIFO(buf.st_mode))return(OS_TYPE_FIFO);
+	else if(S_ISSOCK(buf.st_mode))return(OS_TYPE_SOCK);
+	else return(OS_TYPE_FILE);
+}
+
+int os_file_mode(char *file, struct openflags *mode_out)
+{
+	*mode_out = OPENFLAGS();
+
+	if(!access(file, W_OK)) *mode_out = of_write(*mode_out);
+	else if(errno != EACCES) 
+		return(-errno);
+
+	if(!access(file, R_OK)) *mode_out = of_read(*mode_out);
+	else if(errno != EACCES) 
+		return(-errno);
+
+	return(0);
+}
 
 int os_open_file(char *file, struct openflags flags, int mode)
 {
@@ -35,6 +67,25 @@ int os_open_file(char *file, struct openflags flags, int mode)
 	return(fd);
 }
 
+int os_connect_socket(char *name)
+{
+	struct sockaddr_un sock;
+	int fd, err;
+
+	sock.sun_family = AF_UNIX;
+	snprintf(sock.sun_path, sizeof(sock.sun_path), "%s", name);
+
+	fd = socket(AF_UNIX, SOCK_STREAM, 0);
+	if(fd < 0)
+		return(fd);
+
+	err = connect(fd, (struct sockaddr *) &sock, sizeof(sock));
+	if(err)
+		return(err);
+
+	return(fd);
+}
+
 void os_close_file(int fd)
 {
 	close(fd);
@@ -52,8 +103,27 @@ int os_seek_file(int fd, __u64 offset)
 int os_read_file(int fd, char *buf, int len)
 {
 	int n;
+	char c;
+
+	/* Force buf into memory if it's not already. */
+	if(copy_to_user_proc(buf, &c, sizeof(c)))
+		return(-EFAULT);
 
 	n = read(fd, buf, len);
+	if(n < 0)
+		return(-errno);
+	return(n);
+}
+
+int os_write_file(int fd, char *buf, int count)
+{
+	int n;
+
+	/* Force buf into memory if it's not already. */
+	if(copy_to_user_proc(buf, buf, buf[0]))
+		return(-EFAULT);
+	
+	n = write(fd, buf, count);
 	if(n < 0)
 		return(-errno);
 	return(n);
@@ -154,9 +224,18 @@ int os_accept_connection(int fd)
 	return(0);
 }
 
-void os_shutdown_socket(int fd)
+void os_shutdown_socket(int fd, int r, int w)
 {
-	shutdown(fd, SHUT_RDWR);
+	int what;
+
+	if(r && w) what = SHUT_RDWR;
+	else if(r) what = SHUT_RD;
+	else if(w) what = SHUT_WR;
+	else {
+		printk("os_shutdown_socket : neither r or w was set\n");
+		return;
+	}
+	shutdown(fd, what);
 }
 
 int os_rcv_fd(int fd, int *helper_pid_out)

@@ -9,6 +9,14 @@
 #include "asm/types.h"
 #include "../os/include/file.h"
 
+#define OS_TYPE_FILE 1 
+#define OS_TYPE_DIR 2 
+#define OS_TYPE_SYMLINK 3 
+#define OS_TYPE_CHARDEV 4
+#define OS_TYPE_BLOCKDEV 5
+#define OS_TYPE_FIFO 6
+#define OS_TYPE_SOCK 7
+
 struct openflags {
 	unsigned int r : 1;
 	unsigned int w : 1;
@@ -21,47 +29,56 @@ struct openflags {
 
 #define OPENFLAGS() ((struct openflags) { r : 0, w : 0, c : 0, s : 0 })
 
-static inline struct openflags of_read(struct openflags flags){
+static inline struct openflags of_read(struct openflags flags)
+{
 	flags.r = 1; 
 	return(flags);
 }
 
-static inline struct openflags of_write(struct openflags flags){
+static inline struct openflags of_write(struct openflags flags)
+{
 	flags.w = 1; 
 	return(flags); 
 }
 
-static inline struct openflags of_rdwr(struct openflags flags){
+static inline struct openflags of_rdwr(struct openflags flags)
+{
 	return(of_read(of_write(flags)));
 }
 
-static inline struct openflags of_set_rw(struct openflags flags, int r, int w){
+static inline struct openflags of_set_rw(struct openflags flags, int r, int w)
+{
 	flags.r = r;
 	flags.w = w;
 	return(flags);
 }
 
-static inline struct openflags of_sync(struct openflags flags){ 
+static inline struct openflags of_sync(struct openflags flags)
+{ 
 	flags.s = 1; 
 	return(flags); 
 }
 
-static inline struct openflags of_create(struct openflags flags){ 
+static inline struct openflags of_create(struct openflags flags)
+{ 
 	flags.c = 1; 
 	return(flags); 
 }
  
-static inline struct openflags of_trunc(struct openflags flags){ 
+static inline struct openflags of_trunc(struct openflags flags)
+{ 
 	flags.t = 1; 
 	return(flags); 
 }
  
-static inline struct openflags of_append(struct openflags flags){ 
+static inline struct openflags of_append(struct openflags flags)
+{ 
 	flags.a = 1; 
 	return(flags); 
 }
  
-static inline struct openflags of_excl(struct openflags flags){ 
+static inline struct openflags of_excl(struct openflags flags)
+{ 
 	flags.e = 1; 
 	return(flags); 
 }
@@ -74,10 +91,14 @@ extern int os_pipe(int *fd, int stream);
 extern int os_set_fd_async(int fd, int owner);
 extern int os_set_fd_block(int fd, int blocking);
 extern int os_accept_connection(int fd);
-extern void os_shutdown_socket(int fd);
+extern void os_shutdown_socket(int fd, int r, int w);
 extern void os_close_file(int fd);
 extern int os_rcv_fd(int fd, int *helper_pid_out);
 extern int create_unix_socket(char *file, int len);
+extern int os_connect_socket(char *name);
+extern int os_file_type(char *file);
+extern int os_file_mode(char *file, struct openflags *mode_out);
+extern int os_write_file(int fd, char *buf, int count);
 
 extern unsigned long os_process_pc(int pid);
 extern int os_process_parent(int pid);
