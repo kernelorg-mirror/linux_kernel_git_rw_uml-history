@@ -221,7 +221,6 @@ static ssize_t read_kmem(struct file *file, char *buf,
 	ssize_t virtr = 0;
 	char * kbuf; /* k-addr because vread() takes vmlist_lock rwlock */
 
-	p = (unsigned long) __va(p);
 	if (p < (unsigned long) high_memory) {
 		read = count;
 		if (count > (unsigned long) high_memory - p)
@@ -270,7 +269,7 @@ static ssize_t read_kmem(struct file *file, char *buf,
 		}
 		free_page((unsigned long)kbuf);
 	}
- 	*ppos = __pa((void *) p);
+ 	*ppos = p;
  	return virtr + read;
 }
 
@@ -293,6 +292,8 @@ static ssize_t write_kmem(struct file * file, const char * buf,
 			wrote = (unsigned long) high_memory - p;
 
 		wrote = do_write_mem(file, (void*)p, p, buf, wrote, ppos);
+		if(wrote < 0)
+			return(wrote);
 
 		p += wrote;
 		buf += wrote;
