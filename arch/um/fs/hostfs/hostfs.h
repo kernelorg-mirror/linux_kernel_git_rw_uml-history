@@ -3,14 +3,6 @@
 
 #include "os.h"
 
-#define HOSTFS_FILE 1 
-#define HOSTFS_DIR 2 
-#define HOSTFS_SYMLINK 3 
-#define HOSTFS_CHARDEV 4
-#define HOSTFS_BLOCDEV 5
-#define HOSTFS_FIFO 6
-#define HOSTFS_SOCK 7
-
 /* These are exactly the same definitions as in fs.h, but the names are 
  * changed so that this file can be included in both kernel and user files.
  */

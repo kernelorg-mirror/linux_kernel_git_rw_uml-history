@@ -52,13 +52,13 @@ int file_type(const char *path, int *rdev)
 
 	if(lstat64(path, &buf) < 0) return(-errno);
 	*rdev = buf.st_rdev;
-	if(S_ISDIR(buf.st_mode)) return(HOSTFS_DIR);
-	else if(S_ISLNK(buf.st_mode)) return(HOSTFS_SYMLINK);
-	else if(S_ISCHR(buf.st_mode)) return(HOSTFS_CHARDEV);
-	else if(S_ISBLK(buf.st_mode)) return(HOSTFS_BLOCKDEV);
-	else if(S_ISFIFO(buf.st_mode))return(HOSTFS_FIFO);
-	else if(S_ISSOCK(buf.st_mode))return(HOSTFS_SOCK);
-	else return(HOSTFS_FILE);
+	if(S_ISDIR(buf.st_mode)) return(OS_TYPE_DIR);
+	else if(S_ISLNK(buf.st_mode)) return(OS_TYPE_SYMLINK);
+	else if(S_ISCHR(buf.st_mode)) return(OS_TYPE_CHARDEV);
+	else if(S_ISBLK(buf.st_mode)) return(OS_TYPE_BLOCKDEV);
+	else if(S_ISFIFO(buf.st_mode))return(OS_TYPE_FIFO);
+	else if(S_ISSOCK(buf.st_mode))return(OS_TYPE_SOCK);
+	else return(OS_TYPE_FILE);
 }
 
 int access_file(char *path, int r, int w, int x)
