@@ -3,6 +3,7 @@ define_bool CONFIG_SYSVIPC y
 define_bool CONFIG_BSD_PROCESS_ACCT y
 define_bool CONFIG_BINFMT_ELF y
 define_bool CONFIG_BINFMT_MISC y
+define_bool CONFIG_BINFMT_AOUT y
 define_bool CONFIG_BLK_DEV_FHD y
 define_bool CONFIG_STDIO_CONSOLE y
 define_bool CONFIG_SSL y
@@ -14,6 +15,7 @@ define_bool CONFIG_NET_UMN y
 define_bool CONFIG_INET y
 define_bool CONFIG_UNIX y
 define_bool CONFIG_UID16 y
+define_bool CONFIG_SYSCTL y
 
 mainmenu_name 'Main Menu'
 
