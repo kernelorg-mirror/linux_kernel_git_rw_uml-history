@@ -6,6 +6,7 @@
 #include <string.h>
 #include <sys/time.h>
 #include <sys/ptrace.h>
+#include <sys/wait.h>
 #include <asm/ptrace.h>
 #include "user_util.h"
 #include "kern_util.h"
@@ -88,7 +89,7 @@ int trampoline(void *sig_stack)
 {
   set_sigstack(sig_stack, SIGSEGV, user_segv_handler, 0, SIGVTALRM);
   set_sigstack(sig_stack, SIGUSR1, fork_handler, 1, SIGVTALRM);
-  set_sigstack(NULL, SIGUSR2, signal_deliverer, 1, -1);
+  set_sigstack(NULL, SIGUSR2, process_stack_handler, 1, -1);
   set_sigstack(sig_stack, SIGVTALRM, timer_handler, 0, -1);
   set_timers();
   if(ptrace(PTRACE_TRACEME, 0, 0, 0) < 0)
@@ -288,7 +289,7 @@ void start_syscall(void *task, int pid)
   wait_for_stop(pid, SIGSTOP, 0);
   syscall_regs = syscall_state(task, NULL, NULL);
   if(ptrace(PTRACE_GETREGS, pid, 0, syscall_regs) < 0)
-    panic("Couldn't save syscall state");
+    panic("Couldn't get syscall state");
   save_syscall_stack(task, syscall_regs[UESP]);
 }
 
@@ -297,4 +298,22 @@ void continue_fork(void *task, int pid, unsigned long *regs)
   start_syscall(task, pid);
   if(ptrace(PTRACE_SETREGS, pid, 0, regs) < 0)
     panic("Couldn't restore registers");
+}
+
+void setup_altstack(unsigned long stack, int stack_size)
+{
+  unsigned long sp, *regs;
+  int pid;
+
+  sp = stack + stack_size - sizeof(void *);
+  pid = clone(alt_stack_handler, (void *) sp, 
+	      CLONE_VM | CLONE_FILES | SIGCHLD, NULL);
+  wait_for_stop(pid, SIGSTOP, 0);
+  regs = altstack_state(NULL, NULL, NULL);
+  if(ptrace(PTRACE_GETREGS, pid, 0, regs) < 0)
+    panic("Couldn't get altstack state");
+  save_altstack(NULL, regs[UESP]);
+  kill(pid, SIGKILL);
+  if(waitpid(pid, NULL, WNOHANG) < 0) 
+    printk("setup_altstack : waitpid failed, errno = %d\n", errno);
 }
