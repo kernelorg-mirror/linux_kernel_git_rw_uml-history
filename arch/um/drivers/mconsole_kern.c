@@ -200,10 +200,10 @@ void mconsole_config(struct mc_request *req)
 
 	name = &ptr[strlen(dev->name)];
 	ptr = name;
-	while(!isspace(*ptr) && (*ptr != '\0'))
+	while((*ptr != '=') && (*ptr != '\0'))
 		ptr++;
 
-	if(*ptr != '\0'){
+	if(*ptr == '='){
 		err = (*dev->config)(name);
 		mconsole_reply(req, "", err, 0);
 	}
