@@ -7,6 +7,7 @@
 #define __MODE_SKAS_H__
 
 extern unsigned long exec_regs[];
+extern unsigned long exec_fpx_regs[];
 
 extern void user_time_init_skas(void);
 extern int copy_sc_from_user_skas(struct uml_pt_regs *regs, void *from_ptr);

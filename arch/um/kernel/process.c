@@ -200,8 +200,8 @@ void __init check_ptrace(void)
 	pid = start_ptraced_child(&stack);
 
 #ifdef CONFIG_MODE_SKAS
-	n = ptrace(PTRACE_GETREGS, pid, 0, exec_regs);
-	if(n < 0)
+	if((ptrace(PTRACE_GETREGS, pid, 0, exec_regs) < 0) ||
+	   (ptrace(PTRACE_GETFPXREGS, pid, 0, exec_fpx_regs)) < 0)
 		panic("check_ptrace : PTRACE_GETREGS failed, errno = %d", 
 		      errno);
 #endif

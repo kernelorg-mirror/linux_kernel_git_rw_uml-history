@@ -100,6 +100,7 @@ void fork_handler(int sig)
 }
 
 extern unsigned long exec_regs[];
+extern unsigned long exec_fpx_regs[];
 
 int copy_thread_skas(int nr, unsigned long clone_flags, unsigned long sp,
 		     unsigned long stack_top, struct task_struct * p, 
@@ -119,6 +120,8 @@ int copy_thread_skas(int nr, unsigned long clone_flags, unsigned long sp,
 	else {
 	  	memcpy(p->thread.regs.regs.mode.skas.regs, exec_regs, 
 		       sizeof(p->thread.regs.regs.mode.skas.regs));
+	  	memcpy(p->thread.regs.regs.mode.skas.xfp, exec_fpx_regs, 
+		       sizeof(p->thread.regs.regs.mode.skas.xfp));
                 p->thread.request.u.thread = current->thread.request.u.thread;
 		handler = new_thread_handler;
 	}
