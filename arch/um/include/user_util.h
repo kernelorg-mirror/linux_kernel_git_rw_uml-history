@@ -114,6 +114,7 @@ extern int file_size(char *file, long long *size_out);
 extern void user_time_init(void);
 extern unsigned long pid_pc(int pid);
 extern int arch_fixup(unsigned long address, void *sc_ptr);
+extern int user_pipe(int *fds);
 
 #endif
 

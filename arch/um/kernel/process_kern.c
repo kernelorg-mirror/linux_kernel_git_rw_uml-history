@@ -75,9 +75,9 @@ int pid_to_processor_id(int pid)
 	return(-1);
 }
 
-void free_stack(unsigned long stack)
+void free_stack(unsigned long stack, int order)
 {
-	free_page(stack);
+	free_pages(stack, order);
 }
 
 void set_init_pid(int pid)
@@ -109,11 +109,11 @@ int is_tracing(void *t)
 	return (((struct task_struct *) t)->thread.tracing);
 }
 
-unsigned long alloc_stack(void)
+unsigned long alloc_stack(int order)
 {
 	unsigned long page;
 
-	if((page = __get_free_page(GFP_KERNEL)) == 0)
+	if((page = __get_free_pages(GFP_KERNEL, order)) == 0)
 		return(0);
 	stack_protections(page);
 	return(page);
@@ -204,6 +204,7 @@ void *_switch_to(void *prev, void *next)
 		panic("write of switch_pipe failed, errno = %d", -err);
 
 	if(from->state == TASK_ZOMBIE) kill_pid(getpid());
+
 	err = user_read(from->thread.switch_pipe[0], &c, sizeof(c));
 	if(err != sizeof(c))
 		panic("read of switch_pipe failed, errno = %d", -err);
@@ -228,13 +229,13 @@ void ret_from_sys_call(void)
 
 void release_thread(struct task_struct *task)
 {
-	close(task->thread.switch_pipe[0]);
-	close(task->thread.switch_pipe[1]);
 	kill_pid(task->thread.extern_pid);
 }
 
 void exit_thread(void)
 {
+	close(current->thread.switch_pipe[0]);
+	close(current->thread.switch_pipe[1]);
 	unprotect_stack((unsigned long) current);
 }
 
@@ -287,7 +288,7 @@ int copy_thread(int nr, unsigned long clone_flags, unsigned long sp,
 		unsigned long stack_top, struct task_struct * p, 
 		struct pt_regs *regs)
 {
-	int new_pid;
+	int new_pid, err;
 	unsigned long stack;
 	int (*tramp)(void *);
 
@@ -301,10 +302,13 @@ int copy_thread(int nr, unsigned long clone_flags, unsigned long sp,
 		p->thread.request.u.thread = current->thread.request.u.thread;
 	}
 
-	if(pipe(p->thread.switch_pipe) < 0)
-		panic("copy_thread : pipe failed");
+	err = user_pipe(p->thread.switch_pipe);
+	if(err < 0){
+		printk("copy_thread : pipe failed, errno = %d\n", -err);
+		return(err);
+	}
 
-	stack = alloc_stack();
+	stack = alloc_stack(0);
 	if(stack == 0){
 		printk(KERN_ERR "copy_thread : failed to allocate "
 		       "temporary stack\n");
