@@ -44,7 +44,6 @@ static struct chan_opts opts = {
 	announce: 	ssl_announce,
 	xterm_title:	"Serial Line #%d",
 	raw:		1,
-	winch:		1,
 };
 
 static struct line serial_lines[NR_PORTS] = 
@@ -125,6 +124,7 @@ static int ssl_ioctl(struct tty_struct *tty, struct file * file,
 	case TCSETSF:
 	case TCSETSW:
 	case TCGETA:
+	case TIOCMGET:
 		ret = -ENOIOCTLCMD;
 		break;
 	default:
