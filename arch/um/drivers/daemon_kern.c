@@ -17,11 +17,10 @@
 struct daemon_data daemon_priv[MAX_UML_NETDEV] = {
 	[ 0 ... MAX_UML_NETDEV - 1 ] =
 	{
-		sock_type:	"unix",
-		ctl_sock:	"/tmp/uml.ctl",
-		hwaddr:		{ 0x0, 0x0, 0x0, 0x0, 0x0, 0x0 },
-		hw_setup:	0,
-		control:	-1,
+		sock_type :	"unix",
+		ctl_sock :	"/tmp/uml.ctl",
+		fd :		-1,
+		control :	-1,
 	}
 };
 
@@ -36,12 +35,8 @@ struct net_device *daemon_init(int private_size, int index)
 	pri = dev->priv;
 	dpri = (struct daemon_data *) pri->user;
 	*dpri = daemon_priv[index];
-	memcpy(dev->dev_addr, dpri->hwaddr, ETH_ALEN);
-	printk("daemon backend");
-	if(dpri->hw_setup)
-		printk("- ethernet address = %x:%x:%x:%x:%x:%x\n",
-		       dpri->hwaddr[0], dpri->hwaddr[1], dpri->hwaddr[2], 
-		       dpri->hwaddr[3], dpri->hwaddr[4], dpri->hwaddr[5]);
+	printk("daemon backend (uml_switch version %d) - %s:%s", 
+	       SWITCH_VERSION, dpri->sock_type, dpri->ctl_sock);
 	printk("\n");
 	return(dev);
 }
@@ -58,7 +53,7 @@ static int daemon_set_mac(struct sockaddr *addr, void *data)
 	struct sockaddr *hwaddr = addr;
 
 	memcpy(dev->dev_addr, hwaddr->sa_data, ETH_ALEN);
-	return(daemon_user_set_mac(pri, hwaddr->sa_data, ETH_ALEN));
+	return(0);
 }
 
 static int daemon_read(int fd, struct sk_buff **skb, 
@@ -89,7 +84,7 @@ static int daemon_count = 0;
 
 void daemon_setup(char *str, struct uml_net *dev)
 {
-	int err, n = daemon_count;
+	int n = daemon_count;
 
 	dev->user = &daemon_user_info;
 	dev->kern = &daemon_kern_info;
@@ -97,10 +92,8 @@ void daemon_setup(char *str, struct uml_net *dev)
 	dev->transport_index = daemon_count++;
 	if(*str != ',') return;
 	str++;
-	if(*str != ','){
-		err = setup_etheraddr(str, daemon_priv[n].hwaddr);
-		if(!err) daemon_priv[n].hw_setup = 1;
-	}
+	if(*str != ',')
+		printk("daemon_setup : ignoring assigned MAC\n");
 	str = strchr(str, ',');
 	if(str == NULL) return;
 	*str++ = '\0';

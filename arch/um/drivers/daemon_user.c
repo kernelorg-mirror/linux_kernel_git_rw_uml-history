@@ -22,15 +22,16 @@ enum request_type { REQ_NEW_CONTROL };
 
 #define SWITCH_MAGIC 0xfeedface
 
-struct request_v1 {
-  unsigned long magic;
-  enum request_type type;
-  union {
-    struct {
-      unsigned char addr[ETH_ADDR_LEN];
-      struct sockaddr_un name;
-    } new_control;
-  } u;
+struct request_v2 {
+	unsigned long magic;
+	int version;
+	enum request_type type;
+	struct sockaddr_un sock;
+};
+
+struct reply_v2 {
+	unsigned char mac[ETH_ADDR_LEN];
+	struct sockaddr_un sock;
 };
 
 static struct sockaddr_un *new_addr(void *name, int len)
@@ -47,49 +48,14 @@ static struct sockaddr_un *new_addr(void *name, int len)
 	return(sun);
 }
 
-static void daemon_user_init(void *data, void *dev)
+static int connect_to_switch(struct daemon_data *pri)
 {
-	struct daemon_data *pri = data;
-	struct timeval tv;
-	struct {
-		char zero;
-		int pid;
-		int usecs;
-	} name;
-
-	if(!strcmp(pri->sock_type, "unix"))
-		pri->ctl_addr = new_addr(pri->ctl_sock, 
-					 strlen(pri->ctl_sock) + 1);
-	name.zero = 0;
-	name.pid = getpid();
-	gettimeofday(&tv, NULL);
-	name.usecs = tv.tv_usec;
-	pri->local_addr = new_addr(&name, sizeof(name));
-	pri->dev = dev;
-}
-
-static int daemon_open(void *data)
-{
-	struct daemon_data *pri = data;
 	struct sockaddr_un *ctl_addr = pri->ctl_addr;
 	struct sockaddr_un *local_addr = pri->local_addr;
 	struct sockaddr_un *sun;
-	struct request_v1 req;
-	char addr[sizeof("255.255.255.255\0")];
+	struct request_v2 req;
+	struct reply_v2 reply;
 	int fd, n, err;
-
-	if(!pri->hw_setup){
-		pri->hwaddr[0] = 0xfe;
-		pri->hwaddr[1] = 0xfd;
-		pri->hwaddr[2] = 0x0;
-		pri->hwaddr[3] = 0x0;
-		pri->hwaddr[4] = 0x0;
-		pri->hwaddr[5] = 0x0;
-		dev_ip_addr(pri->dev, addr, &pri->hwaddr[2]);
-		set_ether_mac(pri->dev, pri->hwaddr);
-	}
-	if((ctl_addr == NULL) || (pri->local_addr == NULL))
-		return(-EINVAL);
 
 	if((pri->control = socket(AF_UNIX, SOCK_STREAM, 0)) < 0){
 		printk("daemon_open : control socket failed, errno = %d\n", 
@@ -126,10 +92,9 @@ static int daemon_open(void *data)
 	}
 
 	req.magic = SWITCH_MAGIC;
+	req.version = SWITCH_VERSION;
 	req.type = REQ_NEW_CONTROL;
-	memcpy(req.u.new_control.addr, pri->hwaddr, 
-	       sizeof(req.u.new_control.addr));
-	req.u.new_control.name = *local_addr;
+	req.sock = *local_addr;
 	n = write(pri->control, &req, sizeof(req));
 	if(n != sizeof(req)){
 		printk("daemon_open : control setup request returned %d, "
@@ -138,13 +103,16 @@ static int daemon_open(void *data)
 		goto out;		
 	}
 
-	n = read(pri->control, sun, sizeof(*sun));
-	if(n != sizeof(*sun)){
+	n = read(pri->control, &reply, sizeof(reply));
+	if(n != sizeof(reply)){
 		printk("daemon_open : read of data socket returned %d, "
 		       "errno = %d\n", n, errno);
 		err = -ENOTCONN;
 		goto out_close;		
 	}
+
+	*sun = reply.sock;
+	set_ether_mac(pri->dev, reply.mac);
 	pri->data_addr = sun;
 
 	return(fd);
@@ -156,12 +124,46 @@ static int daemon_open(void *data)
 	return(err);
 }
 
-static void daemon_close(int fd, void *data)
+static void daemon_user_init(void *data, void *dev)
+{
+	struct daemon_data *pri = data;
+	struct timeval tv;
+	struct {
+		char zero;
+		int pid;
+		int usecs;
+	} name;
+
+	if(!strcmp(pri->sock_type, "unix"))
+		pri->ctl_addr = new_addr(pri->ctl_sock, 
+					 strlen(pri->ctl_sock) + 1);
+	name.zero = 0;
+	name.pid = getpid();
+	gettimeofday(&tv, NULL);
+	name.usecs = tv.tv_usec;
+	pri->local_addr = new_addr(&name, sizeof(name));
+	pri->dev = dev;
+	pri->fd = connect_to_switch(pri);
+	if(pri->fd < 0){
+		kfree(pri->local_addr);
+		pri->local_addr = NULL;
+	}
+}
+
+static int daemon_open(void *data)
 {
 	struct daemon_data *pri = data;
 
-	close(fd);
+	return(pri->fd);
+}
+
+static void daemon_remove(void *data)
+{
+	struct daemon_data *pri = data;
+
+	close(pri->fd);
 	close(pri->control);
+	kfree(pri->data_addr);
 }
 
 int daemon_user_write(int fd, void *buf, int len, struct daemon_data *pri)
@@ -176,17 +178,11 @@ static int daemon_set_mtu(int mtu, void *data)
 	return(mtu);
 }
 
-int daemon_user_set_mac(struct daemon_data *pri, unsigned char *hwaddr,
-			 int len)
-{
-	memcpy(pri->hwaddr, hwaddr, len);
-	return(0);
-}
-
 struct net_user_info daemon_user_info = {
 	init:		daemon_user_init,
 	open:		daemon_open,
-	close:	 	daemon_close,
+	close:	 	NULL,
+	remove:	 	daemon_remove,
 	set_mtu:	daemon_set_mtu,
 	add_address:	NULL,
 	delete_address: NULL,

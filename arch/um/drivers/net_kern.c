@@ -238,7 +238,7 @@ static int uml_net_open(struct net_device *dev)
 			     SA_INTERRUPT | SA_SHIRQ, dev->name, dev);
 	if(err != 0){
 		printk(KERN_ERR "uml_net_open: failed to get irq(%d)\n", err);
-		(*lp->close)(lp->fd, &lp->user);
+		if(lp->close != NULL) (*lp->close)(lp->fd, &lp->user);
 		lp->fd = -1;
 		err = -ENETUNREACH;
 	}
@@ -261,7 +261,7 @@ static int uml_net_close(struct net_device *dev)
 	spin_lock(&lp->lock);
 
 	free_irq(dev->irq, dev);
-	(*lp->close)(lp->fd, &lp->user);
+	if(lp->close != NULL) (*lp->close)(lp->fd, &lp->user);
 	lp->fd = -1;
 	list_del(&lp->list);
 	
@@ -418,6 +418,7 @@ static int eth_configure(struct uml_net *device, int n)
 	lp->set_mac = device->kern->set_mac;
 	lp->open = device->user->open;
 	lp->close = device->user->close;
+	lp->remove = device->user->remove;
 	lp->read = device->kern->read;
 	lp->write = device->kern->write;
 	lp->add_address = device->user->add_address;
@@ -470,6 +471,7 @@ static int net_remove(char *str)
 	dev = devices[n].dev;
 	lp = dev->priv;
 	if(lp->fd > 0) return(-1);
+	if(lp->remove != NULL) (*lp->remove)(&lp->user);
 	unregister_netdev(dev);
 	devices[n].dev = NULL;
 	return(0);
@@ -539,7 +541,8 @@ static void close_devices(void)
 
 	list_for_each(ele, &opened){
 		lp = list_entry(ele, struct uml_net_private, list);
-		(*lp->close)(lp->fd, &lp->user);
+		if(lp->close != NULL) (*lp->close)(lp->fd, &lp->user);
+		if(lp->remove != NULL) (*lp->remove)(&lp->user);
 	}
 }
 

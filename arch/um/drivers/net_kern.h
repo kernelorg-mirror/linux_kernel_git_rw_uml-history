@@ -27,6 +27,7 @@ struct uml_net_private {
 	int (*set_mac)(struct sockaddr *hwaddr, void *);
 	int (*open)(void *);
 	void (*close)(int, void *);
+	void (*remove)(void *);
 	int (*read)(int, struct sk_buff **skb, struct uml_net_private *);
 	int (*write)(int, struct sk_buff **skb, struct uml_net_private *);
 	

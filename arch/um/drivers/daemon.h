@@ -5,22 +5,21 @@
 
 #include "net_user.h"
 
+#define SWITCH_VERSION 2
+
 struct daemon_data {
 	char *sock_type;
 	char *ctl_sock;
 	void *ctl_addr;
 	void *data_addr;
 	void *local_addr;
-	unsigned char hwaddr[ETH_ADDR_LEN];
-	int hw_setup;
+	int fd;
 	int control;
 	void *dev;
 };
 
 extern struct net_user_info daemon_user_info;
 
-extern int daemon_user_set_mac(struct daemon_data *pri, unsigned char *hwaddr,
-			       int len);
 extern int daemon_user_write(int fd, void *buf, int len, 
 			     struct daemon_data *pri);
 

@@ -220,6 +220,7 @@ struct net_user_info ethertap_user_info = {
 	init:		etap_user_init,
 	open:		etap_open,
 	close:	 	etap_close,
+	remove:	 	NULL,
 	set_mtu:	etap_set_mtu,
 	add_address:	etap_add_addr,
 	delete_address: etap_del_addr,

@@ -175,6 +175,7 @@ struct net_user_info mcast_user_info = {
 	init:		mcast_user_init,
 	open:		mcast_open,
 	close:	 	mcast_close,
+	remove:	 	NULL,
 	set_mtu:	mcast_set_mtu,
 	add_address:	NULL,
 	delete_address: NULL,

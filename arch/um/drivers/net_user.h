@@ -12,6 +12,7 @@ struct net_user_info {
 	void (*init)(void *, void *);
 	int (*open)(void *);
 	void (*close)(int, void *);
+	void (*remove)(void *);
 	int (*set_mtu)(int mtu, void *);
 	void (*add_address)(unsigned char *, unsigned char *, void *);
 	void (*delete_address)(unsigned char *, unsigned char *, void *);
