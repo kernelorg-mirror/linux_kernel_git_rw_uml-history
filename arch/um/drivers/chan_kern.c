@@ -13,16 +13,21 @@
 #include "chan_kern.h"
 #include "user_util.h"
 #include "kern.h"
+#include "irq_user.h"
 
 static void tty_receive_char(struct tty_struct *tty, char ch)
 {
 	if(tty == NULL) return;
 
-	if (I_IXON(tty) && !I_IXOFF(tty) && !tty->raw) {
-		if (ch == STOP_CHAR(tty))
+	if(I_IXON(tty) && !I_IXOFF(tty) && !tty->raw) {
+		if(ch == STOP_CHAR(tty)){
 			stop_tty(tty);
-		else if (ch == START_CHAR(tty))
+			return;
+		}
+		else if(ch == START_CHAR(tty)){
 			start_tty(tty);
+			return;
+		}
 	}
 
 	if((tty->flip.flag_buf_ptr == NULL) || 
