@@ -54,8 +54,8 @@ extern void task_protections(unsigned long address);
 extern void abandon_proc_space(int (*proc)(void *), unsigned long sp);
 extern int signals(int (*init_proc)(void *), void *sp);
 extern int unmap(unsigned long address, unsigned long len);
-extern void protect(unsigned long addr, unsigned long len, int r, int w, 
-		    int x);
+extern int protect(unsigned long addr, unsigned long len, int r, int w, 
+		    int x, int must_succeed);
 extern void stop_pid(int pid);
 extern void kill_pid(int pid);
 extern void usr1_pid(int pid);

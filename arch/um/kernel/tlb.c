@@ -66,7 +66,7 @@ static void fix_range(struct mm_struct *mm, unsigned long start_addr,
 					    PAGE_SIZE, r, w, x);
 			}
 			else if(pte_newprot(*npte))
-				protect(addr, PAGE_SIZE, r, w, x);
+				protect(addr, PAGE_SIZE, r, w, x, 1);
 			*npte = pte_mkuptodate(*npte);
 			addr += PAGE_SIZE;
 		}
@@ -110,7 +110,7 @@ static void flush_kernel_vm_range(unsigned long start, unsigned long end,
 			}
 			else if(pte_newprot(*pte)){
 				updated = 1;
-				protect(addr, PAGE_SIZE, 1, 1, 1);
+				protect(addr, PAGE_SIZE, 1, 1, 1, 1);
 			}
 			addr += PAGE_SIZE;
 
@@ -128,6 +128,19 @@ static void flush_kernel_vm_range(unsigned long start, unsigned long end,
 	if(updated && update_seq) atomic_inc(&vmchange_seq);
 }
 
+static void protect_vm_page(unsigned long addr, int w, int must_succeed)
+{
+	int err;
+
+	err = protect(addr, PAGE_SIZE, 1, w, 1, must_succeed);
+	if(err == 0) return;
+	else if(err == -EFAULT){
+		flush_kernel_vm_range(addr, addr + PAGE_SIZE, 1);
+		protect_vm_page(addr, w, 1);
+	}
+	else panic("protect_vm_page : protect failed, errno = %d\n", err);
+}
+
 void mprotect_kernel_vm(int w)
 {
 	struct mm_struct *mm;
@@ -142,9 +155,7 @@ void mprotect_kernel_vm(int w)
 		pmd = pmd_offset(pgd, addr);
 		if(pmd_present(*pmd)){
 			pte = pte_offset(pmd, addr);
-			if(pte_present(*pte)){
-				protect(addr, PAGE_SIZE, 1, w, 1);
-			}
+			if(pte_present(*pte)) protect_vm_page(addr, w, 0);
 			addr += PAGE_SIZE;
 		}
 		else addr += PMD_SIZE;
