@@ -46,22 +46,26 @@ int write_ubd_fs(int fd, char *buffer, int len)
 
 int do_io(struct io_thread_req *req)
 {
+	int n;
+
 	if(lseek(req->fd, req->offset, SEEK_SET) < 0){
-		printk("io_thread - lseek failed : errno = %d\n",
+		printk("do_io - lseek failed : errno = %d\n",
 		       errno);
 		return(-1);
 	}
 	if(req->read){
-		if(read(req->fd, req->buffer, req->length) != req->length){
-			printk("io_thread - read failed : "
-			       "errno = %d\n", errno);
+		n = read(req->fd, req->buffer, req->length);
+		if(n != req->length){
+			printk("do_io - read returned %d : "
+			       "errno = %d\n", n, errno);
 			return(-1);
 		}
 	}
 	else {
-		if(write(req->fd, req->buffer, req->length) != req->length){
-			printk("io_thread - write failed : "
-			       "errno = %d\n", errno);
+		n = write(req->fd, req->buffer, req->length);
+		if(n != req->length){
+			printk("do_io - write returned %d : "
+			       "errno = %d\n", n, errno);
 			return(-1);
 		}
 	}
