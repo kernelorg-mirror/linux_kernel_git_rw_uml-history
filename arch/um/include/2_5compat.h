@@ -8,19 +8,6 @@
 
 #include "linux/version.h"
 
-#define INIT_CONSOLE(dev_name, write_proc, device_proc, setup_proc, f) { \
-	name :		dev_name, \
-	write :		write_proc, \
-	read :		NULL, \
-	device :	device_proc, \
-	unblank :	NULL, \
-	setup :		setup_proc, \
-	flags :		f, \
-	index :		-1, \
-	cflag :		0, \
-	next :		NULL \
-}
-
 #define INIT_ELV(queue, elv) elevator_init(elv, ELV_NOOP)
 
 #define ELV_NOOP ELEVATOR_NOOP
