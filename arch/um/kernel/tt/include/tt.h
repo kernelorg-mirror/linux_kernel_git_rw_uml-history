@@ -24,7 +24,7 @@ extern void set_init_pid(int pid);
 extern int set_user_mode(void *task);
 extern void set_tracing(void *t, int tracing);
 extern int is_tracing(void *task);
-extern int singlestepping(void *t);
+extern int singlestepping_tt(void *t);
 extern void clear_singlestep(void *t);
 extern void syscall_handler(int sig, struct uml_pt_regs *regs);
 extern void exit_kernel(int pid, void *task);

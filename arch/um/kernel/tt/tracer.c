@@ -379,7 +379,7 @@ int tracer(int (*init_proc)(void *), void *sp)
 			}
 
 			if(tracing){
-				if(singlestepping(task))
+				if(singlestepping_tt(task))
 					cont_type = PTRACE_SINGLESTEP;
 				else cont_type = PTRACE_SYSCALL;
 			}

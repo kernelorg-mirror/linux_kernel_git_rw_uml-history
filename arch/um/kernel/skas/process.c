@@ -22,7 +22,7 @@ unsigned long exec_regs[FRAME_SIZE];
 
 static void handle_segv(int pid)
 {
-	struct faultinfo fault;
+	struct ptrace_faultinfo fault;
 	int err;
 
 	err = ptrace(PTRACE_FAULTINFO, pid, 0, &fault);
@@ -38,7 +38,7 @@ static void handle_trap(int pid, struct uml_pt_regs *regs)
 
 	syscall_nr = PT_SYSCALL_NR(regs->mode.skas.regs);
 	if(syscall_nr < 1){
-	        printk("Non-syscall SIGTRAP\n");
+		relay_signal(SIGTRAP, regs);
 		return;
 	}
 	UPT_SYSCALL_NR(regs) = syscall_nr;
@@ -58,14 +58,12 @@ static void handle_trap(int pid, struct uml_pt_regs *regs)
 		panic("handle_trap - failed to wait at end of syscall, "
 		      "errno = %d, status = %d\n", errno, status);
 
-	regs->is_user = 1;
 	handle_syscall(regs);
-	
 }
 
 void userspace(int pid, struct uml_pt_regs *regs)
 {
-	int err, status;
+	int err, status, op;
 
 	err = ptrace(PTRACE_SETREGS, pid, 0, regs->mode.skas.regs);
 	if(err)
@@ -82,6 +80,7 @@ void userspace(int pid, struct uml_pt_regs *regs)
 			panic("userspace - waitpid failed, errno = %d\n", 
 			      errno);
 
+		regs->is_user = 1;
 		err = ptrace_getregs(pid, regs->mode.skas.regs);
 		if(err)
 			panic("userspace - couldn't read registers, "
@@ -106,12 +105,15 @@ void userspace(int pid, struct uml_pt_regs *regs)
 			interrupt_end();
 		}
 
+		pid = external_pid(NULL);
 		err = ptrace_setregs(pid, regs->mode.skas.regs);
 		if(err)
 			panic("userspace - couldn't set registers, "
 			      "errno = %d\n", -err);
 
-		err = ptrace(PTRACE_SYSCALL, pid, 0, 0);
+		op = singlestepping_skas() ? PTRACE_SINGLESTEP : 
+			PTRACE_SYSCALL;
+		err = ptrace(op, pid, 0, 0);
 		if(err)
 			panic("userspace - PTRACE_SYSCALL failed, "
 			      "errno = %d\n", errno);
