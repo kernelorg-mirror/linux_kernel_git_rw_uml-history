@@ -34,6 +34,10 @@ unsigned long segv(unsigned long address, unsigned long ip, int is_write,
 	unsigned long page;
 	int ok;
 
+	if((address >= start_vm) && (address < end_vm)){
+		flush_tlb_kernel_vm();
+		return(0);
+	}
 	if(mm == NULL) panic("Segfault with no mm");
 	down_read(&mm->mmap_sem);
 	vma = find_vma(mm, address);
@@ -84,6 +88,7 @@ unsigned long segv(unsigned long address, unsigned long ip, int is_write,
 	pgd = pgd_offset(mm, page);
 	pmd = pmd_offset(pgd, page);
 	do {
+ survive:
 		switch (handle_mm_fault(mm, vma, address, is_write)) {
 		case 1:
 			current->min_flt++;
@@ -91,11 +96,14 @@ unsigned long segv(unsigned long address, unsigned long ip, int is_write,
 		case 2:
 			current->maj_flt++;
 			break;
-		case 0:
-			up_read(&mm->mmap_sem);
-			force_sigbus();
-			return(0);
 		default:
+			if (current->pid == 1) {
+				current->policy |= SCHED_YIELD;
+				schedule();
+				goto survive;
+			}
+			/* Fall through to bad area case */
+		case 0:
 			up_read(&mm->mmap_sem);
 			force_sig(SIGBUS, current);
 			return(0);
