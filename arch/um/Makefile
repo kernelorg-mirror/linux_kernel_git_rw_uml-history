@@ -25,7 +25,7 @@ ifneq ($(MAKEFILE-y),)
   include $(addprefix $(ARCH_DIR)/,$(MAKEFILE-y))
 endif
 
-EXTRAVERSION := $(EXTRAVERSION)-7um
+EXTRAVERSION := $(EXTRAVERSION)-1um
 
 include/linux/version.h: arch/$(ARCH)/Makefile
 
@@ -57,8 +57,12 @@ LINKFLAGS += -r
 
 LINK_WRAPS = -Wl,--wrap,malloc -Wl,--wrap,free -Wl,--wrap,calloc
 
+# These are needed for clean and mrproper, since in that case .config is not
+# included; the values here are meaningless
+
 CONFIG_NEST_LEVEL ?= 0
 CONFIG_KERNEL_HALF_GIGS ?=  0
+
 SIZE = (($(CONFIG_NEST_LEVEL) + $(CONFIG_KERNEL_HALF_GIGS)) * 0x20000000)
 
 # These aren't in Makefile-tt because they are needed in the !CONFIG_MODE_TT +
