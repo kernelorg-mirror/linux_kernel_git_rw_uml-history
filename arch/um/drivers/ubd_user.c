@@ -55,7 +55,9 @@ int do_io(struct io_thread_req *req)
 	}
 	if(req->read){
 		n = read(req->fd, req->buffer, req->length);
-		if(n != req->length){
+		if(n != req->length) 
+			memset(&req->buffer[n], 0, req->length - n);
+		else if(n <= 0){
 			printk("do_io - read returned %d : "
 			       "errno = %d\n", n, errno);
 			return(-1);

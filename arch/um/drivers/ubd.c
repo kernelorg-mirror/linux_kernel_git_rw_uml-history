@@ -351,6 +351,10 @@ static void do_one_request(void)
 	req.offset = block << 9;
 	req.length = nsect << 9;
 	req.buffer = CURRENT->buffer;
+	if(req.offset >= ubd_dev[dev].size){
+		end_request(0);
+		return;
+	}
 	if(thread_fds[0] == -1){
 		do_io(&req);
 		ubd_finish();
