@@ -5,6 +5,7 @@
 
 #include <stdio.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <termios.h>
 #include "chan_user.h"
 #include "user.h"
@@ -17,7 +18,8 @@ struct pty_chan {
 	struct termios tt;
 };
 
-void *pty_chan_init(char *str, int device, struct chan_opts *opts)
+void *pty_chan_init(char *str, int device, struct chan_opts *opts, 
+		    void *unused)
 {
 	struct pty_chan *data;
 
@@ -28,7 +30,7 @@ void *pty_chan_init(char *str, int device, struct chan_opts *opts)
 	return(data);
 }
 
-int pts_open(int input, int output, void *d)
+int pts_open(int input, int output, int primary, void *d)
 {
 	struct pty_chan *data = d;
 	int fd;
@@ -45,7 +47,7 @@ int pts_open(int input, int output, void *d)
 	return(fd);
 }
 
-int pty_open(int input, int output, void *d)
+int pty_open(int input, int output, int primary, void *d)
 {
 	struct pty_chan *data = d;
 	int fd;

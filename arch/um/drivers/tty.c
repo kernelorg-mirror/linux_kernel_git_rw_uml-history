@@ -18,7 +18,8 @@ struct tty_chan {
 	struct termios tt;
 };
 
-void *tty_chan_init(char *str, int device, struct chan_opts *opts)
+void *tty_chan_init(char *str, int device, struct chan_opts *opts,
+		    void *unused)
 {
 	struct tty_chan *data;
 
@@ -36,7 +37,7 @@ void *tty_chan_init(char *str, int device, struct chan_opts *opts)
 	return(data);
 }
 
-int tty_open(int input, int output, void *d)
+int tty_open(int input, int output, int primary, void *d)
 {
 	struct tty_chan *data = d;
 	int fd, mode;

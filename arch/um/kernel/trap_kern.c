@@ -172,20 +172,21 @@ static void gdb_announce(char *dev_name, int dev)
 static struct chan_opts opts = {
 	announce : 	gdb_announce,
 	xterm_title :	"UML kernel debugger",
-	raw :		0
+	raw :		0,
+	winch :		0
 };
 
 static void *xterm_data;
 static int xterm_fd;
 
 extern void *xterm_init(char *, int, struct chan_opts *);
-extern int xterm_open(int, int, void *);
+extern int xterm_open(int, int, int, void *);
 extern void xterm_close(int, void *);
 
 int open_gdb_chan(void)
 {
 	xterm_data = xterm_init("", 0, &opts);
-	xterm_fd = xterm_open(1, 1, xterm_data);
+	xterm_fd = xterm_open(1, 1, 1, xterm_data);
 	return(xterm_fd);
 }
 

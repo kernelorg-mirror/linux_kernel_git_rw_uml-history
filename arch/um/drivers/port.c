@@ -21,11 +21,13 @@
 struct port_chan {
 	int fd;
 	int raw;
+	int socket[2];
 	struct termios tt;
 	void *kernel_data;
+	void *data;
 };
 
-void *port_init(char *str, int device, struct chan_opts *opts)
+void *port_init(char *str, int device, struct chan_opts *opts, void *dev_data)
 {
 	struct port_chan *data;
 	void *kern_data;
@@ -48,21 +50,24 @@ void *port_init(char *str, int device, struct chan_opts *opts)
 
 	if((data = um_kmalloc(sizeof(*data))) == NULL) return(NULL);
 	*data = ((struct port_chan) { fd : 		-1,
-					raw : 		opts->raw,
-					kernel_data :	kern_data });
+				      raw : 		opts->raw,
+				      socket : 		{ -1, -1 },
+				      kernel_data :	kern_data,
+				      data :		dev_data });
 	
 	return(data);
 }
 
-int port_open(int input, int output, void *d)
+int port_open(int input, int output, int primary, void *d)
 {
 	struct port_chan *data = d;
 	int fd;
 
-	fd = port_wait(data->kernel_data);
+	fd = port_wait(data->kernel_data, data->socket);
 	if((fd >= 0) && data->raw){
 		tcgetattr(fd, &data->tt);
 		raw(fd, 0);
+		if(output && primary) register_winch(fd, data->data);
 	}
 	data->fd = fd;
 	return(fd);
@@ -73,6 +78,8 @@ void port_close(int fd, void *d)
 	struct port_chan *data = d;
 
 	close(data->fd);
+	shutdown(data->socket[0], SHUT_RDWR);
+	shutdown(data->socket[1], SHUT_RDWR);
 }
 
 int port_console_write(int fd, const char *buf, int n, void *d)
@@ -184,21 +191,21 @@ static int rcv_fd(int fd, struct port_connect_data *data)
 	return(new);
 }
 
-int port_connection(int fd)
+int port_connection(int fd, int *socket)
 {
-	int new, fds[2];
+	int new;
 	struct port_connect_data data;
 
 	if((new = accept(fd, NULL, 0)) < 0) return(-errno);
 
-	if(socketpair(PF_UNIX, SOCK_DGRAM, 0, fds) < 0) return(-errno);
+	if(socketpair(PF_UNIX, SOCK_DGRAM, 0, socket) < 0) return(-errno);
 
 	data = ((struct port_connect_data)
 		{ sock_fd : 		new,
-		  pipe_fds :		{ fds[0], fds[1] } });
+		  pipe_fds :		{ socket[0], socket[1] } });
 
 	tracing_cb(port_connect_tramp, &data);
-	return(rcv_fd(fds[0], &data));
+	return(rcv_fd(socket[0], &data));
 }
 
 /*

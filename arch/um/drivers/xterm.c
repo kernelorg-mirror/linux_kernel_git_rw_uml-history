@@ -9,8 +9,9 @@
 #include <string.h>
 #include <errno.h>
 #include <fcntl.h>
-#include <signal.h>
 #include <termios.h>
+#include <signal.h>
+#include <sched.h>
 #include "kern_util.h"
 #include "user_util.h"
 #include "chan_user.h"
@@ -23,9 +24,11 @@ struct xterm_chan {
 	int device;
 	int raw;
 	struct termios tt;
+	int winch;
+	void *data;
 };
 
-void *xterm_init(char *str, int device, struct chan_opts *opts)
+void *xterm_init(char *str, int device, struct chan_opts *opts, void *dev_data)
 {
 	struct xterm_chan *data;
 
@@ -33,7 +36,9 @@ void *xterm_init(char *str, int device, struct chan_opts *opts)
 	*data = ((struct xterm_chan) { pid :		-1, 
 				       device :		device, 
 				       title :		opts->xterm_title,
-				       raw : 		opts->raw });
+				       raw : 		opts->raw,
+				       winch :		opts->winch,
+				       data : 		dev_data });
 	return(data);
 }
 
@@ -44,6 +49,7 @@ struct xterm_info {
 	int console_num;
 	int *pid_out;
 	char *title;
+	int winch;
 };
 
 static void xterm_tramp(void *arg)
@@ -66,7 +72,7 @@ static void xterm_tramp(void *arg)
 	while((read(info->slave, &c, sizeof(c)) == sizeof(c)) && (c != '\n')) ;
 }
 
-int xterm_open(int input, int output, void *d)
+int xterm_open(int input, int output, int primary, void *d)
 {
 	struct xterm_chan *data = d;
 	struct xterm_info info;
@@ -94,6 +100,9 @@ int xterm_open(int input, int output, void *d)
 	tcsetattr(slave, TCSADRAIN, &data->tt);
 	if(data->raw) raw(slave, 0);
 	data->fd = slave;
+
+	if(data->winch && output && primary) register_winch(slave, data->data);
+
 	return(slave);
 }
 

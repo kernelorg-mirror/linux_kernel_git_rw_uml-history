@@ -44,6 +44,7 @@ static struct chan_opts opts = {
 	announce: 	ssl_announce,
 	xterm_title:	"Serial Line #%d",
 	raw:		1,
+	winch:		1,
 };
 
 static struct line serial_lines[NR_PORTS] = 
@@ -164,12 +165,6 @@ void ssl_hangup(struct tty_struct *tty)
 {
 }
 
-static struct winch_lines winch = { 
-	list : 		LIST_HEAD_INIT(winch.list),
-	lines : 	serial_lines,
-	nlines :	sizeof(serial_lines)/sizeof(serial_lines[0])
-};
-
 int ssl_init(void)
 {
 	int i, err;
@@ -229,7 +224,6 @@ int ssl_init(void)
 		sema_init(&serial_lines[i].sem, 1);
 	}
 
-	register_winch(&winch);
 	return(0);
 }
 

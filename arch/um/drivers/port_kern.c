@@ -32,6 +32,7 @@ struct port_dev {
 struct connection {
 	struct list_head list;
 	int fd;
+	int socket[2];
 };
 
 struct list_head ports = LIST_HEAD_INIT(ports);
@@ -40,10 +41,10 @@ static void port_interrupt(int irq, void *data, struct pt_regs *regs)
 {
 	struct port_list *port = data;
 	struct connection *conn;
-	int fd;
+	int fd, socket[2];
 
 	reactivate_fd(port->fd);
-	fd = port_connection(port->fd);
+	fd = port_connection(port->fd, socket);
 	if(fd < 0){
 		printk("port_connection returned %d\n", -fd);
 		return;
@@ -56,7 +57,8 @@ static void port_interrupt(int irq, void *data, struct pt_regs *regs)
 	}
 	*conn = ((struct connection) 
 		{ list :	LIST_HEAD_INIT(conn->list),
-		  fd :		fd });
+		  fd :		fd,
+		  socket : 	{ socket[0], socket[1] } });
 	list_add(&conn->list, &port->connections);
 	up(&port->sem);
 } 
@@ -112,7 +114,7 @@ void *port_data(int port_num)
 	return(dev);
 }
 
-int port_wait(void *data)
+int port_wait(void *data, int *socket_out)
 {
 	struct port_dev *dev = data;
 	struct connection *conn;
@@ -125,6 +127,8 @@ int port_wait(void *data)
 	spin_unlock(&dev->port->lock);
 
 	dev->fd = conn->fd;
+	socket_out[0] = conn->socket[0];
+	socket_out[1] = conn->socket[1];
 	kfree(conn);
 
 	return(dev->fd);

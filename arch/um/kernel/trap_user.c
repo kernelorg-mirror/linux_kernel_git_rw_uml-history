@@ -189,6 +189,7 @@ int signals(int (*init_proc)(void *), void *sp)
 
 	capture_signal_stack();
 	signal(SIGPIPE, SIG_IGN);
+	setup_tracer_winch();
 	tracing_pid = getpid();
 	printk("tracing thread pid = %d\n", tracing_pid);
 
@@ -412,11 +413,6 @@ void segv_handler(int sig, struct uml_pt_regs *regs)
 	     regs->is_user);
 }
 
-static void winch_handler(int sig, struct uml_pt_regs *regs)
-{
-	run_winch_handlers();
-}
-
 extern int timer_ready, timer_on;
 
 static void (*handlers[])(int, struct uml_pt_regs *) = {
@@ -428,7 +424,6 @@ static void (*handlers[])(int, struct uml_pt_regs *) = {
 	[ SIGIO ] sigio_handler,
 	[ SIGVTALRM ] timer_handler,
 	[ SIGALRM ] timer_handler,
-	[ SIGWINCH ] winch_handler,
 };
 
 void irq_handler_common(int sig, struct sigcontext *sc)

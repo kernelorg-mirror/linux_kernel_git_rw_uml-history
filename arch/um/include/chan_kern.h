@@ -24,7 +24,7 @@ struct chan {
 
 extern void chan_interrupt(struct list_head *chans, struct tty_struct *tty);
 extern int parse_chan_pair(char *str, struct list_head *chans, int pri, 
-			   int device, struct chan_opts *opts);
+			   int device, struct chan_opts *opts, void *data);
 extern int open_chan(struct list_head *chans);
 extern int write_chan(struct list_head *chans, const char *buf, int len);
 extern int console_write_chan(struct list_head *chans, const char *buf, 

@@ -275,6 +275,7 @@ void init_irq_signals(int on_sigstack)
 		    SIGWINCH, -1);
 	set_handler(SIGIO, (__sighandler_t) irq_handler, flags | SA_RESTART,
 		    SIGUSR1, SIGIO, SIGWINCH, -1);
+	signal(SIGWINCH, SIG_IGN);
 }
 
 /*

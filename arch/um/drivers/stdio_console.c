@@ -69,6 +69,7 @@ static struct chan_opts opts = {
 	announce: 	stdio_announce,
 	xterm_title:	"Virtual Console #%d",
 	raw:		1,
+	winch:		1,
 };
 
 struct line vts[MAX_TTYS] = { LINE_INIT(CONFIG_CON_ZERO_CHAN),
@@ -127,12 +128,6 @@ static int chars_in_buffer(struct tty_struct *tty)
 {
 	return(0);
 }
-
-static struct winch_lines winch = { 
-	list : 		LIST_HEAD_INIT(winch.list),
-	lines : 	vts,
-	nlines :	sizeof(vts)/sizeof(vts[0])
-};
 
 int stdio_init(void)
 {
@@ -193,7 +188,6 @@ int stdio_init(void)
 	}
 	
 	open_console(0, NULL);
-        register_winch(&winch);
 	return(0);
 }
 

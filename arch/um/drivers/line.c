@@ -4,8 +4,13 @@
  */
 
 #include "linux/sched.h"
+#include "linux/slab.h"
+#include "asm/irq.h"
 #include "chan_kern.h"
+#include "irq_user.h"
 #include "line.h"
+#include "kern.h"
+#include "user_util.h"
 
 void line_interrupt(int irq, void *data, struct pt_regs *unused)
 {
@@ -29,7 +34,7 @@ int line_open(struct line *lines, int n, struct tty_struct *tty,
 		}
 		if(list_empty(&line->chan_list)){
 			err = parse_chan_pair(line->init_str, &line->chan_list,
-					      line->init_pri, n, opts);
+					      line->init_pri, n, opts, line);
 			if(err) goto out;
 			err = open_chan(&line->chan_list);
 			if(err) goto out;
@@ -91,32 +96,69 @@ void line_setup(struct line *lines, int num, char *init)
 	}
 }
 
-struct list_head winch_regs = LIST_HEAD_INIT(winch_regs);
+struct winch {
+	struct list_head list;
+	int fd;
+	int pid;
+	struct line *line;
+};
 
-void register_winch(struct winch_lines *lines)
+void winch_interrupt(int irq, void *data, struct pt_regs *unused)
 {
-	list_add(&lines->list, &winch_regs);
+	struct winch *winch = data;
+	struct tty_struct *tty;
+	char c;
+
+	c = generic_read(winch->fd, NULL);
+	if(c < 0){
+		if(c != -EAGAIN)
+			printk("winch_interrupt : read failed, errno = %d\n", 
+			       -c);
+		goto out;
+	}
+	tty = winch->line->tty;
+	chan_window_size(&winch->line->chan_list, &tty->winsize.ws_row, 
+			 &tty->winsize.ws_col);
+	kill_pg(tty->pgrp, SIGWINCH, 1);
+ out:
+	reactivate_fd(winch->fd);
 }
 
-void run_winch_handlers(void)
+struct list_head winch_handlers = LIST_HEAD_INIT(winch_handlers);
+
+void register_winch_irq(int fd, int pid, void *line)
+{
+	struct winch *winch;
+
+	winch = kmalloc(GFP_KERNEL, sizeof(*winch));
+	if(winch == NULL){
+		printk("register_winch_irq - kmalloc failed\n");
+		return;
+	}
+	*winch = ((struct winch) { list : 	LIST_HEAD_INIT(winch->list),
+				   fd : 	fd,
+				   pid : 	pid,
+				   line :	line });
+	list_add(&winch->list, &winch_handlers);
+	if(um_request_irq(WINCH_IRQ, fd, winch_interrupt, 
+			  SA_INTERRUPT | SA_SHIRQ, "winch", winch) < 0)
+		printk("register_winch_irq - failed to register IRQ\n");
+}
+
+static void winch_cleanup(void)
 {
 	struct list_head *ele;
-	struct winch_lines *lines;
-	struct line *line;
-	int i;
+	struct winch *winch;
 
-	list_for_each(ele, &winch_regs){
-		lines = list_entry(ele, struct winch_lines, list);
-		for(i = 0; i < lines->nlines; i++){
-			line = &lines->lines[i];
-			if((line->count > 0) && (line->tty != NULL) &&
-			   chan_window_size(&line->chan_list, 
-					    &line->tty->winsize.ws_row, 
-					    &line->tty->winsize.ws_col))
-				kill_pg(line->tty->pgrp, SIGWINCH, 1);
-		}
+	list_for_each(ele, &winch_handlers){
+		winch = list_entry(ele, struct winch, list);
+		close(winch->fd);
+		free_irq_by_fd(winch->fd);
+		if(winch->pid != -1) kill_pid(winch->pid);
 	}
 }
+
+__uml_exitcall(winch_cleanup);
 
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.

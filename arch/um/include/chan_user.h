@@ -12,13 +12,14 @@ struct chan_opts {
 	void (*announce)(char *dev_name, int dev);
 	char *xterm_title;
 	int raw;
+	int winch;
 };
 
 enum chan_init_pri { INIT_STATIC, INIT_ALL, INIT_ONE };
 
 struct chan_ops {
-	void *(*init)(char *, int, struct chan_opts *);
-	int (*open)(int, int, void *);
+	void *(*init)(char *, int, struct chan_opts *, void *data);
+	int (*open)(int, int, int, void *);
 	void (*close)(int, void *);
 	int (*read)(int, void *);
 	int (*write)(int, const char *, int, void *);
@@ -39,7 +40,10 @@ extern int generic_window_size(int fd, void *unused, unsigned short *rows_out,
 			       unsigned short *cols_out);
 extern void generic_free(void *data);
 extern int getmaster(char *line);
-extern void run_winch_handlers(void);
+
+extern void register_winch(int fd, void *device_data);
+extern void register_winch_irq(int fd, int pid, void *line);
+extern void setup_tracer_winch(void);
 
 #define __channel_help(fn, prefix) \
 __uml_help(fn, prefix "[0-9]*=<channel description>\n" \

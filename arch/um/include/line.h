@@ -30,12 +30,6 @@ struct line {
 	  tty :	NULL, \
 	  sem : { } }
 
-struct winch_lines {
-	struct list_head list;
-	struct line *lines;
-	int nlines;
-};
-
 extern void line_interrupt(int irq, void *data, struct pt_regs *unused);
 extern void line_close(struct line *lines, int n);
 extern int line_open(struct line *lines, int n, struct tty_struct *tty, 
@@ -43,8 +37,6 @@ extern int line_open(struct line *lines, int n, struct tty_struct *tty,
 				      void *data),
 		     struct chan_opts *opts);
 extern void line_setup(struct line *lines, int num, char *init);
-extern void run_winch_handlers(void);
-extern void register_winch(struct winch_lines *lines);
 
 #endif
 

@@ -20,8 +20,9 @@ struct task_struct;
 #define SSL_IRQ		5
 #define ACCEPT_IRQ	6
 #define MCONSOLE_IRQ	7
+#define WINCH_IRQ	8
 
-#define LAST_IRQ MCONSOLE_IRQ
+#define LAST_IRQ WINCH_IRQ
 #define NR_IRQS (LAST_IRQ + 1)
 
 extern int um_request_irq(unsigned int irq, int fd,

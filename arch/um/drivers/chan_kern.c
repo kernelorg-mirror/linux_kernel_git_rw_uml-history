@@ -36,12 +36,12 @@ static void tty_receive_char(struct tty_struct *tty, char ch)
 	tty_insert_flip_char(tty, ch, TTY_NORMAL);
 }
 
-static int open_one_chan(struct chan *chan, int input, int output)
+static int open_one_chan(struct chan *chan, int input, int output, int primary)
 {
 	int fd;
 
 	if(chan->opened) return(0);
-	fd = (*chan->ops->open)(input, output, chan->data);
+	fd = (*chan->ops->open)(input, output, primary, chan->data);
 	if(fd < 0) return(fd);
 	chan->fd = fd;
 
@@ -57,7 +57,8 @@ int open_chan(struct list_head *chans)
 
 	list_for_each(ele, chans){
 		chan = list_entry(ele, struct chan, list);
-		ret = open_one_chan(chan, chan->input, chan->output);
+		ret = open_one_chan(chan, chan->input, chan->output,
+				    chan->primary);
 		if(chan->primary) err = ret;
 	}
 	return(err);
@@ -203,7 +204,7 @@ struct chan_type chan_table[] = {
 };
 
 static struct chan *parse_chan(char *str, int pri, int device, 
-			       struct chan_opts *opts)
+			       struct chan_opts *opts, void *dev_data)
 {
 	struct chan_type *entry;
 	struct chan_ops *ops;
@@ -226,7 +227,7 @@ static struct chan *parse_chan(char *str, int pri, int device,
 		       str);
 		return(NULL);
 	}
-	data = (*ops->init)(str, device, opts);
+	data = (*ops->init)(str, device, opts, dev_data);
 	if(data == NULL) return(NULL);
 
 	chan = kmalloc(sizeof(*chan), GFP_KERNEL);
@@ -244,7 +245,7 @@ static struct chan *parse_chan(char *str, int pri, int device,
 }
 
 int parse_chan_pair(char *str, struct list_head *chans, int pri, int device,
-		    struct chan_opts *opts)
+		    struct chan_opts *opts, void *data)
 {
 	struct chan *new, *chan;
 	char *in, *out;
@@ -260,18 +261,18 @@ int parse_chan_pair(char *str, struct list_head *chans, int pri, int device,
 		in = str;
 		*out = '\0';
 		out++;
-		new = parse_chan(in, pri, device, opts);
+		new = parse_chan(in, pri, device, opts, data);
 		if(new == NULL) return(-1);
 		new->input = 1;
 		list_add(&new->list, chans);
 
-		new = parse_chan(out, pri, device, opts);
+		new = parse_chan(out, pri, device, opts, data);
 		if(new == NULL) return(-1);
 		list_add(&new->list, chans);
 		new->output = 1;
 	}
 	else {
-		new = parse_chan(str, pri, device, opts);
+		new = parse_chan(str, pri, device, opts, data);
 		if(new == NULL) return(-1);
 		list_add(&new->list, chans);
 		new->input = 1;

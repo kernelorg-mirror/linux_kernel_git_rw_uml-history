@@ -9,12 +9,12 @@
 
 static int null_chan;
 
-void *null_init(char *str, int device, struct chan_opts *opts)
+void *null_init(char *str, int device, struct chan_opts *opts, void *unused)
 {
 	return(&null_chan);
 }
 
-int null_open(int input, int output, void *d)
+int null_open(int input, int output, int primary, void *d)
 {
 	return(open("/dev/null", O_RDWR));
 }
