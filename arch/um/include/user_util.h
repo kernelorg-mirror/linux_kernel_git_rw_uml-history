@@ -48,6 +48,8 @@ extern int tracing_pid;
 
 extern char host_info[];
 
+extern char saved_command_line[];
+
 extern void *open_maps(void);
 extern int read_map(void *fd, unsigned long *start_out, 
 		    unsigned long *end_out, char *r_out, char *w_out, 
@@ -133,6 +135,7 @@ extern int get_one_stack(char **stack_out, struct sys_pt_regs *regs_out);
 extern void sig_handler(int sig);
 extern void setup_machinename(char *machine_out);
 extern void setup_hostinfo(void);
+extern void add_arg(char *cmd_line, char *arg);
 #endif
 
 /*

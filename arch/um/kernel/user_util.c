@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <fcntl.h>
 #include <unistd.h>
+#include <limits.h>
 #include <sys/mman.h> 
 #include <sys/stat.h>
 #include <sys/ptrace.h>
@@ -23,6 +24,20 @@
 #include "user_util.h"
 #include "kern_util.h"
 #include "user.h"
+
+#define COMMAND_LINE_SIZE _POSIX_ARG_MAX
+
+char saved_command_line[COMMAND_LINE_SIZE];
+
+void add_arg(char *cmd_line, char *arg)
+{
+	if (strlen(cmd_line) + strlen(arg) + 1 > COMMAND_LINE_SIZE) {
+		printf("add_arg: Too much command line!\n");
+		exit(1);
+	}
+	if(strlen(cmd_line) > 0) strcat(cmd_line, " ");
+	strcat(cmd_line, arg);
+}
 
 void *open_maps(void)
 {

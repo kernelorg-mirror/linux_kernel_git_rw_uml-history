@@ -25,10 +25,7 @@
 
 unsigned long _stext;
 
-#define COMMAND_LINE_SIZE 256
 #define DEFAULT_COMMAND_LINE "root=/dev/ubd0"
-
-char saved_command_line[COMMAND_LINE_SIZE];
 
 unsigned long thread_saved_pc(struct thread_struct *thread)
 {
@@ -90,16 +87,6 @@ unsigned long end_vm;
 int physmem_inode;
 
 int ncpus = 1;
-
-static void add_arg(char *cmd_line, char *arg)
-{
-	if (strlen(cmd_line) + strlen(arg) + 1 > COMMAND_LINE_SIZE) {
-		printf("add_arg: Too much command line!\n");
-		exit(1);
-	}
-	if(strlen(cmd_line) > 0) strcat(cmd_line, " ");
-	strcat(cmd_line, arg);
-}
 
 #define PFN_UP(x)	(((x) + PAGE_SIZE-1) >> PAGE_SHIFT)
 #define PFN_DOWN(x)	((x) >> PAGE_SHIFT)
@@ -165,8 +152,10 @@ int linux_main(int argc, char **argv)
 				add = 0;
 			}
 		}
+#ifdef CONFIG_PT_PROXY
 		else if(!strncmp(argv[i], "gdb=", strlen("gdb=")))
 			gdb_init = &argv[i][strlen("gdb=")];
+#endif
 		else if(!strcmp(argv[i], "--version")){
 			printf("%s\n", system_utsname.release);
 			exit(0);
