@@ -34,6 +34,7 @@ static char *root_ino = "/";
 #define HOSTFS_SUPER_MAGIC 0x00c0ffee
 
 static struct inode_operations hostfs_iops;
+static struct inode_operations hostfs_dir_iops;
 static struct address_space_operations hostfs_link_aops;
 
 static char *dentry_name(struct dentry *dentry, int extra)
@@ -378,6 +379,8 @@ static struct inode *get_inode(struct super_block *sb, struct dentry *dentry,
 
 	if(type == HOSTFS_SYMLINK)
 		inode->i_op = &page_symlink_inode_operations;
+	else if(type == HOSTFS_DIR)
+		inode->i_op = &hostfs_dir_iops;
 	else inode->i_op = &hostfs_iops;
 
 	if(type == HOSTFS_DIR) inode->i_fop = &hostfs_dir_fops;
@@ -609,10 +612,16 @@ int hostfs_setattr(struct dentry *dentry, struct iattr *attr)
 		attrs.ia_mode = attr->ia_mode;
 	}
 	if(attr->ia_valid & ATTR_UID){
+		if(kdev_same(dentry->d_inode->i_sb->s_dev, ROOT_DEV) && 
+		   (attr->ia_uid == 0))
+			attr->ia_uid = getuid();
 		attrs.ia_valid |= HOSTFS_ATTR_UID;
 		attrs.ia_uid = attr->ia_uid;
 	}
 	if(attr->ia_valid & ATTR_GID){
+		if(kdev_same(dentry->d_inode->i_sb->s_dev, ROOT_DEV) && 
+		   (attr->ia_gid == 0))
+			attr->ia_gid = getuid();
 		attrs.ia_valid |= HOSTFS_ATTR_GID;
 		attrs.ia_gid = attr->ia_gid;
 	}
@@ -652,6 +661,21 @@ int hostfs_getattr(struct dentry *dentry, struct iattr *attr)
 }
 
 static struct inode_operations hostfs_iops = {
+	create:		hostfs_create,
+	link:		hostfs_link,
+	unlink:		hostfs_unlink,
+	symlink:	hostfs_symlink,
+	mkdir:		hostfs_mkdir,
+	rmdir:		hostfs_rmdir,
+	mknod:		hostfs_mknod,
+	rename:		hostfs_rename,
+	truncate:	hostfs_truncate,
+	permission:	hostfs_permission,
+	setattr:	hostfs_setattr,
+	getattr:	hostfs_getattr,
+};
+
+static struct inode_operations hostfs_dir_iops = {
 	create:		hostfs_create,
 	lookup:		hostfs_lookup,
 	link:		hostfs_link,
