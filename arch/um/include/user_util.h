@@ -25,7 +25,8 @@ extern int write(int, const char *, int);
       } \
   } while(0)
 
-enum { OP_NONE, OP_EXEC, OP_SWITCH, OP_THREAD, OP_INPUT, OP_FORK };
+enum { OP_NONE, OP_EXEC, OP_SWITCH, OP_THREAD, OP_INPUT, OP_FORK, 
+       OP_FORK_FINISH };
 
 enum { INPUT_NONE, INPUT_HALT, INPUT_REBOOT, INPUT_NEW_FD };
 
@@ -121,5 +122,6 @@ extern int linux_main(int argc, char **argv);
 extern void remap_data(char *perms);
 extern int getmaster(char *line);
 extern void set_cmdline(char *cmd);
+extern void continue_fork(int pid, unsigned long *regs);
 
 #endif
