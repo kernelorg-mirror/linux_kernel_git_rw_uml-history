@@ -18,12 +18,12 @@
 struct mm_struct kernel_maps = EMPTY_MM;
 
 static void fix_range(struct mm_struct *proc_mm, unsigned long start_addr, 
-		      unsigned long end_addr)
+		      unsigned long end_addr, int force)
 {
 	struct mm_struct *mm;
-	pgd_t *npgd, *opgd;
-	pmd_t *npmd, *opmd;
-	pte_t *npte, *opte, save_npte;
+	pgd_t *npgd;
+	pmd_t *npmd;
+	pte_t *npte;
 	unsigned long addr;
 	int r, w, x;
 
@@ -41,15 +41,20 @@ static void fix_range(struct mm_struct *proc_mm, unsigned long start_addr,
 		end_addr = end_vm;
 	}
 	for(addr=start_addr;addr<end_addr;){
-		/* These two tests depend on start_vm and end_vm being on
-		 * pgdir (4M) boundaries.
-		 */
-		if(addr == start_vm) mm = &init_mm;
-		else if(addr == end_vm) mm = proc_mm;
+		if(force){
+			struct vm_area_struct *vma;
+			vma = find_vma(&kernel_maps, addr);
+			if(vma && (vma->vm_start <= addr)){
+				addr = vma->vm_end;
+				continue;
+			}
+		}
+
+		if((addr >= start_vm) && (addr < end_vm)) mm = &init_mm;
+		else mm = proc_mm;
 		npgd = pgd_offset(mm, addr);
 		npmd = pmd_offset(npgd, addr);
-#ifdef notdef
-		if((mm == proc_mm) && pmd_present(*npmd)){
+		if(pmd_present(*npmd)){
 			npte = pte_offset(npmd, addr);
 			r = pte_read(*npte);
 			w = pte_write(*npte);
@@ -59,7 +64,25 @@ static void fix_range(struct mm_struct *proc_mm, unsigned long start_addr,
 				r = 0;
 				w = 0;
 			}
-			if(pte_newpage(*npte)){
+			if(mm == &init_mm){
+				unsigned long mask;
+
+				mask = PAGE_MASK | _PAGE_NEWPAGE | 
+					_PAGE_NEWPROT;
+				if((pte_val(*npte) & ~mask) ==
+				   pgprot_val(PAGE_KERNEL)){
+					r = 1;
+					w = 1;
+					x = 1;
+				}
+				else if((pte_val(*npte) & ~mask) == 
+					pgprot_val(PAGE_KERNEL_RO)){
+					r = 1;
+					w = 0;
+					x = 1;
+				}
+			}
+			if(force || pte_newpage(*npte)){
 				munmap((void *) addr, PAGE_SIZE);
 				if(pte_present(*npte))
 					map(addr, 
@@ -68,74 +91,20 @@ static void fix_range(struct mm_struct *proc_mm, unsigned long start_addr,
 			}
 			else if(pte_newprot(*npte))
 				protect(addr, PAGE_SIZE, r, w, x);
-			*npte = pte_mkuptodate(*npte);
-			addr += PAGE_SIZE;
-			continue;
-		}
-#endif
-		opgd = pgd_offset(current->thread.real_mm, addr);
-		opmd = pmd_offset(opgd, addr);
-		if(pmd_present(*npmd)){
-			save_npte = *pte_offset(npmd, addr);
-			opte = pte_alloc(opmd, addr);
-			if(opte == NULL) 
-				panic("pte_alloc failed in fix_range");
-			npte = pte_offset(npmd, addr);
-			if(pte_write(*npte) != pte_write(save_npte))
-				panic("pte writeability changed in fix_range");
-			if(pte_present(*npte)){
-				r = pte_read(*npte);
-				w = pte_write(*npte);
-				x = pte_exec(*npte);
-				if(!pte_dirty(*npte) && (mm == proc_mm))
-					w = 0;
-				if(!pte_young(*npte) && (mm == proc_mm))
-					r = 0;
-				if(mm == &init_mm){
-					if((pte_val(*npte) & ~PAGE_MASK) ==
-					   pgprot_val(PAGE_KERNEL)){
-						r = 1;
-						w = 1;
-						x = 1;
-					}
-					else if((pte_val(*npte) & ~PAGE_MASK) == pgprot_val(PAGE_KERNEL_RO)){
-						r = 1;
-						w = 0;
-						x = 1;
-					}
-				}
-				if(pte_val(*opte) != pte_val(*npte)){
-					if(!pte_present(*opte))
-						map(addr, page_address(pte_page(*npte)), 
-						    PAGE_SIZE, r, w, x);
-					else if(pte_page(*opte) != 
-						pte_page(*npte)){
-						munmap((void *) addr,
-						       PAGE_SIZE);
-						map(addr, page_address(pte_page(*npte)), 
-						    PAGE_SIZE, r, w, x);
-					}
-					else if(pte_val(*opte) != pte_val(*npte)){
-						protect(addr, PAGE_SIZE, r, 
-							w, x);
-					}
-					else panic("Don't know why ptes are "
-						   "different");
-				}
-			}
-			else if(pte_present(*opte)) 
-				munmap((void *) addr, PAGE_SIZE);
-			*opte = *npte;
+			if(mm == proc_mm) *npte = pte_mkuptodate(*npte);
 			addr += PAGE_SIZE;
 		}
 		else {
-			if(pmd_present(*opmd)){
-				munmap((void *) addr, PTRS_PER_PMD * 
-				       PTRS_PER_PTE * PAGE_SIZE);
-				pte_free((pte_t *) pmd_page(*opmd));
-				*opgd = *npgd;
+			unsigned long end, len;
+
+			end = (addr + PMD_SIZE) & PMD_MASK;
+			len = end - addr;
+			if(force || pmd_newpage(*npmd)){
+				munmap((void *) addr, len);
+				if(mm == proc_mm) 
+					pmd_mkuptodate(*npmd);
 			}
-			addr += PTRS_PER_PMD * PTRS_PER_PTE * PAGE_SIZE;
+			addr += len;
 		}
 	}
 }
@@ -154,20 +123,27 @@ void init_flush_vm(void)
 		if(pmd_present(*npmd)){
 			npte = pte_offset(npmd, addr);
 			if(pte_present(*npte)){
+				unsigned long mask;
+
+				mask = PAGE_MASK | _PAGE_NEWPAGE | 
+					_PAGE_NEWPROT;
 				r = pte_read(*npte);
 				w = pte_write(*npte);
 				x = pte_exec(*npte);
-				if((pte_val(*npte) & ~PAGE_MASK) == pgprot_val(PAGE_KERNEL)){
+				if((pte_val(*npte) & ~mask) == 
+				   pgprot_val(PAGE_KERNEL)){
 					r = 1;
 					w = 1;
 					x = 1;
 				}
-				else if((pte_val(*npte) & ~PAGE_MASK) == pgprot_val(PAGE_KERNEL_RO)){
+				else if((pte_val(*npte) & ~mask) == 
+					pgprot_val(PAGE_KERNEL_RO)){
 					r = 1;
 					w = 0;
 					x = 1;
 				}
-				map(addr, page_address(pte_page(*npte)), PAGE_SIZE, r, w, x);
+				map(addr, page_address(pte_page(*npte)), 
+				    PAGE_SIZE, r, w, x);
 			}
 			addr += PAGE_SIZE;
 		}
@@ -191,7 +167,7 @@ void flush_tlb_range(struct mm_struct *mm, unsigned long start,
 			barriers++;
 		}
 	}
-	if(mm == current->mm) fix_range(mm, start, end);
+	if(mm == current->mm) fix_range(mm, start, end, 0);
 }
 
 void flush_tlb_mm(struct mm_struct *mm)
@@ -208,7 +184,7 @@ void flush_tlb_kernel_vm(void)
 		   (changes->count - current->thread.mm_changes > 
 		    CHANGES_PAGES(changes))){
 			range_flushes++;
-			fix_range(current->mm, 0, STACK_TOP);
+			fix_range(current->mm, 0, STACK_TOP, 0);
 			if(changes != NULL)
 				current->thread.mm_changes = changes->count;
 		}
@@ -219,12 +195,13 @@ void flush_tlb_kernel_vm(void)
 			for(i=current->thread.mm_changes;i<changes->count;i++){
 				page_flushes++;
 				page = CHANGES_PAGE(changes, i);
-				fix_range(current->mm, page, page + PAGE_SIZE);
+				fix_range(current->mm, page, 
+					  page + PAGE_SIZE, 0);
 			}
 			current->thread.mm_changes = changes->count;
 		}
 	}
-        fix_range(NULL, start_vm, end_vm);
+        fix_range(NULL, start_vm, end_vm, 0);
 }
 
 void flush_tlb_page(struct vm_area_struct *vma, unsigned long address)
@@ -241,12 +218,17 @@ void flush_tlb_page(struct vm_area_struct *vma, unsigned long address)
 	}
 #endif
 	if(vma->vm_mm == current->mm) 
-		fix_range(current->mm, address, address + PAGE_SIZE);
+		fix_range(current->mm, address, address + PAGE_SIZE, 0);
 }
 
 void flush_tlb_all(void)
 {
 	flush_tlb_range(current->mm, 0, STACK_TOP);
+}
+
+void force_flush_all(void)
+{
+	fix_range(current->mm, 0, STACK_TOP, 1);
 }
 
 static pgprot_t vm_prot(char r, char w, char x, char p)

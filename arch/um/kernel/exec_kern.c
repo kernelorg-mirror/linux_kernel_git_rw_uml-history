@@ -45,6 +45,37 @@ static void check_vma(unsigned long addr)
 	if((vma == NULL) || (vma->vm_start > addr)) force_sigbus();
 }
 
+static int exec_tramp(void *sig_stack)
+{
+	block_signals();
+	init_new_thread(sig_stack, NULL);
+	kill(getpid(), SIGSTOP);
+	return(0);
+}
+
+void flush_thread(void)
+{
+	unsigned long stack;
+	int new_pid;
+
+	stack = alloc_stack();
+	new_pid = start_fork_tramp(current->thread.kernel_stack,
+				   stack, 0, exec_tramp);
+	if(new_pid < 0) do_exit(SIGKILL);
+	forward_interrupts(new_pid);
+	current->thread.request.op = OP_EXEC;
+	current->thread.request.u.exec.pid = new_pid;
+	unprotect_stack((unsigned long) current);
+	usr1_pid(getpid());
+
+        current->thread.extern_pid = new_pid;
+	unblock_signals();
+	free_page(stack);
+	force_flush_all();
+	current->thread.starting_exec = 1;
+	current->thread.mm_changes = 0;
+}
+
 void start_thread(struct pt_regs * regs, unsigned long eip, unsigned long esp)
 {
 	check_vma(current->mm->brk - 1);
@@ -53,48 +84,28 @@ void start_thread(struct pt_regs * regs, unsigned long eip, unsigned long esp)
 	current->thread.starting_exec = 0;
 	add_kernel_vma(current);
 	flush_tlb_mm(current->mm);
-	current->thread.request.op = OP_EXEC;
-	current->thread.request.u.exec.ip = eip;
-	current->thread.request.u.exec.sp = esp;
-	if(UM_SP(&current->thread.process_regs) == 0){
-		set_sigstack((void *) current->thread.kernel_stack);
-		set_handler(SIGSEGV, sig_handler, SA_ONSTACK, SIGVTALRM, 
-			    SIGUSR1, SIGIO, -1);
-		set_handler(SIGTRAP, sig_handler, SA_ONSTACK, SIGVTALRM, 
-			    SIGUSR1, SIGIO, -1);
-		set_handler(SIGFPE, sig_handler, SA_ONSTACK, SIGVTALRM, 
-			    SIGUSR1, SIGIO, -1);
-		init_irq_signals(1);
-	}
-}
-
-void kern_finish_exec(void *t, unsigned long ip, unsigned long sp, int pid)
-{
-	struct task_struct *task;
-
-	task = t;
-	set_tracing(task, 1);
-	set_syscall_regs(task);
-	finish_exec(pid, ip, sp);
+	if(UM_SP(&current->thread.process_regs) == 0)
+		current->thread.process_regs = current->thread.syscall_regs;
+	UM_IP(&current->thread.process_regs) = eip;
+	UM_SP(&current->thread.process_regs) = esp;
+	UM_ELF_ZERO(&current->thread.process_regs) = 0;
 }
 
 static int execve1(char *file, char **argv, char **env)
 {
-	int pid, error;
+        int error;
 
-	pid = current->thread.extern_pid;
-	error = do_execve(file, argv, env, NULL);
-	if (error == 0){
-		current->ptrace &= ~PT_DTRACE;
-		set_cmdline(current_cmd());
-	}
-	return(error);
+        error = do_execve(file, argv, env, NULL);
+        if (error == 0){
+                current->ptrace &= ~PT_DTRACE;
+                set_cmdline(current_cmd());
+        }
+        return(error);
 }
 
 int um_execve(char *file, char **argv, char **env)
 {
-	if(execve1(file, argv, env) == 0)
-		usr1_pid(getpid());
+	if(execve1(file, argv, env) == 0) set_user_thread(current, 1);
 	return(-1);
 }
 
@@ -111,7 +122,7 @@ int sys_execve(char *file, char **argv, char **env)
 	putname(filename);
  out:
 	unlock_kernel();
-	if(error == 0) usr1_pid(getpid());
+	if(error == 0) set_user_thread(current, 1);
 	return(error);
 }
 

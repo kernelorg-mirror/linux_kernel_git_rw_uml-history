@@ -168,12 +168,15 @@ extern pte_t * __bad_pagetable(void);
 
 #define pte_none(x)	(!pte_val(x))
 #define pte_present(x)	(pte_val(x) & (_PAGE_PRESENT | _PAGE_PROTNONE))
-#define pte_clear(xp)	do { pte_val(*(xp)) = 0; } while (0)
+#define pte_clear(xp)	do { pte_val(*(xp)) = _PAGE_NEWPAGE; } while (0)
 
-#define pmd_none(x)	(!pmd_val(x))
+#define pmd_none(x)	(!(pmd_val(x) & ~_PAGE_NEWPAGE))
 #define	pmd_bad(x)	((pmd_val(x) & (~PAGE_MASK & ~_PAGE_USER)) != _KERNPG_TABLE)
 #define pmd_present(x)	(pmd_val(x) & _PAGE_PRESENT)
-#define pmd_clear(xp)	do { pmd_val(*(xp)) = 0; } while (0)
+#define pmd_clear(xp)	do { pmd_val(*(xp)) = _PAGE_NEWPAGE; } while (0)
+
+#define pmd_newpage(x)  (pmd_val(x) & _PAGE_NEWPAGE)
+#define pmd_mkuptodate(x) (pmd_val(x) &= ~_PAGE_NEWPAGE)
 
 /*
  * The "pgd_xxx()" functions here are trivial for a folded two-level
@@ -196,38 +199,45 @@ extern inline void pgd_clear(pgd_t * pgdp)	{ }
 #define pte_page(x) \
     (mem_map+((unsigned long)((__pa(pte_val(x)) >> PAGE_SHIFT))))
 
-extern inline pte_t outdate_pte(pte_t pte)
+extern inline pte_t pte_mknewprot(pte_t pte)
 {
  	pte_val(pte) |= _PAGE_NEWPROT;
 	return(pte);
 }
 
+extern inline pte_t pte_mknewpage(pte_t pte)
+{
+ 	pte_val(pte) |= _PAGE_NEWPAGE;
+	return(pte);
+}
+
 extern inline void set_pte(pte_t *pteptr, pte_t pteval)
 {
-	*pteptr = pteval;
-/*	*pteptr = outdate_pte(*pteptr); */
+	*pteptr = pte_mknewpage(pte_mknewprot(pteval));
 }
 
 /*
  * The following only work if pte_present() is true.
  * Undefined behaviour if not..
  */
-extern inline int pte_read(pte_t pte)		{ return pte_val(pte) & _PAGE_USER; }
-extern inline int pte_exec(pte_t pte)		{ return pte_val(pte) & _PAGE_USER; }
-extern inline int pte_dirty(pte_t pte)		{ return pte_val(pte) & _PAGE_DIRTY; }
-extern inline int pte_young(pte_t pte)		{ return pte_val(pte) & _PAGE_ACCESSED; }
-extern inline int pte_write(pte_t pte)		{ return pte_val(pte) & _PAGE_RW; }
+extern inline int pte_read(pte_t pte)	{ return pte_val(pte) & _PAGE_USER; }
+extern inline int pte_exec(pte_t pte)	{ return pte_val(pte) & _PAGE_USER; }
+extern inline int pte_dirty(pte_t pte)	{ return pte_val(pte) & _PAGE_DIRTY; }
+extern inline int pte_young(pte_t pte)	{ return pte_val(pte) & _PAGE_ACCESSED; }
+extern inline int pte_write(pte_t pte)	{ return pte_val(pte) & _PAGE_RW; }
+extern inline int pte_newpage(pte_t pte) { return pte_val(pte) & _PAGE_NEWPAGE; }
+extern inline int pte_newprot(pte_t pte) { return pte_val(pte) & _PAGE_NEWPROT; }
 
 extern inline pte_t pte_rdprotect(pte_t pte)
 { 
 	pte_val(pte) &= ~_PAGE_USER; 
-	return(outdate_pte(pte));
+	return(pte_mknewprot(pte));
 }
 
 extern inline pte_t pte_exprotect(pte_t pte)
 { 
 	pte_val(pte) &= ~_PAGE_USER;
-	return(outdate_pte(pte));
+	return(pte_mknewprot(pte));
 }
 
 extern inline pte_t pte_mkclean(pte_t pte)
@@ -245,19 +255,19 @@ extern inline pte_t pte_mkold(pte_t pte)
 extern inline pte_t pte_wrprotect(pte_t pte)
 { 
 	pte_val(pte) &= ~_PAGE_RW; 
-	return(outdate_pte(pte)); 
+	return(pte_mknewprot(pte)); 
 }
 
 extern inline pte_t pte_mkread(pte_t pte)
 { 
 	pte_val(pte) |= _PAGE_USER; 
-	return(outdate_pte(pte)); 
+	return(pte_mknewprot(pte)); 
 }
 
 extern inline pte_t pte_mkexec(pte_t pte)
 { 
 	pte_val(pte) |= _PAGE_USER; 
-	return(outdate_pte(pte)); 
+	return(pte_mknewprot(pte)); 
 }
 
 extern inline pte_t pte_mkdirty(pte_t pte)
@@ -275,7 +285,7 @@ extern inline pte_t pte_mkyoung(pte_t pte)
 extern inline pte_t pte_mkwrite(pte_t pte)	
 {
 	pte_val(pte) |= _PAGE_RW; 
-	return(outdate_pte(pte)); 
+	return(pte_mknewprot(pte)); 
 }
 
 extern inline pte_t pte_mkuptodate(pte_t pte)	
@@ -302,7 +312,11 @@ extern inline pte_t pte_mkuptodate(pte_t pte)
 ({ pte_t __pte; pte_val(__pte) = physpage + pgprot_val(pgprot); __pte; })
 
 extern inline pte_t pte_modify(pte_t pte, pgprot_t newprot)
-{ pte_val(pte) = (pte_val(pte) & _PAGE_CHG_MASK) | pgprot_val(newprot); return pte; }
+{ 
+	pte_val(pte) = (pte_val(pte) & _PAGE_CHG_MASK) | _PAGE_NEWPROT | 
+		pgprot_val(newprot);
+	return pte; 
+}
 
 #define pmd_page(pmd) \
 (pmd_val(pmd) & PAGE_MASK)

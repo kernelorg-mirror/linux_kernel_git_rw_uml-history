@@ -221,9 +221,10 @@ unsigned long setup_memory(unsigned long total_size,
 	return((unsigned long) mem);
 }
 
-void map(unsigned long virt, unsigned long phys, unsigned long len, int r,
+void map(unsigned long virt, void *p, unsigned long len, int r,
 	 int w, int x)
 {
+	unsigned long phys = (unsigned long) p;
 	int prot;
 
 	prot = (r ? PROT_READ : 0) | (w ? PROT_WRITE : 0) | 
@@ -256,8 +257,10 @@ int wait_for_stop(int pid, int sig, int cont_type)
 	while(1){
 		if(((ret = waitpid(pid, &status, WUNTRACED)) < 0) ||
 		   !WIFSTOPPED(status) || (WSTOPSIG(status) != sig)){
-			if(ret < 0) 
+			if(ret < 0){
+				if(errno == EINTR) continue;
 				printk("wait failed, errno = %d\n", errno);
+			}
 			else if(WIFEXITED(status)) 
 				printk("process exited with status %d\n", 
 				       WEXITSTATUS(status));

@@ -75,45 +75,50 @@ void set_handler(int sig, void (*handler)(int), int flags, ...)
 		panic("sigaction failed");
 }
 
-static int trampoline(void *sig_stack)
+void init_new_thread(void *sig_stack, void (*usr1_handler)(int))
 {
-	block_signals();
-	set_sigstack(sig_stack);
-	set_handler(SIGSEGV, sig_handler, SA_ONSTACK, SIGVTALRM, SIGUSR1, 
+	int flags = 0;
+
+	if(sig_stack != NULL){
+		set_sigstack(sig_stack);
+		flags = SA_ONSTACK;
+	}
+	set_handler(SIGSEGV, sig_handler, flags, SIGVTALRM, SIGUSR1, 
 		    SIGALRM, SIGIO, -1);
-	set_handler(SIGTRAP, sig_handler, SA_ONSTACK, SIGVTALRM, SIGUSR1, 
+	set_handler(SIGTRAP, sig_handler, flags, SIGVTALRM, SIGUSR1, 
 		    SIGALRM, SIGIO, -1);
-	set_handler(SIGFPE, sig_handler, SA_ONSTACK, SIGVTALRM, SIGUSR1, 
+	set_handler(SIGFPE, sig_handler, flags, SIGVTALRM, SIGUSR1, 
 		    SIGALRM, SIGIO, -1);
 	set_handler(SIGUSR2, process_stack_handler, SA_NODEFER, SIGUSR1, -1);
-	set_handler(SIGUSR1, finish_fork_handler, SA_ONSTACK, -1);
+	if(usr1_handler) set_handler(SIGUSR1, usr1_handler, flags, -1);
+	signal(SIGCHLD, SIG_IGN);
 	set_timers(1);
-	init_irq_signals(1);
-	if(ptrace(PTRACE_TRACEME, 0, 0, 0) < 0)
-		panic("ptrace PTRACE_TRACEME failed");
-	set_cmdline(current_cmd());
-  
+	init_irq_signals(sig_stack != NULL);
+}
+
+int fork_tramp(void *sig_stack)
+{
+	block_signals();
+	init_new_thread(sig_stack, finish_fork_handler);
 	kill(getpid(), SIGSTOP);
 	return(0);
 }
 
-int start_fork_tramp(struct sys_pt_regs *saved_regs, unsigned long sig_stack,
-		     unsigned long temp_stack)
+int start_fork_tramp(unsigned long sig_stack, unsigned long temp_stack,
+		     int clone_vm, int (*tramp)(void *))
 {
 	unsigned long sp;
-	int new_pid;
+	int new_pid, flags;
 
 	/* The trampoline will run on the temporary stack */
 	sp = stack_sp(temp_stack);
 
 	/* Start the process and wait for it to stop itself */
-	new_pid = clone(trampoline, (void *) sp, CLONE_FILES | SIGCHLD, 
-			(void *) sig_stack);
+	flags = CLONE_FILES | SIGCHLD;
+	if(clone_vm) flags |= CLONE_VM;
+	new_pid = clone(tramp, (void *) sp, flags, (void *) sig_stack);
 	if(new_pid < 0) return(-errno);
 	wait_for_stop(new_pid, SIGSTOP, PTRACE_CONT);
-
-	/* Set the child return value to 0 */
-	if(saved_regs != NULL) UM_SYSCALL_RET(saved_regs) = 0;
 
 	return(new_pid);
 }
@@ -165,10 +170,10 @@ void (*set_signal_handler(int sig, void (*new_handler)(int)))(int)
 void continue_fork(void *task, int pid, struct sys_pt_regs *regs)
 {
 	if(ptrace(PTRACE_CONT, pid, 0, SIGUSR1) < 0)
-		panic("Couldn't continue forked process");
+		tracer_panic("Couldn't continue forked process");
 	wait_for_stop(pid, SIGSTOP, PTRACE_CONT);
 	if(ptrace(PTRACE_SETREGS, pid, 0, regs) < 0)
-		panic("Couldn't restore registers");
+		tracer_panic("Couldn't restore registers");
 }
 
 int setup_altstack(unsigned long stack, int stack_size)
@@ -275,6 +280,40 @@ int get_one_stack(char **stack_out, struct sys_pt_regs *regs_out)
 	*stack_out = stack;
 	
 	return(n);
+}
+
+void attach_process(int pid)
+{
+	if(ptrace(PTRACE_ATTACH, pid, 0, 0) < 0)
+		tracer_panic("OP_FORK failed to attach pid");
+}
+
+int signal_frame_size;
+static void *local_addr;
+
+static void frame_size(int sig)
+{
+	int n;
+
+	signal_frame_size = (unsigned long) local_addr - (unsigned long) &n;
+}
+
+void calc_sigframe_size(void)
+{
+	int n;
+
+	signal(SIGUSR1, frame_size);
+	local_addr = &n;
+	usr1_pid(getpid());
+}
+
+void tracer_panic(char *format, ...)
+{
+	va_list ap;
+
+	va_start(ap, format);
+	vprintf(format, ap);
+	while(1) sleep(10);
 }
 
 /*

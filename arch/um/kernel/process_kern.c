@@ -108,17 +108,7 @@ static int new_thread_proc(void *t)
 
 	task = t;
 	trace_myself();
-	set_handler(SIGUSR1, syscall_handler, SA_NODEFER, SIGVTALRM, 
-		    SIGALRM, -1);
-	set_handler(SIGUSR2, process_stack_handler, SA_NODEFER, -1);
-	set_handler(SIGSEGV, sig_handler, 0, SIGVTALRM, SIGALRM, SIGUSR1, 
-		    SIGIO, -1);
-	set_handler(SIGTRAP, sig_handler, 0, SIGVTALRM, SIGALRM, SIGUSR1, 
-		    SIGIO, -1);
-	set_handler(SIGFPE, sig_handler, 0, SIGVTALRM, SIGALRM, SIGUSR1, 
-		    SIGIO, -1);
-	set_timers(1);
-	init_irq_signals(0);
+	init_new_thread(NULL, NULL);
 	pid = getpid();
 	fn = task->thread.request.u.thread.proc;
 	arg = task->thread.request.u.thread.arg;
@@ -157,7 +147,8 @@ static int start_kernel_thread(struct task_struct *task, int (*fn)(void *),
 	task->thread.extern_pid = -1;
 	extern_pid = clone_and_wait(new_thread_proc, task, (void *) sp, 
 				    CLONE_FILES | SIGCHLD);
-	if(task->thread.extern_pid == -1) panic("task didn't set its pid");
+	if(task->thread.extern_pid == -1) 
+		tracer_panic("task didn't set its pid");
 	task->mm = NULL;
 	task->active_mm = NULL;
 #ifdef __SMP__
@@ -299,6 +290,7 @@ int copy_thread(int nr, unsigned long clone_flags, unsigned long sp,
 		unsigned long stack_top, struct task_struct * p, 
 		struct pt_regs * regs)
 {
+	int new_pid, clone_vm;
 	unsigned long stack;
 
 	p->thread = (struct thread_struct) INIT_THREAD;
@@ -310,16 +302,23 @@ int copy_thread(int nr, unsigned long clone_flags, unsigned long sp,
 	if(current->thread.forking){
 		p->thread.tracing = 0;
 		stack = alloc_stack();
-		current->thread.request.op = OP_FORK;
-		current->thread.request.u.fork.task = p;
-		current->thread.request.u.fork.sp = sp;
-		current->thread.request.u.fork.tramp_stack = stack;
-		usr1_pid(getpid());
-		if(current->thread.request.u.fork.new_pid < 0){
+		clone_vm = (p->mm == current->mm);
+		new_pid = start_fork_tramp(p->thread.kernel_stack, stack,
+					   clone_vm, fork_tramp);
+		if(new_pid < 0){
 			printk("copy_thread : clone failed with errno = %d",
-			       -current->thread.request.u.fork.new_pid);
-			return(current->thread.request.u.fork.new_pid);
+			       -new_pid);
+			return(new_pid);
 		}
+		current->thread.request.op = OP_FORK;
+		current->thread.request.u.fork.pid = new_pid;
+		usr1_pid(getpid());
+		p->thread.process_regs = current->thread.process_regs;
+		UM_SYSCALL_RET(&p->thread.process_regs) = 0;
+		if(sp != 0) UM_SP(&p->thread.process_regs) = sp;
+		p->thread.extern_pid = new_pid;
+		p->thread.request.op = OP_FORK_FINISH;
+		p->thread.request.u.fork_finish.stack = stack;
 	}
 	current->need_resched = 1;
 	return(0);
@@ -360,9 +359,9 @@ int switch_index = 0;
 
 int do_proc_op(void *t, int proc_id)
 {
-	struct task_struct *task, *to, *new;
+	struct task_struct *task, *to;
 	struct thread_struct *thread;
-	int op, new_pid;
+	int op, pid;
 
 	task = t;
 	thread = &task->thread;
@@ -373,9 +372,7 @@ int do_proc_op(void *t, int proc_id)
 	case OP_TRACE_OFF:
 		break;
 	case OP_EXEC:
-		kern_finish_exec(task, thread->request.u.exec.ip,
-				 thread->request.u.exec.sp, 
-				 thread->extern_pid);
+		do_exec(thread->extern_pid, thread->request.u.exec.pid);
 		break;
 	case OP_SWITCH:
 		if((task->state == TASK_ZOMBIE) && 
@@ -390,14 +387,14 @@ int do_proc_op(void *t, int proc_id)
 		cpu_tasks[proc_id].task = to;
 		cpu_tasks[proc_id].pid = to->thread.extern_pid;
 		if(cpu_tasks[0].pid == cpu_tasks[1].pid)
-			panic("Scheduled a process on two processors");
+			tracer_panic("Scheduled a process on two processors");
 #else
 		current = to;
 #endif
 		if(to->thread.request.op == OP_FORK_FINISH){
 			to->thread.request.u.fork_finish.from = task;
 			continue_fork(to, to->thread.extern_pid, 
-				      &to->thread.request.u.fork_finish.regs);
+				      &to->thread.process_regs);
 			to->thread.request.op = OP_NONE;
 			set_tracing(to, 1);
 		}
@@ -405,28 +402,14 @@ int do_proc_op(void *t, int proc_id)
 		cont_pid(to->thread.extern_pid);
 		break;
 	case OP_THREAD:
-		new_pid = start_kernel_thread(thread->request.u.thread.new_task,
-					      thread->request.u.thread.proc,
-					      thread->request.u.thread.arg,
-					      thread->request.u.thread.cpu);
-		thread->request.u.thread.new_pid = new_pid;
+		pid = start_kernel_thread(thread->request.u.thread.new_task,
+					  thread->request.u.thread.proc,
+					  thread->request.u.thread.arg,
+					  thread->request.u.thread.cpu);
+		thread->request.u.thread.new_pid = pid;
 		break;
 	case OP_FORK:
-		new = thread->request.u.fork.task;
-		new_pid = start_fork_tramp(&thread->process_regs,
-					   new->thread.kernel_stack,
-					   thread->request.u.fork.tramp_stack);
-		thread->request.u.fork.new_pid = new_pid;
-		if(new_pid < 0) break;
-		new->thread.extern_pid = new_pid;
-		new->thread.request.op = OP_FORK_FINISH;
-		new->thread.request.u.fork_finish.stack = 
-			thread->request.u.fork.tramp_stack;
-		memcpy(&new->thread.request.u.fork_finish.regs,
-		       &thread->process_regs, sizeof(thread->process_regs));
-		if(thread->request.u.fork.sp != 0)
-			UM_SP(&new->thread.request.u.fork_finish.regs) = 
-				thread->request.u.fork.sp;
+		attach_process(thread->request.u.fork.pid);
 		break;
 	case OP_CB:
 		(*thread->request.u.cb.proc)(thread->request.u.cb.arg);
@@ -435,7 +418,7 @@ int do_proc_op(void *t, int proc_id)
 	case OP_HALT:
 		break;
 	default:
-		panic("Bad op in do_proc_op");
+		tracer_panic("Bad op in do_proc_op");
 		break;
 	}
 	thread->request.op = OP_NONE;
@@ -570,12 +553,15 @@ void force_sigbus(void)
 
 void finish_fork_handler(int sig)
 {
+	unsigned long stack;
+
 	init_flush_vm();
 	check_brk(brk_start);
-	protect(((unsigned long) current) + PAGE_SIZE, PAGE_SIZE, 0, 0, 0);
-	stack_protections((unsigned long) current + 2 * PAGE_SIZE, 
-			  2 * PAGE_SIZE);
-	schedule_tail(current->thread.request.u.fork_finish.from);
+	stack = (unsigned long) current;
+	protect(stack + PAGE_SIZE, PAGE_SIZE, 0, 0, 0);
+	stack_protections(stack + 2 * PAGE_SIZE, 2 * PAGE_SIZE);
+	if(current->thread.request.u.fork_finish.from)
+		schedule_tail(current->thread.request.u.fork_finish.from);
 	free_page(current->thread.request.u.fork_finish.stack);
 	change_sig(SIGUSR1, 1);
 	unblock_signals();
@@ -650,7 +636,7 @@ struct sys_pt_regs *altstack_state(void *t, void **stack_out, int *size_out)
 	return(&task->thread.altstack_regs);
 }
 
-int signal_frame_size;
+extern int signal_frame_size;
 
 void probe_stack(unsigned long sp)
 {
@@ -807,24 +793,6 @@ void setup_kernel_stack(void)
 			generic_regs_mask.regs[i] = 1;
 		}
 	}
-}
-
-void *local_addr;
-
-static void frame_size(int sig)
-{
-	int n;
-
-	signal_frame_size = (unsigned long) local_addr - (unsigned long) &n;
-}
-
-void calc_sigframe_size(void)
-{
-	int n;
-
-	signal(SIGUSR1, frame_size);
-	local_addr = &n;
-	usr1_pid(getpid());
 }
 
 int user_context(unsigned long sp)

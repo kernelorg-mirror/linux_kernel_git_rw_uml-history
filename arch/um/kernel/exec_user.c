@@ -15,13 +15,26 @@
 #include "kern_util.h"
 #include "user.h"
 
-void finish_exec(int pid, unsigned long ip, unsigned long sp)
+void do_exec(int old_pid, int new_pid)
 {
-	if((ptrace(PTRACE_POKEUSER, pid, UM_SP_OFFSET, sp) < 0) ||
-	   (ptrace(PTRACE_POKEUSER, pid, UM_IP_OFFSET, ip) < 0) ||
-	   (ptrace(PTRACE_POKEUSER, pid, UM_ELF_ZERO_OFFSET, 0) < 0) ||
-	   (ptrace(PTRACE_SYSCALL, pid, 0, 0) < 0))
-		panic("Couldn't start execed proc");
+	struct sys_pt_regs regs;
+
+	if((ptrace(PTRACE_ATTACH, new_pid, 0, 0) < 0) ||
+	   (ptrace(PTRACE_CONT, new_pid, 0, 0) < 0) ||
+	   (waitpid(new_pid, 0, WUNTRACED) < 0))
+		tracer_panic("do_exec failed to attach proc");
+
+	if(ptrace(PTRACE_GETREGS, old_pid, 0, &regs) < 0)
+		tracer_panic("do_exec failed to get registers");
+
+	if(ptrace(PTRACE_KILL, old_pid, 0, 0) < 0)
+		tracer_panic("do_exec failed to finish old proc");
+	if(waitpid(old_pid, NULL, 0) < 0)
+		tracer_panic("do_exec failed to wait for old proc");
+
+	if((ptrace(PTRACE_SETREGS, new_pid, 0, &regs) < 0) ||
+	   (ptrace(PTRACE_CONT, new_pid, 0, 0) < 0))
+		tracer_panic("do_exec failed to start new proc");
 }
 
 /*

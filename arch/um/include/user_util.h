@@ -59,14 +59,13 @@ extern unsigned long get_brk(void);
 extern __u64 file_size(char *file);
 extern void stop(void);
 extern int proc_start_thread(unsigned long ip, unsigned long sp);
-extern void child_handler(int sig);
 extern void stack_protections(unsigned long address, int len);
 extern void abandon_proc_space(int (*proc)(void *), unsigned long sp);
 extern int signals(int (*init_proc)(void *), void *sp);
 extern unsigned long setup_memory(unsigned long total_size,
 				  unsigned long physmem_size, int *fd_out,
 				  int *inode_out);
-extern void map(unsigned long virt, unsigned long phys, unsigned long len, 
+extern void map(unsigned long virt, void *p, unsigned long len, 
 		int r, int w, int x);
 extern int unmap(unsigned long address, unsigned long len);
 extern void protect(unsigned long addr, unsigned long len, int r, int w, 
@@ -78,14 +77,14 @@ extern void usr1_pid(int pid);
 extern void cont_pid(int pid);
 extern int __personality(int);
 extern void signal_handler(void *task, unsigned long handler, int sig);
-extern void syscall_handler(int unused);
+extern int syscall_handler(void *unused);
 extern int do_syscall(void *task, int pid);
 extern int wait_for_stop(int pid, int sig, int cont_type);
 extern void *add_signal_handler(int sig, void (*handler)(int));
 extern void signal_init(void);
-extern void finish_exec(int pid, unsigned long ip, unsigned long sp);
-extern int start_fork_tramp(struct sys_pt_regs *saved_regs, 
-			    unsigned long sig_stack, unsigned long temp_stack);
+extern void finish_exec(int old_pid, int new_pid, struct sys_pt_regs *regs);
+extern int start_fork_tramp(unsigned long sig_stack, unsigned long temp_stack,
+			    int clone_vm, int (*tramp)(void *));
 extern void register_pid(int pid);
 extern void kill_aux_pids(void);
 extern void trace_myself(void);
@@ -135,6 +134,14 @@ extern void setup_machinename(char *machine_out);
 extern void setup_hostinfo(void);
 extern void add_arg(char *cmd_line, char *arg);
 extern void sigio_handler(int sig, void *sc, int usermode);
+extern void init_new_thread(void *sig_stack, void (*usr1_handler)(int));
+extern void start_exec(int old_pid, int new_pid, int *error, 
+		       struct sys_pt_regs *regs);
+extern void attach_process(int pid);
+extern void calc_sigframe_size(void);
+extern int fork_tramp(void *sig_stack);
+extern void do_exec(int old_pid, int new_pid);
+extern void tracer_panic(char *msg, ...);
 #endif
 
 /*

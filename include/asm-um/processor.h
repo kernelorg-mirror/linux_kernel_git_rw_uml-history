@@ -49,15 +49,8 @@ struct thread_struct {
 		int op;
 		union {
 			struct {
-				unsigned long ip;
-				unsigned long sp;
-			} exec;
-			struct {
-				struct task_struct *task;
-				unsigned long tramp_stack;
-				unsigned long sp;
-				int new_pid;
-			} fork;
+				int pid;
+			} fork, exec;
 			struct {
 				struct task_struct *to;
 				struct task_struct *from;

@@ -44,8 +44,7 @@ extern int segv_syscall(void);
 extern void ret_from_sys_call(void *t);
 extern void add_perm_vma(unsigned long start, unsigned long end, char rperm,
 			 char wperm, char xperm, char private);
-extern void kern_finish_exec(void *task, unsigned long ip, unsigned long sp, 
-			     int pid);
+extern void kern_finish_exec(void *task, int new_pid, unsigned long stack);
 extern int page_size(void);
 extern int page_mask(void);
 extern int need_finish_fork(void);
@@ -106,7 +105,6 @@ extern int singlestepping(void *t);
 extern void not_implemented(void);
 extern void setup_kernel_stack(void);
 extern void set_syscall_regs(void *t);
-extern void calc_sigframe_size(void);
 extern void finish_fork_handler(int sig);
 extern int user_context(unsigned long sp);
 extern void timer_irq(int user_mode);
@@ -114,6 +112,9 @@ extern void signal_deliverer(void);
 extern void set_repeat_syscall(int again);
 extern int get_repeat_syscall(void *t);
 extern void set_sigreturn_syscall(int syscall);
+extern void force_flush_all(void);
+extern void unprotect_stack(unsigned long stack);
+extern void kern_start_exec(int new_pid);
 #endif
 
 /*

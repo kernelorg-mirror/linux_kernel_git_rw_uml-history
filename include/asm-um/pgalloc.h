@@ -1,3 +1,9 @@
+/* 
+ * Copyright (C) 2000, 2001 Jeff Dike (jdike@karaya.com)
+ * Derived from include/asm-i386/pgalloc.h and include/asm-i386/pgtable.h
+ * Licensed under the GPL
+ */
+
 #ifndef __UM_PGALLOC_H
 #define __UM_PGALLOC_H
 
@@ -107,7 +113,8 @@ extern inline pte_t * pte_alloc_kernel(pmd_t * pmd, unsigned long address)
 		
 		if (!page)
 			return get_pte_kernel_slow(pmd, address);
-		pmd_val(*pmd) = _KERNPG_TABLE + (unsigned long) (page);
+		pmd_val(*pmd) = _KERNPG_TABLE + _PAGE_NEWPAGE + 
+			(unsigned long) (page);
 		return page + address;
 	}
 	if (pmd_bad(*pmd)) {
@@ -132,7 +139,7 @@ getnew:
 	
 	if (!page)
 		return get_pte_slow(pmd, address);
-	pmd_val(*pmd) = _PAGE_TABLE + (unsigned long) (page);
+	pmd_val(*pmd) = _PAGE_TABLE + _PAGE_NEWPAGE + (unsigned long) (page);
 	return (pte_t *) (page + address);
 }
 fix:
@@ -175,3 +182,13 @@ extern inline void flush_tlb_pgtables(struct mm_struct *mm,
 }
 
 #endif
+/*
+ * Overrides for Emacs so that we follow Linus's tabbing style.
+ * Emacs will notice this stuff at the end of the file and automatically
+ * adjust the settings for this buffer only.  This must remain at the end
+ * of the file.
+ * ---------------------------------------------------------------------------
+ * Local variables:
+ * c-file-style: "linux"
+ * End:
+ */

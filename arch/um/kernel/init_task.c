@@ -35,8 +35,17 @@ struct task_struct *alloc_task_struct(void){
 	return(task);
 }
 
+void unprotect_stack(unsigned long stack)
+{
+	protect(stack, 4 * PAGE_SIZE, 1, 1, 0);
+}
+
 void free_task_struct(struct task_struct *task)
 {
+	unsigned long stack;
+
+	stack = (unsigned long) task;
+	unprotect_stack(stack);
 	free_pages((unsigned long) task, 2);
 }
 
