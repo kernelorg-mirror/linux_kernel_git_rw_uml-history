@@ -44,12 +44,12 @@ struct net_device *tuntap_init(int private_size, int index)
 	memcpy(dev->dev_addr, tuntap_priv[index].hw_addr, ETH_ALEN);
 	memcpy(tpri->hw_addr, tuntap_priv[index].hw_addr, 
 	       sizeof(tpri->hw_addr));
-	printk("TUN/TAP backend - %s", tpri->dev_name);
+	printk("TUN/TAP backend - ");
 	if(tpri->gate_addr != NULL) 
-		printk(", IP = %s", tpri->gate_addr);
+		printk("IP = %s", tpri->gate_addr);
 	tpri->hw_setup = tuntap_priv[index].hw_setup;
 	if(tpri->hw_setup)
-		printk(", ether = %x:%x:%x:%x:%x:%x",
+		printk(" ether = %x:%x:%x:%x:%x:%x",
 		       tpri->hw_addr[0], tpri->hw_addr[1], tpri->hw_addr[2],
 		       tpri->hw_addr[3], tpri->hw_addr[4], tpri->hw_addr[5]);
 	printk("\n");
@@ -77,29 +77,18 @@ static int tuntap_read(int fd, struct sk_buff **skb,
 {
 	int len;
 
-	*skb = ether_adjust_skb(*skb, ETH_HEADER_ETHERTAP);
+	*skb = ether_adjust_skb(*skb, ETH_HEADER_OTHER);
 	if(*skb == NULL) return(-ENOMEM);
 	len = tuntap_user_read(fd, (*skb)->mac.raw, 
-			       (*skb)->dev->mtu + 2 * ETH_HEADER_ETHERTAP, 
+			       (*skb)->dev->mtu + ETH_HEADER_OTHER, 
 			       (struct tuntap_data *) &lp->user);
 	if(len <= 0) return(len);
-	skb_pull(*skb, 4);
-	len -= 4;
 	return(len);
 }
 
 static int tuntap_write(int fd, struct sk_buff **skb, 
 			struct uml_net_private *lp)
 {
-	if(skb_headroom(*skb) < 4){
-	  	struct sk_buff *skb2;
-
-		skb2 = skb_realloc_headroom(*skb, 4);
-		dev_kfree_skb(*skb);
-		if (skb2 == NULL) return(-ENOMEM);
-		*skb = skb2;
-	}
-	skb_push(*skb, 4);
 	return(tuntap_user_write(fd, (*skb)->data, (*skb)->len, 
 				 (struct tuntap_data *) &lp->user));
 }

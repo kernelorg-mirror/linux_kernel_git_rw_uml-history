@@ -11828,6 +11828,16 @@ CONFIG_UML_NET_ETHERTAP
   more than one without conflict.  If you don't need UML networking,
   say N.
 
+TUN/TAP transport
+CONFIG_UML_NET_TUNTAP
+  The UML TUN/TAP network transport allows a UML instance to exchange
+  packets with the host over a TUN/TAP device.  This option will only
+  work with a 2.4 host, unless you've applied the TUN/TAP patch to
+  your 2.2 host kernel.
+
+  To use this transport, your host kernel must have support for TUN/TAP
+  devices, either built-in or as a module.
+
 Multicast transport
 CONFIG_UML_NET_MCAST
   This Multicast User-Mode Linux network transport allows multiple

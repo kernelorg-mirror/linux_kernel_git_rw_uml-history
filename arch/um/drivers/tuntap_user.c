@@ -249,7 +249,7 @@ struct net_user_info tuntap_user_info = {
 	set_mtu:	tuntap_set_mtu,
 	add_address:	tuntap_add_addr,
 	delete_address: tuntap_del_addr,
-	max_packet:	MAX_PACKET - ETH_HEADER_ETHERTAP
+	max_packet:	MAX_PACKET
 };
 
 /*
