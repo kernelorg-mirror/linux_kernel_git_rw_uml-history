@@ -30,17 +30,6 @@ void cooked(int fd)
 	tcsetattr(fd, TCSADRAIN, &cooked_tt);
 }
 
-void update_console_size(int fd, unsigned short *rows_out, 
-			 unsigned short *cols_out)
-{
-	struct winsize size;
-
-	if(ioctl(fd, TIOCGWINSZ, &size) == 0){
-		*rows_out = size.ws_row;
-		*cols_out = size.ws_col;
-	}
-}
-
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.
  * Emacs will notice this stuff at the end of the file and automatically

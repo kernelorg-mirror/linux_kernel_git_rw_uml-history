@@ -1,0 +1,126 @@
+/* 
+ * Copyright (C) 2001 Jeff Dike (jdike@karaya.com)
+ * Licensed under the GPL
+ */
+
+#include "stdio.h"
+#include "stdlib.h"
+#include "unistd.h"
+#include "string.h"
+#include "errno.h"
+#include "fcntl.h"
+#include "signal.h"
+#include "kern_util.h"
+#include "user_util.h"
+#include "chan_user.h"
+#include "user.h"
+
+struct xterm_chan {
+	int pid;
+	int fd;
+	char *title;
+	int device;
+	int raw;
+};
+
+void *xterm_init(char *str, int device, struct chan_opts *opts)
+{
+	struct xterm_chan *data;
+
+	if((data = malloc(sizeof(*data))) == NULL) return(NULL);
+	*data = ((struct xterm_chan) { pid :		-1, 
+				       device :		device, 
+				       title :		opts->xterm_title,
+				       raw : 		opts->raw });
+	return(data);
+}
+
+struct xterm_info {
+	char tty[2];
+	int fd;
+	int console_num;
+	int *pid_out;
+	char *title;
+};
+
+static void xterm_tramp(void *arg)
+{
+	struct xterm_info *info;
+	int pid;
+	char title[256], flag[sizeof("Sxxnn\0")];
+
+	info = arg;
+	sprintf(flag, "-S%c%c%d", info->tty[0], info->tty[1], info->fd);
+	sprintf(title, info->title, info->console_num);
+	if((pid = fork()) != 0) *info->pid_out = pid;
+	else {
+		execlp("xterm", "xterm", flag, "-T", title, NULL);
+		printk("execlp of xterm failed - errno = %d\n", errno);
+		close(info->fd);
+		exit(1);
+	}
+}
+
+int xterm_open(int input, int output, void *d)
+{
+	struct xterm_chan *data = d;
+	struct xterm_info info;
+	int master, slave;
+	char dev[] = "/dev/ptyXX", c;
+
+	master = getmaster(dev);
+	if(master == -1){
+		printk("No unused host ptys found\n");
+		return(-ENODEV);
+	}
+	dev[strlen("/dev/")] = 't';
+	slave = open(dev, O_RDWR);
+	if(slave == -1) return(-errno);
+	info.tty[0] = dev[strlen("/dev/pty")];
+	info.tty[1] = dev[strlen("/dev/ptyX")];
+	info.fd = master;
+	info.console_num = data->device;
+	info.pid_out = &data->pid;
+	info.title = data->title;
+	tracing_cb(xterm_tramp, &info);
+	close(master);
+	while((read(slave, &c, sizeof(c)) == sizeof(c)) && (c != '\n')) ;
+	if(data->raw) raw(slave, 0);
+	data->fd = slave;
+	return(slave);
+}
+
+void xterm_close(int fd, void *d)
+{
+	struct xterm_chan *data = d;
+	
+	if(data->pid != -1) kill(data->pid, SIGKILL);
+	close(fd);
+}
+
+void xterm_free(void *d)
+{
+	free(d);
+}
+
+struct chan_ops xterm_ops = {
+	init:		xterm_init,
+	open:		xterm_open,
+	close:		xterm_close,
+	read:		generic_read,
+	write:		generic_write,
+	console_write:	generic_console_write,
+	window_size:	generic_window_size,
+	free:		xterm_free,
+};
+
+/*
+ * Overrides for Emacs so that we follow Linus's tabbing style.
+ * Emacs will notice this stuff at the end of the file and automatically
+ * adjust the settings for this buffer only.  This must remain at the end
+ * of the file.
+ * ---------------------------------------------------------------------------
+ * Local variables:
+ * c-file-style: "linux"
+ * End:
+ */

@@ -443,7 +443,7 @@ int start_io_thread(unsigned long sp, int *fds_out)
 	int pid;
 
 	if((kernel_fds[0] = get_pty()) < 0) return(-1);
-	raw(kernel_fds[0], 1);
+	raw(kernel_fds[0], 0);
 	if((fds_out[0] = open(ptsname(kernel_fds[0]), O_RDWR)) < 0){
 		printk("Couldn't open tty for IO\n");
 		return(-1);

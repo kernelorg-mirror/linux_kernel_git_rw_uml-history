@@ -12,7 +12,7 @@
 #include "asm/termbits.h"
 #include "asm/irq.h"
 #include "ssl.h"
-#include "chan.h"
+#include "chan_kern.h"
 #include "user_util.h"
 #include "kern_util.h"
 #include "kern.h"
@@ -31,21 +31,26 @@ static struct termios *ssl_termios[NR_PORTS];
 static struct termios *ssl_termios_locked[NR_PORTS];
 
 static struct ssl {
-	struct io_chan chan;
+	char *init_str;
+	int init_pri;
+	struct list_head chan_list;
 	int count;
 	struct tty_struct *tty;
 } private[NR_PORTS] = { [0 ... NR_PORTS - 1] = 
-			{ PTY_IO_CHAN_INIT(NULL, 0, 1, INIT_STATIC),
-			  0, NULL } };
+			{ init_str :	"pty", 
+			  init_pri :	INIT_STATIC,
+			  chan_list : 	{ }, 
+			  count : 	0, 
+			  tty : 	NULL } };
 
 static void ssl_interrupt(int irq, void *dev, struct pt_regs *unused)
 {
 	struct ssl *line = dev;
 
-	tty_interrupt(&line->chan, line->tty, line->count);
+	if(line->count > 0) chan_interrupt(&line->chan_list, line->tty);
 }
 
-static int setup_ssl_irq(int fd, void *data)
+static int setup_ssl_irq(int fd, int input, int output, void *data)
 {
 	return(um_request_irq(SSL_IRQ, fd, ssl_interrupt, 
 			      SA_INTERRUPT | SA_SHIRQ, "ssl", data));
@@ -59,28 +64,33 @@ void ssl_announce(char *dev_name, int dev)
 
 DECLARE_MUTEX(ssl_sem);
 
+static struct chan_opts opts = {
+	announce: 	ssl_announce,
+	xterm_title:	"Serial Line #%d",
+	raw:		1,
+};
+
 int ssl_open(struct tty_struct *tty, struct file *filp)
 {
-	int line, err;
+	int line;
 
 	line = MINOR(tty->device) - tty->driver.minor_start;
 	if ((line < 0) || (line >= NR_PORTS))
 		return -ENODEV;
+	if(private[line].init_str != NULL){
+		INIT_LIST_HEAD(&private[line].chan_list);
+		parse_chan_pair(private[line].init_str, 
+				&private[line].chan_list, 
+				private[line].init_pri, line, &opts);
+		private[line].init_str = NULL;
+	}
 	down(&ssl_sem);
 	if(tty == NULL) panic("NULL tty in ssl_open");
 	private[line].tty = tty;
 	tty->driver_data = &private[line];
-	err = open_chan_pair(&private[line].chan, setup_ssl_irq, 
-			     &private[line]);
+	open_chan(&private[line].chan_list, setup_ssl_irq, &private[line]);
 	up(&ssl_sem);	
-	if(err){
-		printk(KERN_ERR "Couldn't open serial line %d - errno = %d\n",
-		       line, -err);
-		up(&ssl_sem);	
-		return(err);
-	}
 	private[line].count++;
-	up(&ssl_sem);	
 	return(0);
 }
 
@@ -101,7 +111,7 @@ static int ssl_write(struct tty_struct * tty, int from_user,
 	line = MINOR(tty->device) - tty->driver.minor_start;
 	if ((line < 0) || (line >= NR_PORTS))
 		panic("Bad tty in ssl_put_char");
-	return(write_chan(&private[line].chan, buf, count));
+	return(write_chan(&private[line].chan_list, buf, count));
 }
 
 static void ssl_put_char(struct tty_struct *tty, unsigned char ch)
@@ -111,7 +121,7 @@ static void ssl_put_char(struct tty_struct *tty, unsigned char ch)
 	line = MINOR(tty->device) - tty->driver.minor_start;
 	if ((line < 0) || (line >= NR_PORTS))
 		panic("Bad tty in ssl_put_char");
-	write_chan(&private[line].chan, &ch, sizeof(ch));
+	write_chan(&private[line].chan_list, &ch, sizeof(ch));
 }
 
 static void ssl_flush_chars(struct tty_struct *tty)
@@ -193,16 +203,6 @@ extern void tty_unregister_devfs (struct tty_driver *driver, unsigned minor);
 
 int ssl_init(void)
 {
-	int i;
-
-	for(i=0;i<sizeof(private)/sizeof(private[0]);i++){
-		if(private[i].chan.in.init_pri == INIT_STATIC)
-			private[i].chan = ((struct io_chan) 
-					   PTY_IO_CHAN_INIT(ssl_announce, 
-							    i, 1,
-							    INIT_STATIC));
-	}
-
 	printk(KERN_INFO "Initializing software serial port version %d\n", 
 	       ssl_version);
   
@@ -247,13 +247,6 @@ int ssl_init(void)
 
 __initcall(ssl_init);
 
-static struct chan_opts opts = {
-	announce: 	ssl_announce,
-	dev:		-1,
-	xterm_title:	"Serial Line #%d",
-	raw_pty:	1
-};
-
 static int ssl_chan_setup(char *str)
 {
 	int i, n;
@@ -273,15 +266,15 @@ static int ssl_chan_setup(char *str)
 	str++;
 	if(n == -1){
 		for(i=0;i<sizeof(private)/sizeof(private[0]);i++){
-			opts.dev = i;
-			if(parse_chan_pair(str, i, &private[i].chan, INIT_ALL,
-				      &opts)) 
-				return(1);
+			if(private[i].init_pri <= INIT_ALL){
+				private[i].init_str = str;
+				private[i].init_pri = INIT_ALL;
+			}
 		}
 	}
-	else {
-		opts.dev = n;
-		parse_chan_pair(str, n, &private[n].chan, INIT_ONE, &opts);
+	else if(private[n].init_pri <= INIT_ONE){
+		private[n].init_str = str;
+		private[n].init_pri = INIT_ONE;
 	}
 	return(1);
 }
@@ -294,7 +287,8 @@ static void ssl_exit(void)
 	int i;
 
 	for(i=0;i<sizeof(private)/sizeof(private[0]);i++){
-		close_chan_pair(&private[i].chan);
+		if(private[i].init_str == NULL) 
+			close_chan(&private[i].chan_list);
 	}
 }
 

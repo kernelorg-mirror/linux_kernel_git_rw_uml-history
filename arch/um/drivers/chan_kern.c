@@ -3,42 +3,19 @@
  * Licensed under the GPL
  */
 
-#include <linux/kernel.h>
 #include <linux/stddef.h>
+#include <linux/kernel.h>
+#include <linux/list.h>
+#include <linux/slab.h>
 #include <linux/tty.h>
 #include <linux/tty_flip.h>
 #include <asm/irq.h>
-#include "chan.h"
+#include "chan_kern.h"
 #include "user_util.h"
 #include "kern.h"
 
-void tty_interrupt(struct io_chan *chan, void *tty_ptr, int count)
+static void tty_receive_char(struct tty_struct *tty, char ch)
 {
-	struct tty_struct *tty = tty_ptr;
-	int n;
-
-	if(count == 0) return;
-	n = tty_read(&chan->in, tty);
-	if(tty) tty_flip_buffer_push(tty);
-	if(n > 0){
-		chan->in.hung_up = 0;
-		reactivate_fd(chan->in.fd);
-	}
-}
-
-void tty_eof(void *tty_ptr, int *hung_up)
-{
-	struct tty_struct *tty = tty_ptr;
-
-	if(tty == NULL) return;
-	if(!*hung_up) tty_hangup(tty);
-	*hung_up = 1;
-}
-
-void tty_receive_char(void *tty_ptr, char ch)
-{
-	struct tty_struct *tty = tty_ptr;
-
 	if(tty == NULL) return;
 
 	if (I_IXON(tty) && !I_IXOFF(tty) && !tty->raw) {
@@ -54,209 +31,222 @@ void tty_receive_char(void *tty_ptr, char ch)
 	tty_insert_flip_char(tty, ch, TTY_NORMAL);
 }
 
-static void accept_interrupt(int irq, void *dev, struct pt_regs *unused)
+void chan_interrupt(struct list_head *chans, struct tty_struct *tty)
 {
-	accept_connection(dev);
-}
+	struct list_head *ele;
+	struct chan *chan;
+	char c;
 
-static int setup_accept_irq(int fd, void *data)
-{
-	return(um_request_irq(ACCEPT_IRQ, fd, accept_interrupt, 
-			      SA_INTERRUPT | SA_SHIRQ, "socket", data));
-}
-
-static int open_chan(struct chan *chan, int (*irq_setup)(int fd, void *data),
-		     int input, void *data)
-{
-	struct io_chan subchan;
-	int err;
-
-	if(chan->opened) return(0);
-	switch(chan->type){
-	case XTERM:
-		err = open_xterm(chan);
-		break;
-	case PTY:
-		err = open_pty(chan);
-		break;
-	case TTY:
-		err = open_tty(chan);
-		break;
-	case PTS:
-		err = open_pts(chan);
-		break;
-	case FD:
-		err = open_fd(chan);
-		break;
-	case SOCKET:
-		subchan = ((struct io_chan) 
-			   PTS_IO_CHAN_INIT(NULL, -1, 1, INIT_STATIC));
-		err = open_chan_pair(&subchan, irq_setup, data);
-		if(err) return(err);
-		chan->data.sock.pty = subchan.in.fd;
-		err = open_socket(chan);
-		irq_setup = setup_accept_irq;
-		data = chan;
-		break;
-	default:
-		printk(KERN_ERR "open_chan : Unknown channel type - %d\n", chan->type);
-		err = -ENODEV;
-		break;
+	list_for_each(ele, chans){
+		chan = list_entry(ele, struct chan, list);
+		if(!chan->input) continue;
+		do {
+			c = chan->ops->read(chan->fd, chan->data);
+			if(c > 0) tty_receive_char(tty, c);
+		} while(c > 0);
+		if(c == 0) reactivate_fd(chan->fd);
 	}
-	if(err) return(err);
-	if(input && irq_setup) err = (*irq_setup)(chan->fd, data);
-	if(err) return(err);
+	if(tty) tty_flip_buffer_push(tty);
+}
+
+static void open_one_chan(struct chan *chan, 
+			  int (*irq_setup)(int fd, int input, int output,
+					   void *data),
+			  int input, int output, void *data)
+{
+	int fd, err;
+
+	if(chan->opened) return;
+	fd = (*chan->ops->open)(input, output, chan->data);
+	if(fd < 0) return;
+	chan->fd = fd;
+
+	if(irq_setup){
+		err = (*irq_setup)(chan->fd, input, output, data);
+		if(err) return;
+	}
 	chan->opened = 1;
-	return(0);
+	return;
 }
 
-int open_chan_pair(struct io_chan *chan, int (*irq_setup)(int fd, void *data),
-		   void *data)
+void open_chan(struct list_head *chans, 
+	       int (*irq_setup)(int fd, int input, int output, void *data), 
+	       void *data)
 {
-	int err;
+	struct list_head *ele;
+	struct chan *chan;
 
-	err = open_chan(&chan->in, irq_setup, 1, data);
-	if(err) return(err);
-	if(chan->out.type != COPY) 
-		err = open_chan(&chan->out, irq_setup, 0, data);
-	return(err);
-}
-
-static void close_chan(struct chan *chan)
-{
-	switch(chan->type){
-	case XTERM:
-		if(chan->data.xterm.pid != -1)
-			kill(chan->data.xterm.pid, SIGKILL);
-		break;
-	default:
-		break;
+	list_for_each(ele, chans){
+		chan = list_entry(ele, struct chan, list);
+		open_one_chan(chan, irq_setup, chan->input, chan->output,
+			      data);
 	}
 }
 
-void close_chan_pair(struct io_chan *chan)
+void close_chan(struct list_head *chans)
 {
-	close_chan(&chan->in);
-	if(chan->out.type != COPY)
-		close_chan(&chan->out);
+	struct list_head *ele;
+	struct chan *chan;
+
+	list_for_each(ele, chans){
+		chan = list_entry(ele, struct chan, list);
+		chan->ops->close(chan->fd, chan->data);
+	}
 }
 
-int write_chan(struct io_chan *chan, const char *buf, int len)
+int write_chan(struct list_head *chans, const char *buf, int len)
 {
-	struct chan *c;
-	int n;
+	struct list_head *ele;
+	struct chan *chan;
+	int n, ret = 0;
 
-	if(chan->out.type == COPY) c = &chan->in;
-	else c = &chan->out;
-	if(c->fd == -1) return(-ENODEV);
-	n = write(c->fd, buf, len);
-	if(errno == EAGAIN) n = 0;
-	if(n < 0) return(-errno);
-	return(n);
+	list_for_each(ele, chans){
+		chan = list_entry(ele, struct chan, list);
+		if(!chan->output) continue;
+		n = chan->ops->write(chan->fd, buf, len, chan->data);
+		if(chan->primary) ret = n;
+	}
+	return(ret);
 }
 
-static int parse_chan(char *str, int device, struct chan *chan, int pri, 
-		      struct chan_opts *opts)
+int console_write_chan(struct list_head *chans, const char *buf, int len)
 {
-	if(pri <= chan->init_pri) return(0);
-	if(!strncmp(str, "pty", strlen("pty"))){
-		*chan = ((struct chan) PTY_CHAN_INIT(opts->announce, 
-						     opts->dev, opts->raw_pty,
-						     pri));
-	}
-	else if(!strncmp(str, "tty", strlen("tty"))){
-		char *tty_name;
+	struct list_head *ele;
+	struct chan *chan;
+	int n, ret = 0;
 
-		tty_name = &str[strlen("tty")];
-		if(*tty_name != ':'){
-			printk(KERN_ERR "parse_chan : channel type 'tty' must "
-			       "specify a device\n");
-			return(-1);
-		}
-		tty_name++;
-		*chan = ((struct chan) TTY_CHAN_INIT(tty_name, opts->raw_pty,
-						     pri));
+	list_for_each(ele, chans){
+		chan = list_entry(ele, struct chan, list);
+		if(!chan->output) continue;
+		n = chan->ops->console_write(chan->fd, buf, len, chan->data);
+		if(chan->primary) ret = n;
 	}
-	else if(!strncmp(str, "pts", strlen("pts"))){
-		*chan = ((struct chan) PTS_CHAN_INIT(opts->announce, 
-						     opts->dev, opts->raw_pty,
-						     pri));
-	}	
-	else if(!strncmp(str, "xterm", strlen("xterm"))){
-		*chan = ((struct chan) 
-			 XTERM_CHAN_INIT(device, opts->xterm_title,
-					 opts->raw_pty, pri));
-	}
-	else if(!strncmp(str, "socket", strlen("socket"))){
-		char *sock;
-		int n;
+	return(ret);
+}
 
-		sock = &str[strlen("socket")];
-		if(*sock != ':'){
-			printk(KERN_ERR "parse_chan : channel type 'socket' must "
-			       "specify a socket\n");
-			return(-1);
-		}
-		sock++;
-		n = simple_strtoul(sock, NULL, 0);
-		if(n == 0){
-			printk(KERN_ERR "parse_chan : invalid socket number - '%s'\n",
-			       sock);
-			return(-1);
-		}
-		*chan = ((struct chan) SOCK_CHAN_INIT(n, pri));
-	}
-	else if(!strncmp(str, "fd", strlen("fd"))){
-		char *fd, *end;
-		int n;
+void chan_window_size(struct list_head *chans, unsigned short *rows_out,
+		      unsigned short *cols_out)
+{
+	struct list_head *ele;
+	struct chan *chan;
 
-		fd = &str[strlen("fd")];
-		if(*fd != ':'){
-			printk(KERN_ERR "parse_chan : channel type 'fd' must "
-			       "specify a file descriptor\n");
-			return(-1);
+	list_for_each(ele, chans){
+		chan = list_entry(ele, struct chan, list);
+		if(chan->primary){
+			chan->ops->window_size(chan->fd, chan->data,
+					       rows_out, cols_out);
+			return;
 		}
-		fd++;
-		n = simple_strtoul(fd, &end, 0);
-		if(*end != '\0'){
-			printk(KERN_ERR "parse_chan : couldn't parse file descriptor "
-			       "'%s'", fd);
-			return(-1);
-		}
-		*chan = ((struct chan) FD_CHAN_INIT(n, pri));
-		return(0);
 	}
-	else {
+}
+
+void free_chan(struct chan *chan)
+{
+	(*chan->ops->free)(chan->data);
+	kfree(chan);
+}
+
+struct chan_type {
+	char *key;
+	struct chan_ops *ops;
+};
+
+struct chan_type chan_table[] = {
+	{ "pty", &pty_ops },
+	{ "pts", &pts_ops },
+	{ "tty", &tty_ops },
+	{ "xterm", &xterm_ops },
+	{ "fd", &fd_ops },
+};
+
+static struct chan *parse_chan(char *str, int pri, int device, 
+			       struct chan_opts *opts)
+{
+	struct chan_type *entry;
+	struct chan_ops *ops;
+	struct chan *chan;
+	void *data;
+	int i;
+
+	ops = NULL;
+	for(i = 0; i < sizeof(chan_table)/sizeof(chan_table[0]); i++){
+		entry = &chan_table[i];
+		if(!strncmp(str, entry->key, strlen(entry->key))){
+			ops = entry->ops;
+			str += strlen(entry->key);
+			break;
+		}
+	}
+	if(ops == NULL){
 		printk(KERN_ERR "parse_chan couldn't parse \"%s\"\n", str);
-		return(-1);
+		return(NULL);
 	}
-	chan->init_pri = pri;
-	return(0);
+
+	data = (*ops->init)(str, device, opts);
+	if(data == NULL) return(NULL);
+	chan = kmalloc(sizeof(*chan), GFP_KERNEL);
+	if(chan == NULL) return(NULL);
+	*chan = ((struct chan) { list :	 	LIST_HEAD_INIT(chan->list),
+				 primary :	1,
+				 input :	0,
+				 output :	0,
+				 opened : 	0,
+				 fd :		-1,
+				 pri :		pri,
+				 ops :		ops,
+				 data :		data });
+	return(chan);
 }
 
-int parse_chan_pair(char *str, int device, struct io_chan *chan, int pri, 
+int parse_chan_pair(char *str, struct list_head *chans, int pri, int device,
 		    struct chan_opts *opts)
 {
+	struct chan *new, *chan;
 	char *in, *out;
-	int err;
+
+	if(!list_empty(chans)){
+		chan = list_entry(chans->next, struct chan, list);
+		if(chan->pri >= pri) return(0);
+		free_chan(chan);
+		INIT_LIST_HEAD(chans);
+	}
 
 	if((out = strchr(str, ',')) != NULL){
 		in = str;
 		*out = '\0';
 		out++;
-		err = parse_chan(in, device, &chan->in, pri, opts);
-		if(err) return(err);
-		err = parse_chan(out, device, &chan->out, pri, opts);
-		return(err);
+		new = parse_chan(in, pri, device, opts);
+		if(new == NULL) return(-1);
+		new->input = 1;
+		list_add(&new->list, chans);
+
+		new = parse_chan(out, pri, device, opts);
+		if(new == NULL) return(-1);
+		list_add(&new->list, chans);
+		new->output = 1;
 	}
 	else {
-		err = parse_chan(str, device, &chan->in, pri, opts);
-		if(err) return(err);
-		chan->out.type = COPY;
-		return(0);
+		new = parse_chan(str, pri, device, opts);
+		if(new == NULL) return(-1);
+		list_add(&new->list, chans);
+		new->input = 1;
+		new->output = 1;
 	}
+	return(0);
 }
 
+int chan_out_fd(struct list_head *chans)
+{
+	struct list_head *ele;
+	struct chan *chan;
+
+	list_for_each(ele, chans){
+		chan = list_entry(ele, struct chan, list);
+		if(chan->primary && chan->output)
+			return(chan->fd);
+	}
+	return(-1);
+}
 
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.

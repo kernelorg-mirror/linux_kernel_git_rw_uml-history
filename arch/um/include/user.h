@@ -9,9 +9,10 @@
 extern void panic(char *fmt, ...);
 extern int printk(char *fmt, ...);
 extern void schedule(void);
-extern void *kmalloc(int size, int flags);
+extern void *um_kmalloc(int size);
 extern void kfree(void *ptr);
 extern int in_aton(char *str);
+extern int open_gdb_chan(void);
 
 #endif
 

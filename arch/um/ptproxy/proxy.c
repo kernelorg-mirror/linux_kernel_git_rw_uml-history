@@ -28,7 +28,6 @@ Jeff Dike (jdike@karaya.com) : Modified for integration into uml
 #include "wait.h"
 
 #include "user_util.h"
-#include "chan.h"
 #include "user.h"
 
 static void debugger_normal_return (debugger_state *, pid_t);
@@ -203,15 +202,11 @@ void child_proxy(pid_t pid, int status)
 	}
 }
 
-extern struct io_chan gdb_chan;
-
 int start_debugger(char *prog, int startup, int stop, int *fd_out)
 {
-	int err, slave, child;
+	int slave, child;
 
-	err = open_chan_pair(&gdb_chan, NULL, NULL);
-	if(err) return(err);
-	slave = CHAN_OUT_FD(gdb_chan);
+	slave = open_gdb_chan();
 	if((child = fork()) == 0){
 		char *tempname = NULL;
 		int fd;

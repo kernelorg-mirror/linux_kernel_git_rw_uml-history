@@ -12,13 +12,14 @@
 #include "linux/console.h"
 #include "linux/string.h"
 #include "linux/sched.h"
+#include "linux/list.h"
 #include "linux/init.h"
 #include "linux/interrupt.h"
 #include "asm/current.h"
 #include "asm/softirq.h"
 #include "asm/hardirq.h"
 #include "stdio_console.h"
-#include "chan.h"
+#include "chan_kern.h"
 #include "user_util.h"
 #include "kern_util.h"
 #include "init.h"
@@ -31,27 +32,69 @@ static struct termios *console_termios[MAX_TTYS];
 static struct termios *console_termios_locked[MAX_TTYS];
 static int console_refcount;
 
-#define INIT_VT \
-        { XTERM_IO_CHAN_INIT(-1, "Virtual Console #%d", 1, INIT_STATIC), 0, \
-          NULL }
+void stdio_announce(char *dev_name, int dev)
+{
+	printk(KERN_INFO "Virtual console %d assigned device '%s'\n", dev,
+	       dev_name);
+}
+
+static struct chan_opts opts = {
+	announce: 	stdio_announce,
+	xterm_title:	"Virtual Console #%d",
+	raw:		1,
+};
+
+static struct chan_ops init_console_ops = {
+	init : 		NULL,
+	open : 		NULL,
+	close :		NULL,
+	read : 		NULL,
+	write :		NULL,
+	console_write :	generic_write,
+	window_size :	NULL,
+	free : 		NULL
+};
+
+static struct chan init_console_chan = {
+	list : 		{ },
+	primary :	1,
+	input :		0,
+	output :	1,
+	opened :	1,
+	fd :		1,
+	pri :		INIT_STATIC,
+	ops :		&init_console_ops,
+	data :		NULL
+};
 
 static struct vt {
-	struct io_chan chan;
+	char *init_str;
+	int init_pri;
+	struct list_head chan_list;
 	int count;
 	struct tty_struct *tty;
-} vts[MAX_TTYS] = { { STDIO_IO_CHAN_INIT(INIT_STATIC), 0, NULL }, 
-		    [ 1 ... MAX_TTYS - 1 ] = INIT_VT };
+} vts[MAX_TTYS] = { { init_str : 	"fd:0,fd:1",
+		      init_pri :	INIT_STATIC,
+		      chan_list : 	LIST_HEAD_INIT(vts[0].chan_list), 
+		      count : 		0, 
+		      tty : 		NULL }, 
+		    [ 1 ... MAX_TTYS - 1 ] = 
+		    { init_str :	"xterm", 
+		      init_pri :	INIT_STATIC,
+		      chan_list : 	{ }, 
+		      count : 		0, 
+		      tty : 		NULL } };
 
 static void console_interrupt(int irq, void *dev, struct pt_regs *unused)
 {
 	struct vt *term = dev;
 
-	tty_interrupt(&term->chan, term->tty, term->count);
+	if(term->count > 0) chan_interrupt(&term->chan_list, term->tty);
 }
 
 DECLARE_MUTEX(stdio_sem);
 
-static int setup_console_irq(int fd, void *data)
+static int setup_console_irq(int fd, int input, int output, void *data)
 {
 	return(um_request_irq(CONSOLE_IRQ, fd, console_interrupt, 
 			      SA_INTERRUPT | SA_SHIRQ, "console", data));
@@ -59,15 +102,14 @@ static int setup_console_irq(int fd, void *data)
 
 static int open_console_nocount(int line)
 {
-	int err;
-
-	err = open_chan_pair(&vts[line].chan, setup_console_irq, &vts[line]);
-	if(err < 0){
-		printk(KERN_ERR 
-		       "Failed to open virtual console %d, errno = %d\n",
-		       line, err);
+	if(vts[line].init_str != NULL){
+		INIT_LIST_HEAD(&vts[line].chan_list);
+		parse_chan_pair(vts[line].init_str, &vts[line].chan_list, 
+				vts[line].init_pri, line, &opts);
+		vts[line].init_str = NULL;
 	}
-	return(err);
+	open_chan(&vts[line].chan_list, setup_console_irq, &vts[line]);
+	return(0);
 }
 
 static int open_console(int line, struct tty_struct *tty)
@@ -90,8 +132,8 @@ static int con_open(struct tty_struct * tty, struct file * filp)
 
 	line = MINOR(tty->device) - tty->driver.minor_start;
 	ret = open_console(line, tty);
-	update_console_size(CHAN_IN_FD(vts[line].chan), &tty->winsize.ws_row, 
-			    &tty->winsize.ws_col);	
+	chan_window_size(&vts[line].chan_list, &tty->winsize.ws_row, 
+			 &tty->winsize.ws_col);	
 	return(ret);
 }
 
@@ -109,13 +151,11 @@ static int con_write(struct tty_struct * tty, int from_user,
 {
 	int line;
 
-	if (in_interrupt() && tty->stopped)
-		return 0;
-	while (tty->stopped) {
-		schedule();
-	}	
+	if(in_interrupt() && tty->stopped) return 0;
+	while(tty->stopped) schedule();
+
 	line = MINOR(tty->device) - tty->driver.minor_start;
-	return(write_chan(&vts[line].chan, buf, count));
+	return(write_chan(&vts[line].chan_list, buf, count));
 }
 
 static int write_room(struct tty_struct * tty)
@@ -139,15 +179,6 @@ extern void tty_unregister_devfs (struct tty_driver *driver, unsigned minor);
 int stdio_init(void)
 {
 	int i;
-
-	for(i=0;i<sizeof(vts)/sizeof(vts[0]);i++){
-		if((vts[i].chan.in.type == XTERM) && 
-		   (vts[i].chan.in.init_pri == INIT_STATIC))
-			vts[i].chan = 
-				((struct io_chan) 
-				 XTERM_IO_CHAN_INIT(i, "Virtual Console #%d",
-						    1, INIT_STATIC));
-	}
 
 	printk(KERN_INFO "Initializing stdio console driver\n");
 	memset(&console_driver, 0, sizeof(struct tty_driver));
@@ -190,6 +221,11 @@ int stdio_init(void)
 	for(i=0;i<MAX_TTYS;i++){
 		tty_register_devfs(&console_driver, 0, i);
 	}
+
+	INIT_LIST_HEAD(&vts[0].chan_list);
+	parse_chan_pair(vts[0].init_str, &vts[0].chan_list, INIT_STATIC, 0,
+			&opts);
+	vts[0].init_str = NULL;
 	/* Called without holding the semaphore, but there is nothing else
 	 * running now.
 	 */
@@ -202,9 +238,7 @@ __initcall(stdio_init);
 static void console_write(struct console *console, const char *string, 
 			  unsigned len)
 {
-	cooked(CHAN_OUT_FD(vts[console->index].chan));
-	write_chan(&vts[console->index].chan, string, len);
-	raw(CHAN_OUT_FD(vts[console->index].chan), 0);
+	console_write_chan(&vts[console->index].chan_list, string, len);
 }
 
 static kdev_t console_device(struct console *c)
@@ -234,21 +268,9 @@ static struct console stdiocons = {
 void stdio_console_init(void)
 {
 	save_console_flags();
+	list_add(&init_console_chan.list, &vts[0].chan_list);
 	register_console(&stdiocons);
 }
-
-void stdio_announce(char *dev_name, int dev)
-{
-	printk(KERN_INFO "Virtual console %d assigned device '%s'\n", dev,
-	       dev_name);
-}
-
-static struct chan_opts opts = {
-	announce: 	stdio_announce,
-	dev:		-1,
-	xterm_title:	"Virtual Console #%d",
-	raw_pty:	1
-};
 
 static int console_chan_setup(char *str)
 {
@@ -269,15 +291,15 @@ static int console_chan_setup(char *str)
 	str++;
 	if(n == -1){
 		for(i=0;i<sizeof(vts)/sizeof(vts[0]);i++){
-			opts.dev = i;
-			if(parse_chan_pair(str, i, &vts[i].chan, INIT_ALL,
-					   &opts)) 
-				return(1);
+			if(vts[i].init_pri <= INIT_ALL){
+				vts[i].init_str = str;
+				vts[i].init_pri = INIT_ALL;
+			}
 		}
 	}
-	else {
-		opts.dev = n;
-		parse_chan_pair(str, n, &vts[n].chan, INIT_ONE, &opts);
+	else if(vts[n].init_pri <= INIT_ONE){
+		vts[n].init_str = str;
+		vts[n].init_pri = INIT_ONE;
 	}
 	return(1);
 }
@@ -290,7 +312,7 @@ static void console_exit(void)
 	int i;
 
 	for(i=0;i<sizeof(vts)/sizeof(vts[0]);i++){
-		close_chan_pair(&vts[i].chan);
+		if(vts[i].init_str == NULL) close_chan(&vts[i].chan_list);
 	}
 }
 

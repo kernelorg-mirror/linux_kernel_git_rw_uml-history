@@ -17,7 +17,7 @@
 #include "user_util.h"
 #include "kern_util.h"
 #include "kern.h"
-#include "chan.h"
+#include "chan_kern.h"
 #include "debug.h"
 #include "mconsole_kern.h"
 
@@ -154,8 +154,30 @@ void child_signal(pid_t pid, int status)
 	child_proxy(pid, status);
 }
 
-struct io_chan gdb_chan = XTERM_IO_CHAN_INIT(0, "", 1, INIT_STATIC);
-char *gdb_init = "xterm";
+static void gdb_announce(char *dev_name, int dev)
+{
+	printf("gdb assigned device '%s'\n", dev_name);
+}
+
+static struct chan_opts opts = {
+	announce : 	gdb_announce,
+	xterm_title :	"UML kernel debugger",
+	raw :		0
+};
+
+static void *xterm_data;
+static int xterm_fd;
+
+extern void *xterm_init(char *, int, struct chan_opts *);
+extern int xterm_open(int, int, void *);
+extern void xterm_close(int, void *);
+
+int open_gdb_chan(void)
+{
+	xterm_data = xterm_init("", 0, &opts);
+	xterm_fd = xterm_open(1, 1, xterm_data);
+	return(xterm_fd);
+}
 
 static void exit_debugger_cb(void *unused)
 {
@@ -169,7 +191,7 @@ static void exit_debugger_cb(void *unused)
 		else kill_child_dead(debugger_pid);
 		debugger_pid = -1;
 	}
-	close_chan_pair(&gdb_chan);
+	xterm_close(xterm_fd, xterm_data);
 }
 
 static void exit_debugger(void)
@@ -179,18 +201,6 @@ static void exit_debugger(void)
 
 __exitcall(exit_debugger);
 
-static void gdb_announce(char *dev_name, int dev)
-{
-	printf("gdb assigned device '%s'\n", dev_name);
-}
-
-static struct chan_opts opts = {
-	announce: 	gdb_announce,
-	dev:		-1,
-	xterm_title:	"UML kernel debugger",
-	raw_pty:	0
-};
-
 struct gdb_data {
 	char *str;
 	int err;
@@ -199,7 +209,7 @@ struct gdb_data {
 static void config_gdb_cb(void *arg)
 {
 	struct gdb_data *data = arg;
-	int err, pid;
+	int pid;
 
 	data->err = -1;
 	if(debugger_pid != -1) exit_debugger_cb(NULL);
@@ -214,10 +224,6 @@ static void config_gdb_cb(void *arg)
 		}
 		return;
 	}
-	gdb_chan = ((struct io_chan) XTERM_IO_CHAN_INIT(0, "", 1, 
-							INIT_STATIC));
-	err = parse_chan_pair(data->str, 0, &gdb_chan, INIT_ONE, &opts);
-	if(err) return;
 	data->err = 0;
 	debugger_pid = start_debugger(linux_prog, 0, 0, &debugger_fd);
 	init_proxy(debugger_pid, 0, 0);
@@ -264,7 +270,6 @@ void signal_usr1(int sig)
 		printk(KERN_ERR "The debugger is already running\n");
 		return;
 	}
-	if(parse_chan_pair(gdb_init, 0, &gdb_chan, INIT_ONE, &opts)) return;
 	debugger_pid = start_debugger(linux_prog, 0, 0, &debugger_fd);
 	init_proxy(debugger_pid, 0, 0);
 }
@@ -273,10 +278,6 @@ int init_ptrace_proxy(int idle_pid, int startup, int stop)
 {
 	int pid, status;
 
-	if(parse_chan_pair(gdb_init, 0, &gdb_chan, INIT_ONE, &opts)){
-		cont(idle_pid);
-		return(-1);
-	}
 	pid = start_debugger(linux_prog, startup, stop, &debugger_fd);
 	status = wait_for_stop(idle_pid, SIGSTOP, PTRACE_CONT);
  	if(pid < 0){
