@@ -1,6 +1,7 @@
 OBJ = sys.o
 
 OBJS = checksum.o old-checksum.o ptrace.o semaphore.o sigcontext.o
+OX_OBJS = ksyms.o
 
 USER_CFLAGS = $(patsubst -I%,,$(CFLAGS))
 USER_CFLAGS += -I../include
@@ -11,7 +12,7 @@ SYMLINKS = semaphore.c old-checksum.c checksum.S
 
 all: $(OBJ)
 
-$(OBJ): $(OBJS)
+$(OBJ): $(OBJS) $(OX_OBJS)
 	rm -f $@
 	$(LD) $(LINKFLAGS) --start-group $^ --end-group -o $@
 
@@ -28,7 +29,7 @@ semaphore.c: $(TOPDIR)/arch/$(SUBARCH)/kernel/semaphore.c
 	ln -s $< $@
 
 clean:
-	rm -f $(OBJS)
+	rm -f $(OBJS) $(OX_OBJS)
 
 fastdep:
 
