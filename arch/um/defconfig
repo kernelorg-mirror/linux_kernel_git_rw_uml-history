@@ -1,5 +1,5 @@
-#CONFIG_PROMPT_FS is not set
-#CONFIG_SMP is not set
+# CONFIG_PROMPT_FS is not set
+# CONFIG_SMP is not set
 
 #
 # File systems
