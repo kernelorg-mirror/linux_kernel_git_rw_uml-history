@@ -1,6 +1,6 @@
 include arch/$(ARCH)/Makefile-$(SUBARCH)
 
-EXTRAVERSION := $(EXTRAVERSION)-1um
+EXTRAVERSION := $(EXTRAVERSION)-2um
 include/linux/version.h: arch/$(ARCH)/Makefile
 
 ARCH_DIR = $(TOPDIR)/arch/um
@@ -36,7 +36,7 @@ endif
 NESTING = 0
 
 CFLAGS += $(DEBUG) $(PROFILE) $(ARCH_CFLAGS) -D__arch_um__ \
-	-DSUBARCH=\"$(SUBARCH)\" -DNESTING=$(NESTING) 
+	-DSUBARCH=\"$(SUBARCH)\" -DNESTING=$(NESTING)
 
 #-D_FILE_OFFSET_BITS=64
 
