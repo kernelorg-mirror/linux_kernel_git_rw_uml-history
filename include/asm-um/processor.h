@@ -31,6 +31,7 @@ struct thread_struct {
   struct pending_sig signals[32];
   int npending;
   sigset_t saved_sigs;
+  int nsyscalls;
   struct {
     int id;
     unsigned long args[5];
@@ -47,17 +48,20 @@ struct thread_struct {
       } exec;
       struct {
 	unsigned long regs[17];
-	unsigned long sigstack;
+	struct task_struct *task;
 	unsigned long tramp_stack;
-	int pid;
       } fork;
-      void *switch_to;
+      struct {
+	struct task_struct *to;
+	struct task_struct *from;
+      } cswitch;
       struct {
 	int (*proc)(void *);
 	void *arg;
 	int flags;
 	int new_pid;
 	struct task_struct *new_task;
+	int cpu;
       } thread;
       struct {
 	int op;
@@ -65,6 +69,11 @@ struct thread_struct {
 	void (*proc)(int);
 	int pid;
       } input_request;
+      struct {
+	unsigned long stack;
+	unsigned long regs[17];
+	struct task_struct *from;
+      } fork_finish;
     } u;
   } request;
 };
@@ -79,7 +88,7 @@ struct thread_struct {
     NULL }
 
 #define INIT_THREAD { -1, 0, 0, 0, 0, NULL, 0, 0, 0, \
-                      { [ 0 ... 31 ] = { 0, 0 } }, 0, { { 0 } }, \
+                      { [ 0 ... 31 ] = { 0, 0 } }, 0, { { 0 } }, 0, \
                       { -1, { -1, -1, -1, -1, -1 }, 0, -1, 0 }, { 0 } }
 
 #define THREAD_SIZE (2*PAGE_SIZE)
