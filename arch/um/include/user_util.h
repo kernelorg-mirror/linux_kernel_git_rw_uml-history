@@ -141,5 +141,5 @@ extern void enable_fd(int fd);
 extern void input_op(int op);
 extern void input_new_fd(void (*proc)(int), int fd);
 extern void input_cb(void (*proc)(void *), void *arg, int arg_len);
-
+extern void setup_input(void);
 #endif
