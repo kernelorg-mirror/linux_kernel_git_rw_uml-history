@@ -104,7 +104,7 @@ int signals(int (*init_proc)(void *), void *sp)
 	pid = clone(signal_tramp, sp, CLONE_FILES | SIGCHLD, init_proc);
 	if(debug){
 		if(gdb_pid != -1) 
-			debugger_pid = attach_debugger(pid, gdb_pid);
+			debugger_pid = attach_debugger(pid, gdb_pid, 1);
 		else debugger_pid = init_ptrace_proxy(pid, 1, debug_stop);
 	}
 	set_cmdline("(tracing thread)");
@@ -185,10 +185,6 @@ int signals(int (*init_proc)(void *), void *sp)
 				case OP_REBOOT:
 				case OP_HALT:
 					ptrace(PTRACE_KILL, pid, 0, 0);
-					if(debugger_pid != -1){
-						kill(debugger_pid, SIGKILL);
-						close(debugger_fd);
-					}
 					return(op == OP_REBOOT);
 				case OP_NONE:
 					printk("Detaching pid %d\n", pid);

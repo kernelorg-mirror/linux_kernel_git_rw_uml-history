@@ -14,20 +14,12 @@
 #include <unistd.h>
 #include "mconsole.h"
 
-extern void mconsole_get_ping_string(char *buf, int len);
-extern void mconsole_halt(void);
-extern void mconsole_reboot(void);
-
-static void handle_debug(struct mconsole_request *req);
-static void handle_halt(struct mconsole_request *req);
-static void handle_ping(struct mconsole_request *req);
-static void handle_reboot(struct mconsole_request *req);
-
 static struct mconsole_command commands[] = {
-	{ "debug", handle_debug },
-	{ "halt", handle_halt },
-	{ "reboot", handle_reboot },
-	{ "ping", handle_ping }
+	{ "version", mconsole_version },
+	{ "halt", mconsole_halt },
+	{ "reboot", mconsole_reboot },
+	{ "config", mconsole_config },
+	{ "remove", mconsole_remove },
 };
 
 char socket_name[128];
@@ -83,7 +75,7 @@ int get_request(int fd, struct mconsole_request *req)
 	return 1;
 }
 
-static int mconsole_reply(struct mconsole_request *req, char *reply)
+int mconsole_reply(struct mconsole_request *req, char *reply)
 {
 	struct iovec iov;
 	struct msghdr msg;
@@ -106,31 +98,6 @@ int unlink_socket(void)
 {
 	unlink(socket_name);
 	return 0;
-}
-
-static void handle_debug(struct mconsole_request *req)
-{
-	mconsole_reply(req, "ERR Not implemented yet");
-}
-
-static void handle_halt(struct mconsole_request *req)
-{
-	mconsole_reply(req, "OK");
-	mconsole_halt();
-}
-
-static void handle_ping(struct mconsole_request *req)
-{
-	char buf[128];
-
-	mconsole_get_ping_string(buf, sizeof(buf));
-	mconsole_reply(req, buf);
-}
-
-static void handle_reboot(struct mconsole_request *req)
-{
-	mconsole_reply(req, "OK");
-	mconsole_reboot();
 }
 
 int create_listening_socket(void)
@@ -183,7 +150,7 @@ void handle_request(struct mconsole_request *req)
 
 	for(i=0;i<sizeof(commands)/sizeof(commands[0]);i++){
 		cmd = &commands[i];
-		if (!strcasecmp(req->buf, cmd->command)) {
+		if (!strncmp(req->buf, cmd->command, strlen(cmd->command))) {
 			cmd->handler(req);
 			return;
 		}

@@ -151,6 +151,28 @@ void child_signal(pid_t pid, int status)
 struct io_chan gdb_chan = XTERM_IO_CHAN_INIT(0, "", 1, INIT_STATIC);
 char *gdb_init = "xterm";
 
+static void exit_debugger_cb(void *unused)
+{
+	if(debugger_pid != -1){
+		if(gdb_pid != -1){
+			if(ptrace(PTRACE_DETACH, debugger_pid, 0, 0) < 0)
+				printk("Detaching debugger failed - "
+				       "errno = %d\n", errno);
+			gdb_pid = -1;
+		}
+		else kill(debugger_pid, SIGKILL);
+		debugger_pid = -1;
+	}
+	close_chan_pair(&gdb_chan);
+}
+
+static void exit_debugger(void)
+{
+	tracing_cb(exit_debugger_cb, NULL);
+}
+
+__exitcall(exit_debugger);
+
 static void gdb_announce(char *dev_name, int dev)
 {
 	printf("gdb assigned device '%s'\n", dev_name);
@@ -162,6 +184,58 @@ static struct chan_opts opts = {
 	xterm_title:	"UML kernel debugger",
 	raw_pty:	0
 };
+
+struct gdb_data {
+	char *str;
+	int err;
+};
+
+static void config_gdb_cb(void *arg)
+{
+	struct gdb_data *data = arg;
+	int err, pid;
+
+	data->err = -1;
+	if(debugger_pid != -1) exit_debugger_cb(NULL);
+	if(!strncmp(data->str, "pid,", strlen("pid,"))){
+		data->str += strlen("pid,");
+		pid = simple_strtoul(data->str, NULL, 0);
+		debugger_pid = attach_debugger(current_task->thread.extern_pid,
+					       pid, 0);
+		if(debugger_pid != -1){
+			data->err = 0;
+			gdb_pid = pid;
+		}
+		return;
+	}
+	gdb_chan = ((struct io_chan) XTERM_IO_CHAN_INIT(0, "", 1, 
+							INIT_STATIC));
+	err = parse_chan_pair(data->str, 0, &gdb_chan, INIT_ONE, &opts);
+	if(err) return;
+	data->err = 0;
+	debugger_pid = start_debugger(linux_prog, 0, 0, &debugger_fd);
+	init_proxy(debugger_pid, 0, 0);
+}
+
+int config_gdb(char *str)
+{
+	struct gdb_data data;
+
+	data.str = str;
+	tracing_cb(config_gdb_cb, &data);
+	return(data.err);
+}
+
+void remove_gdb_cb(void *unused)
+{
+	exit_debugger_cb(NULL);
+}
+
+int remove_gdb(void)
+{
+	tracing_cb(remove_gdb_cb, NULL);
+	return(0);
+}
 
 void signal_usr1(int sig)
 {
@@ -192,25 +266,18 @@ int init_ptrace_proxy(int idle_pid, int startup, int stop)
 	return(pid);
 }
 
-int attach_debugger(int idle_pid, int pid)
+int attach_debugger(int idle_pid, int pid, int stop)
 {
-	int status;
+	int status = 0;
 
 	if(ptrace(PTRACE_ATTACH, pid, 0, 0) < 0){
 		printf("Failed to attach pid %d, errno = %d\n", pid, errno);
 		return(-1);
 	}
-	status = wait_for_stop(idle_pid, SIGSTOP, PTRACE_CONT);
+	if(stop) status = wait_for_stop(idle_pid, SIGSTOP, PTRACE_CONT);
 	init_proxy(pid, 1, status);
 	return(pid);
 }
-
-static void exit_debugger(void)
-{
-	close_chan_pair(&gdb_chan);
-}
-
-__exitcall(exit_debugger);
 
 #else
 
@@ -229,11 +296,23 @@ void signal_usr1(int sig)
 	printk(KERN_ERR "debug requested when CONFIG_PT_PROXY is off\n");
 }
 
-int attach_debugger(int idle_pid, int pid)
+int attach_debugger(int idle_pid, int pid, int stop)
 {
-	printk(KERN_ERR "attach_debugger called when CONFIG_PT_PROXY is off\n");
+	printk(KERN_ERR "attach_debugger called when CONFIG_PT_PROXY "
+	       "is off\n");
 	return(-1);
 }
+
+int config_gdb(char *str)
+{
+	return(-1);
+}
+
+int remove_gdb(void)
+{
+	return(-1);
+}
+
 #endif
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.

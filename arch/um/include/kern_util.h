@@ -112,11 +112,13 @@ extern void unprotect_stack(unsigned long stack);
 extern void kern_start_exec(int new_pid);
 extern void do_exitcalls(void);
 extern int get_restore_regs(void *t);
-extern int attach_debugger(int idle_pid, int pid);
+extern int attach_debugger(int idle_pid, int pid, int stop);
 extern void *round_up(unsigned long addr);
 extern void *round_down(unsigned long addr);
 extern void bad_segv(unsigned long address, unsigned long ip, int is_write);
 extern void handling_signal(void *t);
+extern int config_gdb(char *str);
+extern int remove_gdb(void);
 #endif
 
 /*

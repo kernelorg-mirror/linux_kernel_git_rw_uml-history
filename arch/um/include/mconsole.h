@@ -23,9 +23,27 @@ struct mconsole_command
 	void (*handler)(struct mconsole_request *req);
 };
 
+struct config_command
+{
+	char *command;
+	int (*handler)(char *args);
+};
+
+struct remove_command
+{
+	char *command;
+	int (*handler)(void);
+};
+
 extern char socket_name[];
 
 extern int unlink_socket(void);
+extern int mconsole_reply(struct mconsole_request *req, char *reply);
+extern void mconsole_version(struct mconsole_request *req);
+extern void mconsole_halt(struct mconsole_request *req);
+extern void mconsole_reboot(struct mconsole_request *req);
+extern void mconsole_config(struct mconsole_request *req);
+extern void mconsole_remove(struct mconsole_request *req);
 
 #endif
 
