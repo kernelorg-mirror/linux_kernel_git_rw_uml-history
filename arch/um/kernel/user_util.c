@@ -36,8 +36,7 @@ void *open_maps(void)
 }
 
 int read_map(void *maps, unsigned long *start_out, unsigned long *end_out,
-	     char *r_out, char *w_out, char *x_out, char *p_out, 
-	     unsigned long long *offset_out)
+	     char *r_out, char *w_out, char *x_out, char *p_out)
 {
 	unsigned int inode;
 	unsigned long long offset;
@@ -59,7 +58,6 @@ int read_map(void *maps, unsigned long *start_out, unsigned long *end_out,
 	if(w_out != NULL) *w_out = w;
 	if(x_out != NULL) *x_out = x;
 	if(p_out != NULL) *p_out = p;
-	if(offset_out != NULL) *offset_out = offset;
 	return(1);
 }
 
@@ -102,7 +100,7 @@ void remap_data(void *segment_start, void *segment_end)
 	char r, w, x;
 
 	maps= open_maps();
-	while(read_map(maps, &start, &end, &r, &w, &x, NULL, NULL) != 0){
+	while(read_map(maps, &start, &end, &r, &w, &x, NULL) != 0){
 		if(((unsigned long) segment_start >= start) && 
 		   ((unsigned long) segment_end <= end)){
 			prot = PROT_READ | PROT_WRITE | PROT_EXEC;

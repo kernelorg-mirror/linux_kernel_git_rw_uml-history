@@ -230,8 +230,7 @@ static struct vm_area_struct *process_vmas;
 static int num_process_vmas = 0;
 
 void add_perm_vma(unsigned long start, unsigned long end, char rperm, 
-		  char wperm, char xperm, char private, 
-		  unsigned long long offset)
+		  char wperm, char xperm, char private)
 {
 	struct vm_area_struct *vma;
 
@@ -240,14 +239,13 @@ void add_perm_vma(unsigned long start, unsigned long end, char rperm,
 		&kernel_maps, start, end, NULL, 
 		vm_prot(rperm, wperm, xperm, private), 
 		vm_flags(rperm, wperm, xperm, private), 0, NULL, NULL, NULL, 
-		NULL, NULL, offset/PAGE_SIZE, NULL, 0
+		NULL, NULL, 0, NULL, 0
 	});
 	insert_vm_struct(&kernel_maps, vma);
 }
 
 void add_process_vmas(void)
 {
-	unsigned long long offset;
 	unsigned long start, end;
 	void *maps;
 	char rperm, wperm, xperm, private;
@@ -256,7 +254,7 @@ void add_process_vmas(void)
 		int count = 0;
 
 		maps = open_maps();
-		while(read_map(maps, NULL, NULL, NULL, NULL, NULL, NULL, NULL))
+		while(read_map(maps, NULL, NULL, NULL, NULL, NULL, NULL))
 			count++;
 		close_maps(maps);
 		process_vmas = malloc((count + 1) * sizeof(*process_vmas));
@@ -264,10 +262,9 @@ void add_process_vmas(void)
 			panic("Couldn't allocate process_vmas");
 	}
 	maps = open_maps();
-	while(read_map(maps, &start, &end, &rperm, &wperm, &xperm, &private, 
-		       &offset)){
+	while(read_map(maps, &start, &end, &rperm, &wperm, &xperm, &private)){
 		if(start == 0x40000000) continue;
-		add_perm_vma(start, end, rperm, wperm, xperm, private, offset);
+		add_perm_vma(start, end, rperm, wperm, xperm, private);
 	}
 	close_maps(maps);	
 }

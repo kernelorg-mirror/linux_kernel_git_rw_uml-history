@@ -171,7 +171,7 @@ int linux_main(int argc, char **argv)
 	high_physmem = physmem + physmem_size;
 	start_vm = physmem + physmem_size + VMALLOC_OFFSET;
 	end_vm = start_vm + virtmem_size;
-	add_perm_vma(physmem, end_vm, 'r', 'w', 'x', '-', 0);
+	add_perm_vma(physmem, end_vm, 'r', 'w', 'x', '-');
 
 	start_pfn = PFN_UP(__pa(physmem));
 	end_pfn = PFN_DOWN(__pa(high_physmem));

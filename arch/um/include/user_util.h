@@ -52,8 +52,7 @@ extern int physmem_inode;
 
 extern void *open_maps(void);
 extern int read_map(void *fd, unsigned long *start_out, unsigned long *end_out,
-		    char *r_out, char *w_out, char *x_out, char *p_out, 
-		    unsigned long long *offset_out);
+		    char *r_out, char *w_out, char *x_out, char *p_out);
 extern void close_maps(void *fd);
 extern unsigned long get_brk(void);
 extern int file_size(char *file);

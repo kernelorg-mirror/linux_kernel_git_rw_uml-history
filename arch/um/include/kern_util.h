@@ -57,8 +57,7 @@ extern int is_tracing(void *task);
 extern int segv_syscall(void);
 extern void ret_from_sys_call(void *t);
 extern void add_perm_vma(unsigned long start, unsigned long end, char rperm,
-			 char wperm, char xperm, char private, 
-			 unsigned long long offset);
+			 char wperm, char xperm, char private);
 extern void kern_finish_exec(void *task, unsigned long ip, unsigned long sp, 
 			     int pid);
 extern int page_size(void);
