@@ -51,7 +51,7 @@ void idle_timer(void)
 {
 	if(signal(SIGVTALRM, SIG_IGN) == SIG_ERR)
 		panic("Couldn't unset SIGVTALRM handler");
-	set_handler(SIGALRM, (sighandler_t) alarm_handler, SA_NODEFER,
+	set_handler(SIGALRM, (__sighandler_t) alarm_handler, SA_NODEFER,
 		    SIGUSR1, SIGIO, SIGUSR2, -1);
 	set_interval(ITIMER_REAL);
 }
@@ -66,7 +66,8 @@ void time_init(void)
 void set_timers(int set_signal)
 {
 	if(set_signal){
-		if(signal(SIGVTALRM, (sighandler_t) alarm_handler) == SIG_ERR)
+		if(signal(SIGVTALRM, 
+			  (__sighandler_t) alarm_handler) == SIG_ERR)
 			panic("Couldn't set SIGVTALRM handler");
 		set_interval(ITIMER_VIRTUAL);
 	}
