@@ -87,11 +87,11 @@ extern unsigned long high_physmem;
 #define _PAGE_PRESENT	0x001
 #define _PAGE_RW	0x002
 #define _PAGE_USER	0x004
-#define _PAGE_PCD	0x010
+#define _PAGE_PCD       0x008
+#define _PAGE_NEWPAGE	0x010
 #define _PAGE_ACCESSED	0x020
 #define _PAGE_DIRTY	0x040
-#define _PAGE_NEWPROT   0x200
-#define _PAGE_NEWPAGE   0x400
+#define _PAGE_NEWPROT   0x100
 
 #define _PAGE_PROTNONE	0x080	/* If not present */
 
@@ -166,7 +166,7 @@ extern pte_t * __bad_pagetable(void);
 #define PAGE_PTR(address) \
 ((unsigned long)(address)>>(PAGE_SHIFT-SIZEOF_PTR_LOG2)&PTR_MASK&~PAGE_MASK)
 
-#define pte_none(x)	(!pte_val(x))
+#define pte_none(x)	(!(pte_val(x) & ~(_PAGE_NEWPAGE | _PAGE_NEWPROT)))
 #define pte_present(x)	(pte_val(x) & (_PAGE_PRESENT | _PAGE_PROTNONE))
 #define pte_clear(xp)	do { pte_val(*(xp)) = _PAGE_NEWPAGE; } while (0)
 
