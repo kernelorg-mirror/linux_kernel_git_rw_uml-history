@@ -9,18 +9,18 @@
 
 struct mm_struct kernel_maps = EMPTY_MM;
 
-unsigned long last_addr = 0;
-
 static void fix_range(struct mm_struct *proc_mm, unsigned long start_addr, 
 		      unsigned long end_addr)
 {
   struct mm_struct *mm;
   pgd_t *npgd, *opgd;
   pmd_t *npmd, *opmd;
-  pte_t *npte, *opte;
+  pte_t *npte, *opte, save_npte;
   unsigned long addr;
   int r, w, x;
 
+  if(current->thread.extern_pid != getpid()) 
+    panic("fix_range fixing wrong address space");
   if(current->thread.real_mm->pgd == NULL){
     current->thread.real_mm->pgd = (pgd_t *) get_free_page(GFP_KERNEL);
     if(current->thread.real_mm->pgd == NULL) 
@@ -28,8 +28,6 @@ static void fix_range(struct mm_struct *proc_mm, unsigned long start_addr,
   }
   mm = proc_mm;
   for(addr=start_addr;addr<end_addr;){
-    last_addr = addr;
-
     /* These two tests depend on start_vm and end_vm being on pgdir (4M)
      * boundaries.
      */
@@ -40,29 +38,31 @@ static void fix_range(struct mm_struct *proc_mm, unsigned long start_addr,
     opgd = pgd_offset(current->thread.real_mm, addr);
     opmd = pmd_offset(opgd, addr);
     if(pmd_present(*npmd)){
-      npte = pte_offset(npmd, addr);
+      save_npte = *pte_offset(npmd, addr);
       opte = pte_alloc(opmd, addr);
       if(opte == NULL) panic("pte_alloc failed in fix_range");
+      npte = pte_offset(npmd, addr);
+      if(pte_write(*npte) != pte_write(save_npte))
+	 panic("pte writeability changed in fix_range");
       if(pte_present(*npte)){
 	r = pte_read(*npte);
 	w = pte_write(*npte);
 	x = pte_exec(*npte);
-	if((pte_val(*npte) & pgprot_val(PAGE_KERNEL)) == 
-	   pgprot_val(PAGE_KERNEL)){
-	  r = 1;
-	  w = 1;
-	  x = 1;
-	}
-	else if((pte_val(*npte) & pgprot_val(PAGE_KERNEL_RO)) == 
-		pgprot_val(PAGE_KERNEL_RO)){
-	  r = 1;
-	  w = 0;
-	  x = 1;
+	if(mm == &init_mm){
+	  if(pte_val(*npte) == pgprot_val(PAGE_KERNEL)){
+	    r = 1;
+	    w = 1;
+	    x = 1;
+	  }
+	  else if(pte_val(*npte) == pgprot_val(PAGE_KERNEL_RO)){
+	    r = 1;
+	    w = 0;
+	    x = 1;
+	  }
 	}
 	if(opte->pte != npte->pte){
-	  if(!pte_present(*opte)){
+	  if(!pte_present(*opte))
 	    map(addr, page_address(pte_page(*npte)), PAGE_SIZE, r, w, x);
-	  }
 	  else if(pte_page(*opte) != pte_page(*npte)){
 	    unmap(addr, PAGE_SIZE);
 	    map(addr, page_address(pte_page(*npte)), PAGE_SIZE, r, w, x);
@@ -103,7 +103,9 @@ void flush_tlb_mm(struct mm_struct *mm)
 
 void flush_tlb_kernel_vm(void)
 {
-  fix_range(NULL, start_vm, end_vm);
+  /*  fix_range(NULL, start_vm, end_vm);*/
+  if(current->mm != NULL) fix_range(current->mm, 0, STACK_TOP);
+  else fix_range(NULL, start_vm, end_vm);
 }
 
 void flush_tlb_page(struct vm_area_struct *vma, unsigned long address)
