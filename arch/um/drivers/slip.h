@@ -6,6 +6,8 @@
 struct slip_data {
 	int slave;
 	char buf[2 * BUF_SIZE];
+	int pos;
+	int esc;
 };
 
 extern int set_umn_addr(int fd, char *addr, char *ptp_addr);

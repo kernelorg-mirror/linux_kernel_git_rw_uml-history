@@ -175,6 +175,8 @@ static int slip_open(void *data)
 	}
 	if(set_up_tty(sfd)) return(-1);
 	pri->slave = sfd;
+	pri->pos = 0;
+	pri->esc = 0;
 	return(mfd);	
 }
 
@@ -192,58 +194,57 @@ static void slip_close(int fd, void *data)
 #define ESC_END         0334		/* ESC ESC_END means END 'data'	*/
 #define ESC_ESC         0335		/* ESC ESC_ESC means ESC 'data'	*/
 
-static int slip_unesc(char *buf, int len)
+static int slip_unesc(struct slip_data *sl, unsigned char c)
 {
-	int i, count = 0, esc = 0;
-	unsigned char s;
+	int ret;
 
-	for(i = 0; i < len; i++){
-		s = buf[i];
-	
-		switch(s) {
-		case END:
-			if(count > 2) return(count);
-			esc = 0;
-			count = 0;
-			continue;
-		case ESC:
-			esc = 1;
-			continue;
-		case ESC_ESC:
-			if(esc){
-				esc = 0;
-				s = ESC;
-			}
-			break;
-		case ESC_END:
-			if(esc){
-				esc = 0;
-				s = END;
-			}
-			break;
+	switch(c){
+	case END:
+		sl->esc = 0;
+		ret = sl->pos;
+		sl->pos = 0;
+		return(ret);
+	case ESC:
+		sl->esc = 1;
+		return(0);
+	case ESC_ESC:
+		if(sl->esc){
+			sl->esc = 0;
+			c = ESC;
 		}
-		buf[count++] = s;
+		break;
+	case ESC_END:
+		if(sl->esc){
+			sl->esc = 0;
+			c = END;
+		}
+		break;
 	}
-	panic("Incomplete packet");
-	return(-1);
+	sl->buf[sl->pos++] = c;
+	return(0);
 }
 
 static int slip_read(int fd, void *buf, int len, void *data)
 {
 	struct slip_data *pri = data;
-	int n;
+	int i, n, size, start;
 
-	n = read(fd, pri->buf, len);
-	if(n == 0) printk("umn_read hit EOF\n");
-	else if(n < 0){
+	n = read(fd, &pri->buf[pri->pos], sizeof(pri->buf) - pri->pos);
+	if(n < 0){
 		if(errno == EIO) close(fd);
 		return(-errno);
 	}
 	else {
-		n = slip_unesc(pri->buf, sizeof(pri->buf));
-		memcpy(buf, pri->buf, n);
+		start = pri->pos;
+		for(i = 0; i < n; i++){
+			size = slip_unesc(pri, pri->buf[start + i]);
+			if(size){
+				memcpy(buf, pri->buf, size);
+				return(size);
+			}
+		}
 	}
-	return(n);
+	return(0);
 }
 
 static int slip_esc(unsigned char *s, unsigned char *d, int len)

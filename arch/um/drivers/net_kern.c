@@ -75,7 +75,7 @@ static int uml_net_rx(struct net_device *dev)
 	}
 	
 	reactivate_fd(lp->fd);
-	if (pkt_len >= 0) {
+	if (pkt_len > 0) {
 		skb_trim(skb, pkt_len);
 		skb->protocol = (*lp->protocol)(skb);
 		netif_rx(skb);
