@@ -43,6 +43,9 @@ static void console_interrupt(int irq, void *dev, struct pt_regs *unused)
 {
 	struct vt *term = dev;
 
+	if (!term->tty)
+		return;
+
 	tty_interrupt(&term->chan, term->tty, term->count);
 }
 
