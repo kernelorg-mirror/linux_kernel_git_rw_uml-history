@@ -13,16 +13,18 @@
 #include <sys/mman.h>
 #include <sys/user.h>
 #include <asm/unistd.h>
+#include "user.h"
 #include "ptrace_user.h"
 #include "sysdep/ptrace.h"
 #include "kern_util.h"
-#include "user.h"
 #include "skas.h"
 #include "skas_ptrace.h"
 #include "sysdep/sigcontext.h"
 #include "os.h"
+#include "proc_mm.h"
 
 unsigned long exec_regs[FRAME_SIZE];
+unsigned long exec_fpx_regs[HOST_XFP_SIZE];
 
 static void handle_segv(int pid)
 {
@@ -180,8 +182,6 @@ void save_registers(struct uml_pt_regs *regs)
 {
 	if((ptrace(PTRACE_GETREGS, userspace_pid, 0, 
 		   regs->mode.skas.regs) < 0) ||
-	   (ptrace(PTRACE_GETFPREGS, userspace_pid, 0, 
-		   regs->mode.skas.fp) < 0) ||
 	   (ptrace(PTRACE_GETFPXREGS, userspace_pid, 0, 
 		   regs->mode.skas.xfp) < 0))
 		panic("switch_threads - saving registers failed, errno = %d\n",
@@ -192,8 +192,6 @@ void restore_registers(struct uml_pt_regs *regs)
 {
 	if((ptrace(PTRACE_SETREGS, userspace_pid, 0, 
 		   regs->mode.skas.regs) < 0) ||
-	   (ptrace(PTRACE_SETFPREGS, userspace_pid, 0, 
-		   regs->mode.skas.fp) < 0) ||
 	   (ptrace(PTRACE_SETFPXREGS, userspace_pid, 0, 
 		   regs->mode.skas.xfp) < 0))
 		panic("switch_threads - saving registers failed, errno = %d\n",
@@ -272,12 +270,23 @@ void reboot_skas(void)
 	longjmp(initial_jmpbuf, 4);
 }
 
-int new_mm(void)
+int new_mm(int from)
 {
-	int fd = os_open_file("/proc/mm", of_write(OPENFLAGS()), 0);
+	struct proc_mm_op copy;
+	int n, fd = os_open_file("/proc/mm", of_write(OPENFLAGS()), 0);
 
 	if(fd < 0)
 		return(-errno);
+
+	if(from != -1){
+		copy = ((struct proc_mm_op) { .op 	= MM_COPY_SEGMENTS,
+					      .u 	= 
+					      { .copy_segments	= from } } );
+		n = os_write_file(fd, (char *) &copy, sizeof(copy));
+		if(n != sizeof(copy)) 
+			printk("new_mm : /proc/mm copy_segments failed, "
+			       "errno = %d\n", errno);
+	}
 	return(fd);
 }
 

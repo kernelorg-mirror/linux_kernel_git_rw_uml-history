@@ -29,7 +29,7 @@ extern int protect(int fd, unsigned long addr, unsigned long len,
 		   int r, int w, int x, int must_succeed);
 extern void user_signal(int sig, struct uml_pt_regs *regs);
 extern int singlestepping_skas(void);
-extern int new_mm(void);
+extern int new_mm(int from);
 extern void save_registers(struct uml_pt_regs *regs);
 extern void restore_registers(struct uml_pt_regs *regs);
 extern void start_userspace(void);

@@ -13,7 +13,13 @@
 
 int init_new_context_skas(struct task_struct *task, struct mm_struct *mm)
 {
-	mm->context.skas.mm_fd = new_mm();
+	int from;
+
+	if((current->mm != NULL) && (current->mm != &init_mm))
+		from = current->mm->context.skas.mm_fd;
+	else from = -1;
+
+	mm->context.skas.mm_fd = new_mm(from);
 	if(mm->context.skas.mm_fd < 0)
 		panic("init_new_context_skas - new_mm failed, errno = %d\n",
 		      mm->context.skas.mm_fd);
