@@ -18,7 +18,7 @@
 #include "net_user.h"
 #include "etap.h"
 
-#define MAX_PACKET 1500
+#define MAX_PACKET ETH_MAX_PACKET
 
 void etap_user_init(void *data, void *dev)
 {
@@ -90,6 +90,28 @@ static int etap_open(void *data)
 	char addr[sizeof("255.255.255.255\0")], ether[6];
 
 	dev_ip_addr(pri->dev, addr, &ether[2]);
+	if(pri->gate_addr != NULL){
+		int uml_addr[4], tap_addr[4];
+		if(sscanf(addr, "%d.%d.%d.%d", &uml_addr[0], &uml_addr[1], 
+			  &uml_addr[2], &uml_addr[3]) != 4){
+			printk("Invalid UML IP address - '%s'\n", addr);
+			return(-EINVAL);
+		}
+		if(sscanf(pri->gate_addr, "%d.%d.%d.%d", &tap_addr[0], 
+			  &tap_addr[1], &tap_addr[2], &tap_addr[3]) != 4){
+			printk("Invalid tap IP address - '%s'\n", 
+			       pri->gate_addr);
+			return(-EINVAL);
+		}
+		if((uml_addr[0] == tap_addr[0]) && 
+		   (uml_addr[1] == tap_addr[1]) && 
+		   (uml_addr[2] == tap_addr[2]) && 
+		   (uml_addr[3] == tap_addr[3])){
+			printk("The tap IP address and the UML eth IP address"
+			       " must be different\n");
+			return(-EINVAL);
+		}
+	}
 	if(!pri->hw_setup){
 		ether[0] = 0xfe;
 		ether[1] = 0xfd;
@@ -155,7 +177,7 @@ struct net_user_info ethertap_user_info = {
 	open:		etap_open,
 	close:	 	etap_close,
 	set_mtu:	etap_set_mtu,
-	max_packet:	MAX_PACKET - ETHERTAP_HEADER
+	max_packet:	MAX_PACKET - ETH_HEADER_ETHERTAP
 };
 
 /*
