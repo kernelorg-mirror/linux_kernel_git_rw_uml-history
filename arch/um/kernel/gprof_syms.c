@@ -1,5 +1,5 @@
 /* 
- * Copyright (C) 2001 Jeff Dike (jdike@karaya.com)
+ * Copyright (C) 2001, 2002 Jeff Dike (jdike@karaya.com)
  * Licensed under the GPL
  */
 
@@ -7,9 +7,6 @@
 
 extern void mcount(void);
 EXPORT_SYMBOL(mcount);
-
-extern void __bb_init_func(void *);
-EXPORT_SYMBOL(__bb_init_func);
 
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.

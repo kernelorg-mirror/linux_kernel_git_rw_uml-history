@@ -33,6 +33,11 @@ ifeq ($(CONFIG_GPROF), y)
     export-objs += gprof_syms.o
 endif
 
+ifeq ($(CONFIG_GCOV), y)
+    OBJS += gmon_syms.o
+    export-objs += gmon_syms.o
+endif
+
 CFLAGS_user_syms.o = -D__AUTOCONF_INCLUDED__ $(DMODULES) $(DMODVERSIONS) -I- \
 	-I../include
 
