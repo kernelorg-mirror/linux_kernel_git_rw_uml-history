@@ -4,6 +4,7 @@
 #include "linux/tty.h"
 #include "linux/init.h"
 #include "linux/bootmem.h"
+#include "linux/spinlock.h"
 #include "asm/page.h"
 #include "asm/pgtable.h"
 #include "asm/ptrace.h"
@@ -56,9 +57,13 @@ static int start_kernel_proc(void *unused)
   signal_init();
   printk("idle thread pid = %d\n", pid);
   block_signals(NULL);
+#ifdef __SMP__
   cpu_tasks[0].pid = pid;
   cpu_tasks[0].task = current;
   smp_num_cpus = 1;
+#else
+  current_task = &init_task_union.task;
+#endif
   start_kernel();
   return(0);
 }
@@ -139,6 +144,10 @@ int linux_main(int argc, char **argv)
 	  if(!strncmp(argv[i], "root=", strlen("root="))) have_root = 1;
 	  else if(!strncmp(argv[i], "mem=", strlen("mem="))) 
 	    physmem_size = memparse(argv[i] + strlen("mem="));
+#ifdef __SMP__
+	  else if(!strncmp(argv[i], "ncpus=", strlen("ncpus=")))
+	    ncpus = strtoul(argv[i] + strlen("ncpus="), NULL, 10);
+#endif
   }
   if(have_root == 0) add_arg(saved_command_line, DEFAULT_COMMAND_LINE);
   argv1_begin = argv[1];
@@ -164,6 +173,9 @@ int linux_main(int argc, char **argv)
     ((struct task_struct) INIT_TASK(init_task_u.task));
   */
   init_task.thread.kernel_stack = (unsigned long) &init_task;
+#ifndef __SMP__
+  current = &init_task;
+#endif
   stack_protections(init_task.thread.kernel_stack, 2 * PAGE_SIZE);
   signal_stack = (unsigned long) alloc_bootmem_low_pages(PAGE_SIZE);
   stack_protections(signal_stack, PAGE_SIZE);
@@ -193,3 +205,16 @@ void check_bugs(void)
 {
   return;
 }
+
+spinlock_t pid_lock = SPIN_LOCK_UNLOCKED;
+
+void lock_pid(void)
+{
+  spin_lock(&pid_lock);
+}
+
+void unlock_pid(void)
+{
+  spin_unlock(&pid_lock);
+}
+
