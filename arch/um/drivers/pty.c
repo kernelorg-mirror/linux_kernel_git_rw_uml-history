@@ -3,8 +3,9 @@
  * Licensed under the GPL
  */
 
-#include "stdio.h"
-#include "errno.h"
+#include <stdio.h>
+#include <errno.h>
+#include <termios.h>
 #include "chan_user.h"
 #include "user.h"
 #include "user_util.h"
@@ -13,6 +14,7 @@ struct pty_chan {
 	void (*announce)(char *dev_name, int dev);
 	int dev;
 	int raw;
+	struct termios tt;
 };
 
 void *pty_chan_init(char *str, int device, struct chan_opts *opts)
@@ -35,7 +37,10 @@ int pts_open(int input, int output, void *d)
 		printk("open_pts : Failed to open pts\n");
 		return(-errno);
 	}
-	if(data->raw) raw(fd, 0);
+	if(data->raw){
+		tcgetattr(fd, &data->tt);
+		raw(fd, 0);
+	}
 	if(data->announce) (*data->announce)(ptsname(fd), data->dev);
 	return(fd);
 }
@@ -53,13 +58,20 @@ int pty_open(int input, int output, void *d)
 	return(fd);
 }
 
+int pty_console_write(int fd, const char *buf, int n, void *d)
+{
+	struct pty_chan *data = d;
+
+	return(generic_console_write(fd, buf, n, &data->tt));
+}
+
 struct chan_ops pty_ops = {
 	init:		pty_chan_init,
 	open:		pty_open,
 	close:		generic_close,
 	read:		generic_read,
 	write:		generic_write,
-	console_write:	generic_console_write,
+	console_write:	pty_console_write,
 	window_size:	generic_window_size,
 	free:		generic_free,
 };
@@ -70,7 +82,7 @@ struct chan_ops pts_ops = {
 	close:		generic_close,
 	read:		generic_read,
 	write:		generic_write,
-	console_write:	generic_console_write,
+	console_write:	pty_console_write,
 	window_size:	generic_window_size,
 	free:		generic_free,
 };

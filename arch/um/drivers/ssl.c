@@ -304,8 +304,10 @@ static void ssl_exit(void)
 	int i;
 
 	for(i=0;i<sizeof(private)/sizeof(private[0]);i++){
-		if(private[i].init_str == NULL) 
+		if(private[i].init_str == NULL){
+			free_irq(SSL_IRQ, &private[i]);
 			close_chan(&private[i].chan_list);
+		}
 	}
 }
 

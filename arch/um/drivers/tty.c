@@ -15,7 +15,7 @@
 struct tty_chan {
 	char *dev;
 	int raw;
-	struct termios tty_state;
+	struct termios tt;
 };
 
 void *tty_chan_init(char *str, int device, struct chan_opts *opts)
@@ -47,8 +47,18 @@ int tty_open(int input, int output, void *d)
 
 	fd = open(data->dev, mode);
 	if(fd < 0) return(-errno);
-	if(data->raw) raw(fd, 0);
+	if(data->raw){
+		tcgetattr(fd, &data->tt);
+		raw(fd, 0);
+	}
 	return(fd);
+}
+
+int tty_console_write(int fd, const char *buf, int n, void *d)
+{
+	struct tty_chan *data = d;
+
+	return(generic_console_write(fd, buf, n, &data->tt));
 }
 
 struct chan_ops tty_ops = {
@@ -57,7 +67,7 @@ struct chan_ops tty_ops = {
 	close:		generic_close,
 	read:		generic_read,
 	write:		generic_write,
-	console_write:	generic_console_write,
+	console_write:	tty_console_write,
 	window_size:	generic_window_size,
 	free:		generic_free,
 };

@@ -284,7 +284,6 @@ static struct console stdiocons = {
 
 void stdio_console_init(void)
 {
-	save_console_flags();
 	list_add(&init_console_chan.list, &vts[0].chan_list);
 	register_console(&stdiocons);
 }
@@ -329,7 +328,10 @@ static void console_exit(void)
 	int i;
 
 	for(i=0;i<sizeof(vts)/sizeof(vts[0]);i++){
-		if(vts[i].init_str == NULL) close_chan(&vts[i].chan_list);
+		if(vts[i].init_str == NULL){
+			free_irq(CONSOLE_IRQ, &vts[i]);
+			close_chan(&vts[i].chan_list);
+		}
 	}
 }
 

@@ -32,7 +32,7 @@ extern struct chan_ops pty_ops, pts_ops, tty_ops, xterm_ops, fd_ops;
 extern void generic_close(int fd, void *unused);
 extern int generic_read(int fd, void *unused);
 extern int generic_write(int fd, const char *buf, int n, void *unused);
-extern int generic_console_write(int fd, const char *buf, int n, void *unused);
+extern int generic_console_write(int fd, const char *buf, int n, void *state);
 extern int generic_window_size(int fd, void *unused, unsigned short *rows_out,
 			       unsigned short *cols_out);
 extern void generic_free(void *data);

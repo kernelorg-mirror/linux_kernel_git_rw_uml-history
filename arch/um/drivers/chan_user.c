@@ -31,18 +31,22 @@ int generic_read(int fd, void *unused)
 	return(c);
 }
 
-int generic_write(int fd, char *buf, int n, void *unused)
+int generic_write(int fd, const char *buf, int n, void *unused)
 {
 	return(write(fd, buf, n));
 }
 
-int generic_console_write(int fd, char *buf, int n, void *unused)
+int generic_console_write(int fd, const char *buf, int n, void *state)
 {
+	struct termios save, *orig = state;
 	int err;
 
-	if(isatty(fd)) cooked(fd);
-	err = generic_write(fd, buf, n, unused);
-	if(isatty(fd)) raw(fd, 0);
+	if(isatty(fd)){
+		tcgetattr(fd, &save);
+		tcsetattr(fd, TCSADRAIN, orig);
+	}
+	err = generic_write(fd, buf, n, NULL);
+	if(isatty(fd)) tcsetattr(fd, TCSADRAIN, &save);
 	return(err);
 }
 

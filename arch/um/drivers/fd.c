@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
+#include <termios.h>
 #include "user.h"
 #include "user_util.h"
 #include "chan_user.h"
@@ -13,6 +14,7 @@
 struct fd_chan {
 	int fd;
 	int raw;
+	struct termios tt;
 };
 
 void *fd_init(char *str, int device, struct chan_opts *opts)
@@ -42,17 +44,37 @@ int fd_open(int input, int output, void *d)
 {
 	struct fd_chan *data = d;
 
-	if(data->raw && isatty(data->fd)) raw(data->fd, 0);
+	if(data->raw && isatty(data->fd)){
+		tcgetattr(data->fd, &data->tt);
+		raw(data->fd, 0);
+	}
 	return(data->fd);
+}
+
+void fd_close(int fd, void *d)
+{
+	struct fd_chan *data = d;
+
+	if(data->raw && isatty(fd)){
+		tcsetattr(fd, TCSADRAIN, &data->tt);
+		data->raw = 0;
+	}
+}
+
+int fd_console_write(int fd, const char *buf, int n, void *d)
+{
+	struct fd_chan *data = d;
+
+	return(generic_console_write(fd, buf, n, &data->tt));
 }
 
 struct chan_ops fd_ops = {
 	init:		fd_init,
 	open:		fd_open,
-	close:		NULL,
+	close:		fd_close,
 	read:		generic_read,
 	write:		generic_write,
-	console_write:	generic_console_write,
+	console_write:	fd_console_write,
 	window_size:	generic_window_size,
 	free:		generic_free,
 };

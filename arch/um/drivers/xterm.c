@@ -22,6 +22,7 @@ struct xterm_chan {
 	char *title;
 	int device;
 	int raw;
+	struct termios tt;
 };
 
 void *xterm_init(char *str, int device, struct chan_opts *opts)
@@ -70,7 +71,6 @@ int xterm_open(int input, int output, void *d)
 	struct xterm_info info;
 	int master, slave;
 	char dev[] = "/dev/ptyXX";
-	struct termios tt;
 
 	master = getmaster(dev);
 	if(master == -1){
@@ -80,7 +80,7 @@ int xterm_open(int input, int output, void *d)
 	dev[strlen("/dev/")] = 't';
 	slave = open(dev, O_RDWR);
 	if(slave == -1) return(-errno);
-	tcgetattr(slave, &tt);
+	tcgetattr(slave, &data->tt);
 	raw(slave, 0);
 	info.tty[0] = dev[strlen("/dev/pty")];
 	info.tty[1] = dev[strlen("/dev/ptyX")];
@@ -90,7 +90,7 @@ int xterm_open(int input, int output, void *d)
 	info.pid_out = &data->pid;
 	info.title = data->title;
 	tracing_cb(xterm_tramp, &info);
-	tcsetattr(slave, TCSADRAIN, &tt);
+	tcsetattr(slave, TCSADRAIN, &data->tt);
 	close(master);
 	if(data->raw) raw(slave, 0);
 	data->fd = slave;
@@ -110,13 +110,20 @@ void xterm_free(void *d)
 	free(d);
 }
 
+int xterm_console_write(int fd, const char *buf, int n, void *d)
+{
+	struct xterm_chan *data = d;
+
+	return(generic_console_write(fd, buf, n, &data->tt));
+}
+
 struct chan_ops xterm_ops = {
 	init:		xterm_init,
 	open:		xterm_open,
 	close:		xterm_close,
 	read:		generic_read,
 	write:		generic_write,
-	console_write:	generic_console_write,
+	console_write:	xterm_console_write,
 	window_size:	generic_window_size,
 	free:		xterm_free,
 };

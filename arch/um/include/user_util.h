@@ -88,7 +88,6 @@ extern int get_pty(void);
 extern void save_signal_state(int *sig_ptr);
 extern void *um_kmalloc(int size);
 extern int raw(int fd, int complain);
-extern void cooked(int fd);
 extern int switcheroo(int fd, int prot, void *from, void *to, int size);
 extern void idle_sleep(int secs);
 extern int get_one_stack(int (*proc)(void *), void *arg, char **stack_out, 

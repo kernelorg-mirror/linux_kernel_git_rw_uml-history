@@ -6,7 +6,6 @@
 #include <unistd.h>
 #include <stdio.h> 
 #include <stdlib.h>
-#include <termios.h>
 #include <string.h>
 #include <signal.h>
 #include <sys/resource.h>
@@ -59,7 +58,6 @@ static __init void do_uml_initcalls(void)
 }
 int main(int argc, char **argv, char **envp)
 {
-	struct termios tt;
 	int ret, i;
 	char **new_argv;
 	
@@ -91,10 +89,6 @@ int main(int argc, char **argv, char **envp)
 	set_stklim();
 	set_task_sizes(0);
 
-	if(isatty(0)) tcgetattr(0, &tt);
-	else if(isatty(1)) tcgetattr(1, &tt);
-	else tcgetattr(2, &tt);
-
 	if((new_argv = malloc((argc + 1) * sizeof(char *))) == NULL){
 		perror("Mallocing argv");
 		exit(1);
@@ -113,14 +107,10 @@ int main(int argc, char **argv, char **envp)
 	/* Reboot */
 	if(ret){
 		printf("\n");
-		tcsetattr(0, TCSADRAIN, &tt);
 		execve(new_argv[0], new_argv, envp);
 		perror("Failed to exec kernel");
 		ret = 1;
 	}
-	if(isatty(0)) tcsetattr(0, TCSADRAIN, &tt);
-	else if(isatty(1)) tcsetattr(1, TCSADRAIN, &tt);
-	else tcsetattr(2, TCSADRAIN, &tt);
 	printf("\n");
 	return(ret);
 }
