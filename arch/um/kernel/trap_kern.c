@@ -114,6 +114,25 @@ unsigned long segv(unsigned long address, unsigned long ip, int is_write,
 	return(0);
 }
 
+void trap_handler(int sig)
+{
+	int user_mode, restore = 0;
+
+	check_stack_overflow(&sig);
+	user_mode = set_user_thread(NULL, 0, 0);
+	if(user_mode){
+		restore = 1;
+		fill_in_regs(process_state(NULL, NULL, NULL), &sig + 1);
+		change_sig(SIGUSR1, 1);
+	}
+	force_sig(SIGTRAP, current);
+	if(user_mode){
+		interrupt_end();
+		change_sig(SIGUSR1, 0);
+	}
+	set_user_thread(NULL, user_mode, restore);
+}
+
 void trap_init(void)
 {
 }

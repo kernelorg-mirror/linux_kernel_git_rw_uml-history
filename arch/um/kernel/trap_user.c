@@ -95,7 +95,7 @@ int signals(int (*init_proc)(void *), void *sp)
 		stop();
 	}
 	while(1){
-		if((pid = linux_wait(-1, &status, WUNTRACED)) <= 0){
+		if((pid = waitpid(-1, &status, WUNTRACED)) <= 0){
 			if(errno != ECHILD){
 				printk("wait failed - errno = %d\n", errno);
 			}
@@ -199,25 +199,29 @@ int signals(int (*init_proc)(void *), void *sp)
 						if(!tracing)
 							child_signal(pid, 
 								     status);
-						else break;
+						else {
+							sig = SIGTRAP;
+							break;
+						}
 					}
 					continue;
 				}
 				break;
-			case SIGIO:
-			case SIGALRM:
-			case SIGVTALRM:
-			case SIGINT:
+			case SIGCONT:
+				break;
+			default:
 				if(debugger_pid != -1){
 					child_signal(pid, status);
 					continue;
 				}
 				break;
-			default:
-				break;
 			}
 			set_tracing(task, tracing);
-			if(tracing != 0) cont_type = PTRACE_SYSCALL;
+			if(tracing != 0){
+				if(singlestepping(task))
+					cont_type = PTRACE_SINGLESTEP;
+				else cont_type = PTRACE_SYSCALL;
+			}
 			else cont_type = PTRACE_CONT;
 			if(ptrace(cont_type, pid, 0, sig) != 0){
 				sleep(1);

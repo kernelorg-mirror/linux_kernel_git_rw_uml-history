@@ -87,9 +87,10 @@ void syscall_handler(int unused)
 		set_sigstack(current_sigstack(NULL));
 		set_handler(SIGSEGV, segv_handler, SA_ONSTACK, SIGVTALRM, 
 			    SIGUSR1, SIGIO, -1);
+		set_handler(SIGTRAP, trap_handler, SA_ONSTACK, SIGVTALRM, 
+			    SIGUSR1, SIGIO, -1);
 		init_irq_signals(1);
 	}
-	set_signal_handler(SIGSEGV, segv_handler);
 	kill(getpid(), SIGSTOP);
 	if(checking_sigs()){
 		set_checking_sigs(NULL, 0);
@@ -125,8 +126,6 @@ void syscall_handler(int unused)
 	set_user_thread(NULL, 1, 1);
 }
 
-struct timeval last_67_time;
-
 int exit_kernel(int pid, void *task, int *signal_out)
 {
 	void *stack;
@@ -143,8 +142,6 @@ int exit_kernel(int pid, void *task, int *signal_out)
 	if(finishing_syscall != 0)
 		UM_SYSCALL_RET(regs) = result;
 	if(restore_state(NULL)){
-		if(UM_SYSCALL_RET(regs) == 67) 
-			gettimeofday(&last_67_time, NULL);
 		if(ptrace(PTRACE_SETREGS, pid, 0, regs) < 0)
 			panic("Couldn't restore registers");
 	}

@@ -112,6 +112,8 @@ static int new_thread_proc(void *t)
 	set_handler(SIGUSR2, process_stack_handler, SA_NODEFER, -1);
 	set_handler(SIGSEGV, segv_handler, 0, SIGVTALRM, SIGALRM, SIGUSR1, 
 		    SIGIO, -1);
+	set_handler(SIGTRAP, trap_handler, 0, SIGVTALRM, SIGALRM, SIGUSR1, 
+		    SIGIO, -1);
 	set_timers(1);
 	init_irq_signals(0);
 	pid = getpid();
@@ -706,6 +708,23 @@ void set_fault_addr(void *addr)
 }
 
 EXPORT_SYMBOL(set_fault_addr);
+
+void check_stack_overflow(void *ptr)
+{
+	if((((unsigned long) ptr) & PAGE_MASK) == (unsigned long) current)
+		panic("Stack overflowed onto current_task page");
+}
+
+int singlestepping(void *t)
+{
+	struct task_struct *task;
+	int ret;
+
+	task = (struct task_struct *) t;
+	ret = (task->ptrace & PT_DTRACE);
+	task->ptrace &= ~PT_DTRACE;
+	return(ret);
+}
 
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.
