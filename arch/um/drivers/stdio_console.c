@@ -20,12 +20,9 @@ static struct tty_struct *console_table[MAX_TTYS];
 static struct termios *console_termios[MAX_TTYS];
 static struct termios *console_termios_locked[MAX_TTYS];
 static int vt_fds[MAX_TTYS];
-#ifdef notdef
-static struct tty_struct *console_table;
-static struct termios *console_termios;
-static struct termios *console_termios_locked;
-#endif
 static int console_refcount;
+
+DECLARE_MUTEX(stdio_sem);
 
 static int con_open(struct tty_struct * tty, struct file * filp)
 {
@@ -33,10 +30,12 @@ static int con_open(struct tty_struct * tty, struct file * filp)
 
   line = MINOR(tty->device) - tty->driver.minor_start;
   if(line != 0){
+    down(&stdio_sem);
     if(vt_fds[line] == 0){
       vt_fds[line] = open_vt(line);
       add_input_request(INPUT_NEW_FD, vt_fds[line], stdio_rcv_proc);
     }
+    up(&stdio_sem);
   }
   return(0);
 }
@@ -84,11 +83,6 @@ int stdio_init(void)
   console_driver.table = console_table;
   console_driver.termios = console_termios;
   console_driver.termios_locked = console_termios_locked;
-#ifdef notdef
-  console_driver.table = &console_table;
-  console_driver.termios = &console_termios;
-  console_driver.termios_locked = &console_termios_locked;
-#endif
 
   console_driver.open = con_open;
   console_driver.close = NULL;
