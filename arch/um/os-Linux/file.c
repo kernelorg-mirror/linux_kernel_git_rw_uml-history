@@ -278,6 +278,38 @@ int os_open_file(char *file, struct openflags flags, int mode)
 	return(fd);
 }
 
+int os_remove_file(const char *file)
+{
+	int err;
+
+	err = unlink(file);
+	if(err)
+		return(-errno);
+
+	return(0);
+}
+
+int os_truncate_fd(int fd, unsigned long long len)
+{
+	int err;
+
+	err = ftruncate(fd, len);
+	if(err)
+		return(-errno);
+	return(0);
+}
+
+int os_remove_dir(const char *file)
+{
+	int err;
+
+	err = rmdir(file);
+	if(err)
+		return(-errno);
+
+	return(0);
+}
+
 int os_connect_socket(char *name)
 {
 	struct sockaddr_un sock;
@@ -307,7 +339,8 @@ int os_seek_file(int fd, __u64 offset)
 	__u64 actual;
 
 	actual = lseek64(fd, offset, SEEK_SET);
-	if(actual != offset) return(-errno);
+	if(actual != offset)
+		return(-errno);
 	return(0);
 }
 
@@ -392,6 +425,19 @@ int os_file_size(char *file, long long *size_out)
 		return(0);
 	}
 	*size_out = buf.ust_size;
+	return(0);
+}
+
+int os_fd_size(int fd, long long *size_out)
+{
+	struct stat buf;
+	int err;
+
+	err = fstat(fd, &buf);
+	if(err)
+		return(-errno);
+
+	*size_out = buf.st_size;
 	return(0);
 }
 
@@ -492,6 +538,16 @@ int os_set_fd_async(int fd, int owner)
 		return(-errno);
 	}
 
+	return(0);
+}
+
+int os_clear_fd_async(int fd)
+{
+	int flags = fcntl(fd, F_GETFL);
+
+	flags &= ~(O_ASYNC | O_NONBLOCK);
+	if(fcntl(fd, F_SETFL, flags) < 0)
+		return(-errno);
 	return(0);
 }
 
@@ -654,6 +710,16 @@ int os_lock_file(int fd, int excl)
 	err = save;
  out:
 	return(err);
+}
+
+int os_ftruncate(int fd, __u64 size)
+{
+	int err;
+
+	err = ftruncate(fd, size);
+	if(err < 0)
+		return(-errno);
+	return(0);
 }
 
 /*
