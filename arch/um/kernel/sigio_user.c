@@ -51,7 +51,7 @@ void __init check_one_sigio(void (*proc)(int, int))
 {
 	struct sigaction old, new;
 	struct termios tt;
-	struct openpty_arg pty;
+	struct openpty_arg pty = { master : -1, slave : -1 };
 	int master, slave, flags, err;
 
 	err = run_helper_thread(openpty_cb, &pty, CLONE_FILES, NULL, 2);
@@ -66,6 +66,11 @@ void __init check_one_sigio(void (*proc)(int, int))
 
 	master = pty.master;
 	slave = pty.slave;
+
+	if((master == -1) || (slave == -1)){
+		printk("openpty failed to allocate a pty\n");
+		return;
+	}
 
 	if(tcgetattr(master, &tt) < 0)
 		panic("check_sigio : tcgetattr failed, errno = %d\n", errno);
