@@ -182,6 +182,22 @@ __u64 file_size(char *file)
 	return(buf.st_size);
 }
 
+int read_file(char *filename, void *buf, int size)
+{
+	int fd, n;
+
+	if((fd = open(filename, O_RDONLY)) == -1){
+		printk("Opening '%s' failed - errno = %d\n", filename, errno);
+		return(-1);
+	}
+	if((n = read(fd, buf, size)) != size){
+		printk("Read of %d bytes from '%s' returned %d, errno = %d\n",
+		       size, filename, n, errno);
+		return(-1);
+	}
+	return(0);
+}
+
 void stop(void)
 {
 	while(1) sleep(1000000);

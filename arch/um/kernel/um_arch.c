@@ -11,6 +11,9 @@
 #include "linux/bootmem.h"
 #include "linux/spinlock.h"
 #include "linux/utsname.h"
+#ifdef CONFIG_BLK_DEV_INITRD
+#include "linux/blk.h"
+#endif
 #include "asm/page.h"
 #include "asm/pgtable.h"
 #include "asm/ptrace.h"
@@ -158,6 +161,22 @@ static void Usage(void)
 	exit(0);
 }
 
+#ifdef CONFIG_BLK_DEV_INITRD
+static void read_initrd(char *initrd)
+{
+	void *area;
+	int size;
+
+	size = file_size(initrd);
+	if(size == -1) return;
+	area = alloc_bootmem(size);
+	if(area == NULL) return;
+	if(read_file(initrd, area, size) == -1) return;
+	initrd_start = (unsigned long) area;
+	initrd_end = initrd_start + size;
+}
+#endif
+
 extern unsigned long _stext, _etext, _sdata, _edata, __bss_start, _end;
 extern int debug_trace;
 
@@ -171,6 +190,9 @@ int linux_main(int argc, char **argv)
 	unsigned int i, have_root, add;
 	char *retptr;
 	void *sp;
+#ifdef CONFIG_BLK_DEV_INITRD
+	char *initrd = NULL;
+#endif
 
 	remap_data(ROUND_DOWN(&_stext), ROUND_UP(&_etext));
 	remap_data(ROUND_DOWN(&_sdata), ROUND_UP(&_edata));
@@ -223,6 +245,10 @@ int linux_main(int argc, char **argv)
 		else if(!strcmp(argv[i], "--help")){
                         Usage();
                 }
+#ifdef CONFIG_BLK_DEV_INITRD
+		else if(!strncmp(argv[i], "initrd=", strlen("initrd=")))
+			initrd = &argv[i][strlen("initrd=")];
+#endif
 		if(add) add_arg(saved_command_line, argv[i]);
 	}
 	if(have_root == 0) add_arg(saved_command_line, DEFAULT_COMMAND_LINE);
@@ -246,10 +272,13 @@ int linux_main(int argc, char **argv)
 	bootmap_size = init_bootmem(start_pfn, end_pfn - start_pfn);
 	free_bootmem(__pa(physmem) + bootmap_size, 
 		     high_physmem - physmem - bootmap_size);
+#ifdef CONFIG_BLK_DEV_INITRD
+	if(initrd != NULL) read_initrd(initrd);
+#endif
 
 	init_task.thread.kernel_stack = (unsigned long) &init_task + 
 		2 * PAGE_SIZE;
-#ifndef __SMP__
+#ifndef CONFIG_SMP_
 	current = &init_task;
 #endif
 	protect(((unsigned long) &init_task) + PAGE_SIZE, PAGE_SIZE, 0, 0, 0);

@@ -38,6 +38,11 @@ static inline long waitpid(pid_t pid, unsigned int * stat_addr, int options)
   return(sys_waitpid(pid, stat_addr, options));
 }
 
+static inline pid_t wait(int * wait_stat)
+{
+	return waitpid(-1,wait_stat,0);
+}
+
 #ifdef __KERNEL_SYSCALLS__
 #define __SAVE_KERNEL_SYSCALLS__ __KERNEL_SYSCALLS__
 #endif
