@@ -21,6 +21,8 @@ int sys_modify_ldt_tt(int func, void *ptr, unsigned long bytecount)
 #endif
 
 #ifdef CONFIG_MODE_SKAS
+extern int userspace_pid;
+
 int sys_modify_ldt_skas(int func, void *ptr, unsigned long bytecount)
 {
 	struct ptrace_ldt ldt;
@@ -52,8 +54,7 @@ int sys_modify_ldt_skas(int func, void *ptr, unsigned long bytecount)
 	ldt = ((struct ptrace_ldt) { .func	= func,
 				     .ptr	= buf,
 				     .bytecount = bytecount });
-	res = ptrace(PTRACE_LDT, current->thread.extern_pid, 0, 
-		     (unsigned long) &ldt);
+	res = ptrace(PTRACE_LDT, userspace_pid, 0, (unsigned long) &ldt);
 	if(res < 0)
 		goto out;
 

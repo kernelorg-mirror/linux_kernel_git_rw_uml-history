@@ -24,6 +24,8 @@ extern long do_mmap2(struct task_struct *task, unsigned long addr,
 		     unsigned long flags, unsigned long fd,
 		     unsigned long pgoff);
 
+extern struct mm_struct *proc_mm_get_mm(int fd);
+
 int sys_ptrace(long request, long pid, long addr, long data)
 {
 	struct task_struct *child;
@@ -246,36 +248,6 @@ int sys_ptrace(long request, long pid, long addr, long data)
 				   sizeof(child->pending.signal));
 		break;
 
-	case PTRACE_MMAP: {
-		struct ptrace_mmap map;
-
-		if(copy_from_user(&map, (unsigned long *) data, sizeof(map))){
-			ret = -EIO;
-			break;
-		}
-
-		ret = do_mmap2(child, map.addr, map.len, map.prot, 
-			       map.flags, map.fd, map.offset >> PAGE_SHIFT);
-		if((ret & ~PAGE_MASK) == 0)
-			ret = 0;
-		break;
-	}		
-
-	case PTRACE_MUNMAP: {
-		struct ptrace_munmap unmap;
-
-		if(copy_from_user(&unmap, (unsigned long *) data, 
-				  sizeof(unmap))){
-			ret = -EIO;
-			break;
-		}
-
-		down_write(&child->mm->mmap_sem);
-		ret = do_munmap(child->mm, unmap.addr, unmap.len);
-		up_write(&child->mm->mmap_sem);
-		break;
-	}
-
 	case PTRACE_LDT: {
 		struct ptrace_ldt ldt;
 
@@ -292,54 +264,20 @@ int sys_ptrace(long request, long pid, long addr, long data)
 		break;
 	}
 
-	case PTRACE_JOIN_MM: {
-		struct task_struct *sib;
-		struct mm_struct *mm = child->mm;
+	case PTRACE_SWITCH_MM: {
+		struct mm_struct *old = child->mm;
+		struct mm_struct *new = proc_mm_get_mm(data);
 
-		/* This needs host support to work, so if we are in tt mode,
-		 * just return -EIO.
-		 */
-		CHOOSE_MODE(({ ret = -EIO; break; }), (void *) 0);
+		if(IS_ERR(new)){
+			ret = PTR_ERR(new);
+			break;
+		}
 
-		/* Locking - we grab the tasklist_lock to hold the task in 
-		 * place.  Once we have the task, we need to task_lock() since
-		 * that protects task->mm.  That should hold the mm in place.
-		 * This can race with exec or exit.  With exec, we will get 
-		 * either the old mm which the process is abandoning or the
-		 * new one which it has just created, depending on who wins
-		 * the task_lock race.  With exit, we will get a NULL mm if it
-		 * beats us.  In that case, we return -EINVAL.
-		 */
-		ret = -EINVAL;
-		read_lock(&tasklist_lock);
-		sib = find_task_by_pid(data);
-		if(sib == NULL)
-			goto out_unlock_tasklist;
-
-		if(!(sib->ptrace & PT_PTRACED) || 
-		   (sib->p_pptr != child->p_pptr))
-			goto out_unlock_tasklist;
-
-		task_lock(sib);
-		if(sib->mm == NULL)
-			goto out_unlock_task;
-
-		atomic_inc(&sib->mm->mm_users);
-		task_unlock(sib);
-
-		spin_unlock(&tasklist_lock);
-
-		child->mm = sib->mm;
-		child->active_mm = child->mm;
-		mmput(mm);
-
+		atomic_inc(&new->mm_users);
+		child->mm = new;
+		child->active_mm = new;
+		mmput(old);
 		ret = 0;
-		break;
-
-	out_unlock_task:
-		task_unlock(sib);
-	out_unlock_tasklist:
-		spin_unlock(&tasklist_lock);
 		break;
 	}
 

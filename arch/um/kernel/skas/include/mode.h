@@ -9,14 +9,13 @@
 extern unsigned long exec_regs[];
 
 extern void user_time_init_skas(void);
+extern int copy_sc_from_user_skas(struct uml_pt_regs *regs, void *from_ptr);
 extern int copy_sc_to_user_skas(void *to_ptr, struct uml_pt_regs *regs, 
-				int pid, unsigned long fault_addr, 
-				int fault_type);
-extern int copy_sc_from_user_skas(struct uml_pt_regs *regs, void *from_ptr, 
-				  int pid);
+				unsigned long fault_addr, int fault_type);
 extern void sig_handler_common_skas(int sig, struct sigcontext *sc);
 extern void halt_skas(void);
 extern void reboot_skas(void);
+extern void kill_off_processes_skas(void);
 
 #endif
 

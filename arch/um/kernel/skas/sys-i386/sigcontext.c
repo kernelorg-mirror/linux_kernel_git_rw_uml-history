@@ -13,7 +13,9 @@
 #include "user.h"
 #include "sigcontext.h"
 
-int copy_sc_from_user_skas(struct uml_pt_regs *regs, void *from_ptr, int pid)
+extern int userspace_pid;
+
+int copy_sc_from_user_skas(struct uml_pt_regs *regs, void *from_ptr)
 {
   	struct sigcontext sc, *from = from_ptr;
 	unsigned long fpregs[FP_FRAME_SIZE];
@@ -45,7 +47,7 @@ int copy_sc_from_user_skas(struct uml_pt_regs *regs, void *from_ptr, int pid)
 	regs->mode.skas.fault_type = FAULT_WRITE(sc.err);
 	regs->mode.skas.trap_type = sc.trapno;
 
-	err = ptrace(PTRACE_SETFPREGS, pid, 0, fpregs);
+	err = ptrace(PTRACE_SETFPREGS, userspace_pid, 0, fpregs);
 	if(err < 0){
 	  	printk("copy_sc_to_user - PTRACE_SETFPREGS failed, "
 		       "errno = %d\n", errno);
@@ -55,7 +57,7 @@ int copy_sc_from_user_skas(struct uml_pt_regs *regs, void *from_ptr, int pid)
 	return(0);
 }
 
-int copy_sc_to_user_skas(void *to_ptr, struct uml_pt_regs *regs, int pid,
+int copy_sc_to_user_skas(void *to_ptr, struct uml_pt_regs *regs, 
 			 unsigned long fault_addr, int fault_type)
 {
   	struct sigcontext sc, *to = to_ptr;
@@ -84,7 +86,7 @@ int copy_sc_to_user_skas(void *to_ptr, struct uml_pt_regs *regs, int pid,
 	sc.err = TO_SC_ERR(fault_type);
 	sc.trapno = regs->mode.skas.trap_type;
 
-	err = ptrace(PTRACE_GETFPREGS, pid, 0, fpregs);
+	err = ptrace(PTRACE_GETFPREGS, userspace_pid, 0, fpregs);
 	if(err < 0){
 	  	printk("copy_sc_to_user - PTRACE_GETFPREGS failed, "
 		       "errno = %d\n", errno);

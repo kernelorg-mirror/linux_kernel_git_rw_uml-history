@@ -64,7 +64,7 @@ long sys_vfork(void)
 }
 
 /* common code for old and new mmaps */
-long do_mmap2(struct task_struct *task, unsigned long addr, unsigned long len,
+long do_mmap2(struct mm_struct *mm, unsigned long addr, unsigned long len,
 	      unsigned long prot, unsigned long flags, unsigned long fd,
 	      unsigned long pgoff)
 {
@@ -78,9 +78,9 @@ long do_mmap2(struct task_struct *task, unsigned long addr, unsigned long len,
 			goto out;
 	}
 
-	down_write(&task->mm->mmap_sem);
-	error = do_mmap_pgoff(task, file, addr, len, prot, flags, pgoff);
-	up_write(&task->mm->mmap_sem);
+	down_write(&mm->mmap_sem);
+	error = do_mmap_pgoff(mm, file, addr, len, prot, flags, pgoff);
+	up_write(&mm->mmap_sem);
 
 	if (file)
 		fput(file);
@@ -92,7 +92,7 @@ long sys_mmap2(unsigned long addr, unsigned long len,
 	       unsigned long prot, unsigned long flags,
 	       unsigned long fd, unsigned long pgoff)
 {
-	return do_mmap2(current, addr, len, prot, flags, fd, pgoff);
+	return do_mmap2(current->mm, addr, len, prot, flags, fd, pgoff);
 }
 
 /*
@@ -119,7 +119,7 @@ int old_mmap(unsigned long addr, unsigned long len,
 	if (offset & ~PAGE_MASK)
 		goto out;
 
-	err = do_mmap2(current, addr, len, prot, flags, fd, 
+	err = do_mmap2(current->mm, addr, len, prot, flags, fd, 
 		       offset >> PAGE_SHIFT);
  out:
 	return err;

@@ -13,18 +13,18 @@
 #include "skas.h"
 #include "os.h"
 
-static void fix_pid_range(int pid, struct mm_struct *mm, 
-			  unsigned long start_addr, unsigned long end_addr, 
-			  int force)
+static void fix_range(struct mm_struct *mm, unsigned long start_addr,
+		      unsigned long end_addr, int force)
 {
 	pgd_t *npgd;
 	pmd_t *npmd;
 	pte_t *npte;
 	unsigned long addr;
-	int r, w, x, err;
+	int r, w, x, err, fd;
 
 	if(mm == NULL) return;
-	for(addr=start_addr;addr<end_addr;){
+	fd = mm->context.skas.mm_fd;
+	for(addr = start_addr; addr < end_addr;){
 		npgd = pgd_offset(mm, addr);
 		npmd = pmd_offset(npgd, addr);
 		if(pmd_present(*npmd)){
@@ -38,24 +38,24 @@ static void fix_pid_range(int pid, struct mm_struct *mm,
 				w = 0;
 			}
 			if(force || pte_newpage(*npte)){
-				err = unmap(pid, (void *) addr, PAGE_SIZE);
+				err = unmap(fd, (void *) addr, PAGE_SIZE);
 				if(err < 0)
 					panic("munmap failed, errno = %d\n",
 					      -err);
 				if(pte_present(*npte))
-					map(pid, addr, 
+					map(fd, addr, 
 					    pte_val(*npte) & PAGE_MASK,
 					    PAGE_SIZE, r, w, x);
 			}
 			else if(pte_newprot(*npte)){
-				protect(pid, addr, PAGE_SIZE, r, w, x, 1);
+				protect(fd, addr, PAGE_SIZE, r, w, x, 1);
 			}
 			*npte = pte_mkuptodate(*npte);
 			addr += PAGE_SIZE;
 		}
 		else {
 			if(force || pmd_newpage(*npmd)){
-				err = unmap(pid, (void *) addr, PMD_SIZE);
+				err = unmap(fd, (void *) addr, PMD_SIZE);
 				if(err < 0)
 					panic("munmap failed, errno = %d\n",
 					      -err);
@@ -64,23 +64,6 @@ static void fix_pid_range(int pid, struct mm_struct *mm,
 			addr += PMD_SIZE;
 		}
 	}
-}
-
-static void fix_range(struct mm_struct *mm, unsigned long start_addr, 
-		      unsigned long end_addr, int force)
-{
-	struct thread_mmu *mmu;
-
-	spin_lock(&mmu_lock);
-
-	if(!list_empty(&mm->context.skas.task_list)){
-		mmu = list_entry(mm->context.skas.task_list.next, 
-				 struct thread_mmu, list);
-		fix_pid_range(mmu->task->thread.extern_pid, mm, start_addr,
-			      end_addr, force);
-	}
-
-	spin_unlock(&mmu_lock);
 }
 
 static void flush_kernel_vm_range(unsigned long start, unsigned long end)

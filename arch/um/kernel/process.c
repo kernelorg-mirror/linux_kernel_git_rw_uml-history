@@ -252,7 +252,7 @@ int can_do_skas(void)
 	void *stack;
 	int pid, n, ret = 1;
 
-	printk("Checking for the skas2 patch in the host...");
+	printk("Checking for the skas3 patch in the host...");
 	pid = start_ptraced_child(&stack);
 
 	n = ptrace(PTRACE_FAULTINFO, pid, 0, &fi);

@@ -11,39 +11,16 @@ struct ptrace_faultinfo {
 	unsigned long addr;
 };
 
-struct ptrace_mmap {
-	unsigned long addr;
-	unsigned long len;
-	unsigned long prot;
-	unsigned long flags;
-	unsigned long fd;
-	unsigned long offset;
-};
-
-struct ptrace_munmap {
-	unsigned long addr;
-	unsigned long len;	
-};
-
-struct ptrace_mprotect {
-	unsigned long addr;
-	unsigned long len;	
-	unsigned long prot;	
-};
-
 struct ptrace_ldt {
 	int func;
   	void *ptr;
 	unsigned long bytecount;
 };
 
-#define PTRACE_FAULTINFO 42
-#define PTRACE_SIGPENDING 43
-#define PTRACE_MMAP 44
-#define PTRACE_MUNMAP 45
-#define PTRACE_MPROTECT 46
-#define PTRACE_LDT 47
-#define PTRACE_JOIN_MM 48
+#define PTRACE_FAULTINFO 52
+#define PTRACE_SIGPENDING 53
+#define PTRACE_LDT 54
+#define PTRACE_SWITCH_MM 55
 
 #endif
 

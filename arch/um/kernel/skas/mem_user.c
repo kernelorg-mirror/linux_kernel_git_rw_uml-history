@@ -8,61 +8,109 @@
 #include <sys/ptrace.h>
 #include "mem_user.h"
 #include "user.h"
-#include "skas_ptrace.h"
+#include "os.h"
 
-void map(int pid, unsigned long virt, unsigned long phys, unsigned long len, 
+#define MM_MMAP 54
+#define MM_MUNMAP 55
+#define MM_MPROTECT 56
+#define MM_COPY_SEGMENTS 57
+
+struct mm_mmap {
+	unsigned long addr;
+	unsigned long len;
+	unsigned long prot;
+	unsigned long flags;
+	unsigned long fd;
+	unsigned long offset;
+};
+
+struct mm_munmap {
+	unsigned long addr;
+	unsigned long len;	
+};
+
+struct mm_mprotect {
+	unsigned long addr;
+	unsigned long len;
+        unsigned int prot;
+};
+
+struct proc_mm_op {
+	int op;
+	union {
+		struct mm_mmap mmap;
+		struct mm_munmap munmap;
+	        struct mm_mprotect mprotect;
+		int copy_segments;
+	} u;
+};
+
+void map(int fd, unsigned long virt, unsigned long phys, unsigned long len, 
 	 int r, int w, int x)
 {
-	struct ptrace_mmap map;
+	struct proc_mm_op map;
 	struct mem_region *region;
-	int prot, err;
+	int prot, n;
 
 	prot = (r ? PROT_READ : 0) | (w ? PROT_WRITE : 0) | 
 		(x ? PROT_EXEC : 0);
 	region = phys_region(phys);
 
-	map = ((struct ptrace_mmap) { addr :	virt,
-				      len :	len,
-				      prot :	prot,
-				      flags :	MAP_SHARED | MAP_FIXED,
-				      fd :	region->fd,
-				      offset :	phys_offset(phys) });
-	err = ptrace(PTRACE_MMAP, pid, 0, &map);
-	if(err < 0) 
-		printk("map : PTRACE_MMAP failed, errno = %d\n", errno);
+	map = ((struct proc_mm_op) { .op 	= MM_MMAP,
+				     .u 	= 
+				     { .mmap	= 
+				       { .addr 		= virt,
+					 .len		= len,
+					 .prot		= prot,
+					 .flags		= MAP_SHARED | 
+					                  MAP_FIXED,
+					 .fd		= region->fd,
+					 .offset	= phys_offset(phys)
+				       } } } );
+	n = os_write_file(fd, (char *) &map, sizeof(map));
+	if(n != sizeof(map)) 
+		printk("map : /proc/mm map failed, errno = %d\n", errno);
 }
 
-int unmap(int pid, void *addr, int len)
+int unmap(int fd, void *addr, int len)
 {
-	struct ptrace_munmap unmap = ((struct ptrace_munmap) 
-				      { addr :	(unsigned long) addr,
-					len :	len });
-	int err;
+	struct proc_mm_op unmap;
+	int n;
 
-	err = ptrace(PTRACE_MUNMAP, pid, 0, &unmap);
-	if(err < 0) return(-errno);
-	else return(err);
+	unmap = ((struct proc_mm_op) { .op 	= MM_MUNMAP,
+				       .u 	= 
+				       { .munmap	= 
+					 { .addr 	= (unsigned long) addr,
+					   .len		= len } } } );
+	n = os_write_file(fd, (char *) &unmap, sizeof(unmap));
+	if((n != 0) && (n != sizeof(unmap)))
+		return(-errno);
+	return(0);
 }
 
-int protect(int pid, unsigned long addr, unsigned long len, int r, int w, 
+int protect(int fd, unsigned long addr, unsigned long len, int r, int w, 
 	    int x, int must_succeed)
 {
-	struct ptrace_mprotect protect;
-	int prot, err;
+	struct proc_mm_op protect;
+	int prot, n;
 
 	prot = (r ? PROT_READ : 0) | (w ? PROT_WRITE : 0) | 
 		(x ? PROT_EXEC : 0);
 
-	protect = ((struct ptrace_mprotect) { addr :	addr,
-					      len :	len,
-					      prot :	prot });
-	err = ptrace(PTRACE_MUNMAP, pid, 0, &protect);
-	if(err < 0){
+	protect = ((struct proc_mm_op) { .op 	= MM_MPROTECT,
+				       .u 	= 
+				       { .mprotect	= 
+					 { .addr 	= (unsigned long) addr,
+					   .len		= len,
+					   .prot	= prot } } } );
+
+	n = os_write_file(fd, (char *) &protect, sizeof(protect));
+	if((n != 0) && (n != sizeof(protect))){
 		if(must_succeed)
 			panic("protect failed, errno = %d", errno);
 		return(-errno);
 	}
-	else return(err);
+	return(0);
 }
 
 void before_mem_skas(unsigned long unused)

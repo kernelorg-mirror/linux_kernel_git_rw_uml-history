@@ -22,6 +22,8 @@ struct uml_pt_regs {
 #ifdef CONFIG_MODE_SKAS
 		struct {
 			unsigned long regs[HOST_FRAME_SIZE];
+			unsigned long fp[HOST_FP_SIZE];
+			unsigned long xfp[HOST_XFP_SIZE];
 			unsigned long fault_addr;
 			unsigned long fault_type;
 			unsigned long trap_type;

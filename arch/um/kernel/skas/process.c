@@ -7,8 +7,11 @@
 #include <errno.h>
 #include <signal.h>
 #include <setjmp.h>
+#include <sched.h>
 #include <sys/wait.h>
 #include <sys/ptrace.h>
+#include <sys/mman.h>
+#include <sys/user.h>
 #include <asm/unistd.h>
 #include "ptrace_user.h"
 #include "sysdep/ptrace.h"
@@ -17,6 +20,7 @@
 #include "skas.h"
 #include "skas_ptrace.h"
 #include "sysdep/sigcontext.h"
+#include "os.h"
 
 unsigned long exec_regs[FRAME_SIZE];
 
@@ -61,38 +65,70 @@ static void handle_trap(int pid, struct uml_pt_regs *regs)
 	handle_syscall(regs);
 }
 
-void userspace(int pid, struct uml_pt_regs *regs)
+int userspace_pid;
+
+static int userspace_tramp(void *arg)
+{
+	ptrace(PTRACE_TRACEME, 0, 0, 0);
+	os_stop_process(os_getpid());
+}
+
+void start_userspace(void)
+{
+	void *stack;
+	unsigned long sp;
+	int pid, status, n;
+
+	stack = mmap(NULL, PAGE_SIZE, PROT_READ | PROT_WRITE | PROT_EXEC,
+		     MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+	if(stack == MAP_FAILED)
+		panic("start_userspace : mmap failed, errno = %d", errno);
+	sp = (unsigned long) stack + PAGE_SIZE - sizeof(void *);
+
+	pid = clone(userspace_tramp, (void *) sp, 
+		    CLONE_FILES | CLONE_VM | SIGCHLD, NULL);
+	if(pid < 0)
+		panic("start_userspace : clone failed, errno = %d", errno);
+
+	n = waitpid(pid, &status, WUNTRACED);
+	if(n < 0)
+		panic("start_userspace : wait failed, errno = %d", errno);
+	if(!WIFSTOPPED(status) || (WSTOPSIG(status) != SIGSTOP))
+		panic("start_userspace : expected SIGSTOP, got status = %d",
+		      status);
+
+	if(munmap(stack, PAGE_SIZE) < 0)
+		panic("start_userspace : munmap failed, errno = %d\n", errno);
+
+	userspace_pid = pid;
+}
+
+void userspace(struct uml_pt_regs *regs)
 {
 	int err, status, op;
 
-	err = ptrace(PTRACE_SETREGS, pid, 0, regs->mode.skas.regs);
-	if(err)
-		panic("userspace - PTRACE_SETREGS failed, errno = %d\n", 
-		       errno);
+	restore_registers(regs);
 		
-	err = ptrace(PTRACE_SYSCALL, pid, 0, 0);
+	err = ptrace(PTRACE_SYSCALL, userspace_pid, 0, 0);
 	if(err)
 		panic("userspace - PTRACE_SYSCALL failed, errno = %d\n", 
 		       errno);
 	while(1){
-		err = waitpid(pid, &status, WUNTRACED);
+		err = waitpid(userspace_pid, &status, WUNTRACED);
 		if(err < 0)
 			panic("userspace - waitpid failed, errno = %d\n", 
 			      errno);
 
 		regs->is_user = 1;
-		err = ptrace_getregs(pid, regs->mode.skas.regs);
-		if(err)
-			panic("userspace - couldn't read registers, "
-			      "errno = %d\n", -err);
+		save_registers(regs);
 
 		if(WIFSTOPPED(status)){
 		  	switch(WSTOPSIG(status)){
 			case SIGSEGV:
-				handle_segv(pid);
+				handle_segv(userspace_pid);
 				break;
 			case SIGTRAP:
-			        handle_trap(pid, regs);
+			        handle_trap(userspace_pid, regs);
 				break;
 			case SIGIO:
 			case SIGVTALRM:
@@ -105,15 +141,11 @@ void userspace(int pid, struct uml_pt_regs *regs)
 			interrupt_end();
 		}
 
-		pid = external_pid(NULL);
-		err = ptrace_setregs(pid, regs->mode.skas.regs);
-		if(err)
-			panic("userspace - couldn't set registers, "
-			      "errno = %d\n", -err);
+		restore_registers(regs);
 
 		op = singlestepping_skas() ? PTRACE_SINGLESTEP : 
 			PTRACE_SYSCALL;
-		err = ptrace(op, pid, 0, 0);
+		err = ptrace(op, userspace_pid, 0, 0);
 		if(err)
 			panic("userspace - PTRACE_SYSCALL failed, "
 			      "errno = %d\n", errno);
@@ -144,10 +176,34 @@ void thread_wait(void *sw, void *fb)
 		longjmp(*fork_buf, 1);
 }
 
+void save_registers(struct uml_pt_regs *regs)
+{
+	if((ptrace(PTRACE_GETREGS, userspace_pid, 0, 
+		   regs->mode.skas.regs) < 0) ||
+	   (ptrace(PTRACE_GETFPREGS, userspace_pid, 0, 
+		   regs->mode.skas.fp) < 0) ||
+	   (ptrace(PTRACE_GETFPXREGS, userspace_pid, 0, 
+		   regs->mode.skas.xfp) < 0))
+		panic("switch_threads - saving registers failed, errno = %d\n",
+		      errno);
+}
+
+void restore_registers(struct uml_pt_regs *regs)
+{
+	if((ptrace(PTRACE_SETREGS, userspace_pid, 0, 
+		   regs->mode.skas.regs) < 0) ||
+	   (ptrace(PTRACE_SETFPREGS, userspace_pid, 0, 
+		   regs->mode.skas.fp) < 0) ||
+	   (ptrace(PTRACE_SETFPXREGS, userspace_pid, 0, 
+		   regs->mode.skas.xfp) < 0))
+		panic("switch_threads - saving registers failed, errno = %d\n",
+		      errno);
+}
+
 void switch_threads(void *me, void *next)
 {
 	jmp_buf my_buf, **me_ptr = me, *next_buf = next;
-
+	
 	*me_ptr = &my_buf;
 	if(setjmp(my_buf) == 0)
 		longjmp(*next_buf, 1);
@@ -184,9 +240,9 @@ int start_idle_thread(void *stack, void *switch_buf_ptr, void **fork_buf_ptr)
 
 void remove_sigstack(void)
 {
-	stack_t stack = ((stack_t) { ss_flags : SS_DISABLE,
-				     ss_sp :	NULL,
-				     ss_size :	0 });
+	stack_t stack = ((stack_t) { .ss_flags	= SS_DISABLE,
+				     .ss_sp	= NULL,
+				     .ss_size	= 0 });
 
 	if(sigaltstack(&stack, NULL) != 0)
 		panic("disabling signal stack failed, errno = %d\n", errno);
@@ -206,12 +262,38 @@ void initial_thread_cb_skas(void (*proc)(void *), void *arg)
 
 void halt_skas(void)
 {
+	block_signals();
 	longjmp(initial_jmpbuf, 3);
 }
 
 void reboot_skas(void)
 {
+	block_signals();
 	longjmp(initial_jmpbuf, 4);
+}
+
+int new_mm(void)
+{
+	int fd = os_open_file("/proc/mm", of_write(OPENFLAGS()), 0);
+
+	if(fd < 0)
+		return(-errno);
+	return(fd);
+}
+
+void switch_mm_skas(int mm_fd)
+{
+	int err;
+
+	err = ptrace(PTRACE_SWITCH_MM, userspace_pid, 0, mm_fd);
+	if(err)
+		panic("switch_mm_skas - PTRACE_SWITCH_MM failed, errno = %d\n",
+		      errno);
+}
+
+void kill_off_processes_skas(void)
+{
+	os_kill_process(userspace_pid, 1);
 }
 
 /*

@@ -41,9 +41,9 @@ void *_switch_to_tt(void *prev, void *next)
 
 	cpu = from->processor;
 	if(cpu == 0)
-		forward_interrupts(to->thread.extern_pid);
+		forward_interrupts(to->thread.mode.tt.extern_pid);
 #ifdef CONFIG_SMP
-	forward_ipi(cpu_data[cpu].ipi_pipe[0], to->thread.extern_pid);
+	forward_ipi(cpu_data[cpu].ipi_pipe[0], to->thread.mode.tt.extern_pid);
 #endif
 	local_irq_save(flags);
 
@@ -98,7 +98,7 @@ void *_switch_to_tt(void *prev, void *next)
 
 void release_thread_tt(struct task_struct *task)
 {
-	os_kill_process(task->thread.extern_pid, 0);
+	os_kill_process(task->thread.mode.tt.extern_pid, 0);
 }
 
 void exit_thread_tt(void)
@@ -230,7 +230,7 @@ int copy_thread_tt(int nr, unsigned long clone_flags, unsigned long sp,
 		SC_SET_SYSCALL_RETURN(p->thread.regs.regs.mode.tt, 0);
 		if(sp != 0) SC_SP(p->thread.regs.regs.mode.tt) = sp;
 	}
-	p->thread.extern_pid = new_pid;
+	p->thread.mode.tt.extern_pid = new_pid;
 
 	current->thread.request.op = OP_FORK;
 	current->thread.request.u.fork.pid = new_pid;
@@ -250,6 +250,22 @@ void halt_tt(void)
 	current->thread.request.op = OP_HALT;
 	os_usr1_process(os_getpid());
 	os_kill_process(os_getpid(), 0);
+}
+
+void kill_off_processes_tt(void)
+{
+	struct task_struct *p;
+	int me;
+
+	me = os_getpid();
+	for_each_task(p){
+		int pid = p->thread.mode.tt.extern_pid;
+		if((pid != me) && (pid != -1))
+			os_kill_process(p->thread.mode.tt.extern_pid, 0);
+	}
+	if((init_task.thread.mode.tt.extern_pid != me) &&
+	   (init_task.thread.mode.tt.extern_pid != -1))
+		os_kill_process(init_task.thread.mode.tt.extern_pid, 0);
 }
 
 void initial_thread_cb_tt(void (*proc)(void *), void *arg)
@@ -280,8 +296,8 @@ int do_proc_op(void *t, int proc_id)
 		break;
 	case OP_EXEC:
 		pid = thread->request.u.exec.pid;
-		do_exec(thread->extern_pid, pid);
-		thread->extern_pid = pid;
+		do_exec(thread->mode.tt.extern_pid, pid);
+		thread->mode.tt.extern_pid = pid;
 		cpu_tasks[task->processor].pid = pid;
 		break;
 	case OP_FORK:
@@ -426,7 +442,7 @@ void set_init_pid(int pid)
 {
 	int err;
 
-	init_task.thread.extern_pid = pid;
+	init_task.thread.mode.tt.extern_pid = pid;
 	err = os_pipe(init_task.thread.mode.tt.switch_pipe, 1, 1);
 	if(err)	panic("Can't create switch pipe for init_task, errno = %d", 
 		      err);
@@ -455,6 +471,31 @@ int start_uml_tt(void)
 	sp = (void *) init_task.thread.kernel_stack + 2 * PAGE_SIZE - 
 		sizeof(unsigned long);
 	return(tracer(start_kernel_proc, sp));
+}
+
+int external_pid_tt(struct task_struct *task)
+{
+	return(task->thread.mode.tt.extern_pid);
+}
+
+int thread_pid_tt(struct thread_struct *thread)
+{
+	return(thread->mode.tt.extern_pid);
+}
+
+int is_valid_pid(int pid)
+{
+	struct task_struct *task;
+
+        read_lock(&tasklist_lock);
+        for_each_task(task){
+                if(task->thread.mode.tt.extern_pid == pid){
+			read_unlock(&tasklist_lock);
+			return(1);
+                }
+        }
+	read_unlock(&tasklist_lock);
+	return(0);
 }
 
 /*

@@ -8,33 +8,22 @@
 #include "linux/slab.h"
 #include "asm/segment.h"
 #include "asm/mmu.h"
-
-spinlock_t mmu_lock = SPIN_LOCK_UNLOCKED;
-
-void release_segments_skas(struct mm_struct *mm)
-{
-	struct task_struct *p;
-	struct thread_mmu *tmmu;
-	struct mmu_context_skas *mmu = &mm->context.skas;
-	struct list_head *ele, *next;
-
-	spin_lock(&mmu_lock);
-	
-	list_for_each_safe(ele, next, &mmu->task_list){
-		tmmu = list_entry(ele, struct thread_mmu, list);
-		p = tmmu->task;
-		p->thread.mode.skas.mmu = NULL;
-		list_del(ele);
-		kfree(ele);
-	}
-
-	spin_unlock(&mmu_lock);
-}
+#include "os.h"
+#include "skas.h"
 
 int init_new_context_skas(struct task_struct *task, struct mm_struct *mm)
 {
-	INIT_LIST_HEAD(&mm->context.skas.task_list);
+	mm->context.skas.mm_fd = new_mm();
+	if(mm->context.skas.mm_fd < 0)
+		panic("init_new_context_skas - new_mm failed, errno = %d\n",
+		      mm->context.skas.mm_fd);
+
 	return(0);
+}
+
+void destroy_context_skas(struct mm_struct *mm)
+{
+	os_close_file(mm->context.skas.mm_fd);
 }
 
 /*

@@ -12,7 +12,7 @@ int main(int argc, char **argv)
 {
   print_head();
   print_constant_ptr("TASK_DEBUGREGS", THREAD_OFFSET(arch.debugregs));
-  print_constant("TASK_EXTERN_PID", "int", THREAD_OFFSET(extern_pid));
+  print_constant("TASK_EXTERN_PID", "int", THREAD_OFFSET(mode.tt.extern_pid));
   print_tail();
   return(0);
 }

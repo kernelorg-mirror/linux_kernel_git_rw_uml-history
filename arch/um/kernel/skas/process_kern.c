@@ -65,8 +65,7 @@ void new_thread_handler(int sig)
 
 	n = run_kernel_thread(fn, arg, &current->thread.exec_buf);
 	if(n == 1)
-		userspace(current->thread.extern_pid, 
-			  &current->thread.regs.regs);
+		userspace(&current->thread.regs.regs);
 	else if(n == 2)
 		do_exit(0);
 }
@@ -83,21 +82,12 @@ void release_thread_skas(struct task_struct *task)
 
 void exit_thread_skas(void)
 {
-	spin_lock(&mmu_lock);
-	if(current->thread.mode.skas.mmu != NULL){
-		list_del(&current->thread.mode.skas.mmu->list);
-		kfree(current->thread.mode.skas.mmu);
-		current->thread.mode.skas.mmu = NULL;
-	}
-	spin_lock(&mmu_lock);
-
-	os_kill_process(current->thread.extern_pid, 1);
 }
 
 void fork_handler(int sig)
 {
-	change_sig(SIGUSR1, 1);
-	thread_wait(&current->thread.mode.skas.switch_buf, 
+        change_sig(SIGUSR1, 1);
+ 	thread_wait(&current->thread.mode.skas.switch_buf, 
 		    current->thread.mode.skas.fork_buf);
   	
 	force_flush_all();
@@ -106,21 +96,7 @@ void fork_handler(int sig)
 	current->thread.prev_sched = NULL;
 	unblock_signals();
 
-	userspace(current->thread.extern_pid, &current->thread.regs.regs);
-}
-
-struct thread_mmu *alloc_thread_mmu(struct task_struct *task)
-{
-	struct thread_mmu *mmu;
-
-	mmu = kmalloc(sizeof(*mmu), GFP_KERNEL);
-	if(mmu == NULL)
-		return(NULL);
-
-	INIT_LIST_HEAD(&mmu->list);
-	mmu->task = task;
-	task->thread.mode.skas.mmu = mmu;
-	return(mmu);
+	userspace(&current->thread.regs.regs);
 }
 
 extern unsigned long exec_regs[];
@@ -129,44 +105,14 @@ int copy_thread_skas(int nr, unsigned long clone_flags, unsigned long sp,
 		     unsigned long stack_top, struct task_struct * p, 
 		     struct pt_regs *regs)
 {
-	struct thread_mmu *mmu;
   	void (*handler)(int);
-  	int pid, ret, err, gs, new_gs;
 
-	p->thread.mode.skas.mmu = NULL;
 	if(current->thread.forking){
-		new_gs = current->thread.regs.regs.mode.skas.regs[10];
-		asm("movw %%gs, %0" : "=m" (gs));
-		asm("movw %0, %%gs" : : "m" (*((short *) &new_gs)));
-	  	pid = user_thread(p->thread.kernel_stack + PAGE_SIZE, 
-				  clone_flags & CLONE_VM);
-		asm("movw %0, %%gs" : : "m" (*((short *) &gs)));
-		if(pid < 0)
-		  	return(pid);
-		p->thread.extern_pid = pid;
-
-		if(clone_flags & CLONE_VM){
-			err = ptrace(PTRACE_JOIN_MM, pid, 0, 
-				     current->thread.extern_pid);
-			if(err)
-				panic("copy_thread_skas - PTRACE_JOIN_MM"
-				      "failed\n");
-		}
-
-	  	memcpy(p->thread.regs.regs.mode.skas.regs, 
-		       current->thread.regs.regs.mode.skas.regs, 
-		       sizeof(p->thread.regs.regs.mode.skas.regs));
+	  	memcpy(&p->thread.regs.regs.mode.skas, 
+		       &current->thread.regs.regs.mode.skas, 
+		       sizeof(p->thread.regs.regs.mode.skas));
 		REGS_SET_SYSCALL_RETURN(p->thread.regs.regs.mode.skas.regs, 0);
 		if(sp != 0) REGS_SP(p->thread.regs.regs.mode.skas.regs) = sp;
-
-		ret = -ENOMEM;
-		mmu = alloc_thread_mmu(p);
-		if(mmu == NULL) 
-			goto out;
-
-		spin_lock(&mmu_lock);
-		list_add(&mmu->list, &p->mm->context.skas.task_list);
-		spin_unlock(&mmu_lock);
 
 		handler = fork_handler;
 	}
@@ -180,9 +126,7 @@ int copy_thread_skas(int nr, unsigned long clone_flags, unsigned long sp,
 	new_thread((void *) p->thread.kernel_stack, 
 		   &p->thread.mode.skas.switch_buf, 
 		   &p->thread.mode.skas.fork_buf, handler);
-	ret = 0;
- out:
-	return(ret);
+	return(0);
 }
 
 void init_idle_skas(void)
@@ -210,6 +154,7 @@ static int start_kernel_proc(void *unused)
 
 int start_uml_skas(void)
 {
+	start_userspace();
 	capture_signal_stack();
 
 	init_new_thread_signals(1);
@@ -220,6 +165,16 @@ int start_uml_skas(void)
 	return(start_idle_thread((void *) init_task.thread.kernel_stack,
 				 &init_task.thread.mode.skas.switch_buf,
 				 &init_task.thread.mode.skas.fork_buf));
+}
+
+int external_pid_skas(struct task_struct *task)
+{
+	return(userspace_pid);
+}
+
+int thread_pid_skas(struct thread_struct *thread)
+{
+	return(userspace_pid);
 }
 
 /*
