@@ -118,6 +118,7 @@ extern syscall_handler_t sys_sysinfo;
 extern syscall_handler_t sys_ipc;
 extern syscall_handler_t sys_fsync;
 extern syscall_handler_t sys_sigreturn;
+extern syscall_handler_t sys_rt_sigreturn;
 extern syscall_handler_t sys_clone;
 extern syscall_handler_t sys_setdomainname;
 extern syscall_handler_t sys_newuname;
@@ -412,7 +413,7 @@ syscall_handler_t *sys_call_table[] = {
 	[ __NR_setresgid ] = sys_setresgid16,
 	[ __NR_getresgid ] = sys_getresgid16,
 	[ __NR_prctl ] = sys_prctl,
-	[ __NR_rt_sigreturn ] = sys_ni_syscall,
+	[ __NR_rt_sigreturn ] = sys_rt_sigreturn,
 	[ __NR_rt_sigaction ] = sys_rt_sigaction,
 	[ __NR_rt_sigprocmask ] = sys_rt_sigprocmask,
 	[ __NR_rt_sigpending ] = sys_rt_sigpending,
