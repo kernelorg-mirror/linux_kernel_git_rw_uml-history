@@ -13,12 +13,14 @@
 #include "linux/devfs_fs_kernel.h"
 #include "linux/cdrom.h"
 #include "linux/proc_fs.h"
+#include "linux/ctype.h"
 #include "asm/segment.h"
 #include "asm/uaccess.h"
 #include "asm/irq.h"
 #include "user_util.h"
 #include "kern_util.h"
 #include "kern.h"
+#include "mconsole_kern.h"
 
 static int ubd_open(struct inode * inode, struct file * filp);
 static int ubd_release(struct inode * inode, struct file * file);
@@ -76,7 +78,19 @@ static struct gendisk fake_gendisk = {
 #define OPEN_FLAGS O_RDWR
 #endif
 
-struct {
+#define DEFAULT_UBD { \
+	file: 		NULL, \
+	is_dir:		0, \
+	count:		0, \
+	fd:		-1, \
+	size:		-1, \
+	boot_openflags:	OPEN_FLAGS, \
+	openflags:	OPEN_FLAGS, \
+	real:		NULL, \
+	fake:		NULL, \
+}
+
+struct ubd {
 	char *file;
 	int is_dir;
 	int count;
@@ -84,9 +98,22 @@ struct {
 	__u64 size;
 	int boot_openflags;
 	int openflags;
-} ubd_dev[MAX_DEV] = { { "root_fs", 0, 0, -1, 0, OPEN_FLAGS, OPEN_FLAGS }, 
-		       [ 1 ... MAX_DEV - 1 ] = 
-		       { NULL, 0, 0, -1, -1, OPEN_FLAGS, OPEN_FLAGS } };
+	devfs_handle_t real;
+	devfs_handle_t fake;
+} ubd_dev[MAX_DEV] = { 
+{ 
+	file: 		"root_fs",
+	is_dir:		0, 
+	count:		0, 
+	fd:		-1, 
+	size:		0, 
+	boot_openflags:	OPEN_FLAGS, 
+	openflags:	OPEN_FLAGS,
+	real:		NULL,
+	fake:		NULL,
+}, 
+[ 1 ... MAX_DEV - 1 ] = DEFAULT_UBD
+};
 
 static struct hd_driveid ubd_id = {
         cyls:		0,
@@ -148,11 +175,12 @@ static int fake_ide_setup(char *str)
 
 __setup("fake_ide", fake_ide_setup);
 
-static int ubd_setup(char *str)
+static int ubd_setup_common(char *str, int *index_out, int copy_name)
 {
 	int n;
 	int sync, perm = O_RDWR;
 
+	if(index_out) *index_out = -1;
 	n = *str++;
 	if(n == '='){
 		char *end;
@@ -183,6 +211,7 @@ static int ubd_setup(char *str)
 		printk(KERN_ERR "ubd_setup : index out of range\n");
 		return(1);
 	}
+	if(index_out) *index_out = n;
 	sync = ubd_dev[n].boot_openflags & O_SYNC;
 	if (*str == 'r') {
 		perm = O_RDONLY;
@@ -196,9 +225,19 @@ static int ubd_setup(char *str)
 		printk(KERN_ERR "ubd_setup : Expected '='\n");
 		return(1);
 	}
-	ubd_dev[n].file = str;
+	if(copy_name){
+		ubd_dev[n].file = kmalloc(strlen(str) + 1, GFP_ATOMIC);
+		if(ubd_dev[n].file == NULL) return(0);
+		strcpy(ubd_dev[n].file, str);
+	}
+	else ubd_dev[n].file = str;
 	ubd_dev[n].boot_openflags = perm | sync;
 	return(1);
+}
+
+static int ubd_setup(char *str)
+{
+	return(ubd_setup_common(str, NULL, 0));
 }
 
 __setup("ubd", ubd_setup);
@@ -273,15 +312,80 @@ __exitcall(kill_io_thread);
 
 int sync = 0;
 
+devfs_handle_t ubd_dir_handle;
+
+static int ubd_add(int n)
+{
+	char name[sizeof("nnnnnn\0")], dev_name[sizeof("ubd0x")];
+
+	if(ubd_dev[n].file == NULL) return(-1);
+	sprintf(name, "%d", n);
+	ubd_dev[n].real = devfs_register (ubd_dir_handle, name, 
+					  DEVFS_FL_DEFAULT, MAJOR_NR, n,
+					  S_IFBLK | S_IRUSR | S_IWUSR | 
+					  S_IRGRP |S_IWGRP,
+					  &ubd_blops, NULL);
+	if(fake_major != 0){
+		ubd_dev[n].fake = devfs_register (ubd_dir_handle, name, 
+						  DEVFS_FL_DEFAULT, fake_major,
+						  n, S_IFBLK | S_IRUSR | 
+						  S_IWUSR | S_IRGRP | S_IWGRP,
+						  &ubd_blops, NULL);
+	}
+	if(!strcmp(ubd_gendisk.major_name, "ubd")){
+		sprintf(dev_name, "%s%d", ubd_gendisk.major_name, n);
+	}
+	else sprintf(dev_name, "%s%c", ubd_gendisk.major_name, 
+		     n + 'a');
+	make_ide_entries(dev_name);
+	return(0);
+}
+
+static int ubd_config(char *str)
+{
+	int n, err;
+
+	err = ubd_setup_common(str, &n, 1);
+	if(err != 1) return(-1);
+	if(n != -1) ubd_add(n);
+	return(0);
+}
+
+static int ubd_remove(char *str)
+{
+	int n;
+
+	if(!isdigit(*str)) return(-1);
+	n = *str - '0';
+	if(ubd_dev[n].file == NULL) return(0);
+	if(ubd_dev[n].count > 0) return(-1);
+	if(ubd_dev[n].real != NULL) devfs_unregister(ubd_dev[n].real);
+	if(ubd_dev[n].fake != NULL) devfs_unregister(ubd_dev[n].fake);
+	ubd_dev[n] = ((struct ubd) DEFAULT_UBD);
+	return(0);
+}
+
+static struct mc_device ubd_mc = {
+	name:		"ubd",
+	config:		ubd_config,
+	remove:		ubd_remove,
+};
+
+int ubd_mc_init(void)
+{
+	mconsole_register_dev(&ubd_mc);
+	return(0);
+}
+
+__initcall(ubd_mc_init);
+
 int ubd_init(void)
 {
 	unsigned long stack;
         int i, err;
-	char name[6], dev_name[sizeof("ubd0x")];
-	devfs_handle_t devfs_handle;
 	request_queue_t *q;
 
-	devfs_handle = devfs_mk_dir (NULL, "ubd", NULL);
+	ubd_dir_handle = devfs_mk_dir (NULL, "ubd", NULL);
 	if (devfs_register_blkdev(MAJOR_NR, "ubd", &ubd_blops)) {
 		printk(KERN_ERR "ubd: unable to get major %d\n", MAJOR_NR);
 		return -1;
@@ -308,28 +412,7 @@ int ubd_init(void)
 		fake_gendisk.next = gendisk_head;
 		gendisk_head = &fake_gendisk;	
 	}
-	for(i=0;i<MAX_DEV;i++){
-  	        if(ubd_dev[i].file == NULL) continue;
-		sprintf(name, "%d", i);
-		devfs_register (devfs_handle, name, DEVFS_FL_DEFAULT, 
-				MAJOR_NR, i,
-				S_IFBLK | S_IRUSR | S_IWUSR | S_IRGRP |S_IWGRP,
-				&ubd_blops, NULL);
-		if(fake_major != 0){
-			devfs_register (devfs_handle, name, 
-					DEVFS_FL_DEFAULT, fake_major, i,
-					S_IFBLK | S_IRUSR | S_IWUSR | S_IRGRP |
-					S_IWGRP, &ubd_blops, NULL);
-		}
-		if(!strcmp(ubd_gendisk.major_name, "ubd")){
-			sprintf(dev_name, "%s%d", ubd_gendisk.major_name, i);
-		}
-		else {
-			sprintf(dev_name, "%s%c", ubd_gendisk.major_name, 
-				i + 'a');
-		}
-		make_ide_entries(dev_name);
-	}
+	for(i=0;i<MAX_DEV;i++) ubd_add(i);
 	if(sync){
 		printk(KERN_INFO "ubd : Synchronous mode\n");
 		return(0);
