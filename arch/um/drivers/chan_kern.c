@@ -1,5 +1,5 @@
 /* 
- * Copyright (C) 2000 Jeff Dike (jdike@karaya.com)
+ * Copyright (C) 2000, 2001, 2002 Jeff Dike (jdike@karaya.com)
  * Licensed under the GPL
  */
 
@@ -15,6 +15,74 @@
 #include "kern.h"
 #include "irq_user.h"
 #include "sigio.h"
+
+static void *not_configged_init(char *str, int device, struct chan_opts *opts)
+{
+	printk(KERN_ERR "Using a channel type which is configured out of "
+	       "UML\n");
+	return(NULL);
+}
+
+static int not_configged_open(int input, int output, int primary, void *data)
+{
+	printk(KERN_ERR "Using a channel type which is configured out of "
+	       "UML\n");
+	return(-ENODEV);
+}
+
+static void not_configged_close(int fd, void *data)
+{
+	printk(KERN_ERR "Using a channel type which is configured out of "
+	       "UML\n");
+}
+
+static int not_configged_read(int fd, void *data)
+{
+	printk(KERN_ERR "Using a channel type which is configured out of "
+	       "UML\n");
+	return(-EIO);
+}
+
+static int not_configged_write(int fd, const char *buf, int len, void *data)
+{
+	printk(KERN_ERR "Using a channel type which is configured out of "
+	       "UML\n");
+	return(-EIO);
+}
+
+static int not_configged_console_write(int fd, const char *buf, int len,
+				       void *data)
+{
+	printk(KERN_ERR "Using a channel type which is configured out of "
+	       "UML\n");
+	return(-EIO);
+}
+
+static int not_configged_window_size(int fd, void *data, unsigned short *rows,
+				     unsigned short *cols)
+{
+	printk(KERN_ERR "Using a channel type which is configured out of "
+	       "UML\n");
+	return(-ENODEV);
+}
+
+static void not_configged_free(void *data)
+{
+	printk(KERN_ERR "Using a channel type which is configured out of "
+	       "UML\n");
+}
+
+static struct chan_ops not_configged_ops = {
+	init:		not_configged_init,
+	open:		not_configged_open,
+	close:		not_configged_close,
+	read:		not_configged_read,
+	write:		not_configged_write,
+	console_write:	not_configged_console_write,
+	window_size:	not_configged_window_size,
+	free:		not_configged_free,
+	winch:		0,
+};
 
 static void tty_receive_char(struct tty_struct *tty, char ch)
 {
@@ -208,22 +276,40 @@ struct chan_type {
 struct chan_type chan_table[] = {
 #ifdef CONFIG_FD_CHAN
 	{ "fd", &fd_ops },
+#else
+	{ "fd", &not_configged_ops },
 #endif
+
 #ifdef CONFIG_NULL_CHAN
 	{ "null", &null_ops },
+#else
+	{ "null", &not_configged_ops },
 #endif
+
 #ifdef CONFIG_PORT_CHAN
 	{ "port", &port_ops },
+#else
+	{ "port", &not_configged_ops },
 #endif
+
 #ifdef CONFIG_PTY_CHAN
 	{ "pty", &pty_ops },
 	{ "pts", &pts_ops },
+#else
+	{ "pty", &not_configged_ops },
+	{ "pts", &not_configged_ops },
 #endif
+
 #ifdef CONFIG_TTY_CHAN
 	{ "tty", &tty_ops },
+#else
+	{ "tty", &not_configged_ops },
 #endif
+
 #ifdef CONFIG_XTERM_CHAN
 	{ "xterm", &xterm_ops },
+#else
+	{ "xterm", &not_configged_ops },
 #endif
 };
 
