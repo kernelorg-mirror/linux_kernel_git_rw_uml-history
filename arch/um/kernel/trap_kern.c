@@ -182,20 +182,18 @@ static void exit_debugger_cb(void *unused)
 {
 	if(debugger_pid != -1){
 		if(gdb_pid != -1){
-			if(detach(debugger_pid, 0) < 0)
-				printk("Detaching debugger failed - "
-				       "errno = %d\n", errno);
+			fake_child_exit();
 			gdb_pid = -1;
 		}
 		else kill_child_dead(debugger_pid);
 		debugger_pid = -1;
 	}
-	xterm_close(xterm_fd, xterm_data);
+	if(xterm_data != NULL) xterm_close(xterm_fd, xterm_data);
 }
 
 static void exit_debugger(void)
 {
-	if(xterm_data != NULL) tracing_cb(exit_debugger_cb, NULL);
+	tracing_cb(exit_debugger_cb, NULL);
 }
 
 __uml_exitcall(exit_debugger);
@@ -251,6 +249,8 @@ int gdb_remove(char *unused)
 	return(0);
 }
 
+#ifdef CONFIG_MCONSOLE
+
 static struct mc_device gdb_mc = {
 	name:		"gdb",
 	config:		gdb_config,
@@ -264,6 +264,8 @@ int gdb_mc_init(void)
 }
 
 __initcall(gdb_mc_init);
+
+#endif
 
 void signal_usr1(int sig)
 {

@@ -160,10 +160,46 @@ void child_proxy(pid_t pid, int status)
 		debugee.stopped = 1;
 		kill(debugger.pid, SIGCHLD);
 	}
-	else if(WIFEXITED(status) || WIFSIGNALED(status)) debugee.zombie = 1;
+	else if(WIFEXITED(status) || WIFSIGNALED(status)){
+		debugee.zombie = 1;
+		kill(debugger.pid, SIGCHLD);
+	}
 	else panic("proxy got unknown status (0x%x) on child (pid %d)", 
 		   status, pid);
 }
+
+void fake_child_exit(void)
+{
+	int status, pid;
+
+	child_proxy(1, W_EXITCODE(0, 0));
+	while(debugger.waiting == 1){
+		pid = waitpid(debugger.pid, &status, WUNTRACED);
+		if(pid != debugger.pid){
+			printk("fake_child_exit - waitpid failed, "
+			       "errno = %d\n", errno);
+			return;
+		}
+		debugger_proxy(status, debugger.pid);
+	}
+	pid = waitpid(debugger.pid, &status, WUNTRACED);
+	if(pid != debugger.pid){
+		printk("fake_child_exit - waitpid failed, "
+		       "errno = %d\n", errno);
+		return;
+	}
+	if(ptrace(PTRACE_DETACH, debugger.pid, 0, SIGCONT) < 0)
+		printk("fake_child_exit - PTRACE_DETACH failed, errno = %d\n",
+		       errno);
+}
+
+char gdb_init_string[] = 
+"att 1
+b panic
+b stop
+handle SIGWINCH nostop noprint pass
+handle SIGSEGV nostop noprint pass
+";
 
 int start_debugger(char *prog, int startup, int stop, int *fd_out)
 {
@@ -198,11 +234,7 @@ int start_debugger(char *prog, int startup, int stop, int *fd_out)
 			       errno);
 			exit(1);
 		}
-		write(fd, "att 1\n", strlen("att 1\n"));
-		write(fd, "b panic\n", strlen("b panic\n"));
-		write(fd, "b stop\n", strlen("b stop\n"));
-		write(fd, "handle SIGWINCH nostop noprint\n", 
-		      strlen("handle SIGWINCH nostop noprint\n"));
+		write(fd, gdb_init_string, sizeof(gdb_init_string) - 1);
 		if(startup){
 			if(stop){
 				write(fd, "b start_kernel\n",
