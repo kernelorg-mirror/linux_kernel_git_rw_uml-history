@@ -266,18 +266,6 @@ int copy_thread(int nr, unsigned long clone_flags, unsigned long esp,
   return(0);
 }
 
-void add_input_request(int op, void (*proc)(int), void *arg)
-{
-  if((current->thread.request.op == OP_INPUT) && 
-     (current->thread.request.u.input_request.op != INPUT_NONE))
-    panic("Unfinished input request");
-  current->thread.request.op = OP_INPUT;
-  current->thread.request.u.input_request.op = op;
-  current->thread.request.u.input_request.proc = proc;
-  current->thread.request.u.input_request.arg = arg;
-  usr1_pid(getpid());
-}
-
 struct {
   struct task_struct *from;
   struct task_struct *to;
@@ -285,9 +273,6 @@ struct {
 } switch_record[1024];
 
 int switch_index = 0;
-
-DECLARE_MUTEX(input_sem);
-void *input_task;
 
 int do_proc_op(void *t, int proc_id)
 {
@@ -334,14 +319,6 @@ int do_proc_op(void *t, int proc_id)
 				  task->thread.request.u.thread.flags,
 				  task->thread.request.u.thread.cpu);
     task->thread.request.u.thread.new_pid = new_pid;
-    break;
-  case OP_INPUT:
-    task->thread.request.u.input_request.pid = getpid();
-    down(&input_sem);
-    input_task = task;
-    usr1_and_wait(get_main_pid());
-    input_task = NULL;
-    up(&input_sem);
     break;
   case OP_FORK:
     new = task->thread.request.u.fork.task;
@@ -430,25 +407,6 @@ unsigned long *fork_regs(void *task)
 int page_size(void)
 {
   return(PAGE_SIZE);
-}
-
-int get_input_request(void *t, void (**proc_out)(int), void **arg_out, 
-		      int *pid_out)
-{
-  struct task_struct *task;
-  int op;
-
-  task = t;
-  op = task->thread.request.u.input_request.op;
-  *pid_out = -1;
-  if((op == INPUT_NEW_FD) || (op == INPUT_CB)){
-    *proc_out = task->thread.request.u.input_request.proc;
-    *arg_out = task->thread.request.u.input_request.arg;
-    *pid_out = task->thread.request.u.input_request.pid;
-  }
-  task->thread.request.op = OP_NONE;
-  task->thread.request.u.input_request.op = INPUT_NONE;
-  return(op);
 }
 
 static unsigned long input_mask = 0;
