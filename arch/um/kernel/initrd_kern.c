@@ -36,7 +36,7 @@ __uml_postsetup(read_initrd);
 
 static int __init uml_initrd_setup(char *line, int *add)
 {
-	initrd = uml_strdup(line);
+	initrd = line;
 	return 0;
 }
 
