@@ -17,9 +17,6 @@ extern char *ptsname(int __fd);
 extern int write(int, const char *, int);
 #endif
 
-#define y(s) #s
-#define yy(s) y(s)
-
 enum { OP_NONE, OP_EXEC, OP_SWITCH, OP_THREAD, OP_FORK, OP_FORK_FINISH,
        OP_TRACE_ON, OP_TRACE_OFF, OP_REBOOT, OP_HALT, OP_CB };
 

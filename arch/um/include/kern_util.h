@@ -8,9 +8,6 @@
 
 #include "sysdep/ptrace.h"
 
-#define x(s) #s
-#define xx(s) x(s)
-
 #ifndef	_UNISTD_H
 extern int write(int, const char *, int);
 #endif
@@ -118,8 +115,8 @@ extern void protect_kernel_mem(void);
 extern unsigned long get_kmem_end(void);
 extern void set_kmem_end(unsigned long);
 extern void *diff_stacks(int size, char *stack1, struct sys_pt_regs *regs1, 
-			 char *stack2, struct sys_pt_regs *regs2,
-			 struct sys_pt_regs *regs_out, 
+			 char *stack2, struct sys_pt_regs *regs2, 
+			 char **mask_out, struct sys_pt_regs *regs_out, 
 			 struct sys_pt_regs *regs_out_mask);
 #endif
 

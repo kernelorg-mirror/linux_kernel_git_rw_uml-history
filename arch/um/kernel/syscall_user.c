@@ -51,7 +51,6 @@ void process_stack_handler(int sig)
 
 void alt_stack_handler(int unused)
 {
-	printk("&unused = %p\n", &unused);
 	kill(getpid(), SIGSTOP);
 	signal_deliverer();
 }
