@@ -8,6 +8,7 @@
 #include "linux/sched.h"
 #include "linux/init.h"
 #include "asm/current.h"
+#include "asm/softirq.h"
 #include "stdio_console.h"
 #include "user_util.h"
 #include "kern_util.h"
@@ -111,6 +112,7 @@ int stdio_init(void)
   if (tty_register_driver(&console_driver))
     panic("Couldn't register console driver\n");
   setup_fd(0);
+  init_bh(CONSOLE_BH, input_handler);
   add_input_request(INPUT_NEW_FD, 0, stdio_rcv_proc);
   return(0);
 }
