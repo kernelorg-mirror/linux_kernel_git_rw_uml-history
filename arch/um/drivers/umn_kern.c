@@ -8,6 +8,7 @@
 #include "linux/skbuff.h"
 #include "linux/if_arp.h"
 #include "linux/init.h"
+#include <linux/spinlock.h>
 #include "umn.h"
 #include "user_util.h"
 #include "kern.h"
@@ -25,16 +26,21 @@ struct umn {
 	int buffsize;
 	struct net_device dev;
 	char *ptp_addr;
+	spinlock_t lock;
 };
 
-struct umn umn = { 0, -1, -1, -1, -1, -1, 0, { }, 0, { }, "192.168.0.254" };
+struct umn umn = { 0, -1, -1, -1, -1, -1, 0, { }, 0, { }, "192.168.0.254",
+                   SPIN_LOCK_UNLOCKED };
 
 static int xmit(struct sk_buff *skb, struct net_device *dev)
 {
+	unsigned long flags;
 	int ret;
 
+	spin_lock_irqsave(&umn.lock, flags);
 	ret = umn_send_packet(umn.tty_fd, skb->data, skb->len);
 	dev_kfree_skb(skb);
+	spin_unlock_irqrestore(&lp->lock, flags);
 	return(ret);
 }
 
