@@ -5,12 +5,17 @@
 
 extern void panic(char *fmt, ...);
 
-int open_fhd_fs(char *file, int openflags)
+int open_fhd_fs(char *file, int *openflags)
 {
   int fd;
 
-  if((fd = open(file, openflags, 0)) < 0) return(-errno);
-  else return(fd);
+  if((fd = open(file, *openflags, 0)) < 0){
+    if((*openflags != O_RDWR) || 
+       ((errno != EROFS) && (errno != EACCES))) return(-errno);
+    *openflags = O_RDONLY;
+    if((fd = open(file, *openflags, 0)) < 0) return(-errno);
+  }
+  return(fd);
 }
 
 int lseek_fhd_fs(int fd, int offset)
