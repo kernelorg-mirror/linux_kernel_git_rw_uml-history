@@ -26,12 +26,12 @@ struct {
 
 int syscall_index = 0;
 
-void signal_deliverer(int sig)
+static void signal_deliverer(int altstack)
 {
   void *task;
-  unsigned long args[5], regs[17];
+  unsigned long args[6], regs[17];
   long result;
-  int syscall;
+  int syscall, done, again;
 
 #ifdef __SMP__
   task = cpu_tasks[pid_to_processor_id(getpid())].task;
@@ -40,23 +40,39 @@ void signal_deliverer(int sig)
 #endif
   syscall = redoing_syscall(task, args, &result);
   memcpy(regs, process_state(task), sizeof(regs));
-  deliver_signals(task);
-  if(syscall != -1){
-    store_syscall(task, syscall, args[0], args[1], args[2], args[3], args[4]);
-    set_syscall_result(task, result, 1);
-    memcpy(process_state(task), regs, sizeof(regs));
-    kill(getpid(), SIGSTOP);
-  }
-  else {
+  done = deliver_signals(task, altstack);
+  if(!altstack && done && (syscall == -1)){
     block_signals(task);
     set_user_thread(task, 1);
     unblock_signals(task);
   }
+  else {
+    again = (syscall != -1);
+    store_syscall(task, syscall, args[0], args[1], args[2], args[3], args[4],
+		  args[5]);
+    set_syscall_result(task, result, again);
+    memcpy(process_state(task), regs, sizeof(regs));
+    kill(getpid(), SIGSTOP);
+  }
+}
+
+void process_stack_handler(int sig)
+{
+  signal_deliverer(0);
+}
+
+int alt_stack_handler(void *arg)
+{
+  ptrace(PTRACE_TRACEME, 0, 0, 0);
+  kill(getpid(), SIGSTOP);
+  signal_deliverer(1);
+  return(0);
 }
 
 void syscall_handler(int unused)
 {
-  unsigned long args[5], result, sp;
+  unsigned long args[6], sp, *regs;
+  long result;
   void (*old_handler)(int);
   int index, syscall, again, n;
 
@@ -77,17 +93,24 @@ void syscall_handler(int unused)
   syscall_record[index].pid = current_pid(NULL);
   syscall_record[index].result = 0xdeadbeef;
   gettimeofday(&syscall_record[index].start, NULL);
+  syscall_trace();
+  regs = process_state(NULL);
+  store_syscall(NULL, regs[ORIG_EAX], regs[EBX], regs[ECX], regs[EDX], 
+		regs[ESI], regs[EDI], regs[EBP]);
+  syscall = current_syscall(NULL, args);
   result = execute_syscall(syscall, args);
   again = 0;
   if((result == -ERESTARTNOHAND) || (result == -ERESTARTSYS) || 
      (result == -ERESTARTNOINTR))
-    again = do_signal(NULL, &result, NULL);
+    do_signal(NULL, NULL, &result, &again);
+  regs[EAX] = result;
+  syscall_trace();
   syscall_record[index].result = result;
   gettimeofday(&syscall_record[index].end, NULL);
   ret_from_sys_call(NULL);
   set_syscall_result(NULL, result, again);
   set_signal_handler(SIGSEGV, old_handler);
-  sp = process_state(NULL)[UESP];
+  sp = regs[UESP];
   n = *((int *) sp);
   zero_address(sp);
   *((int *) sp) = n;
@@ -100,7 +123,7 @@ void syscall_handler(int unused)
 void finish_syscall(int pid, void *task, long result, int again)
 {
   void *stack;
-  unsigned long *regs;
+  unsigned long *regs, sp;
   int tracing, sig, cont_type, n;
 
   tracing = 1;
@@ -109,12 +132,19 @@ void finish_syscall(int pid, void *task, long result, int again)
   regs[EAX] = result;
   if(ptrace(PTRACE_SETREGS, pid, 0, regs) < 0)
     panic("Couldn't set system call return value");
-  if(have_signals(task)){
+  if(have_signals(task, 0)){
     sig = SIGUSR2;
     tracing = 0;
   }
+  else if(have_signals(task, 1)){
+    regs = altstack_state(task, &stack, &n);
+    if(ptrace(PTRACE_SETREGS, pid, 0, regs) < 0)
+      panic("Couldn't set alternate stack state");
+    sp = um_virt_to_phys(task, regs[UESP]);
+    memcpy((void *) sp, stack, n);
+    tracing = 0;
+  }
   else if(again){
-    /*    PROC_UNTESTED(); */
     regs = syscall_state(task, &stack, &n);
     if(ptrace(PTRACE_SETREGS, pid, 0, regs) < 0)
       panic("Couldn't restart system call");
@@ -151,7 +181,7 @@ void do_syscall(void *task, int pid)
     return;
   }
   store_syscall(task, syscall, regs[EBX], regs[ECX], regs[EDX], regs[ESI],
-		regs[EDI]);
+		regs[EDI], regs[EBP]);
   set_tracing(task, 0);
   regs = syscall_state(task, &stack, &n);
   if(ptrace(PTRACE_SETREGS, pid, 0, regs) < 0)
