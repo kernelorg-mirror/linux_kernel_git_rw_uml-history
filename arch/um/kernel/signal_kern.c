@@ -166,11 +166,14 @@ static int handle_signal(unsigned long signr, struct k_sigaction *ka,
 	context = (struct signal_context *) sp;
 	if(error != NULL) 
 		UM_SET_SYSCALL_RETURN(&current->thread.process_regs, *error);
-	context->regs = current->thread.process_regs;
-	context->repeat = current->thread.repeat_syscall;
-	context->sigs = save;
-	context->prev = current->thread.signal_context;
-	current->thread.signal_context = context;
+
+	copy_to_user(&context->regs, &current->thread.process_regs, 
+		     sizeof(current->thread.process_regs));
+	copy_to_user(&context->repeat, &current->thread.repeat_syscall,
+		     sizeof(current->thread.repeat_syscall));
+	copy_to_user(&context->sigs, &save, sizeof(save));
+	copy_to_user(&current->thread.signal_context, &context, 
+		     sizeof(context));
 
 	sp -= 4 * sizeof(void *);
 	setup_stack(sp, &current->thread.altstack_regs);
