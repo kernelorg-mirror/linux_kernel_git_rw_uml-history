@@ -13,6 +13,7 @@
 #include "user_util.h"
 #include "kern_util.h"
 #include "user.h"
+#include "sysdep/sigcontext.h"
 
 static void signal_segv(int sig)
 {
@@ -190,11 +191,11 @@ void segv_handler(int sig)
   if(segfault_index == 1024) segfault_index = 0;
   unlock_trap();
   nsegfaults++;
-  segfault_record[index].address = sc->cr2;
+  segfault_record[index].address = SC_FAULT_ADDR(sc);
   segfault_record[index].pid = getpid();
-  segfault_record[index].is_write = sc->err & 2;
+  segfault_record[index].is_write = SC_FAULT_WRITE(sc);
   change_sig(SIGUSR1, 1);
-  segv(sc->cr2, sc->eip, sc->err & 2, is_user);
+  segv(SC_FAULT_ADDR(sc), sc->eip, SC_FAULT_WRITE(sc), is_user);
   change_sig(SIGUSR1, 0);
   set_user_thread(NULL, is_user, 0);
 }
