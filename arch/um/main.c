@@ -15,6 +15,7 @@
 #include "user_util.h"
 #include "kern_util.h"
 #include "mem_user.h"
+#include "signal_user.h"
 #include "user.h"
 #include "init.h"
 #include "mode.h"
@@ -64,6 +65,16 @@ static __init void do_uml_initcalls(void)
 		(*call)();
 		call++;
 	}
+}
+
+static void last_ditch_exit(int sig)
+{
+	CHOOSE_MODE(kmalloc_ok = 0, (void) 0);
+	signal(SIGINT, SIG_DFL);
+	signal(SIGTERM, SIG_DFL);
+	signal(SIGHUP, SIG_DFL);
+	uml_cleanup();
+	exit(1);
 }
 
 extern int uml_exitcode;
@@ -120,6 +131,10 @@ int main(int argc, char **argv, char **envp)
 		}
 	}
 	new_argv[argc] = NULL;
+
+	set_handler(SIGINT, last_ditch_exit, SA_ONESHOT | SA_NODEFER, -1);
+	set_handler(SIGTERM, last_ditch_exit, SA_ONESHOT | SA_NODEFER, -1);
+	set_handler(SIGHUP, last_ditch_exit, SA_ONESHOT | SA_NODEFER, -1);
 
 	do_uml_initcalls();
 	ret = linux_main(argc, argv);
