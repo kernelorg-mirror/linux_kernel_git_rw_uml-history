@@ -136,6 +136,8 @@ extern long sys_stat64(char * filename, struct stat64 * statbuf, long flags);
 extern long sys_lstat64(char * filename, struct stat64 * statbuf, long flags);
 extern long sys_fstat64(unsigned long fd, struct stat64 * statbuf, long flags);
 extern long sys_times(struct tms * tbuf);
+extern long sys_chroot(const char * filename);
+extern long sys_creat(const char * pathname, int mode);
 
 static int sys_fork(void)
 {
@@ -360,6 +362,9 @@ int execute_syscall(int syscall, unsigned long *args)
   case __NR_close:				/* 6 */
     res = sys_close(arg1);
     break;
+  case __NR_creat:				/* 8 */
+    res = sys_creat((const char *) arg1, arg2);
+    break;
   case __NR_link:				/* 9 */
     res = sys_link((const char *) arg1, (const char *) arg2);
     break;
@@ -469,6 +474,9 @@ int execute_syscall(int syscall, unsigned long *args)
     break;
   case __NR_umask:				/* 60 */
     res = sys_umask(arg1);
+    break;
+  case __NR_chroot:				/* 61 */
+    res = sys_chroot((const char *) arg1);
     break;
   case __NR_dup2:				/* 63 */
     res = sys_dup2(arg1, arg2);
