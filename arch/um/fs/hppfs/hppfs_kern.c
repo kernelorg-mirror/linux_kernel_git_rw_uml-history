@@ -6,96 +6,27 @@
 #include <linux/fs.h>
 #include <linux/module.h>
 #include <linux/slab.h>
+#include <linux/list.h>
+#include <linux/kernel.h>
+#include <asm/uaccess.h>
 #include "os.h"
 
+struct hppfs_data {
+	struct list_head list;
+	char contents[PAGE_SIZE - sizeof(struct list_head)];
+};
+
 struct hppfs_private {
-	int host_file;
-	unsigned int host_sock:1;
-	unsigned int host_filter:1;
-	unsigned int sent_data:1;
 	struct file proc_file;
+	int host_fd;
+	loff_t len;
+	struct hppfs_data *contents;
 };
 
 #define HPPFS_SUPER_MAGIC 0xb00000ee
 
 static struct inode *get_inode(struct super_block *sb, struct dentry *dentry,
 			       int *error);
-
-struct dentry_operations hppfs_dentry_ops = {
-};
-
-struct dentry *hppfs_lookup(struct inode *ino, struct dentry *dentry)
-{
-	struct dentry *proc_dentry;
-	struct inode *inode;
-	int err;
-
-	proc_dentry = lookup_hash(&dentry->d_name, ino->u.hppfs_i.proc_dentry);
-	if(IS_ERR(proc_dentry))
-		return(proc_dentry);
-
-	inode = get_inode(ino->i_sb, proc_dentry, &err);
-	if(err != 0) 
-		return(ERR_PTR(err));
-
-	d_add(dentry, inode);
-	dentry->d_op = &hppfs_dentry_ops;
-	return(NULL);
-}
-
-static struct inode_operations hppfs_file_iops = {
-};
-
-static struct inode_operations hppfs_dir_iops = {
-	lookup:		hppfs_lookup,
-};
-
-static ssize_t read_proc(struct file *file, struct file *hppfs_file, char *buf,
-			 ssize_t count, loff_t *ppos)
-{
-	ssize_t (*read)(struct file *, char *, size_t, loff_t *);
-	ssize_t n;
-
-	read = file->f_dentry->d_inode->i_fop->read;
-		
-	file->f_pos = hppfs_file->f_pos;
-	n = (*read)(file, buf, count, &file->f_pos);
-	hppfs_file->f_pos = file->f_pos;
-	if(ppos) *ppos = file->f_pos;
-	return(n);
-}
-
-static ssize_t hppfs_read(struct file *file, char *buf, size_t count, 
-			  loff_t *ppos)
-{
-	struct hppfs_private *data = file->private_data;
-	int n, fd;
-
-	fd = data->host_file;
-	if(fd > 0){
-		if(!data->host_sock){
-			n = os_seek_file(fd, *ppos);
-			if(n < 0)
-				return(n);
-		}
-		else if(data->host_filter && !data->sent_data){
-			while((n = read_proc(&data->proc_file, file, buf, 
-					     count, NULL)) > 0)
-				os_write_file(fd, buf, n);
-			os_shutdown_socket(fd, 0, 1);
-			data->sent_data = 1;
-		}
-
-		n = os_read_file(fd, buf, count);
-		if(n < 0)
-			return(n);
-
-		*ppos += n;
-	}
-	else n = read_proc(&data->proc_file, file, buf, count, ppos);
-
-	return(n);
-}
 
 static char *dentry_name(struct dentry *dentry, int extra)
 {
@@ -128,6 +59,183 @@ static char *dentry_name(struct dentry *dentry, int extra)
 	return(name);
 }
 
+struct dentry_operations hppfs_dentry_ops = {
+};
+
+static int file_removed(struct dentry *dentry, const char *file)
+{
+	char *host_file;
+	int extra, fd;
+
+	extra = 0;
+	if(file != NULL) extra += strlen(file) + 1;
+
+	host_file = dentry_name(dentry, extra + strlen("/remove"));
+	if(host_file == NULL){
+		printk("hppfs_lookup : allocation failed\n");
+		return(-ENOMEM);
+	}
+
+	if(file != NULL){
+		strcat(host_file, "/");
+		strcat(host_file, file);
+	}
+	strcat(host_file, "/remove");
+
+	fd = os_open_file(host_file, of_read(OPENFLAGS()), 0);
+	kfree(host_file);
+	if(fd > 0){
+		os_close_file(fd);
+		return(1);
+	}
+	return(0);
+}
+
+static struct dentry *hppfs_lookup(struct inode *ino, struct dentry *dentry)
+{
+	struct dentry *proc_dentry;
+	struct inode *inode;
+	int err, deleted;
+
+	deleted = file_removed(dentry, NULL);
+	if(deleted < 0)
+		return(ERR_PTR(deleted));
+	else if(deleted)
+		return(ERR_PTR(-ENOENT));
+
+	proc_dentry = lookup_hash(&dentry->d_name, ino->u.hppfs_i.proc_dentry);
+	if(IS_ERR(proc_dentry))
+		return(proc_dentry);
+
+	inode = get_inode(ino->i_sb, proc_dentry, &err);
+	if(err != 0) 
+		return(ERR_PTR(err));
+
+	d_add(dentry, inode);
+	dentry->d_op = &hppfs_dentry_ops;
+	return(NULL);
+}
+
+static struct inode_operations hppfs_file_iops = {
+};
+
+static struct inode_operations hppfs_dir_iops = {
+	lookup:		hppfs_lookup,
+};
+
+static ssize_t read_proc(struct file *file, char *buf, ssize_t count, 
+			 loff_t *ppos)
+{
+	ssize_t (*read)(struct file *, char *, size_t, loff_t *);
+	ssize_t n;
+
+	read = file->f_dentry->d_inode->i_fop->read;
+		
+	/* procfs expects to be copying into userspace buffers.  So, we
+	 * set KERNEL_DS in order to fake it out.
+	 */
+	set_fs(KERNEL_DS);
+	n = (*read)(file, buf, count, &file->f_pos);
+	set_fs(USER_DS);
+
+	if(ppos) *ppos = file->f_pos;
+	return(n);
+}
+
+static ssize_t hppfs_read_file(int fd, char *buf, ssize_t count)
+{
+	ssize_t n;
+	int cur, err;
+	char *new_buf;
+
+	n = -ENOMEM;
+	new_buf = kmalloc(PAGE_SIZE, GFP_KERNEL);
+	if(new_buf == NULL){
+		printk("hppfs_read_file : kmalloc failed\n");
+		goto out;
+	}
+	n = 0;
+	while(count > 0){
+		cur = min_t(ssize_t, count, PAGE_SIZE);
+		err = os_read_file(fd, new_buf, cur);
+		if(err < 0){
+			printk("hppfs_read : read failed, errno = %d\n",
+			       count);
+			n = err;
+			goto out_free;
+		}
+		else if(err == 0)
+			break;
+
+		if(copy_to_user(buf, new_buf, err)){
+			n = -EFAULT;
+			goto out_free;
+		}
+		n += err;
+		count -= err;
+	}
+ out_free:
+	kfree(new_buf);
+ out:
+	return(n);
+}
+
+static ssize_t hppfs_read(struct file *file, char *buf, size_t count, 
+			  loff_t *ppos)
+{
+	struct hppfs_private *hppfs = file->private_data;
+	struct hppfs_data *data;
+	loff_t off;
+	int err;
+
+	if(hppfs->contents != NULL){
+		if(*ppos >= hppfs->len) return(0);
+
+		data = hppfs->contents;
+		off = *ppos;
+		while(off >= sizeof(data->contents)){
+			data = list_entry(&data->list.next, struct hppfs_data,
+					  list);
+			off -= sizeof(data->contents);
+		}
+
+		if(off + count > hppfs->len)
+			count = hppfs->len - off;
+		memcpy(buf, &data->contents[off], count);
+		*ppos += count;
+	}
+	else if(hppfs->host_fd != -1){
+		err = os_seek_file(hppfs->host_fd, *ppos);
+		if(err){
+			printk("hppfs_read : seek failed, errno = %d\n", err);
+			return(err);
+		}
+		count = hppfs_read_file(hppfs->host_fd, buf, count);
+		if(count > 0)
+			*ppos += count;
+	}
+	else count = read_proc(&hppfs->proc_file, buf, count, ppos);
+
+	return(count);
+}
+
+static ssize_t hppfs_write(struct file *file, const char *buf, size_t len, 
+			   loff_t *ppos)
+{
+	struct hppfs_private *data = file->private_data;
+	struct file *proc_file = &data->proc_file;
+	ssize_t (*write)(struct file *, const char *, size_t, loff_t *);
+	int err;
+
+	write = proc_file->f_dentry->d_inode->i_fop->write;
+
+	proc_file->f_pos = file->f_pos;
+	err = (*write)(proc_file, buf, len, &proc_file->f_pos);
+	file->f_pos = proc_file->f_pos;
+
+	return(err);
+}
+
 static int open_host_sock(char *host_file, int *filter_out)
 {
 	char *end;
@@ -146,6 +254,100 @@ static int open_host_sock(char *host_file, int *filter_out)
 	return(fd);
 }
 
+static void free_contents(struct hppfs_data *head)
+{
+	struct hppfs_data *data;
+	struct list_head *ele, *next;
+
+	if(head == NULL) return;
+
+	list_for_each_safe(ele, next, &head->list){
+		data = list_entry(ele, struct hppfs_data, list);
+		kfree(data);
+	}
+	kfree(head);
+}
+
+static struct hppfs_data *hppfs_get_data(int fd, int filter, 
+					 struct file *proc_file, 
+					 struct file *hppfs_file, 
+					 loff_t *size_out)
+{
+	struct hppfs_data *data, *new, *head;
+	int n, err;
+
+	err = -ENOMEM;
+	data = kmalloc(sizeof(*data), GFP_KERNEL);
+	if(data == NULL){
+		printk("hppfs_get_data : head allocation failed\n");
+		goto failed;
+	}
+
+	INIT_LIST_HEAD(&data->list);
+
+	head = data;
+	*size_out = 0;
+
+	if(filter){
+		while((n = read_proc(proc_file, data->contents,
+				     sizeof(data->contents), NULL)) > 0)
+			os_write_file(fd, data->contents, n);
+		err = os_shutdown_socket(fd, 0, 1);
+		if(err){
+			printk("hppfs_get_data : failed to shut down "
+			       "socket\n");
+			goto failed_free;
+		}
+	}
+	while(1){
+		n = os_read_file(fd, data->contents, sizeof(data->contents));
+		if(n < 0){
+			err = n;
+			printk("hppfs_get_data : read failed, errno = %d\n",
+			       err);
+			goto failed_free;
+		}
+		else if(n == 0)
+			break;
+
+		*size_out += n;
+
+		if(n < sizeof(data->contents))
+			break;
+
+		new = kmalloc(sizeof(*data), GFP_KERNEL);
+		if(new == 0){
+			printk("hppfs_get_data : data allocation failed\n");
+			err = -ENOMEM;
+			goto failed_free;
+		}
+	
+		INIT_LIST_HEAD(&new->list);
+		list_add(&new->list, &data->list);
+		data = new;
+	}
+	return(head);
+
+ failed_free:
+	free_contents(head);
+ failed:		
+	return(ERR_PTR(err));
+}
+
+static struct hppfs_private *hppfs_data(void)
+{
+	struct hppfs_private *data;
+
+	data = kmalloc(sizeof(*data), GFP_KERNEL);
+	if(data == NULL)
+		return(data);
+
+	*data = ((struct hppfs_private ) { host_fd : 		-1,
+					   len : 		-1,
+					   contents :		NULL } );
+	return(data);
+}
+
 static int hppfs_open(struct inode *inode, struct file *file)
 {
 	struct hppfs_private *data;
@@ -154,45 +356,50 @@ static int hppfs_open(struct inode *inode, struct file *file)
 	int err, fd, type, filter;
 
 	err = -ENOMEM;
-	data = kmalloc(sizeof(*data), GFP_KERNEL);
+	data = hppfs_data();
 	if(data == NULL)
 		goto out;
 
-	data->host_file = -1;
 	host_file = dentry_name(file->f_dentry, strlen("/rw"));
 	if(host_file == NULL)
 		goto out_free2;
-
-	type = os_file_type(host_file);
-	if(type == OS_TYPE_FILE){
-		fd = os_open_file(host_file, of_read(OPENFLAGS()), 0);
-		if(fd >= 0) 
-			data->host_file = fd;
-		data->host_sock = 0;
-	}
-	else if(type == OS_TYPE_DIR){
-		fd = open_host_sock(host_file, &filter);
-		if(fd > 0){
-			data->host_file = fd;
-			data->host_sock = 1;
-			data->sent_data = 0;
-			data->host_filter = filter;
-		}
-	}
-	kfree(host_file);
 
 	proc_dentry = inode->u.hppfs_i.proc_dentry;
 	err = init_private_file(&data->proc_file, proc_dentry, file->f_mode);
 	if(err)
 		goto out_free1;
 
-	file->f_pos = data->proc_file.f_pos;
+	type = os_file_type(host_file);
+	if(type == OS_TYPE_FILE){
+		fd = os_open_file(host_file, of_read(OPENFLAGS()), 0);
+		if(fd >= 0) 
+			data->host_fd = fd;
+		else printk("hppfs_open : failed to open '%s', errno = %d\n",
+			    host_file, -fd);
+
+		data->contents = NULL;
+	}
+	else if(type == OS_TYPE_DIR){
+		fd = open_host_sock(host_file, &filter);
+		if(fd > 0){
+			data->contents = hppfs_get_data(fd, filter, 
+							&data->proc_file, 
+							file, &data->len);
+			if(!IS_ERR(data->contents))
+				data->host_fd = fd;
+		}
+		else printk("hppfs_open : failed to open a socket in "
+			    "'%s', errno = %d\n", host_file, -fd);
+	}
+	kfree(host_file);
+
 	file->private_data = data;
 	return(0);
 
  out_free1:
 	kfree(host_file);
  out_free2:
+	free_contents(data->contents);
 	kfree(data);
  out:
 	return(err);
@@ -205,16 +412,15 @@ static int hppfs_dir_open(struct inode *inode, struct file *file)
 	int err;
 
 	err = -ENOMEM;
-	data = kmalloc(sizeof(*data), GFP_KERNEL);
+	data = hppfs_data();
 	if(data == NULL)
 		goto out;
-	data->host_file = -1;
+
 	proc_dentry = inode->u.hppfs_i.proc_dentry;
 	err = init_private_file(&data->proc_file, proc_dentry, file->f_mode);
 	if(err)
 		goto out_free;
 
-	file->f_pos = data->proc_file.f_pos;
 	file->private_data = data;
 	return(0);
 
@@ -224,25 +430,59 @@ static int hppfs_dir_open(struct inode *inode, struct file *file)
 	return(err);
 }
 
+static loff_t hppfs_llseek(struct file *file, loff_t off, int where)
+{
+	struct hppfs_private *data = file->private_data;
+	struct file *proc_file = &data->proc_file;
+	loff_t (*llseek)(struct file *, loff_t, int);
+	loff_t ret;
+
+	llseek = proc_file->f_dentry->d_inode->i_fop->llseek;
+	if(llseek != NULL){
+		ret = (*llseek)(proc_file, off, where);
+		if(ret < 0)
+			return(ret);
+	}
+
+	return(default_llseek(file, off, where));
+}
+
+struct hppfs_dirent {
+	void *vfs_dirent;
+	filldir_t filldir;
+	struct dentry *dentry;
+};
+
+static int hppfs_filldir(void *d, const char *name, int size, 
+			 loff_t offset, ino_t inode, unsigned int type)
+{
+	struct hppfs_dirent *dirent = d;
+
+	if(file_removed(dirent->dentry, name))
+		return(0);
+
+	return((*dirent->filldir)(dirent->vfs_dirent, name, size, offset, 
+				  inode, type));
+}
+
 static int hppfs_readdir(struct file *file, void *ent, filldir_t filldir)
 {
 	struct hppfs_private *data = file->private_data;
 	struct file *proc_file = &data->proc_file;
 	int (*readdir)(struct file *, void *, filldir_t);
+	struct hppfs_dirent dirent = ((struct hppfs_dirent)
+		                      { vfs_dirent : 	ent,
+					filldir :	filldir,
+					dentry : 	file->f_dentry } );
 	int err;
 
 	readdir = proc_file->f_dentry->d_inode->i_fop->readdir;
 
 	proc_file->f_pos = file->f_pos;
-	err = (*readdir)(proc_file, ent, filldir);
+	err = (*readdir)(proc_file, &dirent, hppfs_filldir);
 	file->f_pos = proc_file->f_pos;
 
 	return(err);
-}
-
-static int hppfs_dir_release(struct inode *ino, struct file *file)
-{
-	return(0);
 }
 
 static int hppfs_fsync(struct file *file, struct dentry *dentry, int datasync)
@@ -252,7 +492,9 @@ static int hppfs_fsync(struct file *file, struct dentry *dentry, int datasync)
 
 static struct file_operations hppfs_file_fops = {
 	owner:		NULL,
+	llseek:		hppfs_llseek,
 	read:		hppfs_read,
+	write:		hppfs_write,
 	open:		hppfs_open,
 };
 
@@ -260,7 +502,6 @@ static struct file_operations hppfs_dir_fops = {
 	owner:		NULL,
 	readdir:	hppfs_readdir,
 	open:		hppfs_dir_open,
-	release:	hppfs_dir_release,
 	fsync:		hppfs_fsync,
 };
 
@@ -417,6 +658,7 @@ static void __exit exit_hppfs(void)
 
 module_init(init_hppfs)
 module_exit(exit_hppfs)
+MODULE_LICENSE("GPL");
 
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.
