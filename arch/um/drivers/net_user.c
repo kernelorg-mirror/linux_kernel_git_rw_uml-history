@@ -51,26 +51,34 @@ void tap_check_mac(int *setup, char *mac, char *gate_addr, char *eth_addr,
 	*setup = 1;
 }
 
-int read_output(int fd, char **output_out)
+void read_output(int fd, char *output, int len)
 {
-	int n;
-	
-	if(read(fd, &n, sizeof(n)) != sizeof(n)){
+	int remain, n, actual;
+	char c;
+
+	if(output == NULL){
+		output = &c;
+		len = sizeof(c);
+	}
+		
+	*output = '\0';
+	if(read(fd, &remain, sizeof(remain)) != sizeof(remain)){
 		printk("read_output - read of length failed, errno = %d\n",
 		       errno);
-		return(-1);
+		return;
 	}
-	if((*output_out = um_kmalloc(n)) == NULL){
-		printk("read_output - kmalloc failed\n");
-		return(-1);
+
+	while(remain != 0){
+		n = (remain < len) ? remain : len;
+		actual = read(fd, output, n);
+		if(actual != n){
+			printk("read_output - read of data failed, "
+			       "errno = %d\n", errno);
+			return;
+		}
+		remain -= actual;
 	}
-	if(read(fd, *output_out, n) != n){
-		printk("read_output - read of data failed, errno = %d\n",
-		       errno);
-		kfree(*output_out);
-		return(-1);
-	}
-	return(0);
+	return;
 }
 
 int net_read(int fd, void *buf, int len)
@@ -147,6 +155,7 @@ struct change_data {
 	char *what;
 	char *address;
 	char *netmask;
+	int output_len;
 	char *output;
 };
 
@@ -172,7 +181,7 @@ static void change_tramp(void *arg)
 		exit(1);		
 	}
 	close(fds[1]);
-	if(read_output(fds[0], &data->output)) data->output = NULL;
+	read_output(fds[0], data->output, data->output_len);
 	waitpid(pid, NULL, 0);
 }
 
@@ -190,6 +199,10 @@ static void change(char *dev, char *what, unsigned char *addr,
 		netmask[2], netmask[3]);
 	data.address = addr_buf;
 	data.netmask = netmask_buf;
+	data.output_len = page_size();
+	data.output = um_kmalloc(data.output_len);
+	if(data.output == NULL)
+		printk("change : failed to allocate output buffer\n");
 	tracing_cb(change_tramp, &data);
 	if(data.output != NULL){
 		printk("%s", data.output);

@@ -37,6 +37,7 @@ struct etap_open_data {
 	int control_remote;
 	int control_me;
 	int err;
+	int output_len;
 	char *output;
 };
 
@@ -50,7 +51,7 @@ static void etap_change(int op, unsigned char *addr, unsigned char *netmask,
 			int fd)
 {
 	struct addr_change change;
-	char *output;
+	void *output;
 
 	change.what = op;
 	memcpy(change.addr, addr, sizeof(change.addr));
@@ -58,7 +59,14 @@ static void etap_change(int op, unsigned char *addr, unsigned char *netmask,
 	if(write(fd, &change, sizeof(change)) != sizeof(change))
 		printk("etap_change - request failed, errno = %d\n",
 		       errno);
-	if(!read_output(fd, &output)) printk("%s", output);
+	output = um_kmalloc(page_size());
+	if(output == NULL)
+		printk("etap_change : Failed to allocate output buffer\n");
+	read_output(fd, output, page_size());
+	if(output != NULL){
+		printk("%s", output);
+		kfree(output);
+	}
 }
 
 static void etap_open_addr(unsigned char *addr, unsigned char *netmask,
@@ -121,8 +129,7 @@ static void etap_tramp(void *arg)
 		}
 		return;
 	}
-	if(read_output(data->control_me, &data->output))
-		data->err = EINVAL;
+	read_output(data->control_me, data->output, data->output_len);
 }
 
 static int etap_open(void *data)
@@ -151,7 +158,12 @@ static int etap_open(void *data)
 	tap_data.control_me = control_fds[0];
 	
 	tap_data.gate = pri->gate_addr;
+	tap_data.output_len = page_size();
+	tap_data.output = um_kmalloc(tap_data.output_len);
+	if(tap_data.output == NULL)
+		printk("etap_open : failed to allocate output buffer\n");
 	tracing_cb(etap_tramp, &tap_data);
+
 	if(tap_data.output){
 		printk("%s", tap_data.output);
 		kfree(tap_data.output);

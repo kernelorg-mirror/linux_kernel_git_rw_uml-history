@@ -32,7 +32,7 @@ extern int tap_open_common(void *dev, int hw_setup, char *gate_addr);
 extern void tap_check_mac(int *setup, char *mac, char *gate_addr, 
 			  char *eth_addr, void *dev);
 
-extern int read_output(int fd, char **output_out);
+extern void read_output(int fd, char *output_out, int len);
 
 extern int net_read(int fd, void *buf, int len);
 extern int net_recvfrom(int fd, void *buf, int len);

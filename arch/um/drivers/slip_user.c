@@ -56,6 +56,7 @@ struct slip_tramp_data {
 	int fd;
 	char **args;
 	int err;
+	int output_len;
 	char *output;
 };
 
@@ -82,7 +83,7 @@ void slip_tramp(void *arg)
 	else if(pid < 0) data->err = errno;
 	else {
 		close(fds[1]);
-		read_output(fds[0], &data->output);
+		read_output(fds[0], data->output, data->output_len);
 		if(waitpid(pid, &status, 0) < 0) data->err = errno;
 		else if(!WIFEXITED(status) || (WEXITSTATUS(status) != 0)){
 			printk("'%s' didn't exit with status 0\n", argv[0]);
@@ -118,6 +119,11 @@ static int slip_open(void *data)
 		slip_data.fd = sfd;
 		strcpy(gate_buf, pri->gate_addr);
 		slip_data.args = argv;
+		slip_data.output_len = page_size();
+		slip_data.output = um_kmalloc(slip_data.output_len);
+		if(slip_data.output == NULL)
+			printk("slip_open : failed to allocate output "
+			       "buffer\n");
 		tracing_cb(slip_tramp, &slip_data);
 		if(slip_data.output != NULL){
 			printk("%s", slip_data.output);
