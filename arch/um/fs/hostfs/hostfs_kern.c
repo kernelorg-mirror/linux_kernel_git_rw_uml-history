@@ -539,6 +539,7 @@ int hostfs_permission(struct inode *ino, int desired)
 	if(name == NULL) return(-ENOMEM);
 	err = access_file(name, r, w, x);
 	kfree(name);
+	if(!err) err = vfs_permission(ino, desired);
 	return(err);
 }
 
