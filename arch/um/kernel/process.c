@@ -189,7 +189,7 @@ void __init check_ptrace(void)
 	unsigned long sp;
 	int status, pid, n, syscall;
 
-	printk("Checking that the host ptrace works...");
+	printk("Checking that ptrace can change system call numbers...");
 	stack = mmap(NULL, PAGE_SIZE, PROT_READ | PROT_WRITE | PROT_EXEC,
 		     MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
 	if(stack == MAP_FAILED)
