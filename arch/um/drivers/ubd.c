@@ -77,7 +77,7 @@ struct {
 	char *file;
 	int count;
 	int fd;
-	int size;
+	__u64 size;
 	int openflags;
 } ubd_dev[MAX_DEV] = { { "root_fs", 0, -1, 0, OPEN_FLAGS }, 
 		       [ 1 ... MAX_DEV - 1 ] = { NULL, 0, -1, -1, OPEN_FLAGS } };
@@ -242,7 +242,7 @@ static void ubd_handler(void)
 		       "errno = %d\n", getpid(), errno);
 		return;
 	}
-	if((req.offset != (CURRENT->sector) << 9) ||
+	if((req.offset != ((__u64) (CURRENT->sector)) << 9) ||
 	   (req.length != (CURRENT->current_nr_sectors) << 9))
 		panic("I/O op mismatch");
 	ubd_finish();
@@ -384,7 +384,7 @@ static void do_one_request(void)
 		dev = MINOR(CURRENT->rq_dev);
 		req.read = (CURRENT->cmd == READ);
 		req.fd = ubd_dev[dev].fd;
-		req.offset = block << 9;
+		req.offset = ((__u64) block) << 9;
 		req.length = nsect << 9;
 		req.buffer = CURRENT->buffer;
 		req.req = CURRENT;

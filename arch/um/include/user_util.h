@@ -6,6 +6,7 @@
 #ifndef __USER_UTIL_H__
 #define __USER_UTIL_H__
 
+#include "asm/types.h"
 #include "sysdep/ptrace.h"
 
 extern int grantpt(int __fd);
@@ -49,7 +50,7 @@ extern int read_map(void *fd, unsigned long *start_out,
 		    char *x_out, char *p_out);
 extern void close_maps(void *fd);
 extern unsigned long get_brk(void);
-extern int file_size(char *file);
+extern __u64 file_size(char *file);
 extern void stop(void);
 extern int proc_start_thread(unsigned long ip, unsigned long sp);
 extern void child_handler(int sig);
@@ -127,6 +128,7 @@ extern void check_brk(void *process_brk);
 extern void idle_sleep(int secs);
 extern int get_one_stack(char **stack_out, struct sys_pt_regs *regs_out);
 extern void sig_handler(int sig);
+extern void setup_machinename(char *machine_out);
 #endif
 
 /*

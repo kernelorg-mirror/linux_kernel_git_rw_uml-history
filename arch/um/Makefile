@@ -35,7 +35,7 @@ endif
 NESTING = 0
 
 CFLAGS += $(DEBUG) $(PROFILE) $(ARCH_CFLAGS) -D__arch_um__ \
-	-DSUBARCH=\"$(SUBARCH)\" -DNESTING=$(NESTING)
+	-DSUBARCH=\"$(SUBARCH)\" -DNESTING=$(NESTING) -D_FILE_OFFSET_BITS=64
 
 LINKFLAGS += -r
 
@@ -75,4 +75,4 @@ include/asm-um/arch:
 arch/um/include/sysdep:
 	cd $(TOPDIR)/arch/um/include && ln -sf sysdep-$(SUBARCH) sysdep
 
-export	SUBARCH
+export SUBARCH

@@ -29,11 +29,6 @@ int open_ubd_fs(char *file, int *openflags)
 	return(fd);
 }
 
-int lseek_ubd_fs(int fd, int offset)
-{
-	return(lseek(fd, offset, SEEK_SET));
-}
-
 int read_ubd_fs(int fd, void *buffer, int len)
 {
 	return(read(fd, buffer, len));
