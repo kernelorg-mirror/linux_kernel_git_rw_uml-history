@@ -87,7 +87,8 @@ void *port_data(int port_num)
 		return(NULL);
 	}
 	if(um_request_irq(ACCEPT_IRQ, fd, IRQ_READ, port_interrupt, 
-			  SA_INTERRUPT | SA_SHIRQ, "port", port)){
+			  SA_INTERRUPT | SA_SHIRQ | SA_SAMPLE_RANDOM, "port",
+			  port)){
 		printk(KERN_ERR "Failed to get IRQ for port %d\n", port_num);
 		return(NULL);
 	}

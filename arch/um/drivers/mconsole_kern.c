@@ -217,8 +217,8 @@ int mconsole_init(void)
 	register_reboot_notifier(&reboot_notifier);
 
 	err = um_request_irq(MCONSOLE_IRQ, sock, IRQ_READ, mconsole_interrupt,
-			     SA_INTERRUPT | SA_SHIRQ, "mconsole",
-			     (void *)sock);
+			     SA_INTERRUPT | SA_SHIRQ | SA_SAMPLE_RANDOM,
+			     "mconsole", (void *)sock);
 	if (err) {
 		printk("Failed to get IRQ for management console\n");
 		return 1;

@@ -22,7 +22,8 @@ void sigio_interrupt(int irq, void *data, struct pt_regs *unused)
 int write_sigio_irq(int fd)
 {
 	if(um_request_irq(SIGIO_WRITE_IRQ, fd, IRQ_READ, sigio_interrupt,
-			  SA_INTERRUPT, "write sigio", NULL)){
+			  SA_INTERRUPT | SA_SAMPLE_RANDOM, "write sigio", 
+			  NULL)){
 		printk("write_sigio_irq : um_request_irq failed\n");
 		return(-1);
 	}

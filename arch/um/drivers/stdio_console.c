@@ -80,7 +80,7 @@ struct line vts[MAX_TTYS] = { LINE_INIT(CONFIG_CON_ZERO_CHAN,
 
 static int setup_console_irq(int fd, int input, int output, void *data)
 {
-	int err = 0, flags = SA_INTERRUPT | SA_SHIRQ;
+	int err = 0, flags = SA_INTERRUPT | SA_SHIRQ | SA_SAMPLE_RANDOM;
 
 	if(input) err = um_request_irq(CONSOLE_IRQ, fd, IRQ_READ, 
 				       line_interrupt, flags, "console", data);
