@@ -26,6 +26,8 @@ static struct mconsole_command commands[] = {
 	{ "sysrq", mconsole_sysrq, 1 },
 	{ "help", mconsole_help, 1 },
 	{ "cad", mconsole_cad, 1 },
+	{ "stop", mconsole_stop, 0 },
+	{ "go", mconsole_go, 1 },
 };
 
 char mconsole_socket_name[256];

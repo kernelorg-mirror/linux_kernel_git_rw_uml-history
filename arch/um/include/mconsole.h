@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2001 Lennert Buytenhek (buytenh@gnu.org)
+ * Copyright (C) 2001, 2002 Jeff Dike (jdike@karaya.com)
  * Licensed under the GPL
  */
 
@@ -59,6 +60,7 @@ extern char mconsole_socket_name[];
 extern int mconsole_unlink_socket(void);
 extern int mconsole_reply(struct mc_request *req, char *reply, int err,
 			  int more);
+
 extern void mconsole_version(struct mc_request *req);
 extern void mconsole_help(struct mc_request *req);
 extern void mconsole_halt(struct mc_request *req);
@@ -67,6 +69,9 @@ extern void mconsole_config(struct mc_request *req);
 extern void mconsole_remove(struct mc_request *req);
 extern void mconsole_sysrq(struct mc_request *req);
 extern void mconsole_cad(struct mc_request *req);
+extern void mconsole_stop(struct mc_request *req);
+extern void mconsole_go(struct mc_request *req);
+
 extern int mconsole_create_listening_socket(void);
 extern int mconsole_get_request(int fd, struct mc_request *req);
 extern int mconsole_notify(char *sock_name, int type, const void *data, 

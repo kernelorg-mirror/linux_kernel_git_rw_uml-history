@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2001 Lennert Buytenhek (buytenh@gnu.org)
+ * Copyright (C) 2001, 2002 Jeff Dike (jdike@karaya.com)
  * Licensed under the GPL
  */
 
@@ -20,6 +21,7 @@
 #include "mconsole_kern.h"
 #include "irq_user.h"
 #include "init.h"
+#include "os.h"
 
 static int do_unlink_socket(struct notifier_block *notifier, 
 			    unsigned long what, void *data)
@@ -99,7 +101,7 @@ void mconsole_version(struct mc_request *req)
     reboot - Reboot UML
     config <dev>=<config> - Add a new device to UML; 
 	same syntax as command line
-    remove <dev> - Remove a device from the client
+    remove <dev> - Remove a device from UML
     sysrq <letter> - Performs the SysRq action controlled by the letter
     cad - invoke the Ctl-Alt-Del handler
 "
@@ -127,6 +129,25 @@ void mconsole_cad(struct mc_request *req)
 {
 	mconsole_reply(req, "", 0, 0);
 	ctrl_alt_del();
+}
+
+void mconsole_go(struct mc_request *req)
+{
+	mconsole_reply(req, "Not stopped", 1, 0);
+}
+
+void mconsole_stop(struct mc_request *req)
+{
+	deactivate_fd(req->originating_fd, MCONSOLE_IRQ);
+	os_set_fd_block(req->originating_fd, 1);
+	mconsole_reply(req, "", 0, 0);
+	while(mconsole_get_request(req->originating_fd, req)){
+		if(req->cmd->handler == mconsole_go) break;
+		(*req->cmd->handler)(req);
+	}
+	os_set_fd_block(req->originating_fd, 0);
+	reactivate_fd(req->originating_fd, MCONSOLE_IRQ);
+	mconsole_reply(req, "", 0, 0);
 }
 
 LIST_HEAD(mconsole_devices);
