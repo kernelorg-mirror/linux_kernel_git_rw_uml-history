@@ -2,7 +2,7 @@ ARCH_DIR = arch/um
 
 include arch/$(ARCH)/Makefile-$(SUBARCH)
 
-EXTRAVERSION := $(EXTRAVERSION)-9um
+EXTRAVERSION := $(EXTRAVERSION)-10um
 include/linux/version.h: arch/$(ARCH)/Makefile
 
 # Recalculate MODLIB to reflect the EXTRAVERSION changes (via KERNELRELEASE)
@@ -62,7 +62,8 @@ $(ARCH_DIR)/link.ld: $(ARCH_DIR)/link.ld.in
 		-DELF_SUBARCH=$(ELF_SUBARCH) $< > $@
 
 SYMLINK_HEADERS = include/asm-um/archparam.h include/asm-um/system.h \
-	include/asm-um/sigcontext.h include/asm-um/processor.h
+	include/asm-um/sigcontext.h include/asm-um/processor.h \
+	include/asm-um/ptrace.h 
 
 ARCH_SYMLINKS = include/asm-um/arch arch/um/include/sysdep $(SYMLINK_HEADERS)
 
