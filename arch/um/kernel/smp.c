@@ -164,7 +164,9 @@ static int idle_thread(int (*fn)(void *), int cpu)
 	new_task->processor = cpu;
 	new_task->cpus_allowed = 1 << cpu;
 	new_task->cpus_runnable = new_task->cpus_allowed;
-	write(new_task->thread.switch_pipe[1], &c, sizeof(c));
+	CHOOSE_MODE(write(new_task->thread.mode.tt.switch_pipe[1], &c, 
+			  sizeof(c)),
+		    ({ panic("skas mode doesn't support SMP") }));
 	return(new_task->thread.extern_pid);
 }
 

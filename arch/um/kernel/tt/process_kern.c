@@ -19,8 +19,9 @@
 #include "time_user.h"
 #include "mem_user.h"
 #include "tlb.h"
-#include "tt.h"
+#include "mode.h"
 #include "init.h"
+#include "tt.h"
 
 void *_switch_to_tt(void *prev, void *next)
 {
@@ -237,16 +238,18 @@ int copy_thread_tt(int nr, unsigned long clone_flags, unsigned long sp,
 	return(0);
 }
 
-void tracing_reboot(void)
+void reboot_tt(void)
 {
 	current->thread.request.op = OP_REBOOT;
 	os_usr1_process(os_getpid());
+	os_kill_process(os_getpid());
 }
 
-void tracing_halt(void)
+void halt_tt(void)
 {
 	current->thread.request.op = OP_HALT;
 	os_usr1_process(os_getpid());
+	os_kill_process(os_getpid());
 }
 
 void initial_thread_cb_tt(void (*proc)(void *), void *arg)

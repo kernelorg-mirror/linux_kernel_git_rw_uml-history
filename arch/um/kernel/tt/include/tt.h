@@ -11,6 +11,8 @@ extern int debug;
 extern int debug_stop;
 extern int debug_trace;
 
+extern int honeypot;
+
 extern int fork_tramp(void *sig_stack);
 extern int do_proc_op(void *t, int proc_id);
 extern int tracer(int (*init_proc)(void *), void *sp);

@@ -126,7 +126,8 @@ long physmem_size = 32 * 1024 * 1024;
 void set_cmdline(char *cmd)
 {
 	char *umid, *ptr;
-	if(honeypot) return;
+
+	if(CHOOSE_MODE(honeypot, 0)) return;
 
 	umid = get_umid(1);
 	if(umid != NULL){
@@ -303,8 +304,10 @@ int linux_main(int argc, char **argv)
 		       virtmem_size);
 
 	err = reserve_vm(high_physmem, end_vm, &kernel_vm_reserved);
-	if(err)	
-		tracer_panic("Failed to reserve VM area for kernel VM\n");
+	if(err){
+		printf("Failed to reserve VM area for kernel VM\n");
+		exit(1);
+	}
 
   	uml_postsetup();
 

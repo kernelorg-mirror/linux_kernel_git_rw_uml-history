@@ -15,7 +15,7 @@ unsigned long set_task_sizes_skas(int arg, unsigned long *host_size_out,
 
 	*host_size_out = top;
 	*task_size_out = top;
-	return(top - ((CONFIG_KERNEL_HALF_GIGS) * 0x20000000));
+	return(((unsigned long) set_task_sizes_skas) & ~0xffffff);
 }
 
 struct page *arch_validate_skas(struct page *page, int mask, int order)

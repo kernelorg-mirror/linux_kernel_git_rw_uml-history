@@ -11,6 +11,7 @@
 #include "user_util.h"
 #include "kern_util.h"
 #include "task.h"
+#include "sigcontext.h"
 
 void sig_handler_common_skas(int sig, struct sigcontext *sc)
 {
@@ -21,7 +22,9 @@ void sig_handler_common_skas(int sig, struct sigcontext *sc)
 	r = (struct uml_pt_regs *) TASK_REGS(get_current());
 	save_regs = *r;
 	r->is_user = 0;
-	r->mode.tt = sc;
+	r->mode.skas.fault_addr = SC_FAULT_ADDR(sc);
+	r->mode.skas.fault_type = SC_FAULT_TYPE(sc);
+	r->mode.skas.trap_type = SC_TRAP_TYPE(sc);
 
 	change_sig(SIGUSR1, 1);
 	info = &sig_info[sig];

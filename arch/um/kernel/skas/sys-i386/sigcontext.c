@@ -23,23 +23,23 @@ int copy_sc_from_user_skas(struct uml_pt_regs *regs, void *from_ptr, int pid)
 	if(err)
 		return(err);
 
-	regs->mode.skas[GS] = sc.gs;
-	regs->mode.skas[FS] = sc.fs;
-	regs->mode.skas[ES] = sc.es;
-	regs->mode.skas[DS] = sc.ds;
-	regs->mode.skas[EDI] = sc.edi;
-	regs->mode.skas[ESI] = sc.esi;
-	regs->mode.skas[EBP] = sc.ebp;
-	regs->mode.skas[UESP] = sc.esp;
-	regs->mode.skas[EBX] = sc.ebx;
-	regs->mode.skas[EDX] = sc.edx;
-	regs->mode.skas[ECX] = sc.ecx;
-	regs->mode.skas[EAX] = sc.eax;
-	regs->mode.skas[EIP] = sc.eip;
-	regs->mode.skas[CS] = sc.cs;
-	regs->mode.skas[EFL] = sc.eflags;
-	regs->mode.skas[UESP] = sc.esp_at_signal;
-	regs->mode.skas[SS] = sc.ss;
+	regs->mode.skas.regs[GS] = sc.gs;
+	regs->mode.skas.regs[FS] = sc.fs;
+	regs->mode.skas.regs[ES] = sc.es;
+	regs->mode.skas.regs[DS] = sc.ds;
+	regs->mode.skas.regs[EDI] = sc.edi;
+	regs->mode.skas.regs[ESI] = sc.esi;
+	regs->mode.skas.regs[EBP] = sc.ebp;
+	regs->mode.skas.regs[UESP] = sc.esp;
+	regs->mode.skas.regs[EBX] = sc.ebx;
+	regs->mode.skas.regs[EDX] = sc.edx;
+	regs->mode.skas.regs[ECX] = sc.ecx;
+	regs->mode.skas.regs[EAX] = sc.eax;
+	regs->mode.skas.regs[EIP] = sc.eip;
+	regs->mode.skas.regs[CS] = sc.cs;
+	regs->mode.skas.regs[EFL] = sc.eflags;
+	regs->mode.skas.regs[UESP] = sc.esp_at_signal;
+	regs->mode.skas.regs[SS] = sc.ss;
 
 	err = ptrace(PTRACE_SETFPREGS, pid, 0, fpregs);
 	if(err < 0){
@@ -58,23 +58,23 @@ int copy_sc_to_user_skas(void *to_ptr, struct uml_pt_regs *regs, int pid)
 	unsigned long fpregs[FP_FRAME_SIZE];
 	int err;
 
-	sc.gs = regs->mode.skas[GS];
-	sc.fs = regs->mode.skas[FS];
-	sc.es = regs->mode.skas[ES];
-	sc.ds = regs->mode.skas[DS];
-	sc.edi = regs->mode.skas[EDI];
-	sc.esi = regs->mode.skas[ESI];
-	sc.ebp = regs->mode.skas[EBP];
-	sc.esp = regs->mode.skas[UESP];
-	sc.ebx = regs->mode.skas[EBX];
-	sc.edx = regs->mode.skas[EDX];
-	sc.ecx = regs->mode.skas[ECX];
-	sc.eax = regs->mode.skas[EAX];
-	sc.eip = regs->mode.skas[EIP];
-	sc.cs = regs->mode.skas[CS];
-	sc.eflags = regs->mode.skas[EFL];
-	sc.esp_at_signal = regs->mode.skas[UESP];
-	sc.ss = regs->mode.skas[SS];
+	sc.gs = regs->mode.skas.regs[GS];
+	sc.fs = regs->mode.skas.regs[FS];
+	sc.es = regs->mode.skas.regs[ES];
+	sc.ds = regs->mode.skas.regs[DS];
+	sc.edi = regs->mode.skas.regs[EDI];
+	sc.esi = regs->mode.skas.regs[ESI];
+	sc.ebp = regs->mode.skas.regs[EBP];
+	sc.esp = regs->mode.skas.regs[UESP];
+	sc.ebx = regs->mode.skas.regs[EBX];
+	sc.edx = regs->mode.skas.regs[EDX];
+	sc.ecx = regs->mode.skas.regs[ECX];
+	sc.eax = regs->mode.skas.regs[EAX];
+	sc.eip = regs->mode.skas.regs[EIP];
+	sc.cs = regs->mode.skas.regs[CS];
+	sc.eflags = regs->mode.skas.regs[EFL];
+	sc.esp_at_signal = regs->mode.skas.regs[UESP];
+	sc.ss = regs->mode.skas.regs[SS];
 
 	err = ptrace(PTRACE_GETFPREGS, pid, 0, fpregs);
 	if(err < 0){

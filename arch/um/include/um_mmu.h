@@ -18,8 +18,12 @@
 #endif
 
 typedef union {
+#ifdef CONFIG_MODE_TT
 	struct mmu_context_tt tt;
+#endif
+#ifdef CONFIG_MODE_SKAS
 	struct mmu_context_skas skas;
+#endif
 } mm_context_t;
 
 #endif

@@ -22,15 +22,19 @@ struct mm_struct;
 
 #define cpu_relax()	do ; while (0)
 
+#ifdef CONFIG_MODE_TT
 struct proc_tt_mode {
 	int switch_pipe[2];
 	int singlestep_syscall;
 };
+#endif
 
+#ifdef CONFIG_MODE_SKAS
 struct proc_skas_mode {
 	void *switch_buf;
 	void *fork_buf;
 };
+#endif
 
 struct thread_struct {
 	int extern_pid;
@@ -49,8 +53,12 @@ struct thread_struct {
 	void *exec_buf;
 	struct arch_thread arch;
 	union {
+#ifdef CONFIG_MODE_TT
 		struct proc_tt_mode tt;
+#endif
+#ifdef CONFIG_MODE_SKAS
 		struct proc_skas_mode skas;
+#endif
 	} mode;
 	struct {
 		int op;

@@ -5,12 +5,16 @@
 
 #include "linux/module.h"
 #include "asm/uaccess.h"
+#include "mode.h"
 
 EXPORT_SYMBOL(__do_copy_from_user);
 EXPORT_SYMBOL(__do_copy_to_user);
 EXPORT_SYMBOL(__do_strncpy_from_user);
 EXPORT_SYMBOL(__do_strnlen_user); 
 EXPORT_SYMBOL(__do_clear_user);
+
+EXPORT_SYMBOL(tracing_pid);
+EXPORT_SYMBOL(honeypot);
 
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.

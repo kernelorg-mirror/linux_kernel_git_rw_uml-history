@@ -17,6 +17,8 @@
 #include "mem_user.h"
 #include "user.h"
 #include "init.h"
+#include "mode.h"
+#include "choose-mode.h"
 
 /* Set in set_stklim, which is called from main and __wrap_malloc.  
  * __wrap_malloc only calls it if main hasn't started.
@@ -132,11 +134,14 @@ int main(int argc, char **argv, char **envp)
 	return(uml_exitcode);
 }
 
+#define CAN_KMALLOC() \
+	(kmalloc_ok && CHOOSE_MODE((getpid() != tracing_pid), 1))
+
 extern void *__real_malloc(int);
 
 void *__wrap_malloc(int size)
 {
-	if(kmalloc_ok && (getpid() != tracing_pid)) return(um_kmalloc(size));
+	if(CAN_KMALLOC()) return(um_kmalloc(size));
 	else return(__real_malloc(size));
 }
 
@@ -153,7 +158,7 @@ extern void __real_free(void *);
 
 void __wrap_free(void *ptr)
 {
-	if(kmalloc_ok && (getpid() != tracing_pid)) kfree(ptr);
+	if(CAN_KMALLOC()) kfree(ptr);
 	else __real_free(ptr);
 }
 

@@ -263,7 +263,8 @@ static int kern_do_signal(struct pt_regs *regs, sigset_t *oldset, int error)
 	 */
 	if((current->ptrace & PT_DTRACE) && 
 	   is_syscall(PT_REGS_IP(&current->thread.regs)))
-		current->thread.mode.tt.singlestep_syscall = 1;
+		(void) CHOOSE_MODE(current->thread.mode.tt.singlestep_syscall = 1, 0);
+
 	return(0);
 }
 

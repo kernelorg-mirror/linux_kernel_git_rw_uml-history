@@ -5,8 +5,9 @@
 
 O_TARGET = tt.o
 
-obj-y = exec_kern.o gdb.o ksyms.o mem.o process_kern.o syscall_kern.o \
-	syscall_user.o time.o tlb.o tracer.o trap_user.o uaccess_user.o
+obj-y = exec_kern.o exec_user.o gdb.o ksyms.o mem.o process_kern.o \
+	syscall_kern.o syscall_user.o time.o tlb.o tracer.o trap_user.o \
+	uaccess_user.o
 
 subdir-y = sys-$(SUBARCH)
 subdir-$(CONFIG_PT_PROXY) += ptproxy

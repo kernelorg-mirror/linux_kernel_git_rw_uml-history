@@ -105,17 +105,17 @@ int copy_thread_skas(int nr, unsigned long clone_flags, unsigned long sp,
 		if(pid < 0)
 		  	return(pid);
 		p->thread.extern_pid = pid;
-	  	memcpy(p->thread.regs.regs.mode.skas, 
-		       current->thread.regs.regs.mode.skas, 
-		       sizeof(p->thread.regs.regs.mode.skas));
-		REGS_SET_SYSCALL_RETURN(p->thread.regs.regs.mode.skas, 0);
-		if(sp != 0) REGS_SP(p->thread.regs.regs.mode.skas) = sp;
+	  	memcpy(p->thread.regs.regs.mode.skas.regs, 
+		       current->thread.regs.regs.mode.skas.regs, 
+		       sizeof(p->thread.regs.regs.mode.skas.regs));
+		REGS_SET_SYSCALL_RETURN(p->thread.regs.regs.mode.skas.regs, 0);
+		if(sp != 0) REGS_SP(p->thread.regs.regs.mode.skas.regs) = sp;
 
 		handler = fork_handler;
 	}
 	else {
-	  	memcpy(p->thread.regs.regs.mode.skas, exec_regs, 
-		       sizeof(p->thread.regs.regs.mode.skas));
+	  	memcpy(p->thread.regs.regs.mode.skas.regs, exec_regs, 
+		       sizeof(p->thread.regs.regs.mode.skas.regs));
                 p->thread.request.u.thread = current->thread.request.u.thread;
 		handler = new_thread_handler;
 	}
@@ -158,10 +158,9 @@ int start_uml_skas(void)
 
 	init_task.thread.request.u.thread.proc = start_kernel_proc;
 	init_task.thread.request.u.thread.arg = NULL;
-	start_idle_thread((void *) init_task.thread.kernel_stack,
-			  &init_task.thread.mode.skas.switch_buf,
-			  &init_task.thread.mode.skas.fork_buf);
-	return(0);
+	return(start_idle_thread((void *) init_task.thread.kernel_stack,
+				 &init_task.thread.mode.skas.switch_buf,
+				 &init_task.thread.mode.skas.fork_buf));
 }
 
 /*

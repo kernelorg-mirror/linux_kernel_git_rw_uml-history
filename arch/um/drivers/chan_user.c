@@ -19,6 +19,8 @@
 #include "user.h"
 #include "helper.h"
 #include "os.h"
+#include "choose-mode.h"
+#include "mode.h"
 
 void generic_close(int fd, void *unused)
 {
@@ -212,7 +214,7 @@ void register_winch(int fd, void *device_data)
 	if(!isatty(fd)) return;
 
 	pid = tcgetpgrp(fd);
-	if(pid == tracing_pid)
+	if(pid == CHOOSE_MODE(tracing_pid, os_getpid()))
 		register_winch_irq(tracer_winch[0], fd, -1, device_data);
 	else if(pid == -1){
 		thread = winch_tramp(fd, device_data, &thread_fd);

@@ -26,7 +26,7 @@ void handle_syscall(struct uml_pt_regs *regs)
 	syscall_trace();
 	result = execute_syscall(regs);
 
-	REGS_SET_SYSCALL_RETURN(regs->mode.skas, result);
+	REGS_SET_SYSCALL_RETURN(regs->mode.skas.regs, result);
 	if((result == -ERESTARTNOHAND) || (result == -ERESTARTSYS) || 
 	   (result == -ERESTARTNOINTR))
 		do_signal(result);

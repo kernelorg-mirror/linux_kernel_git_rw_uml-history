@@ -35,12 +35,12 @@ static void handle_trap(int pid, struct uml_pt_regs *regs)
 {
 	int err, syscall_nr, status;
 
-	err = ptrace_getregs(pid, regs->mode.skas);
+	err = ptrace_getregs(pid, regs->mode.skas.regs);
 	if(err)
 		panic("handle_trap - couldn't read registers, errno = %d\n",
 		      -err);
 
-	syscall_nr = PT_SYSCALL_NR(regs->mode.skas);
+	syscall_nr = PT_SYSCALL_NR(regs->mode.skas.regs);
 	if(syscall_nr < 1){
 	        printk("Non-syscall SIGTRAP\n");
 		return;
@@ -65,7 +65,7 @@ static void handle_trap(int pid, struct uml_pt_regs *regs)
 	regs->is_user = 1;
 	handle_syscall(regs);
 	
-	err = ptrace_setregs(pid, regs->mode.skas);
+	err = ptrace_setregs(pid, regs->mode.skas.regs);
 	if(err)
 		panic("handle_trap - couldn't set registers, errno = %d\n",
 		      -err);
@@ -75,7 +75,7 @@ void userspace(int pid, struct uml_pt_regs *regs)
 {
 	int err, status;
 
-	err = ptrace(PTRACE_SETREGS, pid, 0, regs->mode.skas);
+	err = ptrace(PTRACE_SETREGS, pid, 0, regs->mode.skas.regs);
 	if(err)
 		panic("userspace - PTRACE_SETREGS failed, errno = %d\n", 
 		       errno);
@@ -149,7 +149,7 @@ static void (*cb_proc)(void *arg);
 static void *cb_arg;
 static jmp_buf *cb_back;
 
-void start_idle_thread(void *stack, void *switch_buf_ptr, void **fork_buf_ptr)
+int start_idle_thread(void *stack, void *switch_buf_ptr, void **fork_buf_ptr)
 {
 	jmp_buf **switch_buf = switch_buf_ptr;
 	int n;
@@ -160,10 +160,14 @@ void start_idle_thread(void *stack, void *switch_buf_ptr, void **fork_buf_ptr)
 		new_thread_proc((void *) stack, new_thread_handler);
 	else if(n == 1)
 		remove_sigstack();
-	else {
+	else if(n == 2){
 		(*cb_proc)(cb_arg);
 		longjmp(*cb_back, 1);
 	}
+	else if(n == 3)
+		return(0);
+	else if(n == 4)
+		return(1);
 	longjmp(**switch_buf, 1);
 }
 
@@ -187,6 +191,16 @@ void initial_thread_cb_skas(void (*proc)(void *), void *arg)
 	if(setjmp(here) == 0)
 		longjmp(initial_jmpbuf, 2);
 	
+}
+
+void halt_skas(void)
+{
+	longjmp(initial_jmpbuf, 3);
+}
+
+void reboot_skas(void)
+{
+	longjmp(initial_jmpbuf, 4);
 }
 
 /*
