@@ -7,8 +7,15 @@
 #define __SYSDEP_I386_PTRACE_H
 
 #include "uml-config.h"
+
+#ifdef CONFIG_MODE_TT
 #include "ptrace-tt.h"
+#endif
+
+#ifdef CONFIG_MODE_SKAS
 #include "ptrace-skas.h"
+#endif
+
 #include "choose-mode.h"
 
 union uml_pt_regs {
@@ -78,6 +85,8 @@ extern int mode_tt;
 #define UPT_SYSCALL_ARG4(r) UPT_ESI(r)
 #define UPT_SYSCALL_ARG5(r) UPT_EDI(r)
 #define UPT_SYSCALL_ARG6(r) UPT_EBP(r)
+
+extern int user_context(unsigned long sp);
 
 #define UPT_IS_USER(r) \
 	CHOOSE_MODE(user_context(UPT_SP(r)), (r)->skas.is_user)

@@ -38,8 +38,8 @@
 #include "choose-mode.h"
 #include "mode.h"
 #ifdef CONFIG_MODE_SKAS
-#include "skas_ptrace.h"
 #include "skas.h"
+#include "skas_ptrace.h"
 #endif
 
 void init_new_thread_stack(void *sig_stack, void (*usr1_handler)(int))
