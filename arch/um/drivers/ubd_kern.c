@@ -733,12 +733,17 @@ __initcall(ubd_init);
 
 static void ubd_close(struct ubd *dev)
 {
+	if(ubd_do_mmap)
+		physmem_forget_descriptor(dev->fd);
 	os_close_file(dev->fd);
-	if(dev->cow.file != NULL) {
-		os_close_file(dev->cow.fd);
-		vfree(dev->cow.bitmap);
-		dev->cow.bitmap = NULL;
-	}
+	if(dev->cow.file != NULL)
+		return;
+
+	if(ubd_do_mmap)
+		physmem_forget_descriptor(dev->cow.fd);
+	os_close_file(dev->cow.fd);
+	vfree(dev->cow.bitmap);
+	dev->cow.bitmap = NULL;
 }
 
 static int ubd_open_dev(struct ubd *dev)
@@ -781,7 +786,8 @@ static int ubd_open_dev(struct ubd *dev)
 		err = read_cow_bitmap(dev->fd, dev->cow.bitmap, 
 				      dev->cow.bitmap_offset, 
 				      dev->cow.bitmap_len);
-		if(err < 0) goto error;
+		if(err < 0) 
+			goto error;
 
 		flags = dev->openflags;
 		flags.w = 0;
