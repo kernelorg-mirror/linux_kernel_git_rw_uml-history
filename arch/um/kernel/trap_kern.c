@@ -128,16 +128,6 @@ void unlock_trap(void)
 extern int debugger_pid;
 extern int debugger_fd;
 
-void signal_usr1(int sig)
-{
-#ifdef CONFIG_PT_PROXY
-	if(debugger_pid == -1){
-		debugger_pid = start_debugger(linux_prog, 0, 0, &debugger_fd);
-		init_proxy(debugger_pid, 0, 0);
-	}
-#endif
-}
-
 #ifdef CONFIG_PT_PROXY
 
 void debugger_signal(int status, pid_t pid)
@@ -164,6 +154,17 @@ static struct chan_opts opts = {
 	xterm_title:	"UML kernel debugger",
 	raw_pty:	0
 };
+
+void signal_usr1(int sig)
+{
+	if(debugger_pid != -1){
+		printk("The debugger is already running\n");
+		return;
+	}
+	if(parse_chan_pair(gdb_init, 0, &gdb_chan, INIT_ONE, &opts)) return;
+	debugger_pid = start_debugger(linux_prog, 0, 0, &debugger_fd);
+	init_proxy(debugger_pid, 0, 0);
+}
 
 int init_ptrace_proxy(int idle_pid, int startup, int stop)
 {
@@ -200,6 +201,11 @@ int init_ptrace_proxy(int idle_pid, int startup, int stop)
 	wait_for_stop(idle_pid, SIGSTOP, PTRACE_CONT);
 	ptrace(PTRACE_CONT, idle_pid, 0, 0);
 	return(-1);
+}
+
+void signal_usr1(int sig)
+{
+	printk("debug requested when CONFIG_PT_PROXY is off\n");
 }
 
 #endif
