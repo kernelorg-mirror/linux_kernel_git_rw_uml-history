@@ -5,10 +5,14 @@
 
 O_TARGET := fs.o
 
-subdir-$(CONFIG_HOSTFS) = hostfs
-subdir-$(CONFIG_HPPFS) = hppfs
+subdir-y =
+subdir-m =
+
+subdir-$(CONFIG_HOSTFS) += hostfs
+subdir-$(CONFIG_HPPFS) += hppfs
 
 obj-y += $(join $(subdir-y),$(subdir-y:%=/%.o))
+obj-m += $(join $(subdir-m),$(subdir-m:%=/%.o))
 
 include $(TOPDIR)/Rules.make
 
