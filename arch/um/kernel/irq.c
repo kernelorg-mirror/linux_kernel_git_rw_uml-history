@@ -415,7 +415,7 @@ int request_irq(unsigned int irq,
 
 int um_request_irq(unsigned int irq, int fd,
 		   void (*handler)(int, void *, struct pt_regs *),
-		   unsigned long irqflags,  const char * devname,
+		   unsigned long irqflags, const char * devname,
 		   void *dev_id)
 {
 	int retval;
