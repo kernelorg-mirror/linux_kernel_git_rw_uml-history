@@ -54,14 +54,14 @@ void *_switch_to_tt(void *prev, void *next)
 	set_current(to);
 
 	reading = 0;
-	err = os_write_file(to->thread.switch_pipe[1], &c, sizeof(c));
+	err = os_write_file(to->thread.mode.tt.switch_pipe[1], &c, sizeof(c));
 	if(err != sizeof(c))
 		panic("write of switch_pipe failed, errno = %d", -err);
 
 	reading = 1;
 	if(from->state == TASK_ZOMBIE) os_kill_process(os_getpid());
 
-	err = os_read_file(from->thread.switch_pipe[0], &c, sizeof(c));
+	err = os_read_file(from->thread.mode.tt.switch_pipe[0], &c, sizeof(c));
 	if(err != sizeof(c))
 		panic("read of switch_pipe failed, errno = %d", -err);
 
@@ -102,8 +102,8 @@ void release_thread_tt(struct task_struct *task)
 
 void exit_thread_tt(void)
 {
-	close(current->thread.switch_pipe[0]);
-	close(current->thread.switch_pipe[1]);
+	close(current->thread.mode.tt.switch_pipe[0]);
+	close(current->thread.mode.tt.switch_pipe[1]);
 }
 
 extern void schedule_tail(struct task_struct *prev);
@@ -116,9 +116,9 @@ static void new_thread_handler(int sig)
 	fn = current->thread.request.u.thread.proc;
 	arg = current->thread.request.u.thread.arg;
 	current->thread.regs.regs.mode.tt = (void *) (&sig + 1);
-	suspend_new_thread(current->thread.switch_pipe[0]);
+	suspend_new_thread(current->thread.mode.tt.switch_pipe[0]);
 
-	block_signals();
+	init_new_thread_signals(1);
 	enable_timer();
 	free_page(current->thread.temp_stack);
 	set_cmdline("(kernel thread)");
@@ -136,10 +136,7 @@ static void new_thread_handler(int sig)
 
 static int new_thread_proc(void *stack)
 {
-	change_sig(SIGIO, 0);
-	change_sig(SIGVTALRM, 0);
-	change_sig(SIGPROF, 0);
-	init_new_thread(stack, new_thread_handler);
+	init_new_thread_stack(stack, new_thread_handler);
 	os_usr1_process(os_getpid());
 	return(0);
 }
@@ -158,8 +155,9 @@ extern void schedule_tail(struct task_struct *prev);
 static void finish_fork_handler(int sig)
 {
 	current->thread.regs.regs.mode.tt = (void *) (&sig + 1);
-	suspend_new_thread(current->thread.switch_pipe[0]);
+	suspend_new_thread(current->thread.mode.tt.switch_pipe[0]);
 	
+	init_new_thread_signals(1);
 	enable_timer();
 	force_flush_all();
 	if(current->mm != current->p_pptr->mm)
@@ -181,10 +179,7 @@ int fork_tramp(void *stack)
 {
 	int sig = sigusr1;
 
-	change_sig(SIGIO, 0);
-	change_sig(SIGVTALRM, 0);
-	change_sig(SIGPROF, 0);
-	init_new_thread(stack, finish_fork_handler);
+	init_new_thread_stack(stack, finish_fork_handler);
 
 	kill(os_getpid(), sig);
 	return(0);
@@ -205,7 +200,7 @@ int copy_thread_tt(int nr, unsigned long clone_flags, unsigned long sp,
 		p->thread.request.u.thread = current->thread.request.u.thread;
 	}
 
-	err = os_pipe(p->thread.switch_pipe, 1, 1);
+	err = os_pipe(p->thread.mode.tt.switch_pipe, 1, 1);
 	if(err){
 		printk("copy_thread : pipe failed, errno = %d\n", -err);
 		return(err);
@@ -400,6 +395,53 @@ static int start_kernel_proc(void *unused)
 	if(debug) os_stop_process(pid);
 	start_kernel();
 	return(0);
+}
+
+void set_tracing(void *task, int tracing)
+{
+	((struct task_struct *) task)->thread.tracing = tracing;
+}
+
+int is_tracing(void *t)
+{
+	return (((struct task_struct *) t)->thread.tracing);
+}
+
+int set_user_mode(void *t)
+{
+	struct task_struct *task;
+
+	task = t ? t : current;
+	if(task->thread.tracing) return(1);
+	task->thread.request.op = OP_TRACE_ON;
+	os_usr1_process(os_getpid());
+	return(0);
+}
+
+void set_init_pid(int pid)
+{
+	int err;
+
+	init_task.thread.extern_pid = pid;
+	err = os_pipe(init_task.thread.mode.tt.switch_pipe, 1, 1);
+	if(err)	panic("Can't create switch pipe for init_task, errno = %d", 
+		      err);
+}
+
+int singlestepping(void *t)
+{
+	struct task_struct *task = (struct task_struct *) t;
+
+	if(task->thread.mode.tt.singlestep_syscall)
+		return(0);
+	return(task->ptrace & PT_DTRACE);
+}
+
+void clear_singlestep(void *t)
+{
+	struct task_struct *task = (struct task_struct *) t;
+
+	task->ptrace &= ~PT_DTRACE;
 }
 
 int start_uml_tt(void)

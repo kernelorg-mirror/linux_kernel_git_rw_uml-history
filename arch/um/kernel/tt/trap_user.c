@@ -12,6 +12,7 @@
 #include "user_util.h"
 #include "kern_util.h"
 #include "task.h"
+#include "tt.h"
 
 void sig_handler_common_tt(int sig, struct sigcontext *sc)
 {

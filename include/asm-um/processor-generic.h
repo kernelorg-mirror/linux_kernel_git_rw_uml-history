@@ -23,6 +23,8 @@ struct mm_struct;
 #define cpu_relax()	do ; while (0)
 
 struct proc_tt_mode {
+	int switch_pipe[2];
+	int singlestep_syscall;
 };
 
 struct proc_skas_mode {
@@ -44,10 +46,8 @@ struct thread_struct {
 	int vm_seq;
 	struct task_struct *prev_sched;
 	unsigned long temp_stack;
-	int switch_pipe[2];
 	void *exec_buf;
 	struct arch_thread arch;
-	int singlestep_syscall;
 	union {
 		struct proc_tt_mode tt;
 		struct proc_skas_mode skas;
@@ -84,10 +84,8 @@ struct thread_struct {
 	vm_seq:			0, \
 	prev_sched:		NULL, \
 	temp_stack:		0, \
-	switch_pipe:		{ -1, -1 }, \
 	exec_buf:		NULL, \
 	arch:			INIT_ARCH_THREAD, \
-	singlestep_syscall:	0, \
 	request:		{ 0 } \
 }
 

@@ -103,37 +103,6 @@ void free_stack(unsigned long stack, int order)
 	free_pages(stack, order);
 }
 
-void set_init_pid(int pid)
-{
-	int err;
-
-	init_task.thread.extern_pid = pid;
-	err = os_pipe(init_task.thread.switch_pipe, 1, 1);
-	if(err)	panic("Can't create switch pipe for init_task, errno = %d", 
-		      err);
-}
-
-int set_user_mode(void *t)
-{
-	struct task_struct *task;
-
-	task = t ? t : current;
-	if(task->thread.tracing) return(1);
-	task->thread.request.op = OP_TRACE_ON;
-	os_usr1_process(os_getpid());
-	return(0);
-}
-
-void set_tracing(void *task, int tracing)
-{
-	((struct task_struct *) task)->thread.tracing = tracing;
-}
-
-int is_tracing(void *t)
-{
-	return (((struct task_struct *) t)->thread.tracing);
-}
-
 unsigned long alloc_stack(int order, int atomic)
 {
 	unsigned long page;
@@ -336,22 +305,6 @@ unsigned long get_fault_addr(void)
 
 EXPORT_SYMBOL(get_fault_addr);
 
-void clear_singlestep(void *t)
-{
-	struct task_struct *task = (struct task_struct *) t;
-
-	task->ptrace &= ~PT_DTRACE;
-}
-
-int singlestepping(void *t)
-{
-	struct task_struct *task = (struct task_struct *) t;
-
-	if(task->thread.singlestep_syscall)
-		return(0);
-	return(task->ptrace & PT_DTRACE);
-}
-
 void not_implemented(void)
 {
 	printk(KERN_DEBUG "Something isn't implemented in here\n");
@@ -365,6 +318,7 @@ int user_context(unsigned long sp)
 }
 
 extern void remove_umid_dir(void);
+
 __uml_exitcall(remove_umid_dir);
 
 extern exitcall_t __uml_exitcall_begin, __uml_exitcall_end;
