@@ -125,6 +125,8 @@ void syscall_handler(int unused)
 	set_user_thread(NULL, 1, 1);
 }
 
+struct timeval last_67_time;
+
 int exit_kernel(int pid, void *task, int *signal_out)
 {
 	void *stack;
@@ -138,8 +140,11 @@ int exit_kernel(int pid, void *task, int *signal_out)
 	again = 0;
 	regs = process_state(task, NULL, NULL);
 	finishing_syscall = have_syscall_result(task, &result, &again);
-	if(finishing_syscall != 0) UM_SYSCALL_RET(regs) = result;
+	if(finishing_syscall != 0)
+		UM_SYSCALL_RET(regs) = result;
 	if(restore_state(NULL)){
+		if(UM_SYSCALL_RET(regs) == 67) 
+			gettimeofday(&last_67_time, NULL);
 		if(ptrace(PTRACE_SETREGS, pid, 0, regs) < 0)
 			panic("Couldn't restore registers");
 	}
@@ -168,18 +173,17 @@ int exit_kernel(int pid, void *task, int *signal_out)
 int do_syscall(void *task, int pid)
 {
 	void *stack;
-	struct sys_pt_regs *regs;
+	struct sys_pt_regs *regs, proc_regs;
 	int syscall, n;
 
-	regs = process_state(task, NULL, NULL);
-	if(ptrace(PTRACE_GETREGS, pid, 0, regs) < 0)
+	if(ptrace(PTRACE_GETREGS, pid, 0, &proc_regs) < 0)
 		panic("Couldn't read registers");
 
-	syscall = UM_SYSCALL_NR(regs);
-	if(syscall < 1){
-		return(0);
-	}
-	else if(syscall == __NR_sigreturn){
+	syscall = UM_SYSCALL_NR(&proc_regs);
+	if(syscall < 1) return(0);
+	regs = process_state(task, NULL, NULL);
+	*regs = proc_regs;
+	if(syscall == __NR_sigreturn){
 		if(ptrace(PTRACE_SYSCALL, pid, 0, 0) < 0)
 			panic("do_syscall : Couldn't continue past "
 			      "sigreturn call");
