@@ -13,7 +13,8 @@
 
 struct task_struct;
 
-#define CURRENT_TASK(dummy) (((unsigned long) &dummy) & (PAGE_MASK << 2))
+#define CURRENT_TASK(dummy) (((unsigned long) &dummy) & \
+			     (PAGE_MASK << CONFIG_KERNEL_STACK_ORDER))
 
 #define current ({ int dummy; (struct task_struct *) CURRENT_TASK(dummy); })
 
