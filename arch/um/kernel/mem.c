@@ -35,6 +35,8 @@ const char bad_pmd_string[] = "Bad pmd in pte_alloc: %08lx\n";
 
 static unsigned long totalram_pages = 0;
 
+extern char __init_begin, __init_end;
+
 void mem_init(void)
 {
 	max_mapnr = num_physpages = max_low_pfn;
@@ -44,7 +46,6 @@ void mem_init(void)
 
 	/* this will put all low memory onto the freelists */
 	totalram_pages += free_all_bootmem();
-
 	printk("Memory: %luk available\n", 
 	       (unsigned long) nr_free_pages() << (PAGE_SHIFT-10));
 }
@@ -153,9 +154,24 @@ pte_t __bad_page(void)
 				  PAGE_SHARED));
 }
 
+/* This can't do anything because nothing in the kernel image can be freed
+ * since it's not in kernel physical memory.
+ */
+
 void free_initmem(void)
 {
 }
+
+#ifdef CONFIG_BLK_DEV_INITRD
+
+/* It's unclear to me whether the area start -> end is in kernel memory, so
+ * this does nothing for now...
+ */
+
+void free_initrd_mem(unsigned long start, unsigned long end)
+{
+}
+#endif
 
 int do_check_pgt_cache(int low, int high)
 {
