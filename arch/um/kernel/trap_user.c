@@ -181,14 +181,14 @@ int signals(int (*init_proc)(void *), void *sp)
 				case OP_SWITCH:
 					continue;
 				case OP_TRACE_ON:
-					tracing = exit_kernel(pid, task, 
-							      &sig);
+					tracing = exit_kernel(pid, task, &sig);
 					break;
 				case OP_TRACE_OFF:
 					tracing = 0;
 					break;
 				case OP_REBOOT:
 				case OP_HALT:
+					kmalloc_ok = 0;
 					ptrace(PTRACE_KILL, pid, 0, 0);
 					return(op == OP_REBOOT);
 				case OP_NONE:

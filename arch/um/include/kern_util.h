@@ -18,6 +18,7 @@ extern int write(int, const char *, int);
 extern int ncpus;
 extern char *linux_prog;
 extern char *gdb_init;
+extern int kmalloc_ok;
 
 #define ROUND_DOWN(addr) ((void *)(((unsigned long) addr) & PAGE_MASK))
 #define ROUND_UP(addr) ROUND_DOWN(((unsigned long) addr) + PAGE_SIZE - 1)

@@ -46,7 +46,6 @@ struct thread_struct {
 	int repeat_syscall;
 	void *fault_addr;
 	void *fault_catcher;
-	void *brk;
 	int sigreturn_syscall;
 	struct {
 		int op;
@@ -156,7 +155,6 @@ struct thread_struct {
 	err:		0, \
 	repeat_syscall:	0, \
 	fault_addr:	NULL, \
-	brk:		NULL, \
 	sigreturn_syscall: 0, \
 	request:	{ 0 } \
 }

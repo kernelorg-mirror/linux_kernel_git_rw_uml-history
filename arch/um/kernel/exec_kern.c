@@ -86,7 +86,6 @@ void flush_thread(void)
 	protect(physmem, high_physmem - physmem, 1, 1, 0);
 	task_protections((unsigned long) current);
 	force_flush_all();
-	check_brk(brk_start);
 	unblock_signals();
 }
 

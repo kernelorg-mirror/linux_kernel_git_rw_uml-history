@@ -30,16 +30,11 @@ struct cpu_task {
 
 extern struct cpu_task cpu_tasks[];
 
-extern int brk_fd;
-
 extern unsigned long low_physmem;
 extern unsigned long high_physmem;
 extern unsigned long physmem;
 extern unsigned long end_vm;
 extern unsigned long start_vm;
-
-extern void *last_brk;
-extern void *brk_start;
 
 extern int tracing_pid;
 extern int honeypot;
@@ -88,6 +83,7 @@ extern void block_shlib_mem(void);
 extern void unblock_shlib_mem(void);
 extern void timer(void);
 extern void get_profile_timer(void);
+extern void disable_profile_timer(void);
 extern void set_timers(int set_signal);
 extern int clone_and_wait(int (*fn)(void *), void *arg, void *sp, int flags);
 extern int input_loop(void);
@@ -118,8 +114,6 @@ extern void *um_kmalloc(int size);
 extern int raw(int fd, int complain);
 extern void cooked(int fd);
 extern int switcheroo(int fd, int prot, void *from, void *to, int size);
-extern void *update_brk(void);
-extern void check_brk(void *process_brk);
 extern void idle_sleep(int secs);
 extern int get_one_stack(char **stack_out, struct sys_pt_regs *regs_out);
 extern void setup_machinename(char *machine_out);

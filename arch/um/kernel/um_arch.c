@@ -183,8 +183,6 @@ static void read_initrd(char *initrd)
 extern unsigned long _stext, _etext, _sdata, _edata, __bss_start, _end;
 extern int debug_trace;
 
-void *brk_start;
-int brk_fd;
 unsigned long task_size;
 
 int linux_main(int argc, char **argv)
@@ -194,6 +192,7 @@ int linux_main(int argc, char **argv)
 	unsigned int i, have_root, add;
 	char *retptr;
 	void *sp;
+	void *brk_start;
 #ifdef CONFIG_BLK_DEV_INITRD
 	char *initrd = NULL;
 #endif
@@ -202,8 +201,6 @@ int linux_main(int argc, char **argv)
 	remap_data(ROUND_DOWN(&_sdata), ROUND_UP(&_edata));
 	brk_start = sbrk(0);
 	remap_data(ROUND_DOWN(&__bss_start), ROUND_UP(brk_start));
-	last_brk = (void *) brk_start;
-	brk_fd = create_mem_file(0);
 #ifdef CONFIG_GPROF
 	remap_profiling_buffers();
 #endif

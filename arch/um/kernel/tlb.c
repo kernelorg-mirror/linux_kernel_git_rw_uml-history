@@ -38,9 +38,11 @@ static void fix_range(struct mm_struct *proc_mm, unsigned long start_addr,
 	for(addr=start_addr;addr<end_addr;){
                 if(force){
 			extern unsigned long _stext;
+			extern unsigned long _edata;
                         struct vm_area_struct *vma;
+
 			if(addr == (unsigned long) ROUND_DOWN(&_stext)){
-				addr = (unsigned long) last_brk;
+				addr = (unsigned long) ROUND_UP(&_edata);
 				continue;
 			}
                         vma = find_vma(&kernel_maps, addr);

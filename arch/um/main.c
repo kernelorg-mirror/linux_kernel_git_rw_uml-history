@@ -8,8 +8,11 @@
 #include <stdlib.h>
 #include <termios.h>
 #include <string.h>
+#include <signal.h>
 #include <sys/resource.h>
-#include "include/user_util.h"
+#include "user_util.h"
+#include "kern_util.h"
+#include "user.h"
 
 unsigned long stacksizelim;
 
@@ -43,6 +46,9 @@ int main(int argc, char **argv, char **envp)
 			new_argv[i] = argv[i - 1];
 		new_argv[argc + 1] = NULL;
 		
+#ifdef PROFILING
+		disable_profile_timer();
+#endif
 		execvp(new_argv[0], new_argv);
 		perror("execing with extended args");
 		exit(1);
@@ -62,7 +68,6 @@ int main(int argc, char **argv, char **envp)
 		}
 	}
 	stacksizelim = (lim.rlim_cur + PGD_BOUND - 1) & ~(PGD_BOUND - 1);
-	get_profile_timer();
 	if(isatty(0)) tcgetattr(0, &tt);
 	else if(isatty(1)) tcgetattr(1, &tt);
 	else tcgetattr(2, &tt);
@@ -81,7 +86,7 @@ int main(int argc, char **argv, char **envp)
 
 	ret = linux_main(argc, argv);
 	
-	/* Reboot  */
+	/* Reboot */
 	if(ret){
 		printf("\n");
 		tcsetattr(0, TCSADRAIN, &tt);
@@ -97,15 +102,40 @@ int main(int argc, char **argv, char **envp)
 }
 
 #ifdef PROFILING
-extern void block_shlib_mem(void);
 extern void __real___monstartup (unsigned long, unsigned long);
 
 void __wrap___monstartup (unsigned long lowpc, unsigned long highpc)
 {
 	block_shlib_mem();
 	__real___monstartup(lowpc, highpc);
+	get_profile_timer();
 }
 #endif
+
+extern void *__real_malloc(int);
+
+void *__wrap_malloc(int size)
+{
+	if(kmalloc_ok) return(um_kmalloc(size));
+	else return(__real_malloc(size));
+}
+
+void *__wrap_calloc(int n, int size)
+{
+	void *ptr = __wrap_malloc(n * size);
+
+	if(ptr == NULL) return(NULL);
+	memset(ptr, 0, n * size);
+	return(ptr);
+}
+
+extern void __real_free(void *);
+
+void __wrap_free(void *ptr)
+{
+	if(kmalloc_ok) kfree(ptr);
+	else __real_free(ptr);
+}
 
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.

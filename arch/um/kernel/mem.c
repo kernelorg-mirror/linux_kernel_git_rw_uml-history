@@ -38,6 +38,8 @@ static unsigned long totalram_pages = 0;
 
 extern char __init_begin, __init_end;
 
+int kmalloc_ok = 0;
+
 void mem_init(void)
 {
 	max_mapnr = num_physpages = max_low_pfn;
@@ -49,6 +51,7 @@ void mem_init(void)
 	totalram_pages += free_all_bootmem();
 	printk(KERN_INFO "Memory: %luk available\n", 
 	       (unsigned long) nr_free_pages() << (PAGE_SHIFT-10));
+	kmalloc_ok = 1;
 }
 
 void paging_init(void)

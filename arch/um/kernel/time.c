@@ -33,6 +33,13 @@ static struct itimerval profile_interval;
 void get_profile_timer(void)
 {
 	getitimer(ITIMER_PROF, &profile_interval);
+	profile_interval.it_value = profile_interval.it_interval;
+}
+
+void disable_profile_timer(void)
+{
+	struct itimerval interval = ((struct itimerval) { { 0, 0 }, { 0, 0 }});
+	setitimer(ITIMER_PROF, &interval, NULL);
 }
 
 static void set_interval(int timer_type)

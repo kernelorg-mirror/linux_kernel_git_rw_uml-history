@@ -209,12 +209,10 @@ void *_switch_to(void *prev, void *next)
 	to = next;
 	current->thread.request.op = OP_SWITCH;
 	current->thread.request.u.cswitch.to = next;
-	current->thread.brk = update_brk();
 	forward_interrupts(to->thread.extern_pid);
 	block_signals();
 	usr1_pid(getpid());
 	flush_tlb_kernel_vm();
-	check_brk(current->thread.brk);
 	unblock_signals();
 	return(current->thread.request.u.cswitch.from);
 }
@@ -522,7 +520,6 @@ void finish_fork_handler(int sig)
 {
 	init_flush_vm();
 	flush_tlb_kernel_vm();
-	check_brk(brk_start);
 	if(current->mm != current->p_pptr->mm)
 		protect(physmem, high_physmem - physmem, 1, 1, 0);
 	task_protections((unsigned long) current);
