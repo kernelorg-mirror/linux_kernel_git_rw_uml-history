@@ -163,6 +163,8 @@ static int handle_signal(unsigned long signr, struct k_sigaction *ka,
 
 	sp -= 4 * sizeof(void *) + sizeof(*context);
 	context = (struct signal_context *) sp;
+	if(error != NULL) 
+		UM_SET_SYSCALL_RETURN(&current->thread.process_regs, *error);
 	context->regs = current->thread.process_regs;
 	context->repeat = current->thread.repeat_syscall;
 	context->sigs = save;
@@ -378,7 +380,7 @@ int sys_sigreturn(struct sys_pt_regs regs)
 	current->thread.signal_context = context->prev;
 	UM_SYSCALL_NR(&current->thread.process_regs) = 
 		current->thread.sigreturn_syscall;
-	return(UM_SYSCALL_RET(&regs));
+	return(UM_SYSCALL_RET(&current->thread.process_regs));
 }
 
 /*
