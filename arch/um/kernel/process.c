@@ -171,11 +171,14 @@ int input_loop(void)
 	  FD_SET(info.u.new_fd.fd, &input_fds);
 	  if(info.u.new_fd.fd >= max_fd) max_fd = info.u.new_fd.fd + 1;
 	  break;
+	case INPUT_FORGET_FD:
+	  FD_CLR(info.u.fd, &input_fds);
+	  break;
 	case INPUT_CB:
 	  (*info.u.cb.proc)((void *) info.u.cb.data);
 	  break;
 	case INPUT_ENABLE_FD:
-	  FD_SET(info.u.enable, &input_fds);
+	  FD_SET(info.u.fd, &input_fds);
 	  break;
 	default:
 	  printf("Bogus input loop request : %d\n", info.op);
@@ -220,6 +223,17 @@ void input_new_fd(void (*proc)(int), int fd)
     printk("write to input_pipe returned %d, errno = %d\n", n, errno);
 }
 
+void input_forget_fd(int fd)
+{
+  struct input_info info;
+  int n;
+
+  info.op = INPUT_FORGET_FD;
+  info.u.fd = fd;
+  if((n = write(input_pipe[1], &info, sizeof(info))) != sizeof(info))
+    printk("write to input_pipe returned %d, errno = %d\n", n, errno);
+}
+
 void input_cb(void (*proc)(void *), void *arg, int arg_len)
 {
   struct input_info info;
@@ -239,7 +253,7 @@ void enable_fd(int fd)
   int n;
 
   info.op = INPUT_ENABLE_FD;
-  info.u.enable = fd;
+  info.u.fd = fd;
   if((n = write(input_pipe[1], &info, sizeof(info))) != sizeof(info))
     printf("write to input_pipe returned %d, errno = %d\n", n, errno);
 }
