@@ -477,7 +477,7 @@ static void ubd_handler(void)
 			printk("ubd_handler - physmem_subst_mapping failed, "
 			       "err = %d\n", -err);
 	}
-	
+
 	spin_lock(&io_request_lock);
 	ubd_finish(req.error);
 	reactivate_fd(thread_fd, UBD_IRQ);	
