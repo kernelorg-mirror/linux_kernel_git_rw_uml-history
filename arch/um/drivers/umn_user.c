@@ -190,14 +190,14 @@ int open_umn_tty(int *orig_disc_out, int *slave_out, int *slipno_out)
 
 static int ifconfig_addr_tramp(void *arg)
 {
-	char *args[] = { "um_ifconfig", "-n", NULL, NULL,
-			 "pointopoint", NULL, "up", NULL };
+	char *args[] = { "um_ifconfig", NULL, NULL, "pointopoint", NULL, 
+			 "up", NULL };
 	char **more_args;
 
 	more_args = arg;
-	args[2] = more_args[0];
-	args[3] = more_args[1];
-	args[5] = more_args[2];
+	args[1] = more_args[0];
+	args[2] = more_args[1];
+	args[4] = more_args[2];
 	execvp(args[0], args);
 	if(getuid() == 0){
 		args[0] = "ifconfig";
