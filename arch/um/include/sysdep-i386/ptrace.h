@@ -1,44 +1,70 @@
 /* 
- * Copyright (C) 2000 Jeff Dike (jdike@karaya.com)
+ * Copyright (C) 2000, 2001, 2002 Jeff Dike (jdike@karaya.com)
  * Licensed under the GPL
  */
 
 #ifndef __SYSDEP_I386_PTRACE_H
 #define __SYSDEP_I386_PTRACE_H
 
-#include "sysdep/sc.h"
+#include "uml-config.h"
+#include "ptrace-tt.h"
+#include "ptrace-skas.h"
 
 struct uml_pt_regs {
 	unsigned long args[6];
 	long syscall;
 	int is_user;
-	void *sc;
+	union {
+#ifdef CONFIG_MODE_TT
+		void *tt;
+#endif
+#ifdef CONFIG_MODE_SKAS
+		unsigned long skas[FRAME_SIZE];
+#endif
+	} mode;
 };
 
 #define EMPTY_UML_PT_REGS { \
 	syscall : 	-1, \
 	args : 		{ [0 ... 5] = 0 }, \
-	is_user :	0, \
-	sc : 		NULL }
+	is_user :	0 }
 
-#define UPT_IP(regs) SC_IP((regs)->sc)
-#define UPT_SP(regs) SC_SP((regs)->sc)
-#define UPT_EFLAGS(regs) SC_EFLAGS((regs)->sc)
-#define UPT_EAX(regs) SC_EAX((regs)->sc)
-#define UPT_EBX(regs) SC_EBX((regs)->sc)
-#define UPT_ECX(regs) SC_ECX((regs)->sc)
-#define UPT_EDX(regs) SC_EDX((regs)->sc)
-#define UPT_ESI(regs) SC_ESI((regs)->sc)
-#define UPT_EDI(regs) SC_EDI((regs)->sc)
-#define UPT_EBP(regs) SC_EBP((regs)->sc)
+extern int mode_tt;
+
+#define UPT_IP(regs) (mode_tt ? SC_IP((regs)->mode.tt) : \
+			        REGS_IP((regs)->mode.skas))
+#define UPT_SP(regs) (mode_tt ? SC_SP((regs)->mode.tt) : \
+			        REGS_SP((regs)->mode.skas))
+#define UPT_EFLAGS(regs) (mode_tt ? SC_EFLAGS((regs)->mode.tt) : \
+			        REGS_EFLAGS((regs)->mode.skas))
+#define UPT_EAX(regs) (mode_tt ? SC_EAX((regs)->mode.tt) : \
+			        REGS_EAX((regs)->mode.skas))
+#define UPT_EBX(regs) (mode_tt ? SC_EBX((regs)->mode.tt) : \
+			        REGS_EBX((regs)->mode.skas))
+#define UPT_ECX(regs) (mode_tt ? SC_ECX((regs)->mode.tt) : \
+			        REGS_ECX((regs)->mode.skas))
+#define UPT_EDX(regs) (mode_tt ? SC_EDX((regs)->mode.tt) : \
+			        REGS_EDX((regs)->mode.skas))
+#define UPT_ESI(regs) (mode_tt ? SC_ESI((regs)->mode.tt) : \
+			        REGS_ESI((regs)->mode.skas))
+#define UPT_EDI(regs) (mode_tt ? SC_EDI((regs)->mode.tt) : \
+			        REGS_EDI((regs)->mode.skas))
+#define UPT_EBP(regs) (mode_tt ? SC_EBP((regs)->mode.tt) : \
+			        REGS_EBP((regs)->mode.skas))
 #define UPT_ORIG_EAX(regs) ((regs)->syscall)
-#define UPT_CS(regs) SC_CS((regs)->sc)
-#define UPT_SS(regs) SC_SS((regs)->sc)
-#define UPT_DS(regs) SC_DS((regs)->sc)
-#define UPT_ES(regs) SC_ES((regs)->sc)
-#define UPT_FS(regs) SC_FS((regs)->sc)
-#define UPT_GS(regs) SC_GS((regs)->sc)
-#define UPT_SC(regs) ((regs)->sc)
+#define UPT_CS(regs) (mode_tt ? SC_CS((regs)->mode.tt) : \
+			        REGS_CS((regs)->mode.skas))
+#define UPT_SS(regs) (mode_tt ? SC_SS((regs)->mode.tt) : \
+			        REGS_SS((regs)->mode.skas))
+#define UPT_DS(regs) (mode_tt ? SC_DS((regs)->mode.tt) : \
+			        REGS_DS((regs)->mode.skas))
+#define UPT_ES(regs) (mode_tt ? SC_ES((regs)->mode.tt) : \
+			        REGS_ES((regs)->mode.skas))
+#define UPT_FS(regs) (mode_tt ? SC_FS((regs)->mode.tt) : \
+			        REGS_FS((regs)->mode.skas))
+#define UPT_GS(regs) (mode_tt ? SC_GS((regs)->mode.tt) : \
+			        REGS_GS((regs)->mode.skas))
+#define UPT_SC(regs) ((regs)->mode.tt)
 
 #define UPT_REG(regs, reg) \
 	({	unsigned long val; \
@@ -95,8 +121,9 @@ struct uml_pt_regs {
 	} while (0)
 
 #define UPT_SET_SYSCALL_RETURN(regs, res) \
-	SC_SET_SYSCALL_RETURN((regs)->sc, (res))
-#define UPT_RESTART_SYSCALL(regs) SC_RESTART_SYSCALL((regs)->sc)
+	SC_SET_SYSCALL_RETURN((regs)->mode.tt, (res))
+
+#define UPT_RESTART_SYSCALL(regs) SC_RESTART_SYSCALL((regs)->mode.tt)
 #define UPT_ORIG_SYSCALL(regs) UPT_EAX(regs)
 #define UPT_SYSCALL_NR(regs) ((regs)->syscall)
 #define UPT_SYSCALL_RET(regs) UPT_EAX(regs)

@@ -153,7 +153,7 @@ static void new_thread_handler(int sig)
 
 	fn = current->thread.request.u.thread.proc;
 	arg = current->thread.request.u.thread.arg;
-	current->thread.regs.regs.sc = (void *) (&sig + 1);
+	current->thread.regs.regs.mode.tt = (void *) (&sig + 1);
 	suspend_new_thread(current->thread.switch_pipe[0]);
 
 	block_signals();
@@ -311,13 +311,14 @@ void exit_thread(void)
 
 void finish_fork_handler(int sig)
 {
-	current->thread.regs.regs.sc = (void *) (&sig + 1);
+	current->thread.regs.regs.mode.tt = (void *) (&sig + 1);
 	suspend_new_thread(current->thread.switch_pipe[0]);
 	
 	enable_timer();
 	force_flush_all();
 	if(current->mm != current->p_pptr->mm)
-		protect(uml_reserved, high_physmem - uml_reserved, 1, 1, 0, 1);
+		protect_memory(uml_reserved, high_physmem - uml_reserved, 1, 
+			       1, 0, 1);
 	task_protections((unsigned long) current);
 	if(current->thread.prev_sched != NULL)
 		schedule_tail(current->thread.prev_sched);
@@ -400,7 +401,7 @@ int copy_thread(int nr, unsigned long clone_flags, unsigned long sp,
 	}
 
 	if(current->thread.forking){
-		sc_to_sc(p->thread.regs.regs.sc, current->thread.regs.regs.sc);
+		sc_to_sc(p->thread.regs.regs.mode.tt, current->thread.regs.regs.mode.tt);
 		PT_REGS_SET_SYSCALL_RETURN(&p->thread.regs, 0);
 		if(sp != 0) PT_REGS_SP(&p->thread.regs) = sp;
 	}
@@ -697,20 +698,20 @@ static void mprotect_kernel_mem(int w)
 
 	start = (unsigned long) current + PAGE_SIZE;
 	end = (unsigned long) current + PAGE_SIZE * 4;
-	protect(uml_reserved, start - uml_reserved, 1, w, 1, 1);
-	protect(end, high_physmem - end, 1, w, 1, 1);
+	protect_memory(uml_reserved, start - uml_reserved, 1, w, 1, 1);
+	protect_memory(end, high_physmem - end, 1, w, 1, 1);
 
 	start = (unsigned long) ROUND_DOWN(&_stext);
 	end = (unsigned long) ROUND_UP(&_etext);
-	protect(start, end - start, 1, w, 1, 1);
+	protect_memory(start, end - start, 1, w, 1, 1);
 
 	start = (unsigned long) ROUND_DOWN(&_unprotected_end);
 	end = (unsigned long) ROUND_UP(&_edata);
-	protect(start, end - start, 1, w, 1, 1);
+	protect_memory(start, end - start, 1, w, 1, 1);
 
 	start = (unsigned long) ROUND_DOWN(&__bss_start);
 	end = (unsigned long) ROUND_UP(brk_start);
-	protect(start, end - start, 1, w, 1, 1);
+	protect_memory(start, end - start, 1, w, 1, 1);
 
 	mprotect_kernel_vm(w);
 }
@@ -747,7 +748,7 @@ int clear_user_proc(void *buf, int size)
 
 void set_thread_sc(void *sc)
 {
-	current->thread.regs.regs.sc = sc;
+	current->thread.regs.regs.mode.tt = sc;
 }
 
 int smp_sigio_handler(void)

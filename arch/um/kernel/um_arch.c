@@ -34,6 +34,7 @@
 #include "initrd.h"
 #include "init.h"
 #include "os.h"
+#include "mode.h"
 
 #define DEFAULT_COMMAND_LINE "root=/dev/ubd0"
 
@@ -271,6 +272,10 @@ static void __init uml_postsetup(void)
 	return;
 }
 
+unsigned long dummy_reg = 0;
+
+int mode_tt = 1;
+
 extern int debug_trace;
 
 /* Set during early boot */
@@ -346,7 +351,7 @@ int linux_main(int argc, char **argv)
 	task_protections((unsigned long) &init_task);
 	sp = (void *) init_task.thread.kernel_stack + 2 * PAGE_SIZE - 
 		sizeof(unsigned long);
-	return(signals(start_kernel_proc, sp));
+	return(tracer(start_kernel_proc, sp));
 }
 
 static int panic_exit(struct notifier_block *self, unsigned long unused1,

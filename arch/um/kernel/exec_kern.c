@@ -64,7 +64,7 @@ void flush_thread(void)
 
 	enable_timer();
 	free_page(stack);
-	protect(uml_reserved, high_physmem - uml_reserved, 1, 1, 0, 1);
+	protect_memory(uml_reserved, high_physmem - uml_reserved, 1, 1, 0, 1);
 	task_protections((unsigned long) current);
 	force_flush_all();
 	unblock_signals();

@@ -1,3 +1,8 @@
+# 
+# Copyright (C) 2002 Jeff Dike (jdike@karaya.com)
+# Licensed under the GPL
+#
+
 O_TARGET = um.o
 
 obj-y = config.o exec_kern.o exec_user.o exitcode.o frame_kern.o frame.o \
@@ -11,6 +16,11 @@ obj-y = config.o exec_kern.o exec_user.o exitcode.o frame_kern.o frame.o \
 ifeq ($(CONFIG_BLK_DEV_INITRD), y)
   obj-y += initrd_kern.o initrd_user.o
 endif
+
+subdir-$(CONFIG_MODE_TT) += tt
+subdir-$(CONFIG_MODE_SKAS) += skas
+
+obj-y += $(join $(subdir-y),$(subdir-y:%=/%.o))
 
 # user_syms.o not included here because Rules.make has its own ideas about
 # building anything in export-objs

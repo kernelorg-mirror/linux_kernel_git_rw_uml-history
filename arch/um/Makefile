@@ -4,7 +4,7 @@ OS := $(shell uname -s)
 include $(ARCH_DIR)/Makefile-$(SUBARCH)
 include $(ARCH_DIR)/Makefile-os-$(OS)
 
-EXTRAVERSION := $(EXTRAVERSION)-14um
+EXTRAVERSION := $(EXTRAVERSION)-15um
 include/linux/version.h: arch/$(ARCH)/Makefile
 
 # Recalculate MODLIB to reflect the EXTRAVERSION changes (via KERNELRELEASE)
@@ -44,7 +44,9 @@ SUBDIRS += $(ARCH_DIR)/ptproxy
 LIBS += $(ARCH_DIR)/ptproxy/ptproxy.a
 endif
 
-ARCH_INCLUDE = $(TOPDIR)/$(ARCH_DIR)/include
+ARCH_INCLUDE = -I$(TOPDIR)/$(ARCH_DIR)/include
+MODE_INCLUDE = -I$(TOPDIR)/$(ARCH_DIR)/kernel/tt/include \
+	-I$(TOPDIR)/$(ARCH_DIR)/kernel/skas/include \
 
 # -Derrno=kernel_errno - This turns all kernel references to errno into
 # kernel_errno to separate them from the libc errno.  This allows -fno-common
@@ -52,8 +54,8 @@ ARCH_INCLUDE = $(TOPDIR)/$(ARCH_DIR)/include
 # errnos.
 
 CFLAGS += $(DEBUG) $(PROFILE) $(ARCH_CFLAGS) -D__arch_um__ \
-	-DSUBARCH=\"$(SUBARCH)\" -D_LARGEFILE64_SOURCE -I$(ARCH_INCLUDE) \
-	-Derrno=kernel_errno
+	-DSUBARCH=\"$(SUBARCH)\" -D_LARGEFILE64_SOURCE $(ARCH_INCLUDE) \
+	$(MODE_INCLUDE)	-Derrno=kernel_errno
 
 LINKFLAGS += -r
 
@@ -70,9 +72,9 @@ SYMLINK_HEADERS = include/asm-um/archparam.h include/asm-um/system.h \
 	include/asm-um/ptrace.h include/asm-um/arch-signal.h
 
 ARCH_SYMLINKS = include/asm-um/arch arch/um/include/sysdep arch/um/os \
-	$(SYMLINK_HEADERS)
+	$(SYMLINK_HEADERS) $(ARCH_DIR)/include/uml-config.h
 
-GEN_HEADERS = $(ARCH_DIR)/include/task.h
+GEN_HEADERS = $(ARCH_DIR)/include/task.h 
 
 linux: $(ARCH_SYMLINKS) $(SYS_HEADERS) $(GEN_HEADERS) $(ARCH_DIR)/main.o \
 	vmlinux $(ARCH_DIR)/link.ld
@@ -82,7 +84,8 @@ linux: $(ARCH_SYMLINKS) $(SYS_HEADERS) $(GEN_HEADERS) $(ARCH_DIR)/main.o \
 
 USER_CFLAGS := $(patsubst -I%,,$(CFLAGS))
 USER_CFLAGS := $(patsubst -Derrno=kernel_errno,,$(USER_CFLAGS))
-USER_CFLAGS := $(patsubst -D__KERNEL__,,$(USER_CFLAGS)) -I$(ARCH_INCLUDE)
+USER_CFLAGS := $(patsubst -D__KERNEL__,,$(USER_CFLAGS)) $(ARCH_INCLUDE) \
+	$(MODE_INCLUDE)
 
 # To get a definition of F_SETSIG
 USER_CFLAGS += -D_GNU_SOURCE
@@ -120,6 +123,9 @@ arch/um/os:
 
 $(ARCH_DIR)/include/task.h : $(ARCH_DIR)/util/mk_task
 	$< > $@
+
+$(ARCH_DIR)/include/uml-config.h :
+	ln -sf $(TOPDIR)/include/linux/autoconf.h $@
 
 $(ARCH_DIR)/util/mk_task : $(ARCH_DIR)/util/mk_task_user.c \
 	$(ARCH_DIR)/util/mk_task_kern.c 

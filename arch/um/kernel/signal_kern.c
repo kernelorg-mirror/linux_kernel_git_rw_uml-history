@@ -332,7 +332,7 @@ int sys_sigreturn(struct pt_regs regs)
 	sigdelsetmask(&current->blocked, ~_BLOCKABLE);
 	recalc_sigpending(current);
 	spin_unlock_irq(&current->sigmask_lock);
-	copy_sc_from_user(current->thread.regs.regs.sc, sc,
+	copy_sc_from_user(current->thread.regs.regs.mode.tt, sc,
 			  &signal_frame_sc.arch);
 	return(PT_REGS_SYSCALL_RET(&current->thread.regs));
 }
@@ -348,7 +348,7 @@ int sys_rt_sigreturn(struct pt_regs regs)
 	sigdelsetmask(&current->blocked, ~_BLOCKABLE);
 	recalc_sigpending(current);
 	spin_unlock_irq(&current->sigmask_lock);
-	copy_sc_from_user(current->thread.regs.regs.sc, sc,
+	copy_sc_from_user(current->thread.regs.regs.mode.tt, sc,
 			  &signal_frame_sc.arch);
 	return(PT_REGS_SYSCALL_RET(&current->thread.regs));
 }

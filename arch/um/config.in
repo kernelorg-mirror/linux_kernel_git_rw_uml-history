@@ -2,6 +2,9 @@ define_bool CONFIG_USERMODE y
 
 mainmenu_name "Linux/Usermode Kernel Configuration"
 
+define_bool CONFIG_MODE_TT y
+define_bool CONFIG_MODE_SKAS n
+
 define_bool CONFIG_ISA n
 define_bool CONFIG_SBUS n
 define_bool CONFIG_PCI n

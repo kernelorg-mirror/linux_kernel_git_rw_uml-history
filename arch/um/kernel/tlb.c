@@ -65,11 +65,12 @@ static void fix_range(struct mm_struct *mm, unsigned long start_addr,
 					panic("munmap failed, errno = %d\n",
 					      -err);
 				if(pte_present(*npte))
-					map(addr, pte_val(*npte) & PAGE_MASK,
-					    PAGE_SIZE, r, w, x);
+					map_memory(addr, 
+						   pte_val(*npte) & PAGE_MASK,
+						   PAGE_SIZE, r, w, x);
 			}
 			else if(pte_newprot(*npte)){
-				protect(addr, PAGE_SIZE, r, w, x, 1);
+				protect_memory(addr, PAGE_SIZE, r, w, x, 1);
 			}
 			*npte = pte_mkuptodate(*npte);
 			addr += PAGE_SIZE;
@@ -112,12 +113,13 @@ static void flush_kernel_vm_range(unsigned long start, unsigned long end,
 					panic("munmap failed, errno = %d\n",
 					      -err);
 				if(pte_present(*pte))
-					map(addr, pte_val(*pte) & PAGE_MASK,
-					    PAGE_SIZE, 1, 1, 1);
+					map_memory(addr, 
+						   pte_val(*pte) & PAGE_MASK,
+						   PAGE_SIZE, 1, 1, 1);
 			}
 			else if(pte_newprot(*pte)){
 				updated = 1;
-				protect(addr, PAGE_SIZE, 1, 1, 1, 1);
+				protect_memory(addr, PAGE_SIZE, 1, 1, 1, 1);
 			}
 			addr += PAGE_SIZE;
 
@@ -140,7 +142,7 @@ static void protect_vm_page(unsigned long addr, int w, int must_succeed)
 {
 	int err;
 
-	err = protect(addr, PAGE_SIZE, 1, w, 1, must_succeed);
+	err = protect_memory(addr, PAGE_SIZE, 1, w, 1, must_succeed);
 	if(err == 0) return;
 	else if((err == -EFAULT) || (err == -ENOMEM)){
 		flush_kernel_vm_range(addr, addr + PAGE_SIZE, 1);

@@ -25,6 +25,7 @@
 #include "mem.h"
 #include "kern.h"
 #include "init.h"
+#include "os.h"
 
 /* Changed during early boot */
 pgd_t swapper_pg_dir[1024];
@@ -61,12 +62,12 @@ static unsigned long brk_end;
 
 static void map_cb(void *unused)
 {
-	map(brk_end, __pa(brk_end), uml_reserved - brk_end, 1, 1, 0);
+	map_memory(brk_end, __pa(brk_end), uml_reserved - brk_end, 1, 1, 0);
 }
 
 void unmap_physmem(void)
 {
-	unmap((void *) brk_end, uml_reserved - brk_end);
+	os_unmap_memory((void *) brk_end, uml_reserved - brk_end);
 }
 
 extern char __binary_start;
@@ -94,7 +95,7 @@ void mem_init(void)
 	/* Fill in any hole at the start of the binary */
 	start = (unsigned long) &__binary_start;
 	if(uml_physmem != start){
-		map(uml_physmem, __pa(uml_physmem), start - uml_physmem,
+		map_memory(uml_physmem, __pa(uml_physmem), start - uml_physmem,
 		    1, 1, 0);
 	}
 

@@ -73,7 +73,7 @@ int setup_signal_stack_si(unsigned long stack_top, int sig,
 	sip = (void *) (start + signal_frame_si.si_index);
 	sc = start + signal_frame_si.len;
 	sigs = sc + sc_size(&signal_frame_sc.arch);
-	if(copy_sc_to_user((void *) sc, regs->regs.sc, 
+	if(copy_sc_to_user((void *) sc, regs->regs.mode.tt, 
 			   &signal_frame_sc.arch) ||
 	   copy_to_user((void *) start, signal_frame_si.data,
 			signal_frame_si.len) ||
@@ -105,7 +105,7 @@ int setup_signal_stack_sc(unsigned long stack_top, int sig,
 			signal_frame_sc.len) ||
 	   copy_to_user((void *) (start + signal_frame_sc.sig_index), &sig,
 			sizeof(sig)) ||
-	   copy_sc_to_user(user_sc, regs->regs.sc, &signal_frame_sc.arch) ||
+	   copy_sc_to_user(user_sc, regs->regs.mode.tt, &signal_frame_sc.arch) ||
 	   copy_to_user(sc_sigmask(user_sc), mask, sizeof(mask->sig[0])) ||
 	   copy_to_user((void *) sigs, &mask->sig[1], sig_size) ||
 	   copy_restorer(restorer, start, signal_frame_sc.sr_index,
@@ -115,7 +115,7 @@ int setup_signal_stack_sc(unsigned long stack_top, int sig,
 	PT_REGS_IP(regs) = handler;
 	PT_REGS_SP(regs) = start + signal_frame_sc.sp_index;
 
-	set_sc_ip_sp(regs->regs.sc, handler, start + signal_frame_sc.sp_index);
+	set_sc_ip_sp(regs->regs.mode.tt, handler, start + signal_frame_sc.sp_index);
 	return(0);
 }
 
