@@ -186,7 +186,7 @@ void smp_boot_cpus(void)
 			set_bit(i, &cpu_online_map);
 			smp_num_cpus++;
 
-			pid = idle_thread1(idle_proc, i);
+			pid = idle_thread(idle_proc, i);
 			printk(KERN_INFO "\t#%d - idle thread pid = %d.. ",
 			       i, pid);
 
