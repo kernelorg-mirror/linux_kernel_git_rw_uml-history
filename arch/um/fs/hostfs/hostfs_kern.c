@@ -16,6 +16,7 @@
 #include "kern_util.h"
 #include "kern.h"
 #include "user_util.h"
+#include "2_5compat.h"
 
 #define file_hostfs_i(file) (&(file)->f_dentry->d_inode->u.hostfs_i)
 
@@ -96,7 +97,7 @@ static int read_name(struct inode *ino, char *name)
 	ino->i_size = i_size;
 	ino->i_blksize = i_blksize;
 	ino->i_blocks = i_blocks;
-	if((ino->i_sb->s_dev == ROOT_DEV) && (ino->i_uid == getuid()))
+	if(kdev_same(ino->i_sb->s_dev, ROOT_DEV) && (ino->i_uid == getuid()))
 		ino->i_uid = 0;
 	return(0);
 }
