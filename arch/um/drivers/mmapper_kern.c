@@ -78,6 +78,7 @@ mmapper_mmap(struct file *file, struct vm_area_struct * vma)
 		goto out;
 	
 	size = vma->vm_end - vma->vm_start;
+	if(size > mmapper_size) return(-EFAULT);
 
 	/* XXX A comment above remap_page_range says it should only be
 	 * called when the mm semaphore is held

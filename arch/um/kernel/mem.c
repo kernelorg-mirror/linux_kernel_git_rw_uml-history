@@ -407,6 +407,7 @@ void add_iomem(char *name, int fd, int size)
 {
 	if(num_iomem_regions == sizeof(iomem_regions)/sizeof(iomem_regions[0]))
 		return;
+	size = (size + PAGE_SIZE - 1) & PAGE_MASK;
 	iomem_regions[num_iomem_regions++] = 
 		((struct iomem) { name :	name,
 				  fd :		fd,
