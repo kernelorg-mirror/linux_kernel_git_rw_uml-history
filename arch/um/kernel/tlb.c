@@ -142,7 +142,7 @@ static void protect_vm_page(unsigned long addr, int w, int must_succeed)
 
 	err = protect(addr, PAGE_SIZE, 1, w, 1, must_succeed);
 	if(err == 0) return;
-	else if(err == -EFAULT){
+	else if((err == -EFAULT) || (err == -ENOMEM)){
 		flush_kernel_vm_range(addr, addr + PAGE_SIZE, 1);
 		protect_vm_page(addr, w, 1);
 	}

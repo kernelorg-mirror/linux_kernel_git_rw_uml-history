@@ -508,14 +508,11 @@ extern int timer_irq_inited, missed_ticks;
 
 extern int jail_timer_off;
 
-int alarm_count;
-
 void alarm_handler(int sig, struct sigcontext sc)
 {
 	int user;
 
 	if(!timer_irq_inited) return;
-	alarm_count++;
 	missed_ticks++;
 	user = user_context(SC_SP(&sc));
 	if(!user && !kern_timer_on) return;
