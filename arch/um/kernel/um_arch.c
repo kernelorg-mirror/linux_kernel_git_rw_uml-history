@@ -125,14 +125,14 @@ int linux_main(int argc, char **argv)
 {
 	unsigned long start_pfn, end_pfn, bootmap_size;
 	unsigned long physmem_size, virtmem_size;
-	unsigned int i, have_root;
+	unsigned int i, have_root, add;
 	char *retptr;
 	void *sp;
 
 	remap_data(ROUND_DOWN(&_stext), ROUND_UP(&_etext));
 	remap_data(ROUND_DOWN(&_sdata), ROUND_UP(&_edata));
-	remap_data(ROUND_DOWN(&__bss_start), ROUND_UP(&_end));
 	brk_start = sbrk(0);
+	remap_data(ROUND_DOWN(&__bss_start), ROUND_UP(brk_start));
 	last_brk = (void *) brk_start;
 	brk_fd = create_vm_file(0);
 
@@ -142,7 +142,7 @@ int linux_main(int argc, char **argv)
 	virtmem_size = physmem_size;
 	for (i = 1; i < argc; i++){
 		if((i == argc - 1) && (argv[i][0] == ' ')) break;
-		add_arg(saved_command_line, argv[i]);
+		add = 1;
 		if(!strncmp(argv[i], "root=", strlen("root="))) have_root = 1;
 		else if(!strncmp(argv[i], "mem=", strlen("mem="))) 
 			physmem_size = memparse(argv[i] + strlen("mem="), 
@@ -155,11 +155,13 @@ int linux_main(int argc, char **argv)
 		else if(!strcmp(argv[i], "debug=go")){
 			debug = 1;
 			debug_stop = 0;
+			add = 0;
 		}
 		else if(!strcmp(argv[i], "debug")){
 			debug = 1;
 			debug_stop = 1;
 		}
+		if(add) add_arg(saved_command_line, argv[i]);
 	}
 	if(have_root == 0) add_arg(saved_command_line, DEFAULT_COMMAND_LINE);
 
