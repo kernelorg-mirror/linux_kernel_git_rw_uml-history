@@ -83,15 +83,16 @@ static void fix_range(struct mm_struct *proc_mm, unsigned long start_addr,
 				}
 			}
 			if(force || !pte_present(*npte) || pte_newpage(*npte)){
-				munmap((void *) addr, PAGE_SIZE);
+				if(munmap((void *) addr, PAGE_SIZE) < 0)
+					panic("munmap failed, errno = %d\n",
+					      errno);
 				if(pte_present(*npte))
 					map(addr, pte_address(*npte),
 					    PAGE_SIZE, r, w, x);
 			}
 			else if(pte_newprot(*npte))
 				protect(addr, PAGE_SIZE, r, w, x);
-			if((mm == proc_mm) && pte_present(*npte))
-				*npte = pte_mkuptodate(*npte);
+			if(mm == proc_mm) *npte = pte_mkuptodate(*npte);
 			addr += PAGE_SIZE;
 		}
 		else {
@@ -100,9 +101,10 @@ static void fix_range(struct mm_struct *proc_mm, unsigned long start_addr,
 			end = (addr + PMD_SIZE) & PMD_MASK;
 			len = end - addr;
 			if(force || pmd_newpage(*npmd)){
-				munmap((void *) addr, len);
-				if(mm == proc_mm) 
-					pmd_mkuptodate(*npmd);
+				if(munmap((void *) addr, len) < 0)
+					panic("munmap failed, errno = %d\n",
+					      errno);
+				if(mm == proc_mm) pmd_mkuptodate(*npmd);
 			}
 			addr += len;
 		}
@@ -166,6 +168,7 @@ void flush_tlb_kernel_vm(void)
 {
 	if(current->mm != NULL) fix_range(current->mm, 0, STACK_TOP, 0);
         else fix_range(NULL, start_vm, end_vm, 0);
+
 }
 
 void flush_tlb_page(struct vm_area_struct *vma, unsigned long address)
