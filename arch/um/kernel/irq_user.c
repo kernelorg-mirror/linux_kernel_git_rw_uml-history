@@ -42,10 +42,7 @@ void sigio_handler(int sig, struct uml_pt_regs *regs)
 	struct irq_fd *irq_fd, *next;
 	int i, n;
 
-#ifdef CONFIG_SMP
-	IPI_handler(hard_smp_processor_id());
-	if (hard_smp_processor_id() != 0) return;
-#endif
+	if(smp_sigio_handler()) return;
 	while(1){
 		if((n = poll(pollfds, pollfds_num, 0)) < 0){
 			if(errno == EINTR) continue;
@@ -238,8 +235,14 @@ void reactivate_fd(int fd)
 
 void forward_ipi(int fd, int pid)
 {
-	if(fcntl(fd, F_SETOWN, pid) < 0)
-		printk("forward_ipi: F_SETOWN failed, errno = %d\n", errno);
+	if(fcntl(fd, F_SETOWN, pid) < 0){
+		int save_errno = errno;
+		if(fcntl(fd, F_GETOWN, 0) != pid){
+			printk("forward_ipi: F_SETOWN failed, fd = %d, "
+			       "me = %d, target = %d, errno = %d\n", fd, 
+			       getpid(), pid, save_errno);
+		}
+	}
 }
 
 void forward_interrupts(int pid)

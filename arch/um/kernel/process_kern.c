@@ -203,11 +203,6 @@ int kernel_thread1(int (*fn)(void *), void * arg, unsigned long flags,
 	current->thread.request.op = OP_FORK;
 	current->thread.request.u.fork.pid = extern_pid;
 	usr1_pid(getpid());
-	if(extern_pid < 0){
-		printk(KERN_ERR "Kernel thread failed : errno = %d\n", 
-		       -extern_pid);
-		return(extern_pid);
-	}
 	if(extern_pid_out != NULL) *extern_pid_out = extern_pid;
 	current->thread.prev_sched = NULL;
 	return(pid);
@@ -654,7 +649,7 @@ int __init jail_setup(char *line, int *add)
 
 __uml_setup("jail", jail_setup,
 "jail\n"
-"    Enables the protection of kernel memory from processes\n\n"
+"    Enables the protection of kernel memory from processes.\n\n"
 );
 
 static void mprotect_kernel_mem(int w, int delay_signals)
@@ -724,6 +719,15 @@ int copy_from_user_proc(void *to, void *from, int size)
 void set_thread_sc(void *sc)
 {
 	current->thread.regs.regs.sc = sc;
+}
+
+int smp_sigio_handler(void)
+{
+#ifdef CONFIG_SMP
+	IPI_handler(hard_smp_processor_id());
+	if (hard_smp_processor_id() != 0) return(1);
+#endif
+	return(0);
 }
 
 /*

@@ -108,6 +108,7 @@ extern int copy_from_user_proc(void *to, void *from, int size);
 extern void set_thread_sc(void *sc);
 extern void bus_handler(int sig, struct uml_pt_regs *regs);
 extern long execute_syscall(void *r);
+extern int smp_sigio_handler(void);
 
 #endif
 
