@@ -16,12 +16,11 @@
 void sig_handler_common_skas(int sig, void *sc_ptr)
 {
 	struct sigcontext *sc = sc_ptr;
-	struct skas_regs save_regs, *r;
+	struct skas_regs *r;
 	struct signal_info *info;
 	int save_errno = errno;
 
 	r = &TASK_REGS(get_current())->skas;
-	save_regs = *r;
 	r->is_user = 0;
 	r->fault_addr = SC_FAULT_ADDR(sc);
 	r->fault_type = SC_FAULT_TYPE(sc);
@@ -33,7 +32,6 @@ void sig_handler_common_skas(int sig, void *sc_ptr)
 
 	(*info->handler)(sig, (union uml_pt_regs *) r);
 
-	*r = save_regs;
 	errno = save_errno;
 }
 
