@@ -41,17 +41,18 @@
 #define DEFAULT_COMMAND_LINE "root=/dev/ubd0"
 
 struct cpuinfo_um boot_cpu_data = { 
-	.loops_per_jiffy = 	0,
-	.pgd_quick = 		NULL,
-	.pmd_quick = 		NULL,
-	.pte_quick = 		NULL,
-	.pgtable_cache_sz = 	0,
-	.ipi_pipe = 		{ -1, -1 }
+	.loops_per_jiffy	= 0,
+	.pgd_quick		= NULL,
+	.pmd_quick		= NULL,
+	.pte_quick		= NULL,
+	.pgtable_cache_sz	= 0,
+	.ipi_pipe		= { -1, -1 }
 };
 
 unsigned long thread_saved_pc(struct thread_struct *thread)
 {
-	return(os_process_pc(thread->extern_pid));
+	return(os_process_pc(CHOOSE_MODE_PROC(thread_pid_tt, thread_pid_skas,
+					      thread)));
 }
 
 static int show_cpuinfo(struct seq_file *m, void *v)
@@ -191,10 +192,9 @@ __uml_setup("ncpus=", uml_ncpus_setup,
 #endif
 
 int force_tt = 0;
-int mode_tt = 0;
 
 #if defined(CONFIG_MODE_TT) && defined(CONFIG_MODE_SKAS)
-
+#define DEFAULT_TT 0
 
 static int __init mode_tt_setup(char *line, int *add)
 {
@@ -212,12 +212,12 @@ __uml_setup("mode=tt", mode_tt_setup,
 #else
 #ifdef CONFIG_MODE_SKAS
 
-int mode_tt = 0;
+#define DEFAULT_TT 0
 
 #else
 #ifdef CONFIG_MODE_TT
 
-int mode_tt = 1;
+#define DEFAULT_TT 1
 
 #else
 
@@ -226,6 +226,8 @@ int mode_tt = 1;
 #endif
 #endif
 #endif
+
+int mode_tt = DEFAULT_TT;
 
 static int __init Usage(char *line, int *add)
 {
