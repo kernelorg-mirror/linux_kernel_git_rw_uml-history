@@ -452,15 +452,17 @@ int get_input_request(void *t, int *fd_out,
 static unsigned long input_mask = 0;
 static spinlock_t input_mask_lock = SPIN_LOCK_UNLOCKED;
 
+extern struct tasklet_struct input_tasklet;
+
 void input_notify(int index)
 {
-  mark_bh(CONSOLE_BH);
+  tasklet_schedule(&input_tasklet);
   spin_lock(&input_mask_lock);
   input_mask |= (1 << index);
   spin_unlock(&input_mask_lock);
 }
 
-void input_handler(void)
+void input_handler(unsigned long ignored)
 {
   int i;
   unsigned long mask;
