@@ -6,6 +6,7 @@
 #include "linux/sched.h"
 #include "linux/slab.h"
 #include "linux/list.h"
+#include "linux/devfs_fs_kernel.h"
 #include "asm/irq.h"
 #include "chan_kern.h"
 #include "irq_user.h"
@@ -85,10 +86,17 @@ static int flush_buffer(struct line *line)
 	return(line->head == line->tail);
 }
 
-int line_write(struct line *line, const char *buf, int len)
+int line_write(struct line *lines, struct tty_struct *tty, const char *buf, 
+	       int len)
 {
+	struct line *line;
 	unsigned long flags;
-	int n, err;
+	int n, err, i;
+
+	if(tty->stopped) return 0;
+
+	i = minor(tty->device) - tty->driver.minor_start;
+	line = &lines[i];
 
 	if(line->head != line->tail){
 		local_irq_save(flags);
@@ -174,11 +182,15 @@ void line_disable(struct line *line)
 	line->have_irq = 0;
 }
 
-int line_open(struct line *lines, int n, struct tty_struct *tty,
+int line_open(struct line *lines, struct tty_struct *tty,
 	      struct chan_opts *opts)
 {
-	struct line *line = &lines[n];
-	int err = 0;
+	struct line *line;
+	int n, err = 0;
+
+	if(tty == NULL) n = 0;
+	else n = minor(tty->device) - tty->driver.minor_start;
+	line = &lines[n];
 
 	down(&line->sem);
 	if(line->count == 0){
@@ -207,7 +219,11 @@ int line_open(struct line *lines, int n, struct tty_struct *tty,
 	 */
 	line->tty = tty;
 
-	if(tty != NULL)	tty->driver_data = line;
+	if(tty != NULL){
+		tty->driver_data = line;
+		chan_window_size(&line->chan_list, &tty->winsize.ws_row, 
+				 &tty->winsize.ws_col);
+	}
 
 	line->count++;
  out:
@@ -215,8 +231,15 @@ int line_open(struct line *lines, int n, struct tty_struct *tty,
 	return(err);
 }
 
-void line_close(struct line *line)
+void line_close(struct line *lines, struct tty_struct *tty)
 {
+	struct line *line;
+	int n;
+
+	if(tty == NULL) n = 0;
+	else n = minor(tty->device) - tty->driver.minor_start;
+	line = &lines[n];
+
 	line->count--;
 
 	/* I don't like this, but I can't think of anything better.  What's
@@ -229,6 +252,13 @@ void line_close(struct line *line)
 		line->tty = NULL;
 	if(line->count == 0)
 		line_disable(line);
+}
+
+void close_lines(struct line *lines, int nlines)
+{
+	int i;
+
+	for(i = 0; i < nlines; i++) close_chan(&lines[i].chan_list);
 }
 
 void line_setup(struct line *lines, int num, char *init)
@@ -266,6 +296,62 @@ void line_setup(struct line *lines, int num, char *init)
 			lines[n].init_str = init;
 			lines[n].valid = 1;
 		}
+	}
+}
+
+void line_register_devfs(struct lines *set, struct line_driver *line_driver, 
+			 struct tty_driver *driver, struct line *lines,
+			 int nlines)
+{
+	int err, i, n;
+	char *from, *to;
+
+	driver->driver_name = line_driver->name;
+	driver->name = line_driver->devfs_name;
+	driver->major = line_driver->major;
+	driver->minor_start = line_driver->minor_start;
+	driver->type = line_driver->type;
+	driver->subtype = line_driver->subtype;
+	driver->magic = TTY_DRIVER_MAGIC;
+	driver->flags = TTY_DRIVER_REAL_RAW;
+
+	n = set->num;
+	driver->num = n;
+	driver->table = kmalloc(n * sizeof(driver->table[0]), GFP_KERNEL);
+	driver->termios = kmalloc(n * sizeof(driver->termios[0]), GFP_KERNEL);
+	driver->termios_locked = kmalloc(n * sizeof(driver->termios_locked[0]),
+					 GFP_KERNEL);
+	if((driver->table == NULL) || (driver->termios == NULL) ||
+	   (driver->termios_locked == NULL))
+		panic("Failed to allocate driver table");
+
+	driver->write_room = line_write_room;
+	driver->init_termios = tty_std_termios;
+
+	driver->refcount = &set->refcount;
+
+	if (tty_register_driver(driver))
+		panic("line_register_devfs : Couldn't register driver\n");
+
+	from = line_driver->symlink_from;
+	to = line_driver->symlink_to;
+	err = devfs_mk_symlink(NULL, from, 0, to, NULL, NULL);
+	if(err) printk("Symlink creation from /dev/%s to /dev/%s "
+		       "returned %d\n", from, to, err);
+
+	for(i = 0; i < nlines; i++){
+		if(!lines[i].valid) 
+			tty_unregister_devfs(driver, driver->minor_start + i);
+	}
+}
+
+void lines_init(struct line *lines, int nlines)
+{
+	int i;
+
+	for(i = 0; i < nlines; i++){
+		INIT_LIST_HEAD(&lines[i].chan_list);
+		sema_init(&lines[i].sem, 1);
 	}
 }
 

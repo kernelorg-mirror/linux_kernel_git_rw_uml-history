@@ -1,5 +1,5 @@
 /* 
- * Copyright (C) 2000 Jeff Dike (jdike@karaya.com)
+ * Copyright (C) 2000, 2002 Jeff Dike (jdike@karaya.com)
  * Licensed under the GPL
  */
 
@@ -10,7 +10,6 @@
 #include "linux/major.h"
 #include "linux/mm.h"
 #include "linux/init.h"
-#include "linux/devfs_fs_kernel.h"
 #include "asm/termbits.h"
 #include "asm/irq.h"
 #include "line.h"
@@ -31,10 +30,6 @@ static int ssl_refcount = 0;
 
 #define NR_PORTS 64
 
-static struct tty_struct *ssl_table[NR_PORTS];
-static struct termios *ssl_termios[NR_PORTS];
-static struct termios *ssl_termios_locked[NR_PORTS];
-
 void ssl_announce(char *dev_name, int dev)
 {
 	printk(KERN_INFO "Serial line %d assigned device '%s'\n", dev,
@@ -49,52 +44,44 @@ static struct chan_opts opts = {
 };
 
 static struct line_driver driver = {
+	name :			"UML serial line",
+	devfs_name :		"tts/%d",
+	major :			TTYAUX_MAJOR,
+	minor_start :		64,
+	type :		 	TTY_DRIVER_TYPE_SERIAL,
+	subtype :	 	0,
 	read_irq :		SSL_IRQ,
 	read_irq_name :		"ssl",
 	write_irq :		SSL_WRITE_IRQ,
-	write_irq_name :	"ssl-write"
+	write_irq_name :	"ssl-write",
+	symlink_from :		"serial",
+	symlink_to :		"tts",
 };
 
 static struct line serial_lines[NR_PORTS] = 
 	{ [0 ... NR_PORTS - 1] = LINE_INIT(CONFIG_SSL_CHAN, &driver) };
 
+static struct lines lines = LINES_INIT(NR_PORTS);
+
 int ssl_open(struct tty_struct *tty, struct file *filp)
 {
-	int line;
-
-	line = minor(tty->device) - tty->driver.minor_start;
-	if ((line < 0) || (line >= NR_PORTS))
-		return -ENODEV;
-	return(line_open(serial_lines, line, tty, &opts));
+	return(line_open(serial_lines, tty, &opts));
 }
 
 static void ssl_close(struct tty_struct *tty, struct file * filp)
 {
-	int n = minor(tty->device) - tty->driver.minor_start;
-
-	line_close(&serial_lines[n]);
+	line_close(serial_lines, tty);
 }
 
 static int ssl_write(struct tty_struct * tty, int from_user,
 		     const unsigned char *buf, int count)
 {
-	int line, ret;
-
-	line = minor(tty->device) - tty->driver.minor_start;
-	if ((line < 0) || (line >= NR_PORTS))
-		panic("Bad tty in ssl_write");
-	ret = line_write(&serial_lines[line], buf, count);
-	return(ret);
+	return(line_write(serial_lines, tty, buf, count));
 }
 
 static void ssl_put_char(struct tty_struct *tty, unsigned char ch)
 {
-	int line;
-
-	line = minor(tty->device) - tty->driver.minor_start;
-	if ((line < 0) || (line >= NR_PORTS))
-		panic("Bad tty in ssl_put_char");
-	line_write(&serial_lines[line], &ch, sizeof(ch));
+	line_write(serial_lines, tty, &ch, sizeof(ch));
 }
 
 static void ssl_flush_chars(struct tty_struct *tty)
@@ -171,62 +158,33 @@ static int ssl_init_done = 0;
 int ssl_init(void)
 {
 	char *new_title;
-	int i, err;
 
 	printk(KERN_INFO "Initializing software serial port version %d\n", 
 	       ssl_version);
-  
-	/* Initialize the tty_driver structure */
-	
-	memset(&ssl_driver, 0, sizeof(struct tty_driver));
-	ssl_driver.magic = TTY_DRIVER_MAGIC;
-	ssl_driver.name = "tts/%d";
-	ssl_driver.major = TTYAUX_MAJOR;
-	ssl_driver.minor_start = 64;
-	ssl_driver.num = NR_PORTS;
-	ssl_driver.type = TTY_DRIVER_TYPE_SERIAL;
-	ssl_driver.subtype = 0;
-	ssl_driver.init_termios = tty_std_termios;
-	ssl_driver.init_termios.c_cflag =
-		B9600 | CS8 | CREAD | HUPCL | CLOCAL;
-	ssl_driver.flags = TTY_DRIVER_REAL_RAW;
-	ssl_driver.refcount = &ssl_refcount;
-	ssl_driver.table = ssl_table;
-	ssl_driver.termios = ssl_termios;
-	ssl_driver.termios_locked = ssl_termios_locked;
 
-	ssl_driver.open = ssl_open;
-	ssl_driver.close = ssl_close;
-	ssl_driver.write = ssl_write;
-	ssl_driver.put_char = ssl_put_char;
-	ssl_driver.flush_chars = ssl_flush_chars;
-	ssl_driver.write_room = line_write_room;
-	ssl_driver.chars_in_buffer = ssl_chars_in_buffer;
-	ssl_driver.flush_buffer = ssl_flush_buffer;
-	ssl_driver.ioctl = ssl_ioctl;
-	ssl_driver.throttle = ssl_throttle;
-	ssl_driver.unthrottle = ssl_unthrottle;
-	ssl_driver.set_termios = ssl_set_termios;
-	ssl_driver.stop = ssl_stop;
-	ssl_driver.start = ssl_start;
-	ssl_driver.hangup = ssl_hangup;
-	if (tty_register_driver(&ssl_driver))
-		panic("Couldn't register ssl driver\n");
+	ssl_driver = ((struct tty_driver)
+		      {
+			      refcount :	&ssl_refcount,
+			      open :	 	ssl_open,
+			      close :	 	ssl_close,
+			      write :	 	ssl_write,
+			      put_char :	ssl_put_char,
+			      flush_chars :	ssl_flush_chars,
+			      chars_in_buffer :	ssl_chars_in_buffer,
+			      flush_buffer :	ssl_flush_buffer,
+			      ioctl :	 	ssl_ioctl,
+			      throttle :	ssl_throttle,
+			      unthrottle :	ssl_unthrottle,
+			      set_termios :	ssl_set_termios,
+			      stop :	 	ssl_stop,
+			      start :	 	ssl_start,
+			      hangup :	 	ssl_hangup
+		      });
 
-	err = devfs_mk_symlink(NULL, "serial", 0, "tts", NULL, NULL);
-	if(err) printk("Symlink creation from /dev/serial to /dev/tts "
-		       "returned %d\n", err);
+	line_register_devfs(&lines, &driver, &ssl_driver, serial_lines, 
+			    sizeof(serial_lines)/sizeof(serial_lines[0]));
 
-	for(i = 0; i < sizeof(serial_lines)/sizeof(serial_lines[0]); i++){
-		if(!serial_lines[i].valid) 
-			tty_unregister_devfs(&ssl_driver, 
-					     ssl_driver.minor_start + i);
-	}
-
-	for(i = 0; i < sizeof(serial_lines)/sizeof(serial_lines[0]); i++){
-		INIT_LIST_HEAD(&serial_lines[i].chan_list);
-		sema_init(&serial_lines[i].sem, 1);
-	}
+	lines_init(serial_lines, sizeof(serial_lines)/sizeof(serial_lines[0]));
 
 	new_title = add_xterm_umid(opts.xterm_title);
 	if(new_title != NULL) opts.xterm_title = new_title;
@@ -249,12 +207,9 @@ __channel_help(ssl_chan_setup, "ssl");
 
 static void ssl_exit(void)
 {
-	int i;
-
 	if(!ssl_init_done) return;
-	for(i=0;i<sizeof(serial_lines)/sizeof(serial_lines[0]);i++){
-		close_chan(&serial_lines[i].chan_list);
-	}
+	close_lines(serial_lines, 
+		    sizeof(serial_lines)/sizeof(serial_lines[0]));
 }
 
 __uml_exitcall(ssl_exit);

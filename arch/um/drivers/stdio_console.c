@@ -16,8 +16,6 @@
 #include "linux/list.h"
 #include "linux/init.h"
 #include "linux/interrupt.h"
-#include "linux/devfs_fs_kernel.h"
-#include "linux/slab.h"
 #include "linux/slab.h"
 #include "asm/current.h"
 #include "asm/softirq.h"
@@ -35,10 +33,6 @@
 #define MAX_TTYS (8)
 
 static struct tty_driver console_driver;
-static struct tty_struct *console_table[MAX_TTYS];
-static struct termios *console_termios[MAX_TTYS];
-static struct termios *console_termios_locked[MAX_TTYS];
-static int console_refcount;
 
 static struct chan_ops init_console_ops = {
 	init : 		NULL,
@@ -78,49 +72,45 @@ static struct chan_opts opts = {
 };
 
 static struct line_driver driver = {
+	name :			"UML console",
+	devfs_name :		"vc/%d",
+	major :			TTY_MAJOR,
+	minor_start :		0,
+	type :		 	TTY_DRIVER_TYPE_CONSOLE,
+	subtype :	 	SYSTEM_TYPE_CONSOLE,
 	read_irq :		CONSOLE_IRQ,
 	read_irq_name :		"console",
 	write_irq :		CONSOLE_WRITE_IRQ,
-	write_irq_name :	"console-write"
+	write_irq_name :	"console-write",
+	symlink_from :		"ttys",
+	symlink_to :		"vc",
 };
+
+static struct lines console_lines = LINES_INIT(MAX_TTYS);
 
 struct line vts[MAX_TTYS] = { LINE_INIT(CONFIG_CON_ZERO_CHAN, &driver),
 			      [ 1 ... MAX_TTYS - 1 ] = 
 			      LINE_INIT(CONFIG_CON_CHAN, &driver) };
 
-static int open_console(int line, struct tty_struct *tty)
+static int open_console(struct tty_struct *tty)
 {
-	return(line_open(vts, line, tty, &opts));
+	return(line_open(vts, tty, &opts));
 }
 
-static int con_open(struct tty_struct * tty, struct file * filp)
+static int con_open(struct tty_struct *tty, struct file *filp)
 {
-	int line, ret;
-
-	line = minor(tty->device) - tty->driver.minor_start;
-	ret = open_console(line, tty);
-	chan_window_size(&vts[line].chan_list, &tty->winsize.ws_row, 
-			 &tty->winsize.ws_col);	
-	return(ret);
+	return(open_console(tty));
 }
 
-static void con_close(struct tty_struct * tty, struct file * filp)
+static void con_close(struct tty_struct *tty, struct file *filp)
 {
-	int n = minor(tty->device) - tty->driver.minor_start;
-	line_close(&vts[n]);
+	line_close(vts, tty);
 }
 
-static int con_write(struct tty_struct * tty, int from_user, 
+static int con_write(struct tty_struct *tty, int from_user, 
 		     const unsigned char *buf, int count)
 {
-	int line, ret;
-
-	if(in_interrupt() && tty->stopped) return 0;
-	while(tty->stopped) schedule();
-
-	line = minor(tty->device) - tty->driver.minor_start;
-	ret = line_write(&vts[line], buf, count);
-	return(ret);
+	return(line_write(vts, tty, buf, count));
 }
 
 static void set_termios(struct tty_struct *tty, struct termios * old)
@@ -137,66 +127,27 @@ static int con_init_done = 0;
 int stdio_init(void)
 {
 	char *new_title;
-	int i, err;
 
 	printk(KERN_INFO "Initializing stdio console driver\n");
-	memset(&console_driver, 0, sizeof(struct tty_driver));
-	console_driver.magic = TTY_DRIVER_MAGIC;
-	console_driver.driver_name = "stdio console";
-	console_driver.name = "vc/%d";
-	console_driver.major = TTY_MAJOR;
-	console_driver.minor_start = 0;
-	console_driver.num = MAX_TTYS;
-	console_driver.type = TTY_DRIVER_TYPE_CONSOLE;
-	console_driver.subtype = SYSTEM_TYPE_CONSOLE;
-	console_driver.init_termios = tty_std_termios;
-	console_driver.flags = TTY_DRIVER_REAL_RAW;
-	console_driver.refcount = &console_refcount;
-	console_driver.table = console_table;
-	console_driver.termios = console_termios;
-	console_driver.termios_locked = console_termios_locked;
 
-	console_driver.open = con_open;
-	console_driver.close = con_close;
-	console_driver.write = con_write;
-	console_driver.put_char = NULL;
-	console_driver.flush_chars = NULL;
-	console_driver.write_room = line_write_room;
-	console_driver.chars_in_buffer = chars_in_buffer;
-	console_driver.flush_buffer = NULL;
-	console_driver.ioctl = NULL;
-	console_driver.throttle = NULL;
-	console_driver.unthrottle = NULL;
-	console_driver.send_xchar = NULL;
-	console_driver.set_termios = set_termios;
-	console_driver.stop = NULL;
-	console_driver.start = NULL;
-	console_driver.hangup = NULL;
-	console_driver.break_ctl = NULL;
-	console_driver.wait_until_sent = NULL;
-	console_driver.read_proc = NULL;
-	if (tty_register_driver(&console_driver))
-		panic("Couldn't register console driver\n");
+	console_driver = ((struct tty_driver)
+		      {
+			      open :	 	con_open,
+			      close :	 	con_close,
+			      write :	 	con_write,
+			      chars_in_buffer :	chars_in_buffer,
+			      set_termios :	set_termios
+		      });
 
-	err = devfs_mk_symlink(NULL, "ttys", 0, "vc", NULL, NULL);
-	if(err) printk("Symlink creation from /dev/ttys to /dev/vc "
-		       "returned %d\n", err);
+	line_register_devfs(&console_lines, &driver, &console_driver, vts, 
+			    sizeof(vts)/sizeof(vts[0]));
 
-	for(i = 0; i < sizeof(vts)/sizeof(vts[0]); i++){
-		if(!vts[i].valid) 
-			tty_unregister_devfs(&console_driver, 
-					     console_driver.minor_start + i);
-	}
-
-	for(i = 0; i < sizeof(vts)/sizeof(vts[0]); i++){
-		INIT_LIST_HEAD(&vts[i].chan_list);
-		sema_init(&vts[i].sem, 1);
-	}
+	lines_init(vts, sizeof(vts)/sizeof(vts[0]));
 
 	new_title = add_xterm_umid(opts.xterm_title);
 	if(new_title != NULL) opts.xterm_title = new_title;
 
-	open_console(0, NULL);
+	open_console(NULL);
 	con_init_done = 1;
 	return(0);
 }
@@ -241,13 +192,9 @@ __channel_help(console_chan_setup, "con");
 
 static void console_exit(void)
 {
-	int i;
-
 	if(!con_init_done) return;
-	line_close(&vts[0]);
-	for(i=0;i<sizeof(vts)/sizeof(vts[0]);i++){
-		close_chan(&vts[i].chan_list);
-	}
+	line_close(vts, NULL);
+	close_lines(vts, sizeof(vts)/sizeof(vts[0]));
 }
 
 __uml_exitcall(console_exit);

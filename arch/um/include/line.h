@@ -1,5 +1,5 @@
 /* 
- * Copyright (C) 2001 Jeff Dike (jdike@karaya.com)
+ * Copyright (C) 2001, 2002 Jeff Dike (jdike@karaya.com)
  * Licensed under the GPL
  */
 
@@ -8,14 +8,23 @@
 
 #include "linux/list.h"
 #include "linux/tqueue.h"
+#include "linux/tty.h"
 #include "asm/semaphore.h"
 #include "chan_user.h"
 
 struct line_driver {
+	char *name;
+	char *devfs_name;
+	short major;
+	short minor_start;
+	short type;
+	short subtype;
 	int read_irq;
 	char *read_irq_name;
 	int write_irq;
 	char *write_irq_name;
+	char *symlink_from;
+	char *symlink_to;
 };
 
 struct line {
@@ -49,20 +58,35 @@ struct line {
 	  sigio :	0, \
  	  driver :	d, \
           have_irq :	0 }
- 
+
+struct lines {
+	int num;
+	int refcount;
+};
+
+#define LINES_INIT(n) \
+	{  num :		n, \
+	   refcount :		0 }
 
 extern void line_interrupt(int irq, void *data, struct pt_regs *unused);
 extern void line_write_interrupt(int irq, void *data, struct pt_regs *unused);
-extern void line_close(struct line *line);
-extern int line_open(struct line *lines, int n, struct tty_struct *tty, 
+extern void line_close(struct line *lines, struct tty_struct *tty);
+extern int line_open(struct line *lines, struct tty_struct *tty, 
 		     struct chan_opts *opts);
 extern void line_setup(struct line *lines, int num, char *init);
-extern int line_write(struct line *line, const char *buf, int len);
+extern int line_write(struct line *line, struct tty_struct *tty, 
+		      const char *buf, int len);
 extern int line_write_room(struct tty_struct *tty);
 extern char *add_xterm_umid(char *base);
 extern int line_setup_irq(int fd, int input, int output, void *data);
 extern void line_close_chan(struct line *line);
 extern void line_disable(struct line *line);
+extern void line_register_devfs(struct lines *set, 
+				struct line_driver *line_driver, 
+				struct tty_driver *driver, struct line *lines,
+				int nlines);
+extern void lines_init(struct line *lines, int nlines);
+extern void close_lines(struct line *lines, int nlines);
 
 #endif
 
