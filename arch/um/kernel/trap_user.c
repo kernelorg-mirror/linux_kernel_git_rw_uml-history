@@ -315,11 +315,15 @@ static void (*handlers[])(int, void *, int) = {
 	[ SIGALRM ] timer_handler
 };
 
+int irq_enters = 0;
+int irq_exits = 0;
+
 void irq_handler(int sig)
 {
 	struct sigcontext_struct *sc;
 	int user_mode, save_errno = errno;
 
+	irq_enters++;
 	sc = (struct sigcontext_struct *) (&sig + 1);
 	user_mode = user_context(sc->esp_at_signal);
 	change_sig(SIGUSR1, 1);
@@ -332,18 +336,20 @@ void irq_handler(int sig)
 	change_sig(SIGUSR1, 0);
 	set_user_thread(NULL, user_mode);
 	errno = save_errno;
+	irq_exits++;
 }
+
+int sig_enters = 0;
+int sig_exits = 0;
 
 void sig_handler(int sig)
 {
 	struct sigcontext_struct *sc;
-	sigset_t sigs;
 	int user_mode, save_errno = errno;
 
+	sig_enters++;
 	sc = (struct sigcontext_struct *) (&sig + 1);
 	user_mode = user_context(sc->esp_at_signal);
-	sigpending(&sigs);
-	if(sigismember(&sigs, SIGUSR1))	panic("Pending SIGUSR1");
 	change_sig(SIGUSR1, 1);
 	unblock_signals();
 	if(user_mode){
@@ -357,6 +363,7 @@ void sig_handler(int sig)
 	change_sig(SIGUSR1, 0);
 	set_user_thread(NULL, user_mode);
 	errno = save_errno;
+	sig_exits++;
 }
 
 /*
