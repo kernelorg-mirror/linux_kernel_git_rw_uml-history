@@ -30,7 +30,7 @@ endif
 
 ifeq ($(CONFIG_GPROF), y)
     OBJS += gprof_syms.o
-    export_objs += gprof_syms.o
+    export-objs += gprof_syms.o
 endif
 
 CFLAGS_user_syms.o = -D__AUTOCONF_INCLUDED__ $(DMODULES) $(DMODVERSIONS) -I- \
