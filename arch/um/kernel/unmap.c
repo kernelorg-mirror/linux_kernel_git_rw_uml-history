@@ -11,15 +11,12 @@
 int switcheroo(int fd, int prot, void *from, void *to, int size)
 {
 	if(munmap(to, size) < 0){
-		/* printf("unmapping old data segment, errno = %d\n", errno);*/
 		return(-1);
 	}
 	if(mmap(to, size, prot,	MAP_SHARED | MAP_FIXED, fd, 0) != to){
-		/* printf("mapping new data segment, errno = %d\n", errno);*/
 		return(-1);
 	}
 	if(munmap(from, size) < 0){
-		/* printf("unmapping new data segment, errno = %d\n", errno);*/
 		return(-1);
 	}
 	return(0);
