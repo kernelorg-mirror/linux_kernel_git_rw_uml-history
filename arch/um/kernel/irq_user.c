@@ -159,7 +159,8 @@ int activate_fd(int irq, int fd, int type, void *dev_id)
 						      events :	events,
 						      revents :	0 });
 
-	if(type == IRQ_WRITE) write_sigio_workaround(fd);
+	if((type == IRQ_WRITE) && isatty(fd) && (pty_sigio_works = 0))
+		write_sigio_workaround(fd);
 
 	return(0);
 
@@ -250,7 +251,7 @@ void reactivate_fd(int fd, int irqnum)
 	irq = find_irq_by_fd(fd, irqnum, &i);
 	if(irq == NULL) return;
 	pollfds[i].events = irq->events;
-	if(irq->type == IRQ_WRITE)
+	if((irq->type == IRQ_WRITE) && isatty(fd) && (pty_sigio_works = 0))
 		add_sigio_fd(fd);
 }
 

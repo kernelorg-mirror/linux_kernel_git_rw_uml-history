@@ -43,6 +43,8 @@ extern unsigned long _stext, _etext, _sdata, _edata, __bss_start, _end;
 extern unsigned long _unprotected_end;
 extern void *brk_start;
 
+extern int pty_sigio_works;
+
 extern void *open_maps(void);
 extern void close_maps(void *fd);
 extern unsigned long get_brk(void);
@@ -107,6 +109,7 @@ extern int user_write(int fd, char *buf, int len);
 extern void write_sigio_workaround(int fd);
 extern void arch_check_bugs(void);
 extern int arch_handle_signal(int sig, struct uml_pt_regs *regs);
+extern int file_size(char *file, long long *size_out);
 
 #endif
 

@@ -19,7 +19,7 @@
 #include "kern_util.h"
 #include "sigio.h"
 
-static int pty_sigio_works = 0;
+int pty_sigio_works = 0;
 
 static int got_sigio = 0;
 
