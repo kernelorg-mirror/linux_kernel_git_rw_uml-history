@@ -9,6 +9,8 @@
 extern void panic(char *fmt, ...);
 extern int printk(char *fmt, ...);
 extern void schedule(void);
+extern void *kmalloc(int size, int flags);
+extern void kfree(void *ptr);
 
 #endif
 
