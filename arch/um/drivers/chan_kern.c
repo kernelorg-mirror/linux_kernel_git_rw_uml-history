@@ -17,6 +17,7 @@ void tty_interrupt(struct io_chan *chan, void *tty_ptr, int count)
 
 	if(count == 0) return;
 	n = tty_read(&chan->in, tty);
+	tty_flip_buffer_push(tty);
 	if(n > 0) chan->in.hung_up = 0;
 	if(n >= 0) reactivate_fd(chan->in.fd);
 }
@@ -43,7 +44,6 @@ void tty_receive_char(void *tty_ptr, char ch)
 	tty->flip.count++;
 	*tty->flip.flag_buf_ptr++ = TTY_NORMAL;
 	*tty->flip.char_buf_ptr++ = ch;
-	tty_flip_buffer_push(tty);
 }
 
 static void accept_interrupt(int irq, void *dev, struct pt_regs *unused)
