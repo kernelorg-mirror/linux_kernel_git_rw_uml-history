@@ -1,5 +1,5 @@
 /* 
- * Copyright (C) 2000 Jeff Dike (jdike@karaya.com)
+ * Copyright (C) 2000, 2001 Jeff Dike (jdike@karaya.com)
  * Licensed under the GPL
  */
 
@@ -21,6 +21,8 @@
 #include <asm/ptrace.h>
 #include "user_util.h"
 #include "kern_util.h"
+#include "signal_user.h"
+#include "mem_user.h"
 #include "user.h"
 #include "process.h"
 #include "sysdep/sigcontext.h"
@@ -45,7 +47,8 @@ static int signal_tramp(void *arg)
 {
 	int (*proc)(void *);
 
-	if(honeypot && munmap((void *) 0xb0000000, 0x10000000)) 
+	if(honeypot && munmap((void *) (host_task_size - 0x10000000),
+			      0x10000000)) 
 		panic("Unmapping stack failed");
 	if(ptrace(PTRACE_TRACEME, 0, 0, 0) < 0)
 		panic("ptrace PTRACE_TRACEME failed");
@@ -100,6 +103,7 @@ int signals(int (*init_proc)(void *), void *sp)
 	int last_index, proc_id, save_errno = 0;
 
 	setup_kernel_stack();
+	setup_signal_stack();
 	calc_sigframe_size();
 	signal(SIGSEGV, signal_segv);
 	signal(SIGUSR1, signal_usr1);
