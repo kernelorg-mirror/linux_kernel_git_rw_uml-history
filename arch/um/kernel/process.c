@@ -132,64 +132,56 @@ struct reg_fd reg_fd[32];
 static int next_reg = 0;
 static fd_set input_fds;
 static int max_fd;
-static int shutting_down = 0;
-static int do_reboot = 0;
+static int input_pipe[2];
 
-extern void *input_task;
-
-static void handler(int sig)
-{
-  void (*proc)(int), *arg;
-  int op, response_pid, new_fd;
-
-  if(input_task == NULL) return; /* enable_fd is sending a SIGUSR1 so that
-				    input_loop rereads input_fds */
-  op = get_input_request(input_task, &proc, &arg, &response_pid);
-  new_fd = (int) arg;
-  switch(op){
-  case INPUT_REBOOT:
-    shutting_down = 1;
-    do_reboot = 1;
-    break;
-  case INPUT_HALT:
-    shutting_down = 1;
-    do_reboot = 0;
-    break;
-  case INPUT_NEW_FD:
-    if(next_reg == sizeof(reg_fd)/sizeof(reg_fd[0])){
-      printk("fd registration overflow\n");
-      return;
-    }
-    reg_fd[next_reg].fd = new_fd;
-    reg_fd[next_reg++].proc = proc;
-    FD_SET(new_fd, &input_fds);
-    if(new_fd >= max_fd) max_fd = new_fd + 1;
-    break;
-  case INPUT_CB:
-    (* (void (*)(void *)) proc)(arg);
-    break;
-  default:
-    printk("Bogus input loop request : %d\n", op);
-    break;
+void setup_input(void){
+  FD_ZERO(&input_fds);
+  if(pipe(input_pipe) < 0){
+    perror("pipe");
+    exit(1);
   }
-  if(response_pid != -1) kill(response_pid, SIGUSR1);
+  FD_SET(input_pipe[0], &input_fds);
+  max_fd = input_pipe[0] + 1;
 }
 
 int input_loop(void)
 {
   fd_set fds;
+  struct input_info info;
   int i, j, n;
 
-  signal(SIGUSR1, handler);
   signal(SIGIO, io_handler);
   while(1){
-    do {
-      fds = input_fds;
-      n = select(max_fd + 1, &fds, NULL, NULL, NULL);
-    } while((n < 0) && (errno == EINTR) && (shutting_down == 0));
-    if(n < 0){
-      if(shutting_down) return(do_reboot);
-      else continue;
+    fds = input_fds;
+    n = select(max_fd + 1, &fds, NULL, NULL, NULL);
+    if(FD_ISSET(input_pipe[0], &fds)){
+      if((n = read(input_pipe[0], &info, sizeof(info))) != sizeof(info)){
+	printf("read from input_pipe returned %d, errno = %d\n", n, errno);
+      }
+      else {
+	switch(info.op){
+	case INPUT_REBOOT:
+	  return(1);
+	case INPUT_HALT:
+	  return(0);
+	case INPUT_NEW_FD:
+	  reg_fd[next_reg].fd = info.u.new_fd.fd;
+	  reg_fd[next_reg++].proc = info.u.new_fd.proc;
+	  FD_SET(info.u.new_fd.fd, &input_fds);
+	  if(info.u.new_fd.fd >= max_fd) max_fd = info.u.new_fd.fd + 1;
+	  break;
+	case INPUT_CB:
+	  (*info.u.cb.proc)((void *) info.u.cb.data);
+	  break;
+	case INPUT_ENABLE_FD:
+	  FD_SET(info.u.enable, &input_fds);
+	  break;
+	default:
+	  printf("Bogus input loop request : %d\n", info.op);
+	  break;
+
+	}
+      }
     }
     for(i=0;i<max_fd;i++){
       if(FD_ISSET(i, &fds)){
@@ -205,14 +197,50 @@ int input_loop(void)
   }
 }
 
+void input_op(int op)
+{
+  struct input_info info;
+  int n;
+
+  info.op = op;
+  if((n = write(input_pipe[1], &info, sizeof(info))) != sizeof(info))
+    printk("write to input_pipe returned %d, errno = %d\n", n, errno);
+}
+
+void input_new_fd(void (*proc)(int), int fd)
+{
+  struct input_info info;
+  int n;
+
+  info.op = INPUT_NEW_FD;
+  info.u.new_fd.fd = fd;
+  info.u.new_fd.proc = proc;
+  if((n = write(input_pipe[1], &info, sizeof(info))) != sizeof(info))
+    printk("write to input_pipe returned %d, errno = %d\n", n, errno);
+}
+
+void input_cb(void (*proc)(void *), void *arg, int arg_len)
+{
+  struct input_info info;
+  int n;
+
+  info.op = INPUT_CB;
+  info.u.cb.proc = proc;
+  if(arg_len > sizeof(info.u.cb.data)) panic("Too much data in input_cb");
+  memcpy(info.u.cb.data, arg, arg_len);
+  if((n = write(input_pipe[1], &info, sizeof(info))) != sizeof(info))
+    printk("write to input_pipe returned %d, errno = %d\n", n, errno);
+}
+
 void enable_fd(int fd)
 {
-#ifdef __SMP__
-#error enable_fd is not SMP-safe
-#endif  
-  input_task = NULL;
-  FD_SET(fd, &input_fds);
-  kill(get_main_pid(), SIGUSR1);
+  struct input_info info;
+  int n;
+
+  info.op = INPUT_ENABLE_FD;
+  info.u.enable = fd;
+  if((n = write(input_pipe[1], &info, sizeof(info))) != sizeof(info))
+    printf("write to input_pipe returned %d, errno = %d\n", n, errno);
 }
 
 void usr1_and_wait(int pid)
