@@ -22,6 +22,9 @@ extern char *gdb_init;
 typedef long syscall_handler_t(struct sys_pt_regs regs);
 extern syscall_handler_t *sys_call_table[];
 
+#define ROUND_DOWN(addr) ((void *)(((unsigned long) addr) & PAGE_MASK))
+#define ROUND_UP(addr) ROUND_DOWN(((unsigned long) addr) + PAGE_SIZE - 1)
+
 extern int kernel_fork(unsigned long flags, int (*fn)(void *), void * arg);
 extern unsigned long stack_sp(unsigned long page);
 extern int kernel_thread_proc(void *data);
@@ -50,9 +53,7 @@ extern int need_finish_fork(void);
 extern int do_proc_op(void *t, int proc_id);
 extern void free_stack(unsigned long stack);
 extern void add_input_request(int op, void (*proc)(int), void *arg);
-extern char *current_comm(void);
 extern int sys_execve(char *file, char **argv, char **env);
-extern void *current_sigstack(void *t);
 extern char *current_cmd(void);
 extern void timer_handler(int sig, void *sc, int usermode);
 extern int set_signals(int enable);
@@ -115,6 +116,8 @@ extern void kern_start_exec(int new_pid);
 extern void do_exitcalls(void);
 extern int get_restore_regs(void *t);
 extern int attach_debugger(int idle_pid, int pid);
+extern void *round_up(unsigned long addr);
+extern void *round_down(unsigned long addr);
 #endif
 
 /*

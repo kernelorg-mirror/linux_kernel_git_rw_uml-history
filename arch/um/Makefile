@@ -66,6 +66,9 @@ archmrproper:
 		$(addprefix $(ARCH_DIR)/kernel/,$(KERN_SYMLINKS))
 
 archclean:
+	find . \( -name '*.bb' -o -name '*.bbg' -o -name '*.da' \) \
+		-type f -print | xargs rm -f
+	rm -f gmon.out
 	rm -f link.ld
 	@$(MAKEBOOT) clean
 

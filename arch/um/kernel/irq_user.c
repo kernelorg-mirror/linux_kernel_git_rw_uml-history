@@ -41,9 +41,12 @@ void sigio_handler(int sig, void *sc, int usermode)
 		tv.tv_usec = 0;
 		fds = active_fd_mask;
 		if((n = select(max_fd + 1, &fds, NULL, NULL, &tv)) < 0){
-			printk("sigio_handler : select returned %d, "
-			       "errno = %d\n", n, errno);
-			break;
+			if(errno == EINTR) continue;
+			else {
+				printk("sigio_handler : select returned %d, "
+				       "errno = %d\n", n, errno);
+				break;
+			}
 		}
 		if(n == 0) break;
 		for(i=0;i<=max_fd;i++){

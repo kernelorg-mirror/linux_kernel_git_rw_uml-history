@@ -61,7 +61,6 @@ static int start_kernel_proc(void *unused)
 
 	block_signals();
 	pid = getpid();
-	block_signals();
 #ifdef __SMP__
 	cpu_tasks[0].pid = pid;
 	cpu_tasks[0].task = current;
@@ -94,9 +93,6 @@ int ncpus = 1;
 
 static char *argv1_begin = NULL;
 static char *argv1_end = NULL;
-
-#define ROUND_UP(addr) ROUND_DOWN(((unsigned long) addr) + PAGE_SIZE - 1)
-#define ROUND_DOWN(addr) ((void *)(((unsigned long) addr) & PAGE_MASK))
 
 void set_cmdline(char *cmd)
 {
@@ -182,6 +178,9 @@ int linux_main(int argc, char **argv)
 	remap_data(ROUND_DOWN(&__bss_start), ROUND_UP(brk_start));
 	last_brk = (void *) brk_start;
 	brk_fd = create_vm_file(0);
+#ifdef CONFIG_GPROF
+	remap_profiling_buffers();
+#endif
 
 	/* Create fake command line from argv[]. */
 	have_root = 0;

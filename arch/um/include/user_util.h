@@ -75,7 +75,6 @@ extern void protect(unsigned long addr, unsigned long len, int r, int w,
 		    int x);
 extern void stop_pid(int pid);
 extern void kill_pid(int pid);
-extern void trap_pid(int pid);
 extern void usr1_pid(int pid);
 extern void cont_pid(int pid);
 extern int __personality(int);
@@ -95,10 +94,8 @@ extern void get_profile_timer(void);
 extern void set_timers(int set_signal);
 extern int clone_and_wait(int (*fn)(void *), void *arg, void *sp, int flags);
 extern int input_loop(void);
-extern void usr1_and_wait(int pid);
 extern void set_handler(int sig, void (*handler)(int), int flags, ...);
 extern void set_sigstack(void *stack);
-extern void (*set_signal_handler(int sig, void (*new_handler)(int)))(int);
 extern void continue_execing_proc(int pid);
 extern int linux_main(int argc, char **argv);
 extern void remap_data(void *segment_start, void *segment_end);
@@ -148,6 +145,7 @@ extern void close_fd(int);
 extern char *get_umid(void);
 extern void ptrace_cont_pid(int pid);
 extern void create_pid_file(char *name);
+extern void remap_profiling_buffers(void);
 #endif
 
 /*

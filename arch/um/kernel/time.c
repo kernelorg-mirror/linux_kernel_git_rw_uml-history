@@ -68,21 +68,11 @@ void time_init(void)
 
 void set_timers(int set_signal)
 {
-	__sighandler_t handler;
-	struct sigaction action;
-
 	if(set_signal){
 		if(signal(SIGVTALRM, irq_handler) == SIG_ERR)
 			panic("Couldn't set SIGVTALRM handler");
 		set_interval(ITIMER_VIRTUAL);
 	}
-	handler = signal(SIGPROF, SIG_DFL);
-	action.sa_handler = handler;
-	sigemptyset(&action.sa_mask);
-	action.sa_flags = SA_RESTART;
-	action.sa_restorer = NULL;
-	if(sigaction(SIGPROF, &action, NULL) < 0)
-		panic("sigaction failed");
 	if(setitimer(ITIMER_PROF, &profile_interval, NULL) == -1)
 		panic("setitimer ITIMER_PROF failed - errno = %d\n", errno);
 }

@@ -475,20 +475,6 @@ int page_mask(void)
 	return(PAGE_MASK);
 }
 
-char *current_comm(void)
-{
-	return(current->comm);
-}
-
-void *current_sigstack(void *t)
-{
-	struct task_struct *task;
-
-	if(t == NULL) task = current;
-	else task = t;
-	return((void *) task->thread.kernel_stack);
-}
-
 unsigned long um_virt_to_phys(void *t, unsigned long addr)
 {
 	struct task_struct *task;
@@ -802,6 +788,16 @@ void do_exitcalls(void)
 		(*call)();
 		call++;
 	} while (call < &__exitcall_end);
+}
+
+void *round_up(unsigned long addr)
+{
+	return(ROUND_UP(addr));
+}
+
+void *round_down(unsigned long addr)
+{
+	return(ROUND_DOWN(addr));
 }
 
 /*

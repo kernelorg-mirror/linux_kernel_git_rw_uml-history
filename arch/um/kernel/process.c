@@ -16,6 +16,9 @@
 #include <sys/mman.h>
 #include <asm/ptrace.h>
 #include <asm/sigcontext.h>
+#ifdef PROFILING
+#include <sys/gmon.h>
+#endif
 #include "user_util.h"
 #include "kern_util.h"
 #include "user.h"
@@ -29,11 +32,6 @@ void stop_pid(int pid)
 void kill_pid(int pid)
 {
 	kill(pid, SIGKILL);
-}
-
-void trap_pid(int pid)
-{
-	kill(pid, SIGTRAP);
 }
 
 void usr1_pid(int pid)
@@ -121,6 +119,7 @@ int outer_tramp(void *arg)
 	t->pid = clone(t->tramp, (void *) t->temp_stack + page_size()/2,
 		       t->flags, (void *) t->stack);
 	if(t->pid > 0) wait_for_stop(t->pid, SIGSTOP, PTRACE_CONT);
+	kill(getpid(), SIGKILL);
 	exit(0);
 }
 
@@ -148,7 +147,7 @@ int start_fork_tramp(unsigned long sig_stack, unsigned long temp_stack,
 	while((err = waitpid(new_pid, &status, 0) < 0) && (errno == EINTR)) ;
 	if(err < 0) panic("Waiting for outer trampoline failed - errno = %d", 
 			  errno);
-	if(!WIFEXITED(status) || (WEXITSTATUS(status) != 0))
+	if(!WIFSIGNALED(status) || (WTERMSIG(status) != SIGKILL))
 		panic("outer trampoline didn't exit 0");
 
 	return(arg.pid);
@@ -158,18 +157,6 @@ void trace_myself(void)
 {
 	if(ptrace(PTRACE_TRACEME, 0, 0, 0) < 0)
 		panic("ptrace failed in trace_myself");
-}
-
-void usr1_and_wait(int pid)
-{
-	sigset_t new_mask, old_mask;
-
-	sigemptyset(&new_mask); 
-	sigaddset(&new_mask, SIGUSR1);
-	sigprocmask(SIG_BLOCK, &new_mask, &old_mask);
-	usr1_pid(pid);
-	sigsuspend(&old_mask);
-	sigprocmask(SIG_SETMASK, &old_mask, NULL);
 }
 
 void signal_handler(void *task, unsigned long h, int sig)
@@ -184,18 +171,6 @@ void signal_handler(void *task, unsigned long h, int sig)
 	fill_in_sigcontext(&sc, regs, cr2, err);
 	handler = (void (*)(int, struct sigcontext)) h;
 	(*handler)(sig, sc);
-}
-
-void (*set_signal_handler(int sig, void (*new_handler)(int)))(int)
-{
-	struct sigaction action;
-	void (*old_handler)(int);
-
-	sigaction(sig, NULL, &action);
-	old_handler = action.sa_handler;
-	action.sa_handler = new_handler;
-	sigaction(sig, &action, NULL);
-	return(old_handler);
 }
 
 void continue_fork(void *task, int pid, struct sys_pt_regs *regs)
@@ -348,6 +323,30 @@ void tracer_panic(char *format, ...)
 	vprintf(format, ap);
 	while(1) sleep(10);
 }
+
+#ifdef PROFILING
+void remap_profiling_buffers(void)
+{
+	unsigned long low = 1 << 31, high = 0;
+
+	if((unsigned long) _gmonparam.kcount < low) 
+		low = (unsigned long) _gmonparam.kcount;
+	if((unsigned long) _gmonparam.froms < low) 
+		low = (unsigned long) _gmonparam.froms;
+	if((unsigned long) _gmonparam.tos < low) 
+		low = (unsigned long) _gmonparam.tos;
+
+	if((unsigned long) _gmonparam.kcount + _gmonparam.kcountsize > high)
+		high = (unsigned long) _gmonparam.kcount + 
+			_gmonparam.kcountsize;
+	if((unsigned long) _gmonparam.froms + _gmonparam.fromssize > high)
+		high = (unsigned long) _gmonparam.froms + _gmonparam.fromssize;
+	if((unsigned long) _gmonparam.tos + _gmonparam.tossize > high)
+		high = (unsigned long) _gmonparam.tos + _gmonparam.tossize;
+
+	remap_data((void *) round_down(low), (void *) round_up(high));
+}
+#endif
 
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.

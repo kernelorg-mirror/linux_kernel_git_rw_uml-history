@@ -13,7 +13,8 @@ EXTRA_CFLAGS += -I../include
 USER_CFLAGS := $(patsubst -I%,,$(CFLAGS))
 USER_CFLAGS += -I../include
 
-UNMAP_CFLAGS := $(patsubst -pg,,$(USER_CFLAGS))
+UNMAP_CFLAGS := $(patsubst -pg -DPROFILING,,$(USER_CFLAGS))
+UNMAP_CFLAGS := $(patsubst -fprofile-arcs -ftest-coverage,,$(UNMAP_CFLAGS))
 
 ifeq ($(CONFIG_MODULES), y)
   DMODULES = -DCONFIG_MODULES
