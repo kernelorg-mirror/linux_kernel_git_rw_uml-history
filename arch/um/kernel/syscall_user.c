@@ -42,20 +42,23 @@ void signal_deliverer(int sig)
   memcpy(regs, process_state(task), sizeof(regs));
   deliver_signals(task);
   if(syscall != -1){
-    /*    printf("Redoing syscall\n"); */
     store_syscall(task, syscall, args[0], args[1], args[2], args[3], args[4]);
     set_syscall_result(task, result, 1);
     memcpy(process_state(task), regs, sizeof(regs));
     kill(getpid(), SIGSTOP);
   }
-  else set_user_thread(task, 1);
+  else {
+    block_signals(task);
+    set_user_thread(task, 1);
+    unblock_signals(task);
+  }
 }
 
 void syscall_handler(int unused)
 {
-  unsigned long args[5], result;
+  unsigned long args[5], result, sp;
   void (*old_handler)(int);
-  int index, syscall, again;
+  int index, syscall, again, n;
 
   if(current_pid(NULL) == 1){
     set_sigstack(current_sigstack(NULL), SIGSEGV, user_segv_handler, 0, 
@@ -84,6 +87,13 @@ void syscall_handler(int unused)
   ret_from_sys_call(NULL);
   set_syscall_result(NULL, result, again);
   set_signal_handler(SIGSEGV, old_handler);
+  sp = process_state(NULL)[UESP];
+  n = *((int *) sp);
+  zero_address(sp);
+  *((int *) sp) = n;
+  n = *((int *) (sp - 512));
+  zero_address(sp - 512);
+  *((int *) (sp - 512)) = n;
   kill(getpid(), SIGSTOP);
 }
 
@@ -100,10 +110,6 @@ void finish_syscall(int pid, void *task, long result, int again)
   if(ptrace(PTRACE_SETREGS, pid, 0, regs) < 0)
     panic("Couldn't set system call return value");
   if(have_signals(task)){
-    kill(pid, SIGUSR2);
-    if(ptrace(PTRACE_CONT, pid, 0, 0) < 0)
-      panic("Couldn't continue proc into signal");
-    wait_for_stop(pid, SIGUSR2);
     sig = SIGUSR2;
     tracing = 0;
   }
@@ -139,15 +145,21 @@ void do_syscall(void *task, int pid)
   else if(syscall == __NR_sigreturn){
     if(ptrace(PTRACE_SYSCALL, pid, 0, 0) < 0)
       panic("do_syscall : Couldn't continue past sigreturn call");
-    wait_for_stop(pid, SIGTRAP);
+    wait_for_stop(pid, SIGTRAP, 1);
     if(ptrace(PTRACE_SYSCALL, pid, 0, 0) < 0)
       panic("do_syscall : Couldn't continue past sigreturn return");
     return;
   }
   store_syscall(task, syscall, regs[EBX], regs[ECX], regs[EDX], regs[ESI],
 		regs[EDI]);
+  set_tracing(task, 0);
+  regs = syscall_state(task, &stack, &n);
+  if(ptrace(PTRACE_SETREGS, pid, 0, regs) < 0)
+    panic("Couldn't set system call state");
+  memcpy((void *) regs[UESP], stack, n);
+
   if((ptrace(PTRACE_POKEUSER, pid, ORIG_EAX * 4, __NR_getpid) < 0) ||
-     (ptrace(PTRACE_SYSCALL, pid, 0, 0) < 0)){
+     (ptrace(PTRACE_CONT, pid, 0, 0) < 0)){
     printk("Failed to change syscall number to __NR_getpid\n");
     if(errno == EIO){
       printk("You probably didn't apply the ptrace patch to your hosting "
@@ -156,12 +168,4 @@ void do_syscall(void *task, int pid)
     else printk("errno = %d\n", errno);
     panic("do_syscall : Couldn't force getpid");
   }
-  wait_for_stop(pid, SIGTRAP);
-
-  set_tracing(task, 0);
-  regs = syscall_state(task, &stack, &n);
-  if(ptrace(PTRACE_SETREGS, pid, 0, regs) < 0)
-    panic("Couldn't set system call state");
-  memcpy((void *) regs[UESP], stack, n);
-  if(ptrace(PTRACE_CONT, pid, 0, 0) < 0) panic("Couldn't start system call");
 }
