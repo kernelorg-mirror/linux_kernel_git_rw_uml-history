@@ -22,34 +22,49 @@
 #include "mem_user.h"
 #include "user_util.h"
  
-unsigned long mmapper_size = 0;
-char *mmapper_buffer = NULL;
+static unsigned long mmapper_size;
+static char *p_buf = NULL;
+static char *v_buf = NULL;
 
 static ssize_t
 mmapper_read(struct file *file, char *buf, size_t count, loff_t *ppos)
 {
-	return(-EINVAL);
+	if(*ppos > mmapper_size)
+		return -EINVAL;
+
+	if(count + *ppos > mmapper_size)
+		count = count + *ppos - mmapper_size;
+
+	if(count < 0)
+		return -EINVAL;
+ 
+	copy_to_user(buf,&v_buf[*ppos],count);
+	
+	return count;
 }
 
 static ssize_t
 mmapper_write(struct file *file, const char *buf, size_t count, loff_t *ppos)
 {
-	return(-EINVAL);
+	if(*ppos > mmapper_size)
+		return -EINVAL;
+
+	if(count + *ppos > mmapper_size)
+		count = count + *ppos - mmapper_size;
+
+	if(count < 0)
+		return -EINVAL;
+
+	copy_from_user(&v_buf[*ppos],buf,count);
+	
+	return count;
 }
 
 static int 
 mmapper_ioctl(struct inode *inode, struct file *file, unsigned int cmd,
 	 unsigned long arg)
 {
-	switch(cmd) {
-		
-	case 1:
-		return mmapper_size;
-		break;
-	case 2:
-		break;
-	}
-	return 0;
+	return(-ENOIOCTLCMD);
 }
 
 static int 
@@ -67,7 +82,7 @@ mmapper_mmap(struct file *file, struct vm_area_struct * vma)
 	/* XXX A comment above remap_page_range says it should only be
 	 * called when the mm semaphore is held
 	 */
-	if (remap_page_range(vma->vm_start, (unsigned long) mmapper_buffer, 
+	if (remap_page_range(vma->vm_start, (unsigned long) p_buf,
 			     size, vma->vm_page_prot))
 		goto out;
 	ret = 0;
@@ -88,7 +103,6 @@ mmapper_release(struct inode *inode, struct file *file)
 	return 0;
 }
 
-
 static struct file_operations mmapper_fops = {
 	owner:		THIS_MODULE,
 	read:		mmapper_read,
@@ -99,16 +113,13 @@ static struct file_operations mmapper_fops = {
 	release:	mmapper_release,
 };
 
-static int mmapper_installed = 0;
-
 static int __init mmapper_init(void)
 {
 	printk(KERN_INFO "Mapper v0.1\n");
-	
-	if(mmapper_installed++)
-		return 0;
 
-	mmapper_buffer = find_iomem("mmapper", &mmapper_size);
+	p_buf = find_iomem("mmapper", &mmapper_size);
+
+	v_buf = p_buf;
 
 	devfs_register (NULL, "mmapper", DEVFS_FL_DEFAULT, 
 			30, 0, S_IFCHR | S_IRUGO | S_IWUGO, 
@@ -120,9 +131,8 @@ static int __init mmapper_init(void)
 
 static void mmapper_exit(void)
 {
-	if(mmapper_installed--) {
-	}
 }
+
 module_init(mmapper_init);
 module_exit(mmapper_exit);
 
