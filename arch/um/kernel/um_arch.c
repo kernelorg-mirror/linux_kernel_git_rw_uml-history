@@ -114,6 +114,16 @@ extern unsigned long high_physmem;
 #define START 0xa0000000
 #endif
 
+unsigned long host_task_size;
+unsigned long task_size;
+
+void set_task_sizes(int arg)
+{
+	/* Round up to the nearest 4M */
+	host_task_size = ROUND_4M((unsigned long) &arg);
+	task_size = START;
+}
+
 unsigned long uml_physmem;
 
 unsigned long start_vm;

@@ -47,16 +47,6 @@ static void set_stklim(void)
 	stacksizelim = (lim.rlim_cur + PGD_BOUND - 1) & ~(PGD_BOUND - 1);
 }
 
-unsigned long host_task_size;
-unsigned long task_size;
-
-static void set_task_sizes(int arg)
-{
-	/* Round up to the nearest 4M */
-	host_task_size = ROUND_4M((unsigned long) &arg);
-	task_size = host_task_size - 0x20000000;
-}
-
 static __init void do_uml_initcalls(void)
 {
 	initcall_t *call;
