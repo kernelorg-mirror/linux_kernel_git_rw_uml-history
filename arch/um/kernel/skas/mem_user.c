@@ -8,32 +8,7 @@
 #include <sys/ptrace.h>
 #include "mem_user.h"
 #include "user.h"
-
-#define PTRACE_FAULTINFO 10
-#define PTRACE_SIGPENDING 11
-#define PTRACE_MMAP 20
-#define PTRACE_MUNMAP 21
-#define PTRACE_MPROTECT 22
-
-struct ptrace_mmap {
-	unsigned long addr;
-	unsigned long len;
-	unsigned long prot;
-	unsigned long flags;
-	unsigned long fd;
-	unsigned long offset;
-};
-
-struct ptrace_munmap {
-	unsigned long addr;
-	unsigned long len;	
-};
-
-struct ptrace_mprotect {
-	unsigned long addr;
-	unsigned long len;	
-	unsigned long prot;	
-};
+#include "skas_ptrace.h"
 
 void map(int pid, unsigned long virt, unsigned long phys, unsigned long len, 
 	 int r, int w, int x)

@@ -15,18 +15,9 @@
 #include "kern_util.h"
 #include "user.h"
 #include "skas.h"
+#include "skas_ptrace.h"
 
 unsigned long exec_regs[FRAME_SIZE];
-
-#define PTRACE_FAULTINFO 10
-#define PTRACE_SIGPENDING 11
-#define PTRACE_MMAP 20
-#define PTRACE_MUNMAP 21
-
-struct faultinfo {
-	unsigned long addr;
-	int is_write;
-};
 
 static void handle_segv(int pid)
 {
