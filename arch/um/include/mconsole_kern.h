@@ -21,7 +21,17 @@ struct mc_device {
 	int (*remove)(char *);
 };
 
+#ifdef CONFIG_MCONSOLE
+
 extern void mconsole_register_dev(struct mc_device *new);
+
+#else
+
+static inline void mconsole_register_dev(struct mc_device *new)
+{
+}
+
+#endif
 
 #endif
 
