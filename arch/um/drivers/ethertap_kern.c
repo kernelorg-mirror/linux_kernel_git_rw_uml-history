@@ -77,14 +77,17 @@ static int etap_set_mac(struct sockaddr *addr, void *data)
 	return 0;
 }
 
-static int etap_read(int fd, struct sk_buff *skb, struct uml_net_private *lp)
+static int etap_read(int fd, struct sk_buff **skb, struct uml_net_private *lp)
 {
 	int len;
 
-	len = etap_user_read(fd, skb->mac.raw, skb->dev->mtu, 
+	*skb = ether_adjust_skb(*skb, ETHERTAP_HEADER);
+	if(*skb == NULL) return(-ENOMEM);
+	len = etap_user_read(fd, (*skb)->mac.raw, 
+			     (*skb)->dev->mtu + 2 * ETHERTAP_HEADER, 
 			     (struct ethertap_data *) &lp->user);
 	if(len <= 0) return(len);
-	skb_pull(skb, 2);
+	skb_pull(*skb, 2);
 	len -= 2;
 	return(len);
 }

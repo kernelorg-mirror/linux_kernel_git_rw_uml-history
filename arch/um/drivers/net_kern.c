@@ -90,7 +90,7 @@ static int uml_net_rx(struct net_device *dev)
 	skb->dev = dev;
 	skb_put(skb, dev->mtu);
 	skb->mac.raw = skb->data;
-	pkt_len = (*lp->read)(lp->fd, skb, lp);
+	pkt_len = (*lp->read)(lp->fd, &skb, lp);
 
 	reactivate_fd(lp->fd);
 	if (pkt_len > 0) {
@@ -398,6 +398,19 @@ void set_ether_mac(void *d, unsigned char *addr)
 	struct net_device *dev = d;
 
 	memcpy(dev->dev_addr, addr, ETH_ALEN);	
+}
+
+struct sk_buff *ether_adjust_skb(struct sk_buff *skb, int extra)
+{
+	if((skb != NULL) && (skb_tailroom(skb) < extra)){
+	  	struct sk_buff *skb2;
+
+		skb2 = skb_copy_expand(skb, 0, extra, GFP_ATOMIC);
+		dev_kfree_skb(skb);
+		skb = skb2;
+	}
+	if(skb != NULL) skb_put(skb, extra);
+	return(skb);
 }
 
 /*

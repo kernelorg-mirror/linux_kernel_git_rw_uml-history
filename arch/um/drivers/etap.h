@@ -3,6 +3,8 @@
  * Licensed under the GPL
  */
 
+#define ETHERTAP_HEADER (16)
+
 struct ethertap_data {
 	char *dev_name;
 	char *gate_addr;

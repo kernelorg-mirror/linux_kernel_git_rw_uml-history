@@ -184,7 +184,7 @@ struct net_user_info daemon_user_info = {
 	open:		daemon_open,
 	close:	 	daemon_close,
 	set_mtu:	daemon_set_mtu,
-	max_packet:	MAX_PACKET - 14
+	max_packet:	MAX_PACKET - DAEMON_HEADER
 };
 
 /*

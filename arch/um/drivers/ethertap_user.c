@@ -155,7 +155,7 @@ struct net_user_info ethertap_user_info = {
 	open:		etap_open,
 	close:	 	etap_close,
 	set_mtu:	etap_set_mtu,
-	max_packet:	MAX_PACKET
+	max_packet:	MAX_PACKET - ETHERTAP_HEADER
 };
 
 /*
