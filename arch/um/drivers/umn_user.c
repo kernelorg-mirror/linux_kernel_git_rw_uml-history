@@ -127,34 +127,59 @@ static int set_up_tty(int fd)
 	return(0);
 }
 
-static int run_ifconfig(int (*proc)(void *), void *arg)
+struct helper_arg {
+	void *tramp_arg;
+	int fd;
+};
+
+static int ifconfig_addr_tramp(void *arg)
+{
+	struct helper_arg *args = arg;
+	char **argv = args->tramp_arg, error[256];
+
+	execvp(argv[0], argv);
+	sprintf(error, "exec of %s failed, errno = %d\n", argv[0], errno);
+	write(args->fd, error, strlen(error));
+	return(1);
+}
+
+static int run_ifconfig(char *prog, void *args, char *error_out, 
+			int error_len)
 {
 	unsigned long stack;
-	int pid, status;
+	int pid, status, fds[2], n;
+	struct helper_arg arg;
 
 	stack = alloc_stack();
-	pid = clone(proc, (void *) stack_sp(stack), SIGCHLD, arg);
+	pipe(fds);
+	arg.tramp_arg = args;
+	arg.fd = fds[1];
+	pid = clone(ifconfig_addr_tramp, (void *) stack_sp(stack), SIGCHLD,
+		    &arg);
+	close(fds[1]);
 	if(pid < 0){
-		printk("clone of ifconfig failed\n");
+		printk("clone of \"%s\" failed\n", prog);
 		return(-1);
 	}
 	pid = waitpid(pid, &status, 0);
+	n = read(fds[0], error_out, error_len - 1);
+	error_out[n] = '\0';
 	if(pid < 0){
-		printk("wait for um_ifconfig failed\n");
+		printk("wait for \"%s\" failed - errno = %d\n", prog, errno);
 		return(-1);
 	}
 	if(!WIFEXITED(status) || (WEXITSTATUS(status) != 0)){
-		printk("um_ifconfig failed\n");
+		close(fds[0]);
 		return(-1);
 	}
+	close(fds[0]);
 	free_stack(stack);
 	return(0);
 }
 
-int open_umn_tty(int *orig_disc_out, int *slave_out, int *slipno_out)
+int open_umn_tty(int *slave_out, int *slipno_out)
 {
-	int sfd, mfd, disc, sencap, n;
-	char slip_name[sizeof("slxxxx")];
+	int sfd, mfd;
 
 	if((mfd = get_pty()) < 0){
 		printk("umn : Failed to open pty\n");
@@ -165,61 +190,68 @@ int open_umn_tty(int *orig_disc_out, int *slave_out, int *slipno_out)
 		return(-1);
 	}
 	if(set_up_tty(sfd)) return(-1);
+	*slave_out = sfd;
+	return(mfd);
+}
+
+int slipify(int fd)
+{
+	int disc, sencap, n;
+
 	disc = N_SLIP;
 	sencap = 0;
-	if(ioctl(sfd, TIOCGETD, &orig_disc_out) < 0){
-		printk("Failed to get existing line discipline - errno = %d\n",
-		       errno);
-		return(-1);
-	}
-	if((n = ioctl(sfd, TIOCSETD, &disc)) < 0){
+	if((n = ioctl(fd, TIOCSETD, &disc)) < 0){
 		printk("Failed to set slip line discipline - errno = %d\n",
 		       errno);
 		return(-1);
 	}
-	if(ioctl(sfd, SIOCSIFENCAP, &sencap) < 0){
+	if(ioctl(fd, SIOCSIFENCAP, &sencap) < 0){
 		printk("Couldn't set slip encapsulation - errno = %d\n",
 		       errno);
 		return(-1);
 	}
-	sprintf(slip_name, "sl%d", n);
-	*slave_out = sfd;
-	*slipno_out = n;
-	return(mfd);
+	return(n);
 }
 
-static int ifconfig_addr_tramp(void *arg)
+int set_umn_addr(int fd, char *addr, char *ptp_addr)
 {
-	char *args[] = { "um_ifconfig", NULL, NULL, "pointopoint", NULL, 
-			 "up", NULL };
-	char **more_args;
+	char slip_name[sizeof("slxxxx")], fd_name[sizeof("nnnnn")];
+	char errors[3][256];
+	char *helper_args[] = { "umn_helper", fd_name, ptp_addr, addr,
+				NULL };
+	char *ifconfig_args[] = { "um_ifconfig", slip_name, ptp_addr,
+				  "pointopoint", addr, "up", NULL };
+	int slipno;
 
-	more_args = arg;
-	args[1] = more_args[0];
-	args[2] = more_args[1];
-	args[4] = more_args[2];
-	execvp(args[0], args);
-	if(getuid() == 0){
-		args[0] = "ifconfig";
-		execvp(args[0], args);
+	sprintf(fd_name, "%d", fd);
+	if(!run_ifconfig(helper_args[0], helper_args, errors[0], 
+			 sizeof(errors[0])))
+		return(0);
+	if((slipno = slipify(fd)) == -1){
+		printk("umn - umn_helper failed : %s\n", errors[0]);
+		return(1);
 	}
-	return(-1);
-}
-
-int set_umn_addr(int slipno, char *addr, char *ptp_addr)
-{
-	char slip_name[sizeof("slxxxx")], *args[3];
-
 	sprintf(slip_name, "sl%d", slipno);
-	args[0] = slip_name;
-	args[1] = ptp_addr;
-	args[2] = addr;
-	return(run_ifconfig(ifconfig_addr_tramp, args));
+	if(!run_ifconfig(ifconfig_args[0], ifconfig_args, errors[1], 
+			 sizeof(errors[1])))
+		return(0);
+	if(getuid() == 0){
+		ifconfig_args[0] = "ifconfig";
+		if(!run_ifconfig(ifconfig_args[0], ifconfig_args, errors[2], 
+				 sizeof(errors[2])))
+			return(0);
+	}
+	else errors[2][0] = '\0';
+	printk("umn - umn_helper failed : %s\n", errors[0]);
+	printk("umn - um_ifconfig failed : %s\n", errors[1]);
+	if(errors[2][0] != '\0'){
+		printk("umn - ifconfig failed : %s\n", errors[2]);
+	}
+	return(1);
 }
 
-void close_umn_tty(int master, int slave, int orig_disc)
+void close_umn_tty(int master, int slave)
 {
-	ioctl(slave, TIOCSETD, &orig_disc);
 	close(slave);
 	close(master);
 }

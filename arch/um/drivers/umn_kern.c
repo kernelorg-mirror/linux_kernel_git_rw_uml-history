@@ -18,7 +18,6 @@ struct umn {
 	int used;
 	int tty_fd;
 	int slave;
-	int orig_disc;
 	int slipno;
 	int rcount;
 	int esc;
@@ -29,7 +28,7 @@ struct umn {
 	spinlock_t lock;
 };
 
-struct umn umn = { 0, -1, -1, -1, -1, -1, 0, { }, 0, { }, "192.168.0.254",
+struct umn umn = { 0, -1, -1, -1, -1, 0, { }, 0, { }, "192.168.0.254",
                    SPIN_LOCK_UNLOCKED };
 
 static int xmit(struct sk_buff *skb, struct net_device *dev)
@@ -116,7 +115,7 @@ static int umn_open(struct net_device *dev)
 	}
 	umn.used = 1;
 	spin_unlock(&umn_lock);
-	umn.tty_fd = open_umn_tty(&umn.orig_disc, &umn.slave, &umn.slipno);
+	umn.tty_fd = open_umn_tty(&umn.slave, &umn.slipno);
 	umn.rcount = 0;
 	umn.esc = 0;
 	umn.buffsize = sizeof(umn.rbuff)/sizeof(umn.rbuff[0]);
@@ -136,7 +135,7 @@ static int umn_close (struct net_device *dev)
 	}
 	umn.used = 0;
 	spin_unlock(&umn_lock);
-	close_umn_tty(umn.tty_fd, umn.slave, umn.orig_disc);
+	close_umn_tty(umn.tty_fd, umn.slave);
 	free_irq(UMN_IRQ, &umn);
 	return(0);
 }
@@ -158,9 +157,9 @@ static int set_addr(struct net_device *dev, void *addr)
 
 	sa = addr;
 	eth_addr = (unsigned char *) sa->sa_data;
-	sprintf(in_addr, "%d.%d.%d.%d", eth_addr[0], eth_addr[1], eth_addr[2], 
-		eth_addr[3]);
-	return(set_umn_addr(umn.slipno, in_addr, umn.ptp_addr));
+	sprintf(in_addr, "%d.%d.%d.%d", eth_addr[0], eth_addr[1], 
+		eth_addr[2], eth_addr[3]);
+	return(set_umn_addr(umn.slave, in_addr, umn.ptp_addr));
 }
 
 static int init_dev(struct net_device *dev)
