@@ -7,7 +7,8 @@
 #include "linux/stddef.h"
 #include "linux/spinlock.h"
 #include "linux/sched.h"
-#include <linux/module.h>
+#include "linux/interrupt.h"
+#include "linux/init.h"
 #include "asm/param.h"
 #include "asm/current.h"
 #include "kern_util.h"
@@ -18,77 +19,54 @@ extern rwlock_t xtime_lock;
 extern struct timeval xtime;
 
 int ntimers = 0;
-int blocked_timers = 0;
-
-void timer_handler(int signal)
-{
-	struct pt_regs regs;
-
-	ntimers++;
-	block_signals(current);
-	regs.user_mode = set_user_thread(NULL, 0, 0);
-	if(regs.user_mode){
-		current->thread.finishing_trap = 1;
-		fill_in_regs(process_state(current, NULL, NULL), (void *) (&signal + 1));
-	}
-	while(blocked_timers){
-		do_timer(&regs);
-		blocked_timers--;
-	}
-	do_timer(&regs);
-	do_bh();
-	write_lock(&xtime_lock);
-	gettimeofday(&xtime, NULL);
-	write_unlock(&xtime_lock);
-	unblock_signals(current);
-	change_sig(SIGUSR1, 1);
-	if(regs.user_mode && current->need_resched) schedule();
-	if((current->thread.npending == 0) && regs.user_mode)
-		do_signal(current, NULL, NULL, NULL);
-	change_sig(SIGUSR1, 0);
-	set_user_thread(current, regs.user_mode, 0);
-}
-
-void block_signals(void *t)
-{
-	struct task_struct *task;
-
-	if(t == NULL) task = current;
-	else task = t;
-	task->thread.block_sigs = 1;
-}
-
-void unblock_signals(void *t)
-{
-	struct task_struct *task;
-
-	if(t == NULL) task = current;
-	else task = t;
-	task->thread.block_sigs = 0;
-}
-
-int sigs_blocked(void *task)
-{
-	return(((struct task_struct *) task)->thread.block_sigs);
-}
-
-int set_signals(void *t, int block)
-{
-	struct task_struct *task;
-	int ret;
-
-	task = t;
-	ret = task->thread.block_sigs;
-	task->thread.block_sigs = block;
-	return(ret);
-}
 
 int hz(void)
 {
 	return(HZ);
 }
 
-EXPORT_SYMBOL(set_signals);
+void timer_handler(int sig)
+{
+	int user_mode;
+
+	user_mode = set_user_thread(NULL, 0, 0);
+	if(user_mode) change_sig(SIGUSR1, 1);
+	unblock_signals();
+	do_IRQ(TIMER_IRQ, user_mode);
+	if(user_mode){
+		interrupt_end();
+		change_sig(SIGUSR1, 0);
+	}
+	set_user_thread(NULL, user_mode, 0);
+}
+
+void boot_timer_handler(int sig)
+{
+	struct pt_regs regs;
+
+	regs.user_mode = 0;
+	do_timer(&regs);
+}
+
+void timer(int irq, void *dev, struct pt_regs *regs)
+{
+	do_timer(regs);
+	write_lock(&xtime_lock);
+	gettimeofday(&xtime, NULL);
+	write_unlock(&xtime_lock);
+}
+
+int __init timer_init(void)
+{
+	int err;
+
+	if((err = request_irq(TIMER_IRQ, timer, 0, "timer", NULL)) != 0)
+		printk("timer_init : request_irq failed - errno = %d\n", -err);
+	return(0);
+}
+
+__initcall(timer_init);
+
 
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.

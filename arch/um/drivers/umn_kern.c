@@ -93,8 +93,16 @@ void slip_unesc(unsigned char s)
 
 spinlock_t umn_lock = SPIN_LOCK_UNLOCKED;
 
+void umn_handler(int irq, void *dev, struct pt_regs *unused)
+{
+	umn_read(umn.tty_fd);
+	reactivate_fd(umn.tty_fd);	
+}
+
 static int umn_open(struct net_device *dev)
 {
+	int err;
+
 	spin_lock(&umn_lock);
 	if(umn.used){
 		spin_unlock(&umn_lock);
@@ -106,6 +114,9 @@ static int umn_open(struct net_device *dev)
 	umn.rcount = 0;
 	umn.esc = 0;
 	umn.buffsize = sizeof(umn.rbuff)/sizeof(umn.rbuff[0]);
+	if((err = um_request_irq(UMN_IRQ, umn.tty_fd, umn_handler, 0, "umn",
+				 &umn)) != 0)
+		printk("umn_init : request_irq failed - errno = %d\n", -err);
 	if(umn.tty_fd == -1) return(-1);
 	else return(0);
 }
@@ -120,6 +131,7 @@ static int umn_close (struct net_device *dev)
 	umn.used = 0;
 	spin_unlock(&umn_lock);
 	close_umn_tty(umn.tty_fd, umn.slave, umn.orig_disc);
+	free_irq(UMN_IRQ, &umn);
 	return(0);
 }
 
@@ -174,6 +186,7 @@ int __init umn_init(void)
 		printk("Couldn't initialize umn\n");
 	return(0);
 }
+
 __initcall(umn_init);
 
 static int umn_setup(char *str)

@@ -123,7 +123,6 @@ extern void *add_signal_handler(int sig, void (*handler)(int));
 extern void signal_init(void);
 extern void start_syscall_thread(void);
 extern void finish_exec(int pid, unsigned long ip, unsigned long sp);
-extern int trampoline(void *unused);
 extern int start_fork_tramp(struct sys_pt_regs *saved_regs, 
 			    unsigned long sig_stack, unsigned long temp_stack);
 extern void register_pid(int pid, int is_main);
@@ -137,8 +136,8 @@ extern int clone_and_wait(int (*fn)(void *), void *arg, void *sp, int flags);
 extern int get_main_pid(void);
 extern int input_loop(void);
 extern void usr1_and_wait(int pid);
-extern void set_sigstack(void *sig_stack, int sig, void (*handler)(int), 
-			 int nodefer, ...);
+extern void set_handler(int sig, void (*handler)(int), int flags, ...);
+extern void set_sigstack(void *stack);
 extern void (*set_signal_handler(int sig, void (*new_handler)(int)))(int);
 extern void continue_execing_proc(int pid);
 extern int linux_main(int argc, char **argv);
@@ -164,6 +163,12 @@ extern void segv_handler(int sig);
 extern void fill_in_regs(struct sys_pt_regs *regs, void *sc);
 extern void fill_in_sigcontext(void *sc, struct sys_pt_regs *regs,
 			       unsigned long cr2, int err);
+extern int activate_fd(int irq, int fd, void *dev_id);
+extern void reactivate_fd(int fd);
+extern void free_irq_fd(void *dev_id);
+extern void forward_interrupts(int pid);
+extern void init_irq_signals(int on_sigstack);
+extern void *um_kmalloc(int size);
 #endif
 
 /*

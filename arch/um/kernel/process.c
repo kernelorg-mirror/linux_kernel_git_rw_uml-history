@@ -61,31 +61,31 @@ void signal_handler(void *task, unsigned long h, int sig)
 	set_user_thread(task, 0, 0);
 }
 
-void set_sigstack(void *sig_stack, int sig, void (*handler)(int), 
-		  int nodefer, ...)
+void set_sigstack(void *sig_stack)
+{
+	stack_t stack;
+
+	stack.ss_sp = (__ptr_t) sig_stack;
+	stack.ss_flags = 0;
+	stack.ss_size = 2 * page_size() - sizeof(void *);
+	if(sigaltstack(&stack, NULL) != 0)
+		panic("sigaltstack failed");
+}
+
+void set_handler(int sig, void (*handler)(int), int flags, ...)
 {
 	struct sigaction action;
-	stack_t stack;
 	va_list ap;
 	int mask;
 
-	va_start(ap, nodefer);
+	va_start(ap, flags);
 	action.sa_handler = handler;
 	sigemptyset(&action.sa_mask);
 	while((mask = va_arg(ap, int)) != -1){
 		sigaddset(&action.sa_mask, mask);
 	}
-	if(nodefer) action.sa_flags = SA_NODEFER;
-	else action.sa_flags = 0;
+	action.sa_flags = flags;
 	action.sa_restorer = NULL;
-	if(sig_stack != NULL){
-		stack.ss_sp = (__ptr_t) sig_stack;
-		stack.ss_flags = 0;
-		stack.ss_size = 2 * page_size() - sizeof(void *);
-		if(sigaltstack(&stack, NULL) != 0)
-			panic("sigaltstack failed");
-		action.sa_flags |= SA_ONSTACK;
-	}    
 	if(sigaction(sig, &action, NULL) < 0)
 		panic("sigaction failed");
 }
@@ -96,19 +96,16 @@ void fork_handler(int sig)
 	syscall_handler(0);
 }
 
-static void io_handler(int sig)
+static int trampoline(void *sig_stack)
 {
-	printf("thread got SIGIO\n");
-	stop();
-}
-
-int trampoline(void *sig_stack)
-{
-	set_sigstack(sig_stack, SIGSEGV, segv_handler, 0, SIGVTALRM, SIGUSR1, -1);
-	set_sigstack(sig_stack, SIGUSR1, fork_handler, 1, SIGVTALRM, -1);
-	set_sigstack(NULL, SIGUSR2, process_stack_handler, 1, -1);
-	set_sigstack(sig_stack, SIGVTALRM, timer_handler, 0, SIGUSR1, -1);
+	set_sigstack(sig_stack);
+	set_handler(SIGSEGV, segv_handler, SA_ONSTACK, SIGVTALRM, SIGUSR1, 
+		    SIGIO, -1);
+	set_handler(SIGUSR1, fork_handler, SA_ONSTACK | SA_NODEFER, SIGVTALRM,
+		    -1);
+	set_handler(SIGUSR2, process_stack_handler, SA_NODEFER, -1);
 	set_timers();
+	init_irq_signals(1);
 	if(ptrace(PTRACE_TRACEME, 0, 0, 0) < 0)
 		panic("ptrace PTRACE_TRACEME failed");
 	set_cmdline(current_cmd());
@@ -166,7 +163,6 @@ int input_loop(void)
 	struct input_info info;
 	int i, j, n;
 
-	signal(SIGIO, io_handler);
 	while(1){
 		fds = input_fds;
 		n = select(max_fd + 1, &fds, NULL, NULL, NULL);
@@ -256,10 +252,12 @@ void input_cb(void (*proc)(void *), void *arg, int arg_len)
 
 	info.op = INPUT_CB;
 	info.u.cb.proc = proc;
-	if(arg_len > sizeof(info.u.cb.data)) panic("Too much data in input_cb");
+	if(arg_len > sizeof(info.u.cb.data)) 
+		panic("Too much data in input_cb");
 	memcpy(info.u.cb.data, arg, arg_len);
 	if((n = write(input_pipe[1], &info, sizeof(info))) != sizeof(info))
-		printk("write to input_pipe returned %d, errno = %d\n", n, errno);
+		printk("write to input_pipe returned %d, errno = %d\n", n, 
+		       errno);
 }
 
 void enable_fd(int fd)
@@ -270,7 +268,8 @@ void enable_fd(int fd)
 	info.op = INPUT_ENABLE_FD;
 	info.u.fd = fd;
 	if((n = write(input_pipe[1], &info, sizeof(info))) != sizeof(info))
-		printf("write to input_pipe returned %d, errno = %d\n", n, errno);
+		printf("write to input_pipe returned %d, errno = %d\n", n, 
+		       errno);
 }
 
 void usr1_and_wait(int pid)

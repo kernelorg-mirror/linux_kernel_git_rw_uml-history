@@ -72,8 +72,6 @@ int alt_stack_handler(void *arg)
 	return(0);
 }
 
-extern int blocked_timers;
-
 void syscall_handler(int unused)
 {
 	struct sys_pt_regs *regs;
@@ -82,8 +80,10 @@ void syscall_handler(int unused)
 	int index, syscall, again, n;
 
 	if(current_pid(NULL) == 1){
-		set_sigstack(current_sigstack(NULL), SIGSEGV, segv_handler, 0, 
-			     SIGVTALRM, SIGUSR1, -1);
+		set_sigstack(current_sigstack(NULL));
+		set_handler(SIGSEGV, segv_handler, SA_ONSTACK, SIGVTALRM, 
+			    SIGUSR1, SIGIO, -1);
+		init_irq_signals(1);
 	}
 	set_signal_handler(SIGSEGV, segv_handler);
 	kill(getpid(), SIGSTOP);
@@ -116,7 +116,6 @@ void syscall_handler(int unused)
 	syscall_record[index].result = UM_SYSCALL_RET(regs);
 	gettimeofday(&syscall_record[index].end, NULL);
 	ret_from_sys_call(NULL);
-	if(blocked_timers > 0) timer_handler(SIGVTALRM);
 	set_syscall_result(NULL, UM_SYSCALL_RET(regs), again);
 	if(have_signals(NULL, 0)){
 		sp = UM_SP(regs);

@@ -34,25 +34,43 @@ static struct vt {
 } vts[MAX_TTYS] = { { 0, 0, -1 }, 
 		    [ 1 ... MAX_TTYS - 1 ] = { -1, 0, -1 } };
 
+void con_handler(int irq, void *dev, struct pt_regs *unused)
+{
+	struct vt *term = dev;
+
+	stdio_rcv_proc(term->fd);
+	reactivate_fd(term->fd);
+}
+
 DECLARE_MUTEX(stdio_sem);
+
+static int open_console(int line)
+{
+	int err;
+
+	down(&stdio_sem);
+	if(vts[line].count == 0){
+		vts[line].fd = open_vt(line, &vts[line].xterm_pid);
+		if((err = um_request_irq(CONSOLE_IRQ, vts[line].fd, 
+					 con_handler, SA_SHIRQ, 
+					 "console", &vts[line])) != 0)
+			printk("stdio_init : request_irq failed - "
+			       "errno = %d\n", -err);
+	}
+	vts[line].count++;
+	up(&stdio_sem);
+	return(0);
+}
 
 static int con_open(struct tty_struct * tty, struct file * filp)
 {
-	int line;
+	int line, ret;
 
 	line = MINOR(tty->device) - tty->driver.minor_start;
-	vts[line].count++;
-	if(line != 0){
-		down(&stdio_sem);
-		if(vts[line].fd == -1){
-			vts[line].fd = open_vt(line, &vts[line].xterm_pid);
-			input_new_fd(stdio_rcv_proc, vts[line].fd);
-		}
-		up(&stdio_sem);
-	}
+	ret = open_console(line);
 	update_console_size(vts[line].fd, &tty->winsize.ws_row, 
-			    &tty->winsize.ws_col);
-	return(0);
+			    &tty->winsize.ws_col);	
+	return(ret);
 }
 
 static void con_close(struct tty_struct * tty, struct file * filp)
@@ -62,9 +80,11 @@ static void con_close(struct tty_struct * tty, struct file * filp)
 	line = MINOR(tty->device) - tty->driver.minor_start;
 	vts[line].count--;
 	if(vts[line].count == 0){
+		free_irq(CONSOLE_IRQ, &vts[line]);
 		if(vts[line].xterm_pid != -1) kill_pid(vts[line].xterm_pid);
-		if(line == 0) vts[line] = ((struct vt) { 0, 0, -1});
-		else vts[line] = ((struct vt) { -1, 0, -1});
+		if(line != 0) close(vts[line].fd);
+		vts[line] = ((struct vt) { -1, 0, -1 });
+		if(line == 0) printk("Closing the console\n");
 	}
 }
 
@@ -91,8 +111,6 @@ static int chars_in_buffer(struct tty_struct *tty)
 {
 	return(0);
 }
-
-DECLARE_TASKLET_DISABLED(input_tasklet, input_handler, 0);
 
 extern void tty_register_devfs  (struct tty_driver *driver, unsigned int flags,
 				 unsigned int minor);
@@ -143,9 +161,7 @@ int stdio_init(void)
 	for(i=0;i<MAX_TTYS;i++){
 		tty_register_devfs(&console_driver, 0, i);
 	}
-	setup_fd(0);
-	tasklet_enable(&input_tasklet);
-	input_new_fd(stdio_rcv_proc, 0);
+	open_console(0);
 	return(0);
 }
 
@@ -154,7 +170,9 @@ __initcall(stdio_init);
 static void console_write(struct console *console, const char *string, 
 			  unsigned len)
 {
+	cooked(vts[console->index].fd);
 	stdio_write(vts[console->index].fd, string, len);
+	raw(vts[console->index].fd);
 }
 
 static kdev_t console_device(struct console *c)
@@ -183,6 +201,7 @@ static struct console stdiocons = {
 
 void stdio_console_init(void)
 {
+	save_console_flags();
 	register_console(&stdiocons);
 }
 

@@ -38,6 +38,7 @@ extern int current_pid(void *t);
 extern void do_bh(void);
 extern void set_extern_pid(int task_pid, int pid);
 extern unsigned long alloc_stack(void);
+/* XXX this shouldn't use sigset_t */
 extern int do_signal(void *t, sigset_t *oldset, unsigned long *error, 
 		     int *again_out);
 extern int current_external_pid(void);
@@ -71,12 +72,11 @@ extern int sys_execve(char *file, char **argv, char **env);
 extern void *current_sigstack(void *t);
 extern char *current_cmd(void);
 extern void timer_handler(int signal);
-extern int sigs_blocked(void *task);
-extern int set_signals(void *t, int on);
+extern int set_signals(int on);
 extern void force_sigbus(void);
 extern int pid_to_processor_id(int pid);
-extern void block_signals(void *t);
-extern void unblock_signals(void *t);
+extern void block_signals(void);
+extern void unblock_signals(void);
 extern int deliver_signals(void *t, int altstack);
 extern void input_handler(unsigned long ignore);
 extern void input_notify(int index);
@@ -107,12 +107,15 @@ extern struct sys_pt_regs *altstack_state(void *t, void **stack_out,
 					  int *size_out);
 extern int hz(void);
 extern int switching_modes(void *t);
-extern int finishing_trap(void *t);
 extern void set_checking_sigs(void *t, int val);
 extern int checking_sigs(void);
 extern void set_have_result(void *t);
 extern int restore_state(void *t);
 extern void idle_timer(void);
+extern unsigned int do_IRQ(int irq, int user_mode);
+extern int external_pid(void *t);
+extern void boot_timer_handler(int sig);
+extern void interrupt_end(void);
 #endif
 
 /*

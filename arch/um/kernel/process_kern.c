@@ -11,7 +11,7 @@
 #include "linux/fs.h"
 #include "linux/utime.h"
 #include "linux/smp_lock.h"
-#include <linux/module.h>
+#include "linux/module.h"
 #include "asm/unistd.h"
 #include "asm/mman.h"
 #include "asm/segment.h"
@@ -48,8 +48,9 @@ static struct task_struct *get_task(int pid, int require)
 	return(ret);
 }
 
-int external_pid(struct task_struct *task)
+int external_pid(void *t)
 {
+	struct task_struct *task = t;
 	if(task == NULL) task = current;
 	return(task->thread.extern_pid);
 }
@@ -112,12 +113,11 @@ static int new_thread_proc(void *t)
 
 	task = t;
 	trace_myself();
-	set_sigstack(NULL, SIGUSR1, syscall_handler, 1, SIGVTALRM, -1);
-	set_sigstack(NULL, SIGUSR2, process_stack_handler, 1, -1);
-	set_sigstack(NULL, SIGSEGV, segv_handler, 0, SIGVTALRM, 
-		     SIGUSR1, -1);
-	set_sigstack(NULL, SIGVTALRM, timer_handler, 0, SIGUSR1, -1);
+	set_handler(SIGUSR1, syscall_handler, SA_NODEFER, SIGVTALRM, -1);
+	set_handler(SIGUSR2, process_stack_handler, SA_NODEFER, -1);
+	set_handler(SIGSEGV, segv_handler, 0, SIGVTALRM, SIGUSR1, SIGIO, -1);
 	set_timers();
+	init_irq_signals(0);
 	pid = getpid();
 	fn = task->thread.request.u.thread.proc;
 	arg = task->thread.request.u.thread.arg;
@@ -142,19 +142,17 @@ unsigned long alloc_stack(void)
 extern int inited_cpus;
 
 static int start_kernel_thread(struct task_struct *task, int (*fn)(void *),
-			       void *arg, unsigned long flags, int cpu)
+			       void *arg, int cpu)
 {
 	int extern_pid;
 	unsigned long sp;
-	int clone_flags;
 
 	sp = ((unsigned long) task) + 2 * PAGE_SIZE - sizeof(void *);
-	clone_flags = flags | CLONE_FILES | SIGCHLD;
 	task->thread.request.u.thread.proc = fn;
 	task->thread.request.u.thread.arg = arg;
 	task->thread.extern_pid = -1;
 	extern_pid = clone_and_wait(new_thread_proc, task, (void *) sp, 
-				    clone_flags);
+				    CLONE_FILES | SIGCHLD);
 	if(task->thread.extern_pid == -1) panic("task didn't set its pid");
 	atomic_inc(&init_mm.mm_count);
 	task->mm = &init_mm;
@@ -239,9 +237,9 @@ void ret_from_sys_call(void *t)
 	if(task == NULL) task = current;
 	do_bh();
 	if((task->sigpending != 0) && (task->thread.npending == 0)){
-		block_signals(task);
+		block_signals();
 		do_signal(task, NULL, NULL, NULL);
-		unblock_signals(task);
+		unblock_signals();
 	}
 	if(task->need_resched) schedule();
 }
@@ -334,13 +332,13 @@ int do_proc_op(void *t, int proc_id)
 			set_tracing(to, 1);
 		}
 		else to->thread.request.u.cswitch.from = task;
+		forward_interrupts(current->thread.extern_pid);
 		cont_pid(to->thread.extern_pid);
 		break;
 	case OP_THREAD:
 		new_pid = start_kernel_thread(task->thread.request.u.thread.new_task,
 					      task->thread.request.u.thread.proc,
 					      task->thread.request.u.thread.arg,
-					      task->thread.request.u.thread.flags,
 					      task->thread.request.u.thread.cpu);
 		task->thread.request.u.thread.new_pid = new_pid;
 		break;
@@ -447,7 +445,9 @@ int ios = 0;
 void input_notify(int index)
 {
 	ios++;
+#ifdef notdef
 	tasklet_schedule(&input_tasklet);
+#endif
 	spin_lock(&input_mask_lock);
 	input_mask |= (1 << index);
 	spin_unlock(&input_mask_lock);
@@ -637,18 +637,6 @@ int switching_modes(void *t)
 	return(task->thread.request.op == OP_TRACE_OFF);
 }
 
-int finishing_trap(void *t)
-{
-	struct task_struct *task;
-	int ret;
-
-	if(!t) task = current;
-	else task = t;
-	ret = task->thread.finishing_trap;
-	task->thread.finishing_trap = 0;
-	return(ret);
-}
-
 void set_checking_sigs(void *t, int val)
 {
 	struct task_struct *task;
@@ -686,6 +674,17 @@ void enable_hlt(void)
 void disable_hlt(void)
 {
 	panic("disable_hlt");
+}
+
+void interrupt_end(void)
+{
+	if(current->need_resched) schedule();
+	if(current->thread.npending == 0) do_signal(current, NULL, NULL, NULL);
+}
+
+void *um_kmalloc(int size)
+{
+	return(kmalloc(size, GFP_KERNEL));
 }
 
 /*

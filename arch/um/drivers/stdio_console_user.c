@@ -33,26 +33,31 @@ void stdio_rcv_proc(int fd)
 	}
 	if((n < 0) && (errno != EAGAIN))
 		printk("stdio_rcv_proc read failed, errno = %d\n", errno);
-	enable_fd(fd);
 }
 
-void setup_fd(int fd)
+struct termios cooked_tt;
+
+void save_console_flags(void)
+{
+	tcgetattr(0, &cooked_tt);
+}
+
+void raw(int fd)
 {
 	struct termios tt;
-	unsigned long flags;
 
-	flags = fcntl(fd, F_GETFL);
-	flags |= O_NONBLOCK;
-	flags &= ~O_ASYNC;
-	if(fcntl(fd, F_SETFL, flags) < 0){
-		perror("fcntl setting flags");
-		return;
-	}  
 	tcgetattr(fd, &tt);
 	cfmakeraw(&tt);
 	if(tcsetattr(fd, TCSADRAIN, &tt) < 0){
 		printk("tcsetattr failed, errno = %d\n", errno);
-		panic("stdio receive thread couldn't set fd raw");
+		panic("raw() couldn't set fd raw");
+	}
+}
+
+void cooked(int fd)
+{
+	if(tcsetattr(fd, TCSADRAIN, &cooked_tt) < 0){
+		printk("tcsetattr failed, errno = %d\n", errno);
 	}
 }
 
@@ -85,19 +90,23 @@ int open_vt(int n, int *pid_out)
 	int master, slave;
 	char dev[] = "/dev/ptyXX", c;
 
-	master = getmaster(dev);
-	dev[strlen("/dev/")] = 't';
-	slave = open(dev, O_RDWR);
-	if(slave != -1){
-		info.tty[0] = dev[strlen("/dev/pty")];
-		info.tty[1] = dev[strlen("/dev/ptyX")];
-		info.fd = master;
-		info.console_num = n;
-		info.pid_out = pid_out;
-		input_cb(xterm_tramp, &info, sizeof(info));
-		while((read(slave, &c, sizeof(c)) == sizeof(c)) && (c != '\n')) ;
+	if(n == 0) slave = 0;
+	else {
+		master = getmaster(dev);
+		dev[strlen("/dev/")] = 't';
+		slave = open(dev, O_RDWR);
+		if(slave != -1){
+			info.tty[0] = dev[strlen("/dev/pty")];
+			info.tty[1] = dev[strlen("/dev/ptyX")];
+			info.fd = master;
+			info.console_num = n;
+			info.pid_out = pid_out;
+			input_cb(xterm_tramp, &info, sizeof(info));
+			while((read(slave, &c, sizeof(c)) == sizeof(c)) && 
+			      (c != '\n')) ;
+		}
 	}
-	setup_fd(slave);
+	raw(slave);
 	return(slave);
 }
 

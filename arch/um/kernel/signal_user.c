@@ -8,44 +8,54 @@
 #include "user_util.h"
 #include "user.h"
 
-/* XXX These need to be per-cpu */
-
-static sigset_t none_mask;
-static sigset_t handled_mask;
-
-unsigned long save_sigmask(void)
+static void change_signals(int type)
 {
-	sigset_t current_mask;
+	sigset_t mask;
 
-	sigprocmask(SIG_BLOCK, &none_mask, &current_mask);
-	/* XXX Yuck */
-	return(current_mask.__val[0]);
+	sigemptyset(&mask);
+	sigaddset(&mask, SIGVTALRM);
+	sigaddset(&mask, SIGIO);
+	if(sigprocmask(type, &mask, NULL) < 0)
+		panic("Failed to change signal mask");
 }
 
-void restore_sigmask(unsigned long flags)
+void block_signals(void)
 {
-	sigset_t current_mask;
-
-	sigemptyset(&current_mask);
-	current_mask.__val[0] = flags;
-	sigprocmask(SIG_SETMASK, &current_mask, NULL);
+	change_signals(SIG_BLOCK);
 }
 
-void signal_init(void)
+void unblock_signals(void)
 {
-	sigemptyset(&none_mask);
-	sigprocmask(SIG_SETMASK, &none_mask, &handled_mask);
+	change_signals(SIG_UNBLOCK);
 }
 
-void *add_signal_handler(int sig, void (*handler)(int))
-{
-	void *old;
+#define SIGIO_BIT 0
+#define SIGVTALRM_BIT 1
 
-	if(sig > 8 * sizeof(int)) panic("signal number >= %d", 8 * sizeof(int));
-	sigaddset(&handled_mask, sig);
-	old = signal(sig, handler);
-	if(old < 0) return(old);
-	else return(0);
+static int block_mask(sigset_t *mask)
+{
+	int sigs;
+
+	sigs = sigismember(mask, SIGIO) << SIGIO_BIT;
+	sigs |= sigismember(mask, SIGVTALRM) << SIGVTALRM_BIT;
+	return(sigs);
+}
+
+int set_signals(int block)
+{
+	sigset_t mask, unmask, old;
+
+	sigemptyset(&mask);
+	sigemptyset(&unmask);
+	if(block & (1 << SIGIO_BIT)) sigaddset(&mask, SIGIO);
+	else sigaddset(&unmask, SIGIO);
+	if(block & (1 << SIGVTALRM_BIT)) sigaddset(&mask, SIGVTALRM);
+	else sigaddset(&unmask, SIGVTALRM);
+	if(sigprocmask(SIG_BLOCK, &mask, &old) < 0)
+		panic("Failed to change signal mask");
+	if(sigprocmask(SIG_UNBLOCK, &unmask, NULL) < 0)
+		panic("Failed to change signal mask");
+	return(block_mask(&old));
 }
 
 /*
