@@ -1,6 +1,7 @@
 #include "linux/kernel.h"
 #include "linux/sched.h"
 #include "linux/mm.h"
+#include "linux/spinlock.h"
 #include "asm/semaphore.h"
 #include "asm/pgtable.h"
 #include "asm/pgalloc.h"
@@ -27,6 +28,13 @@ void segv(unsigned long address, int is_write)
      (last_task == current) && (last_nsyscalls == nsyscalls)){
     KERN_UNTESTED();
   }
+#ifdef notdef
+  if(!strcmp(current->comm, "K15httpd") && (current->thread.nsyscalls > 300) &&
+     (address == 0x40103cc0)){
+    printk("K15httpd segfaulting at 0x%p\n", address);
+    KERN_UNTESTED();
+  }
+#endif
   last_address = address;
   last_is_write = is_write;
   last_task = current;
@@ -73,3 +81,16 @@ void flush_thread(void)
   flush_tlb_all();
   current->thread.starting_exec = 1;
 }
+
+spinlock_t trap_lock = SPIN_LOCK_UNLOCKED;
+
+void lock_trap(void)
+{
+  spin_lock(&trap_lock);
+}
+
+void unlock_trap(void)
+{
+  spin_unlock(&trap_lock);
+}
+
