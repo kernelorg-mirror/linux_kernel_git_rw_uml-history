@@ -25,20 +25,23 @@ void timer(void)
 
 static void set_interval(int timer_type)
 {
-	struct itimerval interval;
+	int usec = 1000000/hz();
+	struct itimerval interval = ((struct itimerval) { { 0, usec },
+							  { 0, usec } });
 
 	interval.it_interval.tv_sec = 0;
-	interval.it_interval.tv_usec = 1000000/hz();
+	interval.it_interval.tv_usec = usec;
 	interval.it_value.tv_sec = 0;
-	interval.it_value.tv_usec = 1000000/hz();
+	interval.it_value.tv_usec = usec;
 	if(setitimer(timer_type, &interval, NULL) == -1)
 		panic("setitimer failed - errno = %d\n", errno);
 }
 
 void enable_timer(void)
 {
-	struct itimerval enable = ((struct itimerval) { { 0, 1000000/hz() },
-							{ 0, 1000000/hz() }});
+	int usec = 1000000/hz();
+	struct itimerval enable = ((struct itimerval) { { 0, usec },
+							{ 0, usec }});
 	if(setitimer(ITIMER_VIRTUAL, &enable, NULL))
 		printk("enable_timer - setitimer failed, errno = %d\n",
 		       errno);
