@@ -147,8 +147,6 @@ static int fake_ide_setup(char *str)
 
 __setup("fake_ide", fake_ide_setup);
 
-int sync = 0;
-
 static int ubd_setup(char *str)
 {
 	int n;
@@ -268,6 +266,8 @@ void kill_io_thread(void)
 }
 
 __exitcall(kill_io_thread);
+
+int sync = 0;
 
 int ubd_init(void)
 {
