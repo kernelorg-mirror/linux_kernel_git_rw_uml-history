@@ -89,7 +89,8 @@ static int etap_open(void *data)
 	int fds[2];
 	char addr[sizeof("255.255.255.255\0")], ether[6];
 
-	dev_ip_addr(pri->dev, addr, &ether[2]);
+	if((pri->gate_addr != NULL) || !pri->hw_setup)
+		dev_ip_addr(pri->dev, addr, &ether[2]);
 	if(pri->gate_addr != NULL){
 		int uml_addr[4], tap_addr[4];
 		if(sscanf(addr, "%d.%d.%d.%d", &uml_addr[0], &uml_addr[1], 
