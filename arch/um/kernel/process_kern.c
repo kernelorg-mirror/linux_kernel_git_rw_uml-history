@@ -105,6 +105,8 @@ static int new_thread_proc(void *t)
   task = t;
   trace_myself();
   set_sigstack(t, SIGSEGV, kern_segv_handler, 1, 0, SIGVTALRM);
+  set_sigstack(NULL, SIGVTALRM, timer_handler, 0, 0, -1);
+  set_timers();
   pid = getpid();
   fn = task->thread.request.u.thread.proc;
   arg = task->thread.request.u.thread.arg;
@@ -241,7 +243,7 @@ void release_thread(struct task_struct *task)
   }
   free_page((unsigned long) task->thread.real_mm->pgd);
   kfree(task->thread.real_mm);
-  kill_pid(task->thread.extern_pid);
+  if(task->thread.extern_pid != -1) kill_pid(task->thread.extern_pid);
 }
 
 int copy_thread(int nr, unsigned long clone_flags, unsigned long esp,
@@ -264,15 +266,15 @@ int copy_thread(int nr, unsigned long clone_flags, unsigned long esp,
   return(0);
 }
 
-void add_input_request(int op, int fd, void (*proc)(int))
+void add_input_request(int op, void (*proc)(int), void *arg)
 {
   if((current->thread.request.op == OP_INPUT) && 
      (current->thread.request.u.input_request.op != INPUT_NONE))
     panic("Unfinished input request");
   current->thread.request.op = OP_INPUT;
   current->thread.request.u.input_request.op = op;
-  current->thread.request.u.input_request.fd = fd;
   current->thread.request.u.input_request.proc = proc;
+  current->thread.request.u.input_request.arg = arg;
   usr1_pid(getpid());
 }
 
@@ -430,8 +432,8 @@ int page_size(void)
   return(PAGE_SIZE);
 }
 
-int get_input_request(void *t, int *fd_out, 
-		      void (**proc_out)(int), int *pid_out)
+int get_input_request(void *t, void (**proc_out)(int), void **arg_out, 
+		      int *pid_out)
 {
   struct task_struct *task;
   int op;
@@ -439,9 +441,9 @@ int get_input_request(void *t, int *fd_out,
   task = t;
   op = task->thread.request.u.input_request.op;
   *pid_out = -1;
-  if(op == INPUT_NEW_FD){
-    *fd_out = task->thread.request.u.input_request.fd;
+  if((op == INPUT_NEW_FD) || (op == INPUT_CB)){
     *proc_out = task->thread.request.u.input_request.proc;
+    *arg_out = task->thread.request.u.input_request.arg;
     *pid_out = task->thread.request.u.input_request.pid;
   }
   task->thread.request.op = OP_NONE;
@@ -506,22 +508,30 @@ void set_forced_fault(void *task, unsigned long addr)
   ((struct task_struct *) task)->thread.forced_fault = addr;
 }
 
-char *current_cmd(void)
+unsigned long virt_to_phys(struct task_struct *task, unsigned long addr)
 {
-  return("(Unknown)");
-#ifdef notdef
   pgd_t *pgd;
   pmd_t *pmd;
   pte_t *pte;
-  unsigned long arg;
-  
-  pgd = pgd_offset(current->mm, current->mm->arg_start);
-  pmd = pmd_offset(pgd, current->mm->arg_start);
-  if(!pmd_present(*pmd)) return("(unknown)");
-  pte = pte_offset(pmd, current->mm->arg_start);
-  if(!pte_present(*pte)) return("(unknown)");
-  arg = (pte_val(*pte) & PAGE_MASK) + (current->mm->arg_start & ~PAGE_MASK);
-  return((char *) arg);
+
+  pgd = pgd_offset(task->mm, addr);
+  pmd = pmd_offset(pgd, addr);
+  if(!pmd_present(*pmd)) return(0xffffffff);
+  pte = pte_offset(pmd, addr);
+  if(!pte_present(*pte)) return(0xffffffff);
+  return((pte_val(*pte) & PAGE_MASK) + (addr & ~PAGE_MASK));
+}
+
+char *current_cmd(void)
+{
+#ifdef __SMP__
+  return("(Unknown)");
+#else
+  unsigned long addr;
+
+  if((addr = virt_to_phys(current, current->mm->arg_start)) == 0xffffffff) 
+    return("(Unknown)");
+  else return((char *) addr);
 #endif
 }
 
