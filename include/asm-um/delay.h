@@ -3,4 +3,6 @@
 
 #include "asm/arch/delay.h"
 
+typedef unsigned long um_udelay_t;
+
 #endif

@@ -190,6 +190,7 @@ int sys_ptrace(long request, long pid, long addr, long data)
 		break;
 	}
 
+#ifdef PTRACE_GETREGS
 	case PTRACE_GETREGS: { /* Get all gp regs from the child. */
 	  	if (!access_ok(VERIFY_WRITE, (unsigned *)data, 17*sizeof(long))) {
 			ret = -EIO;
@@ -202,7 +203,8 @@ int sys_ptrace(long request, long pid, long addr, long data)
 		ret = 0;
 		break;
 	}
-
+#endif
+#ifdef PTRACE_SETREGS
 	case PTRACE_SETREGS: { /* Set all gp regs in the child. */
 		unsigned long tmp = 0;
 	  	if (!access_ok(VERIFY_READ, (unsigned *)data, 17*sizeof(long))) {
@@ -217,7 +219,7 @@ int sys_ptrace(long request, long pid, long addr, long data)
 		ret = 0;
 		break;
 	}
-
+#endif
 	case PTRACE_GETFPREGS: { /* Get the child FPU state. */
 	        ret = -EIO;
 		break;

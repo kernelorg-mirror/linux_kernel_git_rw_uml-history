@@ -48,26 +48,26 @@ void timer(int irq, void *dev, struct pt_regs *regs)
 	write_unlock(&xtime_lock);
 }
 
-void __delay(unsigned long time)
+void __delay(um_udelay_t time)
 {
 	int i;
 
 	for(i=0;i<loops_per_jiffy * HZ;i++) ;
 }
 
-extern void __udelay(unsigned long usecs)
+void __udelay(um_udelay_t usecs)
 {
 	int i, n;
 
-	n = (loops_per_jiffy * HZ) / 1000000;
+	n = (loops_per_jiffy * HZ * usecs) / 1000000;
 	for(i=0;i<n;i++) ;
 }
 
-extern void __const_udelay(unsigned long usecs)
+void __const_udelay(um_udelay_t usecs)
 {
 	int i, n;
 
-	n = (loops_per_jiffy * HZ) / 1000000;
+	n = (loops_per_jiffy * HZ * usecs) / 1000000;
 	for(i=0;i<n;i++) ;
 }
 

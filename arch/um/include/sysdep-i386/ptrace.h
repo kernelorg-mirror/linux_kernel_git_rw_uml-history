@@ -28,9 +28,17 @@ struct sys_pt_regs {
 #define UM_SYSCALL_ARG6(r) UM_REG(r, EBP)
 
 #define UM_SYSCALL_NR_OFFSET (ORIG_EAX * sizeof(long))
+#define UM_SYSCALL_RET_OFFSET (EAX * sizeof(long))
 #define UM_SP_OFFSET (UESP * sizeof(long))
 #define UM_IP_OFFSET (EIP * sizeof(long))
 #define UM_ELF_ZERO_OFFSET (EDX * sizeof(long))
+
+#define UM_SYSCALL_ARG1_OFFSET (EBX * sizeof(long))
+#define UM_SYSCALL_ARG2_OFFSET (ECX * sizeof(long))
+#define UM_SYSCALL_ARG3_OFFSET (EDX * sizeof(long))
+#define UM_SYSCALL_ARG4_OFFSET (ESI * sizeof(long))
+#define UM_SYSCALL_ARG5_OFFSET (EDI * sizeof(long))
+#define UM_SYSCALL_ARG6_OFFSET (EBP * sizeof(long))
 
 #endif
 

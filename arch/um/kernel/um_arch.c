@@ -19,6 +19,7 @@
 #include "asm/ptrace.h"
 #include "asm/elf.h"
 #include "asm/user.h"
+#include "asm/delay.h"
 #include "ubd_user.h"
 #include "asm/current.h"
 #include "user_util.h"

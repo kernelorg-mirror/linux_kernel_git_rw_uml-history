@@ -178,7 +178,7 @@ void continue_fork(void *task, int pid, struct sys_pt_regs *regs)
 	if(ptrace(PTRACE_CONT, pid, 0, SIGUSR1) < 0)
 		tracer_panic("Couldn't continue forked process");
 	wait_for_stop(pid, SIGSTOP, PTRACE_CONT);
-	if(ptrace(PTRACE_SETREGS, pid, 0, regs) < 0)
+	if(ptrace_setregs(pid, regs) < 0)
 		tracer_panic("Couldn't restore registers");
 }
 
@@ -194,7 +194,7 @@ int setup_altstack(unsigned long stack, int stack_size)
 	if(pid < 0) return(-errno);
 	wait_for_stop(pid, SIGSTOP, PTRACE_CONT);
 	regs = altstack_state(NULL, NULL, NULL);
-	if(ptrace(PTRACE_GETREGS, pid, 0, regs) < 0)
+	if(ptrace_getregs(pid, regs) < 0)
 		panic("Couldn't get altstack state");
 	save_altstack(NULL, UM_SP(regs));
 	kill(pid, SIGKILL);
@@ -269,7 +269,7 @@ int get_one_stack(char **stack_out, struct sys_pt_regs *regs_out)
 	wait_for_stop(pid, SIGSTOP, PTRACE_CONT);
 	ptrace(PTRACE_CONT, pid, 0, 0);
 	wait_for_stop(pid, SIGSTOP, PTRACE_CONT);
-	if(ptrace(PTRACE_GETREGS, pid, 0, regs_out) < 0){
+	if(ptrace_getregs(pid, regs_out) < 0){
 		perror("get_one_stack : couldn't get registers");
 		exit(1);
 	}

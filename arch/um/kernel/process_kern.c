@@ -657,7 +657,7 @@ void interrupt_end(void)
 	if(current->need_resched) schedule();
 	if(current->thread.npending == 0) do_signal(current, NULL, NULL);
 	if(current->thread.npending > 0) 
-		probe_stack(current->thread.process_regs.regs[UESP]);
+		probe_stack(UM_SP(&current->thread.process_regs));
 }
 
 void *um_kmalloc(int size)

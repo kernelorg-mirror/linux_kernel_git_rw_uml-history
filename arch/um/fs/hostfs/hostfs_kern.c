@@ -73,15 +73,23 @@ static char *inode_name(struct inode *ino, int extra)
 
 static int read_name(struct inode *ino, char *name)
 {
+	/* The non-int inode fields are copied into ints by stat_file and
+	 * then copied into the inode because passing the actual pointers
+	 * in and having them treated as int * breaks on big-endian machines
+	 */
 	int err;
-
-	err = stat_file(name, (int *) &ino->i_dev, &ino->i_ino, 
-			(int *) &ino->i_mode, (int *) &ino->i_nlink, 
-			&ino->i_uid, &ino->i_gid, 
-			(unsigned long *) &ino->i_size, 
-			&ino->i_atime, &ino->i_mtime, &ino->i_ctime, 
-			(int *) &ino->i_blksize, (int *) &ino->i_blocks);
+	int i_dev, i_mode, i_nlink, i_blksize, i_blocks;
+	unsigned long i_size;
+	err = stat_file(name, &i_dev, &ino->i_ino, &i_mode, &i_nlink, 
+			&ino->i_uid, &ino->i_gid, &i_size, &ino->i_atime, 
+			&ino->i_mtime, &ino->i_ctime, &i_blksize, &i_blocks);
 	if(err) return(err);
+	ino->i_dev = i_dev;
+	ino->i_mode = i_mode;
+	ino->i_nlink = i_nlink;
+	ino->i_size = i_size;
+	ino->i_blksize = i_blksize;
+	ino->i_blocks = i_blocks;
 	if((ino->i_sb->s_dev == ROOT_DEV) && (ino->i_uid == getuid()))
 		ino->i_uid = 0;
 	return(0);

@@ -161,7 +161,7 @@ int signals(int (*init_proc)(void *), void *sp)
 				signal_index = last_index;
 			signal_record[signal_index].pid = pid;
 			gettimeofday(&signal_record[signal_index].time, NULL);
-			eip = ptrace(PTRACE_PEEKUSER, pid, EIP * 4, 0);
+			eip = ptrace(PTRACE_PEEKUSER, pid, UM_IP_OFFSET, 0);
 			signal_record[signal_index].addr = eip;
 			signal_record[signal_index++].signal = sig;
 #ifdef __SMP__
@@ -298,11 +298,11 @@ void segv_handler(int sig, void *sc, int usermode)
 	segfault_record[index].address = SC_FAULT_ADDR(context);
 	segfault_record[index].pid = getpid();
 	segfault_record[index].is_write = SC_FAULT_WRITE(context);
-	segfault_record[index].sp = context->esp_at_signal;
+	segfault_record[index].sp = SC_SP(context);
 	segfault_record[index].is_user = usermode;
-	new_ip = segv(SC_FAULT_ADDR(context), context->eip, 
+	new_ip = segv(SC_FAULT_ADDR(context), SC_IP(context), 
 		      SC_FAULT_WRITE(context), usermode);
-	if(new_ip != 0)	context->eip = new_ip;
+	if(new_ip != 0)	SC_IP(context) = new_ip;
 }
 
 static void (*handlers[])(int, void *, int) = {
@@ -320,7 +320,7 @@ void irq_handler(int sig)
 	int user_mode, save_errno = errno;
 
 	sc = (struct sigcontext_struct *) (&sig + 1);
-	user_mode = user_context(sc->esp_at_signal);
+	user_mode = user_context(SC_SP(sc));
 	change_sig(SIGUSR1, 1);
 	(*handlers[sig])(sig, sc, user_mode);
 	if(user_mode) interrupt_end();
@@ -336,7 +336,7 @@ void sig_handler(int sig)
 	int user_mode, save_errno = errno;
 
 	sc = (struct sigcontext_struct *) (&sig + 1);
-	user_mode = user_context(sc->esp_at_signal);
+	user_mode = user_context(SC_SP(sc));
 	change_sig(SIGUSR1, 1);
 	unblock_signals();
 	(*handlers[sig])(sig, sc, user_mode);

@@ -103,21 +103,21 @@ int exit_kernel(int pid, void *task, int *signal_out)
 	restore = get_restore_regs(task);
 	if(restore){
 		regs = process_state(task, NULL, NULL);
-		if(ptrace(PTRACE_SETREGS, pid, 0, regs) < 0)
+		if(ptrace_setregs(pid, regs) < 0)
 			tracer_panic("Couldn't restore registers");
 	}
 	if(have_signals(task, 0))
 		*signal_out = SIGUSR2;
 	else if(have_signals(task, 1)){
 		regs = altstack_state(task, &stack, &n);
-		if(ptrace(PTRACE_SETREGS, pid, 0, regs) < 0)
+		if(ptrace_setregs(pid, regs) < 0)
 			panic("Couldn't set alternate stack state");
 		sp = um_virt_to_phys(task, UM_SP(regs));
 		memcpy((void *) sp, stack, n);
 	}
 	else if(again){
 		regs = syscall_state(task, &stack, &n);
-		if(ptrace(PTRACE_SETREGS, pid, 0, regs) < 0)
+		if(ptrace_setregs(pid, regs) < 0)
 			panic("Couldn't restart system call");
 		memcpy((void *) UM_SP(regs), stack, n);
 		tracing = 0;
@@ -133,15 +133,15 @@ int do_syscall(void *task, int pid)
 	struct sys_pt_regs *regs, proc_regs;
 	int syscall, n;
 
-	if(ptrace(PTRACE_GETREGS, pid, 0, &proc_regs) < 0)
+	if(ptrace_getregs(pid, &proc_regs) < 0)
 		tracer_panic("Couldn't read registers");
 
 	syscall = UM_SYSCALL_NR(&proc_regs);
 	if(syscall < 1) return(0);
 	
 	if((syscall != __NR_sigreturn) &&
-	   ((unsigned long *) proc_regs.regs[EIP] >= &_stext) && 
-	   ((unsigned long *) proc_regs.regs[EIP] <= &_etext))
+	   ((unsigned long *) UM_IP(&proc_regs) >= &_stext) && 
+	   ((unsigned long *) UM_IP(&proc_regs) <= &_etext))
 		tracer_panic("I'm tracing myself and I can't get out");
 	regs = process_state(task, NULL, NULL);
 	if(syscall == __NR_sigreturn){
@@ -151,7 +151,7 @@ int do_syscall(void *task, int pid)
 	else *regs = proc_regs;
 	set_tracing(task, 0);
 	regs = syscall_state(task, &stack, &n);
-	if(ptrace(PTRACE_SETREGS, pid, 0, regs) < 0)
+	if(ptrace_setregs(pid, regs) < 0)
 		tracer_panic("Couldn't set system call state");
 	memcpy((void *) UM_SP(regs), stack, n);
 

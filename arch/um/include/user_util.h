@@ -147,6 +147,8 @@ extern void ptrace_cont_pid(int pid);
 extern void create_pid_file(char *name);
 extern void remap_profiling_buffers(void);
 extern int load_initrd(char *filename, void *buf, int size);
+extern int ptrace_getregs(long pid, struct sys_pt_regs *regs_out);
+extern int ptrace_setregs(long pid, struct sys_pt_regs *regs_in);
 #endif
 
 /*

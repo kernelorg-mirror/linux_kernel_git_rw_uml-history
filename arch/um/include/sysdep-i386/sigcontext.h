@@ -8,6 +8,8 @@
 
 #define SC_FAULT_ADDR(sc) ((sc)->cr2)
 #define SC_FAULT_WRITE(sc) (((sc)->err) & 2)
+#define SC_IP(sc) ((sc)->eip)
+#define SC_SP(sc) ((sc)->esp_at_signal)
 
 #endif
 

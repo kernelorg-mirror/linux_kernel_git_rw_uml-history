@@ -1,6 +1,7 @@
 OBJ = sys.o
 
-OBJS = checksum.o ldt.o old-checksum.o ptrace.o semaphore.o sigcontext.o
+OBJS = checksum.o ldt.o old-checksum.o ptrace.o ptrace_user.o semaphore.o \
+	sigcontext.o
 OX_OBJS = ksyms.o
 
 USER_CFLAGS = $(patsubst -I%,,$(CFLAGS))
@@ -20,6 +21,9 @@ sigcontext.o: sigcontext.c
 	$(CC) -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
 
 ldt.o: ldt.c
+	$(CC) -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
+
+ptrace_user.o: ptrace_user.c
 	$(CC) -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
 
 checksum.S old-checksum.c: 
