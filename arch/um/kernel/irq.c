@@ -79,9 +79,6 @@ struct hw_interrupt_type no_irq_type = {
 	end_none
 };
 
-/* Not changed */
-volatile unsigned long irq_err_count;
-
 /*
  * Generic, controller-independent functions:
  */
@@ -130,10 +127,9 @@ int get_irq_list(char *buf)
 	p += sprintf(p, "\n");
 #endif
 #endif
-	p += sprintf(p, "ERR: %10lu\n", irq_err_count);
+	p += sprintf(p, "ERR: %10lu\n", 0L);
 	return p - buf;
 }
-
 
 /*
  * This should really return information about whether
