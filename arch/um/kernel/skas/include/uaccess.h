@@ -9,6 +9,7 @@
 #include "linux/string.h"
 #include "linux/sched.h"
 #include "asm/processor.h"
+#include "asm/pgtable.h"
 #include "asm/errno.h"
 #include "asm/current.h"
 #include "asm/a.out.h"
@@ -29,15 +30,20 @@ extern unsigned long handle_page_fault(unsigned long address,
 				       unsigned long ip, int is_write, 
 				       int is_user, int *code_out);
 
-static inline unsigned long maybe_map(unsigned long virt)
+extern void *um_virt_to_phys(struct task_struct *task, unsigned long virt,
+			     pte_t *pte_out);
+
+static inline unsigned long maybe_map(unsigned long virt, int is_write)
 {
-	void *phys = um_virt_to_phys(current, virt);
+	pte_t pte;
+
+	void *phys = um_virt_to_phys(current, virt, &pte);
 	int dummy_code;
 
-	if(IS_ERR(phys)){
-		if(!handle_page_fault(virt, 0, 1, 0, &dummy_code))
+	if(IS_ERR(phys) || (is_write && !pte_write(pte))){
+		if(!handle_page_fault(virt, 0, is_write, 0, &dummy_code))
 			return(0);
-		phys = um_virt_to_phys(current, virt);
+		phys = um_virt_to_phys(current, virt, NULL);
 	}
 	return((unsigned long) __va((unsigned long) phys));
 }
@@ -79,7 +85,7 @@ static inline int copy_chunk_from_user(unsigned long from, int len, void *arg)
 {
 	unsigned long *to_ptr = arg, to = *to_ptr;
 
-	from = maybe_map(from);
+	from = maybe_map(from, 0);
 	if(from == 0)
 		return(-1);
 
@@ -104,7 +110,7 @@ static inline int copy_chunk_to_user(unsigned long to, int len, void *arg)
 {
 	unsigned long *from_ptr = arg, from = *from_ptr;
 
-	to = maybe_map(to);
+	to = maybe_map(to, 1);
 	if(to == 0)
 		return(-1);
 
@@ -131,7 +137,7 @@ static inline int strncpy_chunk_from_user(unsigned long from, int len,
         char **to_ptr = arg, *to = *to_ptr;
 	int n;
 
-	from = maybe_map(from);
+	from = maybe_map(from, 0);
 	if(from == 0)
 		return(-1);
 
@@ -166,7 +172,7 @@ static inline int strncpy_from_user_skas(char *dst, const char *src, int count)
 
 static inline int clear_chunk(unsigned long addr, int len, void *unused)
 {
-	addr = maybe_map(addr);
+	addr = maybe_map(addr, 1);
 	if(addr == 0) 
 		return(-1);
 
@@ -194,7 +200,7 @@ static inline int strnlen_chunk(unsigned long str, int len, void *arg)
 {
 	int *len_ptr = arg, n;
 
-	str = maybe_map(str);
+	str = maybe_map(str, 0);
 	if(str == 0) 
 		return(-1);
 

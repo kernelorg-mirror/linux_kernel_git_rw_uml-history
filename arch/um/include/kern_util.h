@@ -110,7 +110,6 @@ extern int is_valid_pid(int pid);
 extern void free_irq(unsigned int, void *);
 extern int um_in_interrupt(void);
 extern int cpu(void);
-extern void *um_virt_to_phys(void *t, unsigned long virt);
 #endif
 
 /*

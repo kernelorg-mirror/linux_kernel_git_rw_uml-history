@@ -231,14 +231,13 @@ int page_mask(void)
 	return(PAGE_MASK);
 }
 
-void *um_virt_to_phys(void *t, unsigned long addr)
+void *um_virt_to_phys(struct task_struct *task, unsigned long addr, 
+		      pte_t *pte_out)
 {
-	struct task_struct *task;
 	pgd_t *pgd;
 	pmd_t *pmd;
 	pte_t *pte;
 
-	task = t;
 	if(task->mm == NULL) 
 		return(ERR_PTR(-EINVAL));
 	pgd = pgd_offset(task->mm, addr);
@@ -248,6 +247,8 @@ void *um_virt_to_phys(void *t, unsigned long addr)
 	pte = pte_offset(pmd, addr);
 	if(!pte_present(*pte)) 
 		return(ERR_PTR(-EINVAL));
+	if(pte_out != NULL)
+		*pte_out = *pte;
 	return((void *) (pte_val(*pte) & PAGE_MASK) + (addr & ~PAGE_MASK));
 }
 
@@ -256,7 +257,7 @@ char *current_cmd(void)
 #if defined(CONFIG_SMP) || defined(CONFIG_HIGHMEM)
 	return("(Unknown)");
 #else
-	void *addr = um_virt_to_phys(current, current->mm->arg_start);
+	void *addr = um_virt_to_phys(current, current->mm->arg_start, NULL);
 	return IS_ERR(addr) ? "(Unknown)": __va((unsigned long) addr);
 #endif
 }
