@@ -222,13 +222,13 @@ int mconsole_init(void)
 		return 1;
 	}
 
-	if(notify_socket != NULL)
+	if(notify_socket != NULL){
 		notify_socket = uml_strdup(notify_socket);
-	
-	if(notify_socket != NULL)
-		mconsole_open_for_business(notify_socket);
-	else printk(KERN_ERR "mconsole_setup failed to strdup "
-		    "string\n");
+		if(notify_socket != NULL)
+			mconsole_open_for_business(notify_socket);
+		else printk(KERN_ERR "mconsole_setup failed to strdup "
+			    "string\n");
+	}
 
 	printk("mconsole initialized on %s\n", mconsole_socket_name);
 	return 0;
