@@ -17,11 +17,19 @@ endmenu
 
 mainmenu_option next_comment
 comment 'General Setup'
+
+bool 'Separate kernel address space support' CONFIG_MODE_SKAS
+
+# This is to ensure that at least one of the modes is enabled.  When neither
+# is present in defconfig, they default to N, which is bad.
+if [ "$CONFIG_MODE_SKAS" != "y" ]; then
+   define_bool CONFIG_MODE_TT y
+fi
+
 bool 'Tracing thread support' CONFIG_MODE_TT
 if [ "$CONFIG_MODE_TT" != "y" ]; then
    bool 'Statically linked binary when CONFIG_MODE_TT is disabled' CONFIG_STATIC_LINK
 fi
-bool 'Separate kernel address space support' CONFIG_MODE_SKAS
 bool 'Networking support' CONFIG_NET
 bool 'System V IPC' CONFIG_SYSVIPC
 bool 'BSD Process Accounting' CONFIG_BSD_PROCESS_ACCT
