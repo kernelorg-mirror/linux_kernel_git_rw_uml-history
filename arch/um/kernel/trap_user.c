@@ -305,19 +305,13 @@ static void (*handlers[])(int, void *, int) = {
 	[ SIGALRM ] timer_handler
 };
 
-int depth = 0;
-
 void irq_handler(int sig)
 {
 	struct sigcontext_struct *sc;
-	sigset_t sigs;
 	int user_mode, save_errno = errno;
 
-	depth++;
 	sc = (struct sigcontext_struct *) (&sig + 1);
 	user_mode = user_context(sc->esp_at_signal);
-	sigpending(&sigs);
-	if(sigismember(&sigs, SIGUSR1)) panic("Bogus SIGUSR1");
 	change_sig(SIGUSR1, 1);
 	(*handlers[sig])(sig, sc, user_mode);
 	if(user_mode) interrupt_end();
@@ -325,21 +319,15 @@ void irq_handler(int sig)
 	change_sig(SIGUSR1, 0);
 	set_user_thread(NULL, user_mode, 0);
 	errno = save_errno;
-	depth--;
-	check_timer_irq();
 }
 
 void sig_handler(int sig)
 {
 	struct sigcontext_struct *sc;
 	int user_mode, save_errno = errno;
-	sigset_t sigs;
 
-	depth++;
 	sc = (struct sigcontext_struct *) (&sig + 1);
 	user_mode = user_context(sc->esp_at_signal);
-	sigpending(&sigs);
-	if(sigismember(&sigs, SIGUSR1)) panic("Bogus SIGUSR1");
 	change_sig(SIGUSR1, 1);
 	unblock_signals();
 	(*handlers[sig])(sig, sc, user_mode);
@@ -350,8 +338,6 @@ void sig_handler(int sig)
 	change_sig(SIGUSR1, 0);
 	set_user_thread(NULL, user_mode, 0);
 	errno = save_errno;
-	depth--;
-	check_timer_irq();
 }
 
 /*
