@@ -154,7 +154,8 @@ static int kern_do_signal(struct pt_regs *regs, sigset_t *oldset, int error)
 			schedule();
 
 			/* We're back.  Did the debugger cancel the sig?  */
-			if (!(signr = current->exit_code))
+			signr = current->exit_code;
+			if (!signr)
 				continue;
 			current->exit_code = 0;
 

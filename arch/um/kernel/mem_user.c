@@ -34,10 +34,8 @@
 #include <stddef.h>
 #include <stdarg.h>
 #include <unistd.h>
-#include <fcntl.h>
 #include <errno.h>
 #include <string.h>
-#include <sys/stat.h>
 #include <sys/types.h>
 #include <sys/mman.h>
 #include "kern_util.h"
@@ -55,25 +53,33 @@ extern struct mem_region physmem_region;
 
 int create_mem_file(unsigned long len)
 {
-	int fd;
+	int fd, err;
 	char zero;
 
 	fd = make_tempfile(TEMPNAME_TEMPLATE, NULL, 1);
-	if (fchmod(fd, 0777) < 0){
-		perror("fchmod");
+	if(fd < 0) {
+		os_print_error(fd, "make_tempfile");
 		exit(1);
 	}
-	if(os_seek_file(fd, len) < 0){
-		perror("lseek");
+	err = os_mode_fd(fd, 0777);
+	if(err < 0){
+		os_print_error(err, "change_mode");
+		exit(1);
+	}
+	err = os_seek_file(fd, len);
+	if(err < 0){
+		os_print_error(err, "seek_file");
 		exit(1);
 	}
 	zero = 0;
-	if(write(fd, &zero, 1) != 1){
-		perror("write");
+	err = os_write_file(fd, &zero, 1);
+	if(err != 1){
+		os_print_error(err, "write_file");
 		exit(1);
 	}
-	if(fcntl(fd, F_SETFD, 1) != 0)
-		perror("Setting FD_CLOEXEC failed");
+	err = os_set_exec_close(fd, 1);
+	if(err < 0)
+		os_print_error(err, "exec_close");
 	return(fd);
 }
 
@@ -83,9 +89,9 @@ int iomem_size = 0;
 static int __init parse_iomem(char *str, int *add)
 {
 	struct iomem_region *new;
-	struct stat64 buf;
+	struct uml_stat buf;
 	char *file, *driver;
-	int fd;
+	int fd, err;
 
 	driver = str;
 	file = strchr(str,',');
@@ -97,11 +103,12 @@ static int __init parse_iomem(char *str, int *add)
 	file++;
 	fd = os_open_file(file, of_rdwr(OPENFLAGS()), 0);
 	if(fd < 0){
-		perror("parse_iomem - Couldn't open io file");
+		os_print_error(fd, "parse_iomem - Couldn't open io file");
 		goto out;
 	}
-	if(fstat64(fd, &buf) < 0){
-		perror("parse_iomem - cannot fstat file");
+	err = os_stat_fd(fd, &buf);
+	if(err < 0){
+		os_print_error(err, "parse_iomem - cannot stat_fd file");
 		goto out_close;
 	}
 
@@ -122,7 +129,7 @@ static int __init parse_iomem(char *str, int *add)
 
 	return(0);
  out_close:
-	close(fd);
+	os_close_file(fd);
  out:
 	return(1);
 }
@@ -135,10 +142,13 @@ __uml_setup("iomem=", parse_iomem,
 int protect_memory(unsigned long addr, unsigned long len, int r, int w, int x,
 		   int must_succeed)
 {
-	if(os_protect_memory((void *) addr, len, r, w, x) < 0){
+	int err;
+
+	err = os_protect_memory((void *) addr, len, r, w, x);
+	if(err < 0){
                 if(must_succeed)
-                        panic("protect failed, errno = %d", errno);
-                else return(-errno);
+                        panic("protect failed, err = %d", -err);
+                else return(err);
 	}
 	return(0);
 }

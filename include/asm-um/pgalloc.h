@@ -54,7 +54,8 @@ static inline pgd_t *get_pgd_fast(void)
 {
 	unsigned long *ret;
 
-	if ((ret = pgd_quicklist) != NULL) {
+	ret = pgd_quicklist;
+	if (ret != NULL) {
 		pgd_quicklist = (unsigned long *)(*ret);
 		ret[0] = 0;
 		pgtable_cache_size--;
@@ -89,7 +90,8 @@ static inline pte_t *pte_alloc_one_fast(struct mm_struct *mm, unsigned long addr
 {
 	unsigned long *ret;
 
-	if ((ret = (unsigned long *)pte_quicklist) != NULL) {
+	ret = (unsigned long *)pte_quicklist;
+	if (ret != NULL) {
 		pte_quicklist = (unsigned long *)(*ret);
 		ret[0] = ret[1];
 		pgtable_cache_size--;

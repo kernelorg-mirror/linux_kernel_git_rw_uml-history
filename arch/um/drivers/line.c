@@ -551,7 +551,7 @@ static void winch_cleanup(void)
 		winch = list_entry(ele, struct winch, list);
 		if(winch->fd != -1){
 			deactivate_fd(winch->fd, WINCH_IRQ);
-			close(winch->fd);
+			os_close_file(winch->fd);
 		}
 		if(winch->pid != -1) 
 			os_kill_process(winch->pid, 1);

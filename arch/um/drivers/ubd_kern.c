@@ -458,7 +458,7 @@ static void ubd_handler(void)
 	n = read_ubd_fs(thread_fd, &req, sizeof(req));
 	if(n != sizeof(req)){
 		printk(KERN_ERR "Pid %d - spurious interrupt in ubd_handler, "
-		       "errno = %d\n", os_getpid(), -n);
+		       "err = %d\n", os_getpid(), -n);
 		spin_lock(&io_request_lock);
 		end_request(0);
 		spin_unlock(&io_request_lock);
@@ -475,7 +475,7 @@ static void ubd_handler(void)
 					    req.map_offset, 1);
 		if(err)
 			printk("ubd_handler - physmem_subst_mapping failed, "
-			       "err = %d\n", err);
+			       "err = %d\n", -err);
 	}
 	
 	spin_lock(&io_request_lock);
@@ -691,7 +691,7 @@ int ubd_init(void)
 		else if (err){
 			/* not auto so normal error */
 			printk(KERN_ERR "ubd: error %d getting major %d\n", 
-			       err, fake_major);
+			       -err, fake_major);
 			return(-ENODEV);
 		}
 
@@ -714,6 +714,7 @@ int ubd_init(void)
 	io_pid = start_io_thread(stack + PAGE_SIZE - sizeof(void *), 
 				 &thread_fd);
 	if(io_pid < 0){
+		io_pid = -1;
 		printk(KERN_ERR 
 		       "ubd : Failed to start I/O thread (errno = %d) - "
 		       "falling back to synchronous I/O\n", -io_pid);
@@ -721,8 +722,8 @@ int ubd_init(void)
 	}
 	err = um_request_irq(UBD_IRQ, thread_fd, IRQ_READ, ubd_intr, 
 			     SA_INTERRUPT, "ubd", ubd_dev);
-	if(err != 0) printk(KERN_ERR 
-			    "um_request_irq failed - errno = %d\n", -err);
+	if(err != 0) 
+		printk(KERN_ERR "um_request_irq failed - errno = %d\n", -err);
 	return(err);
 }
 
@@ -778,7 +779,7 @@ static int ubd_open_dev(struct ubd *dev)
 		err = read_cow_bitmap(dev->fd, dev->cow.bitmap, 
 				      dev->cow.bitmap_offset, 
 				      dev->cow.bitmap_len);
-		if(err) goto error;
+		if(err < 0) goto error;
 
 		flags = dev->openflags;
 		flags.w = 0;
@@ -822,7 +823,7 @@ static int ubd_open(struct inode *inode, struct file *filp)
 			goto out;
 		}
 		err = ubd_file_size(dev, &dev->size);
-		if(err)
+		if(err < 0)
 			goto out;
 		sizes[offset] = dev->size / BLOCK_SIZE;
 		ubd_part[offset].nr_sects = dev->size / hardsect_sizes[offset];
@@ -973,7 +974,8 @@ static int prepare_mmap_request(struct ubd *dev, int fd, __u64 offset,
 
 		err = physmem_subst_mapping(req->buffer, fd, offset, w);
 		if(err){
-			printk("physmem_subst_mapping failed, err = %d\n", err);
+			printk("physmem_subst_mapping failed, err = %d\n", 
+			       -err);
 			return(1);
 		}
 		dev->map_reads++;
@@ -1198,7 +1200,7 @@ static int ubd_revalidate1(kdev_t rdev)
 
 		/* have to recompute sizes since we opened it */
 		err = ubd_file_size(dev, &dev->size);
-		if(err) {
+		if(err < 0) {
 			ubd_close(dev);
 			goto out;
 		}
@@ -1279,15 +1281,15 @@ static int ubd_check_remapped(int fd, unsigned long address, int is_write,
 		 */
 
 		err = os_seek_file(dev->fd, offset + dev->cow.data_offset);
-		if(err)
+		if(err < 0)
 			panic("Couldn't seek to %lld in COW file of ubd "
-			      "device %d, errno = %d", 
+			      "device %d, err = %d", 
 			      offset + dev->cow.data_offset, i, -err);
 
-		err = os_write_file(dev->fd, (void *) address, PAGE_SIZE);
-		if(err != PAGE_SIZE)
+		n = os_write_file(dev->fd, (void *) address, PAGE_SIZE);
+		if(n != PAGE_SIZE)
 			panic("Couldn't copy data to COW file of ubd "
-			      "device %d, errno = %d", i, -err);
+			      "device %d, err = %d", i, -n);
 
 		/* ... updating the COW bitmap... */
 
@@ -1296,14 +1298,14 @@ static int ubd_check_remapped(int fd, unsigned long address, int is_write,
 			      new_bitmap);
 
 		err = os_seek_file(dev->fd, bitmap_offset);
-		if(err)
+		if(err < 0)
 			panic("Couldn't seek to %lld in COW file of ubd "
-			      "device %d, errno = %d", bitmap_offset, i, -err);
+			      "device %d, err = %d", bitmap_offset, i, -err);
 
-		err = os_write_file(dev->fd, new_bitmap, sizeof(new_bitmap));
-		if(err != sizeof(new_bitmap))
+		n = os_write_file(dev->fd, new_bitmap, sizeof(new_bitmap));
+		if(n != sizeof(new_bitmap))
 			panic("Couldn't update bitmap  of ubd device %d, "
-			      "errno = %d", i, -err);
+			      "err = %d", i, -n);
 		
 		/* Maybe we can map the COW page in, and maybe we can't.  If
 		 * it is a pre-V3 COW file, we can't, since the alignment will 
@@ -1327,16 +1329,16 @@ static int ubd_check_remapped(int fd, unsigned long address, int is_write,
 					      offset, 1);
 		else {
 			err = os_seek_file(dev->fd, offset);
-			if(err)
+			if(err < 0)
 				panic("Couldn't seek to %lld in COW file of "
-				      "ubd device %d, errno = %d", offset, i, 
+				      "ubd device %d, err = %d", offset, i, 
 				      -err);
 
 			n = os_read_file(dev->fd, (void *) address, PAGE_SIZE);
 			if(n != PAGE_SIZE)
 				panic("Failed to read page from offset %llx of "
-				      "COW file of ubd device %d, errno = %d",
-				      offset, i, -err);
+				      "COW file of ubd device %d, err = %d",
+				      offset, i, -n);
 		}
 
 		return(1);

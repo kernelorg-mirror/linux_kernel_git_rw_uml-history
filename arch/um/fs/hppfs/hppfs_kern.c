@@ -114,7 +114,7 @@ static int file_removed(struct dentry *dentry, const char *file)
 
 	fd = os_open_file(host_file, of_read(OPENFLAGS()), 0);
 	kfree(host_file);
-	if(fd > 0){
+	if(fd >= 0){
 		os_close_file(fd);
 		return(1);
 	}
@@ -190,8 +190,7 @@ static ssize_t hppfs_read_file(int fd, char *buf, ssize_t count)
 		cur = min_t(ssize_t, count, PAGE_SIZE);
 		err = os_read_file(fd, new_buf, cur);
 		if(err < 0){
-			printk("hppfs_read : read failed, errno = %d\n",
-			       count);
+			printk("hppfs_read : read failed, err = %d\n", -err);
 			n = err;
 			goto out_free;
 		}
@@ -237,8 +236,8 @@ static ssize_t hppfs_read(struct file *file, char *buf, size_t count,
 	}
 	else if(hppfs->host_fd != -1){
 		err = os_seek_file(hppfs->host_fd, *ppos);
-		if(err){
-			printk("hppfs_read : seek failed, errno = %d\n", err);
+		if(err < 0){
+			printk("hppfs_read : seek failed, err = %d\n", -err);
 			return(err);
 		}
 		count = hppfs_read_file(hppfs->host_fd, buf, count);
@@ -276,7 +275,7 @@ static int open_host_sock(char *host_file, int *filter_out)
 	strcpy(end, "/rw");
 	*filter_out = 1;
 	fd = os_connect_socket(host_file);
-	if(fd > 0)
+	if(fd >= 0)
 		return(fd);
 
 	strcpy(end, "/r");
@@ -321,10 +320,14 @@ static struct hppfs_data *hppfs_get_data(int fd, int filter,
 
 	if(filter){
 		while((n = read_proc(proc_file, data->contents,
-				     sizeof(data->contents), NULL, 0)) > 0)
-			os_write_file(fd, data->contents, n);
+				     sizeof(data->contents), NULL, 0)) > 0) {
+			err = os_write_file(fd, data->contents, n);
+			if(err != n)
+				printk("hppfs_get_data : failed to write out "
+				       "%d bytes, err = %d\n", n, -err);
+		}
 		err = os_shutdown_socket(fd, 0, 1);
-		if(err){
+		if(err < 0){
 			printk("hppfs_get_data : failed to shut down "
 			       "socket\n");
 			goto failed_free;
@@ -334,8 +337,8 @@ static struct hppfs_data *hppfs_get_data(int fd, int filter,
 		n = os_read_file(fd, data->contents, sizeof(data->contents));
 		if(n < 0){
 			err = n;
-			printk("hppfs_get_data : read failed, errno = %d\n",
-			       err);
+			printk("hppfs_get_data : read failed, err = %d\n",
+			       -err);
 			goto failed_free;
 		}
 		else if(n == 0)
@@ -405,14 +408,14 @@ static int hppfs_open(struct inode *inode, struct file *file)
 		fd = os_open_file(host_file, of_read(OPENFLAGS()), 0);
 		if(fd >= 0) 
 			data->host_fd = fd;
-		else printk("hppfs_open : failed to open '%s', errno = %d\n",
+		else printk("hppfs_open : failed to open '%s', err = %d\n",
 			    host_file, -fd);
 
 		data->contents = NULL;
 	}
 	else if(type == OS_TYPE_DIR){
 		fd = open_host_sock(host_file, &filter);
-		if(fd > 0){
+		if(fd >= 0){
 			data->contents = hppfs_get_data(fd, filter, 
 							&data->proc_file, 
 							file, &data->len);
@@ -420,7 +423,7 @@ static int hppfs_open(struct inode *inode, struct file *file)
 				data->host_fd = fd;
 		}
 		else printk("hppfs_open : failed to open a socket in "
-			    "'%s', errno = %d\n", host_file, -fd);
+			    "'%s', err = %d\n", host_file, -fd);
 	}
 	kfree(host_file);
 

@@ -55,7 +55,7 @@ static void pipe_interrupt(int irq, void *data, struct pt_regs *regs)
 		if(fd == -EAGAIN)
 			return;
 
-		printk(KERN_ERR "pipe_interrupt : os_rcv_fd returned %d\n",
+		printk(KERN_ERR "pipe_interrupt : os_rcv_fd returned %d\n", 
 		       -fd);
 		os_close_file(conn->fd);
 	}

@@ -3,11 +3,12 @@
 #include <errno.h>
 #include <unistd.h>
 #include <byteswap.h>
-#include <sys/stat.h>
 #include <sys/time.h>
 #include <sys/param.h>
 #include <sys/user.h>
 #include <netinet/in.h>
+
+#include "os.h"
 
 #include "cow.h"
 #include "cow_sys.h"
@@ -161,14 +162,13 @@ int write_cow_header(char *cow_file, int fd, char *backing_file,
 		     int sectorsize, int alignment, long long *size)
 {
         struct cow_header_v3 *header;
-	struct stat64 buf;
+	struct uml_stat buf;
 	int err;
 
 	err = cow_seek_file(fd, 0);
-	if(err != 0){
-		cow_printf("write_cow_header - lseek failed, errno = %d\n", 
-			   errno);
-		return(-errno);
+	if(err < 0){
+		cow_printf("write_cow_header - lseek failed, err = %d\n", -err);
+		goto out;
 	}
 
 	err = -ENOMEM;
@@ -192,18 +192,17 @@ int write_cow_header(char *cow_file, int fd, char *backing_file,
 		      backing_file))
 		goto out_free;
 
-	err = stat64(header->backing_file, &buf);
+	err = os_stat_file(header->backing_file, &buf);
 	if(err < 0){
-		cow_printf("Stat of backing file '%s' failed, errno = %d\n",
-			   header->backing_file, errno);
-		err = -errno;
+		cow_printf("Stat of backing file '%s' failed, err = %d\n",
+			   header->backing_file, -err);
 		goto out_free;
 	}
 
 	err = cow_file_size(header->backing_file, size);
-	if(err){
+	if(err < 0){
 		cow_printf("Couldn't get size of backing file '%s', "
-			   "errno = %d\n", header->backing_file, -*size);
+			   "err = %d\n", header->backing_file, -err);
 		goto out_free;
 	}
 
@@ -213,10 +212,10 @@ int write_cow_header(char *cow_file, int fd, char *backing_file,
 	header->alignment = htonl(alignment);
 	header->cow_format = COW_BITMAP;
 
-	err = write(fd, header, sizeof(*header));
+	err = os_write_file(fd, header, sizeof(*header));
 	if(err != sizeof(*header)){
 		cow_printf("Write of header to new COW file '%s' failed, "
-			   "errno = %d\n", cow_file, errno);
+			   "err = %d\n", cow_file, -err);
 		goto out_free;
 	}
 	err = 0;
@@ -345,8 +344,8 @@ int init_cow_file(int fd, char *cow_file, char *backing_file, int sectorsize,
 
 	offset = *data_offset_out + size - sizeof(zero);
 	err = cow_seek_file(fd, offset);
-	if(err){
-		cow_printf("cow bitmap lseek failed : errno = %d\n", errno);
+	if(err < 0){
+		cow_printf("cow bitmap lseek failed : err = %d\n", -err);
 		goto out;
 	}
 
@@ -356,9 +355,9 @@ int init_cow_file(int fd, char *cow_file, char *backing_file, int sectorsize,
 	 */
 	err = cow_write_file(fd, &zero, sizeof(zero));
 	if(err != sizeof(zero)){
-		err = -EINVAL;
 		cow_printf("Write of bitmap to new COW file '%s' failed, "
-			   "errno = %d\n", cow_file, errno);
+			   "err = %d\n", cow_file, -err);
+		err = -EINVAL;
 		goto out;
 	}
 

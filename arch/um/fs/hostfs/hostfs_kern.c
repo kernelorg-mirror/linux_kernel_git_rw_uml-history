@@ -611,7 +611,8 @@ int hostfs_link(struct dentry *to, struct inode *ino, struct dentry *from)
         char *from_name, *to_name;
         int err;
 
-        if((from_name = inode_dentry_name(ino, from)) == NULL) 
+        from_name = inode_dentry_name(ino, from); 
+        if(from_name == NULL) 
                 return(-ENOMEM);
         to_name = dentry_name(to, 0);
 	if(to_name == NULL){
@@ -629,7 +630,8 @@ int hostfs_unlink(struct inode *ino, struct dentry *dentry)
 	char *file;
 	int err;
 
-	if((file = inode_dentry_name(ino, dentry)) == NULL) return(-ENOMEM);
+	file = inode_dentry_name(ino, dentry);
+	if(file == NULL) return(-ENOMEM);
 	if(append)
 		return(-EPERM);
 
@@ -643,7 +645,8 @@ int hostfs_symlink(struct inode *ino, struct dentry *dentry, const char *to)
 	char *file;
 	int err;
 
-	if((file = inode_dentry_name(ino, dentry)) == NULL) return(-ENOMEM);
+	file = inode_dentry_name(ino, dentry);
+	if(file == NULL) return(-ENOMEM);
 	err = make_symlink(file, to);
 	kfree(file);
 	return(err);
@@ -654,7 +657,8 @@ int hostfs_mkdir(struct inode *ino, struct dentry *dentry, int mode)
 	char *file;
 	int err;
 
-	if((file = inode_dentry_name(ino, dentry)) == NULL) return(-ENOMEM);
+	file = inode_dentry_name(ino, dentry);
+	if(file == NULL) return(-ENOMEM);
 	err = do_mkdir(file, mode);
 	kfree(file);
 	return(err);
@@ -665,7 +669,8 @@ int hostfs_rmdir(struct inode *ino, struct dentry *dentry)
 	char *file;
 	int err;
 
-	if((file = inode_dentry_name(ino, dentry)) == NULL) return(-ENOMEM);
+	file = inode_dentry_name(ino, dentry);
+	if(file == NULL) return(-ENOMEM);
 	err = do_rmdir(file);
 	kfree(file);
 	return(err);
@@ -702,9 +707,11 @@ int hostfs_rename(struct inode *from_ino, struct dentry *from,
 	char *from_name, *to_name;
 	int err;
 
-	if((from_name = inode_dentry_name(from_ino, from)) == NULL)
+	from_name = inode_dentry_name(from_ino, from);
+	if(from_name == NULL)
 		return(-ENOMEM);
-	if((to_name = inode_dentry_name(to_ino, to)) == NULL){
+	to_name = inode_dentry_name(to_ino, to);
+	if(to_name == NULL){
 		kfree(from_name);
 		return(-ENOMEM);
 	}

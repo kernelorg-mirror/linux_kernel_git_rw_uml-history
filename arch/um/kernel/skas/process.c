@@ -232,7 +232,7 @@ void save_registers(union uml_pt_regs *regs)
 	err = move_registers(PTRACE_GETREGS, fp_op, regs, fp_regs);
 	if(err)
 		panic("save_registers - saving registers failed, errno = %d\n",
-		      err);
+		      -err);
 }
 
 void restore_registers(union uml_pt_regs *regs)
@@ -252,7 +252,7 @@ void restore_registers(union uml_pt_regs *regs)
 	err = move_registers(PTRACE_SETREGS, fp_op, regs, fp_regs);
 	if(err)
 		panic("restore_registers - saving registers failed, "
-		      "errno = %d\n", err);
+		      "errno = %d\n", -err);
 }
 
 void switch_threads(void *me, void *next)
@@ -344,7 +344,7 @@ int new_mm(int from)
 				 of_cloexec(of_write(OPENFLAGS())), 0);
 
 	if(fd < 0)
-		return(-errno);
+		return(fd);
 
 	if(from != -1){
 		copy = ((struct proc_mm_op) { .op 	= MM_COPY_SEGMENTS,
@@ -353,7 +353,7 @@ int new_mm(int from)
 		n = os_write_file(fd, &copy, sizeof(copy));
 		if(n != sizeof(copy)) 
 			printk("new_mm : /proc/mm copy_segments failed, "
-			       "errno = %d\n", errno);
+			       "err = %d\n", -n);
 	}
 
 	return(fd);

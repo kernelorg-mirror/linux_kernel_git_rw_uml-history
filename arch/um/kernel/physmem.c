@@ -98,7 +98,7 @@ int physmem_remove_mapping(void *virt)
 	err = os_map_memory(virt, physmem_fd, __pa(virt), PAGE_SIZE, 1, 1, 0);
 	if(err)
 		panic("Failed to unmap block device page from physical memory, "
-		      "errno = %d", err);
+		      "errno = %d", -err);
 	return(1);
 }
 
@@ -220,8 +220,8 @@ void setup_physmem(unsigned long start, unsigned long reserve_end,
 	offset = uml_reserved - uml_physmem;
 	err = os_map_memory((void *) uml_reserved, physmem_fd, offset, 
 			    len - offset, 1, 1, 0);
-	if(err){
-		perror("Mapping memory");
+	if(err < 0){
+		os_print_error(err, "Mapping memory");
 		exit(1);
 	}
 
@@ -301,7 +301,7 @@ int setup_iomem(void)
 				    region->size, 1, 1, 0);
 		if(err)
 			printk("Mapping iomem region for driver '%s' failed, "
-			       "errno = %d\n", region->driver, err);
+			       "errno = %d\n", region->driver, -err);
 		else {
 			region->virt = iomem_start;
 			region->phys = __pa(region->virt);
