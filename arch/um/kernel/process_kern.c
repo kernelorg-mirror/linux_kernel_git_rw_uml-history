@@ -34,6 +34,7 @@
 #include "init.h"
 #include "irq_user.h"
 #include "tlb.h"
+#include "2_5compat.h"
 
 struct cpu_task cpu_tasks[NR_CPUS] = { [0 ... NR_CPUS - 1] = { -1, NULL } };
 
@@ -160,9 +161,8 @@ static int start_kernel_thread(struct task_struct *task, int (*fn)(void *),
 				    CLONE_FILES | SIGCHLD);
 	if(task->thread.extern_pid == -1) 
 		tracer_panic("task didn't set its pid");
-	atomic_inc(&init_mm.mm_count);
-	task->mm = &init_mm;
-	task->active_mm = &init_mm;
+	task->mm = NULL;
+	task->active_mm = NULL;
 #ifdef CONFIG_SMP
 	if(cpu !=  NO_PROC_ID){
 		unsigned char c;
@@ -222,8 +222,8 @@ void set_current(void *t)
 {
 	struct task_struct *task = t;
 
-	cpu_tasks[task->processor] = 
-		((struct cpu_task) { task->thread.extern_pid, task });
+	cpu_tasks[CPU(task)] = ((struct cpu_task) 
+		{ task->thread.extern_pid, task });
 }
 
 void *_switch_to(void *prev, void *next)
@@ -237,9 +237,8 @@ void *_switch_to(void *prev, void *next)
 
 	to->thread.prev_sched = from;
 
-	if(from->processor == 0) forward_interrupts(to->thread.extern_pid);
-	forward_ipi(cpu_data[from->processor].ipi_pipe[0], 
-		    to->thread.extern_pid);
+	if(CPU(from) == 0) forward_interrupts(to->thread.extern_pid);
+	forward_ipi(cpu_data[CPU(from)].ipi_pipe[0], to->thread.extern_pid);
 	block_signals();
 
 	vtalrm = change_sig(SIGVTALRM, 0);
@@ -407,7 +406,7 @@ int do_proc_op(void *t, int proc_id)
 			int new_pid = thread->request.u.exec.pid;
 			do_exec(thread->extern_pid, new_pid);
 			thread->extern_pid = new_pid;
-			cpu_tasks[task->processor].pid = new_pid;
+			cpu_tasks[CPU(task)].pid = new_pid;
 			break;
 		}
 	case OP_THREAD:
@@ -446,7 +445,7 @@ int current_pid(void)
 
 void cpu_idle(void)
 {
- 	if (current->processor == 0) idle_timer();
+ 	if(CPU(current) == 0) idle_timer();
 
 	atomic_inc(&init_mm.mm_count);
 	current->mm = &init_mm;
@@ -454,8 +453,7 @@ void cpu_idle(void)
 
 	while(1){
 		/* endless idle loop with no priority at all */
-		current->nice = 20;
-		current->counter = -100;
+		SET_PRI(current);
 
 		/*
 		 * although we are an idle CPU, we do not want to
@@ -527,7 +525,7 @@ void finish_fork_handler(int sig)
 	
 	force_flush_all();
 	if(current->mm != current->p_pptr->mm)
-		protect(uml_physmem, high_physmem - uml_physmem, 1, 1, 0);
+		protect(uml_physmem, high_physmem - uml_physmem, 1, 1, 0, 1);
 	task_protections((unsigned long) current);
 	if(current->thread.prev_sched != NULL)
 		schedule_tail(current->thread.prev_sched);
@@ -818,20 +816,20 @@ static void mprotect_kernel_mem(int w, int delay_signals)
 
 	start = (unsigned long) current + PAGE_SIZE;
 	end = (unsigned long) current + PAGE_SIZE * 4;
-	protect(uml_physmem, start - uml_physmem, 1, w, 1);
-	protect(end, high_physmem - end, 1, w, 1);
+	protect(uml_physmem, start - uml_physmem, 1, w, 1, 1);
+	protect(end, high_physmem - end, 1, w, 1, 1);
 
 	start = (unsigned long) ROUND_DOWN(&_stext);
 	end = (unsigned long) ROUND_UP(&_etext);
-	protect(start, end - start, 1, w, 1);
+	protect(start, end - start, 1, w, 1, 1);
 
 	start = (unsigned long) ROUND_DOWN(&_unprotected_end);
 	end = (unsigned long) ROUND_UP(&_edata);
-	protect(start, end - start, 1, w, 1);
+	protect(start, end - start, 1, w, 1, 1);
 
 	start = (unsigned long) ROUND_DOWN(&__bss_start);
 	end = (unsigned long) ROUND_UP(brk_start);
-	protect(start, end - start, 1, w, 1);
+	protect(start, end - start, 1, w, 1, 1);
 
 	mprotect_kernel_vm(w);
 
