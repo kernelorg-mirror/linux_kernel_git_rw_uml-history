@@ -1,8 +1,8 @@
 LIB = um.a
 
-OBJS = process.o checksum.o current.o exec_kern.o exec_user.o init_task.o \
-	irq.o mem.o old-checksum.o process_kern.o ptrace.o reboot.o \
-	resource.o segment.o semaphore.o setup.o signal_kern.o signal_user.o \
+OBJS = process.o current.o exec_kern.o exec_user.o init_task.o \
+	irq.o mem.o process_kern.o ptrace.o reboot.o \
+	resource.o segment.o setup.o signal_kern.o signal_user.o \
 	smp.o syscall_kern.o syscall_user.o time.o time_kern.o tlb.o \
 	trap_kern.o trap_user.o um_arch.o user_util.o
 
@@ -33,15 +33,6 @@ time.o: time.c
 
 user_util.o: user_util.c
 	gcc -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
-
-checksum.S: $(TOPDIR)/arch/$(SUBARCH)/lib/checksum.S
-	ln -s $< $@
-
-old-checksum.c: $(TOPDIR)/arch/$(SUBARCH)/lib/old-checksum.c
-	ln -s $< $@
-
-semaphore.c: $(TOPDIR)/arch/$(SUBARCH)/kernel/semaphore.c
-	ln -s $< $@
 
 $(LIB): $(OBJS)
 	rm -f $@
