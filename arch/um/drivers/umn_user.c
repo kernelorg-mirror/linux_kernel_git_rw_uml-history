@@ -177,7 +177,7 @@ int open_umn_tty(int *orig_disc_out, int *slave_out, int *slipno_out)
     return(-1);
   }
   sprintf(slip_name, "sl%d", n);
-  add_input_request(INPUT_NEW_FD, umn_read, (void *) mfd);
+  input_new_fd(umn_read, mfd);
   *slave_out = sfd;
   *slipno_out = n;
   return(mfd);

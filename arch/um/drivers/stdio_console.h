@@ -7,6 +7,6 @@ extern void stdio_receive_char(int fd, char ch);
 extern int stdio_start_thread(int pid);
 extern void setup_fd(int fd);
 extern void stdio_rcv_proc(int fd);
-extern int open_vt(int n);
+extern int open_vt(int n, int *pid_out);
 
 #endif
