@@ -129,6 +129,26 @@ static int idle_proc(void *unused)
 	return(0);
 }
 
+static int idle_thread(int (*fn)(void *), void *arg, int cpu)
+{
+	struct task_struct *new_task;
+	unsigned char c;
+
+	pid = do_fork(CLONE_VM | CLONE_PID, 0, NULL, 0);
+	if(pid < 0) panic("do_fork failed in idle_thread");
+	new_task = get_task(pid, 1);
+
+	cpu_tasks[cpu].pid = new_task->thread.extern_pid;
+	cpu_tasks[cpu].task = new_task;
+	inited_cpus++;
+	init_tasks[cpu] = new_task;
+	new_task->processor = cpu;
+	new_task->cpus_allowed = 1 << cpu;
+	new_task->cpus_runnable = new_task->cpus_allowed;
+	write(new_task->thread.switch_pipe[1], &c, sizeof(c));
+	return(new_task->thread.extern_pid);
+}
+
 void smp_boot_cpus(void)
 {
 	set_bit(0, &cpu_online_map);
@@ -161,9 +181,9 @@ void smp_boot_cpus(void)
 			set_bit(i, &cpu_online_map);
 			smp_num_cpus++;
 
-			kernel_thread1(idle_proc, NULL, CLONE_PID, i, &pid);
+			pid = kernel_thread1(idle_proc, NULL, CLONE_PID, i);
 			printk(KERN_INFO "\t#%d - idle thread pid = %d.. ",
-				i, pid);
+			       i, pid);
 
 			waittime = 200000000;
 			while (waittime-- && !test_bit(i, &smp_callin_map))

@@ -33,29 +33,13 @@
 #include "signal_user.h"
 #include "init.h"
 #include "irq_user.h"
+#include "mem_user.h"
 #include "tlb.h"
 #include "frame.h"
 #include "sigcontext.h"
 #include "2_5compat.h"
 
 struct cpu_task cpu_tasks[NR_CPUS] = { [0 ... NR_CPUS - 1] = { -1, NULL } };
-
-static struct task_struct *get_task(int pid, int require)
-{
-	struct task_struct *task, *ret;
-
-	ret = NULL;
-	read_lock(&tasklist_lock);
-	for_each_task(task){
-		if(task->pid == pid){
-			ret = task;
-			break;
-		}
-	}
-	read_unlock(&tasklist_lock);
-	if(require && (ret == NULL)) panic("get_task couldn't find a task\n");
-	return(ret);
-}
 
 int external_pid(void *t)
 {
@@ -142,76 +126,22 @@ static void new_thread_handler(int sig)
 		do_exit(0);
 }
 
-static int new_thread_proc(void *t)
+static int new_thread_proc(void *stack)
 {
-	struct task_struct *task = t;
-	int pid;
-
 	block_signals();
-	init_new_thread((void *) task->thread.kernel_stack, 
-			new_thread_handler);
-	pid = getpid();
-	task->thread.extern_pid = pid;
-	usr1_pid(pid);
-}
-
-extern int inited_cpus;
-
-int kernel_thread1(int (*fn)(void *), void * arg, unsigned long flags, 
-		   int cpu, int *extern_pid_out)
-{
-	struct task_struct *new_task;
-	unsigned long stack;
-	int pid, extern_pid;
-
-	pid = do_fork(CLONE_VM | flags, 0, NULL, 0);
-	if(pid < 0) panic("do_fork failed in kernel_thread");
-	new_task = get_task(pid, 1);
-	
-	stack = alloc_stack();
-	if(stack == 0){
-		printk(KERN_ERR "kernel_thread1 : failed to allocate "
-		       "temporary stack\n");
-		return(-ENOMEM);
-	}
-	new_task->thread.temp_stack = stack;
-	new_task->thread.request.u.thread.proc = fn;
-	new_task->thread.request.u.thread.arg = arg;
-	new_task->thread.extern_pid = -1;
-	extern_pid = start_fork_tramp(new_task, stack, CLONE_VM, 
-				      new_thread_proc);
-	if(extern_pid < 0){
-		printk(KERN_ERR "kernel_thread1 : clone failed - "
-		       "errno = %d\n", -extern_pid);
-		return(extern_pid);
-	}
-	
-	new_task->mm = NULL;
-	new_task->active_mm = NULL;
-#ifdef CONFIG_SMP
-	if(cpu != NO_PROC_ID){
-		unsigned char c;
-
-		cpu_tasks[cpu].pid = extern_pid;
-		cpu_tasks[cpu].task = new_task;
-		inited_cpus++;
-		init_tasks[cpu] = new_task;
-		new_task->processor = cpu;
-		write(new_task->thread.switch_pipe[1], &c, sizeof(c));
-	}
-#endif
-
-	current->thread.request.op = OP_FORK;
-	current->thread.request.u.fork.pid = extern_pid;
+	init_new_thread(stack, new_thread_handler);
 	usr1_pid(getpid());
-	if(extern_pid_out != NULL) *extern_pid_out = extern_pid;
-	current->thread.prev_sched = NULL;
-	return(pid);
 }
 
 int kernel_thread(int (*fn)(void *), void * arg, unsigned long flags)
 {
-	return(kernel_thread1(fn, arg, flags, -1, NULL));
+	int pid;
+
+	current->thread.request.u.thread.proc = fn;
+	current->thread.request.u.thread.arg = arg;
+	pid = do_fork(CLONE_VM | flags, 0, NULL, 0);
+	if(pid < 0) panic("do_fork failed in kernel_thread");
+	return(pid);
 }
 
 void switch_mm(struct mm_struct *prev, struct mm_struct *next, 
@@ -233,7 +163,7 @@ void set_current(void *t)
 void *_switch_to(void *prev, void *next)
 {
 	struct task_struct *from, *to;
-	int vtalrm, alrm;
+	int vtalrm, alrm, err;
 	char c;
 
 	from = prev;
@@ -250,12 +180,14 @@ void *_switch_to(void *prev, void *next)
 
 	c = 0;
 	set_current(to);
-	if(write(to->thread.switch_pipe[1], &c, sizeof(c)) != sizeof(c))
-		panic("write of switch_pipe failed, errno = %d", errno);
+	err = user_write(to->thread.switch_pipe[1], &c, sizeof(c));
+	if(err != sizeof(c))
+		panic("write of switch_pipe failed, errno = %d", -err);
 
 	if(from->state == TASK_ZOMBIE) kill_pid(getpid());
-	if(read(from->thread.switch_pipe[0], &c, sizeof(c)) != sizeof(c))
-		panic("read of switch_pipe failed, errno = %d", errno);
+	err = user_read(from->thread.switch_pipe[0], &c, sizeof(c));
+	if(err != sizeof(c))
+		panic("read of switch_pipe failed, errno = %d", -err);
 
 	change_sig(SIGVTALRM, vtalrm);
 	change_sig(SIGALRM, alrm);
@@ -335,38 +267,52 @@ int copy_thread(int nr, unsigned long clone_flags, unsigned long sp,
 {
 	int new_pid;
 	unsigned long stack;
+	int (*tramp)(void *);
 
 	p->thread = (struct thread_struct) INIT_THREAD;
 	p->thread.kernel_stack = (unsigned long) p + 2 * PAGE_SIZE;
+
+	if(current->thread.forking)
+		tramp = fork_tramp;
+	else {
+		tramp = new_thread_proc;
+		p->thread.request.u.thread = current->thread.request.u.thread;
+	}
+
 	if(pipe(p->thread.switch_pipe) < 0)
 		panic("copy_thread : pipe failed");
-	if(current->thread.forking){
-		stack = alloc_stack();
-		if(stack == 0){
-			printk(KERN_ERR "copy_thread : failed to allocate "
-			       "temporary stack\n");
-			return(-ENOMEM);
-		}
-		clone_flags = (p->mm == current->mm) ? CLONE_VM : 0;
-		p->thread.temp_stack = stack;
-		new_pid = start_fork_tramp((void *) p->thread.kernel_stack,
-					   stack, clone_flags, fork_tramp);
-		if(new_pid < 0){
-			printk(KERN_ERR "copy_thread : clone failed - "
-			       "errno = %d\n", -new_pid);
-			return(new_pid);
-		}
 
+	stack = alloc_stack();
+	if(stack == 0){
+		printk(KERN_ERR "copy_thread : failed to allocate "
+		       "temporary stack\n");
+		return(-ENOMEM);
+	}
+
+	clone_flags &= CLONE_VM;
+	p->thread.temp_stack = stack;
+	new_pid = start_fork_tramp((void *) p->thread.kernel_stack, stack,
+				   clone_flags, tramp);
+	if(new_pid < 0){
+		printk(KERN_ERR "copy_thread : clone failed - errno = %d\n", 
+		       -new_pid);
+		return(new_pid);
+	}
+
+	if(current->thread.forking){
 		sc_to_sc(p->thread.regs.regs.sc, current->thread.regs.regs.sc);
 		PT_REGS_SET_SYSCALL_RETURN(&p->thread.regs, 0);
 		if(sp != 0) PT_REGS_SP(&p->thread.regs) = sp;
-		p->thread.extern_pid = new_pid;
-
-		current->thread.request.op = OP_FORK;
-		current->thread.request.u.fork.pid = new_pid;
-		usr1_pid(getpid());
 	}
-	current->need_resched = 1;
+	else {
+		p->mm = NULL;
+		p->active_mm = NULL;
+	}
+	p->thread.extern_pid = new_pid;
+
+	current->thread.request.op = OP_FORK;
+	current->thread.request.u.fork.pid = new_pid;
+	usr1_pid(getpid());
 	return(0);
 }
 
