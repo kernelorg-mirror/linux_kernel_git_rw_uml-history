@@ -14,8 +14,11 @@ struct sys_pt_regs {
 
 #define UM_REG(r, n) ((r)->regs[n])
 
-#define UM_SYSCALL_RET(r) UM_REG(r, EAX)
+#define UM_IP(r) UM_REG(r, EIP)
 #define UM_SP(r) UM_REG(r, UESP)
+#define UM_ELF_ZERO(r) UM_REG(r, EDX)
+
+#define UM_SYSCALL_RET(r) UM_REG(r, EAX)
 #define UM_SYSCALL_NR(r) UM_REG(r, ORIG_EAX)
 #define UM_SYSCALL_ARG1(r) UM_REG(r, EBX)
 #define UM_SYSCALL_ARG2(r) UM_REG(r, ECX)
