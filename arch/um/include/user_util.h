@@ -109,7 +109,7 @@ extern int have_syscall_result(void *t, long *result_out, int *again_out);
 extern void do_syscall(void *task, int pid);
 extern void kern_segv_handler(int sig);
 extern void user_segv_handler(int sig);
-extern void wait_for_stop(int pid, int sig);
+extern void wait_for_stop(int pid, int sig, int tracing);
 extern void *add_signal_handler(int sig, void (*handler)(int));
 extern void signal_init(void);
 extern void start_syscall_thread(void);
