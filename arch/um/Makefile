@@ -2,7 +2,7 @@ ARCH_DIR = arch/um
 
 include arch/$(ARCH)/Makefile-$(SUBARCH)
 
-EXTRAVERSION := $(EXTRAVERSION)-23um
+EXTRAVERSION := $(EXTRAVERSION)-24um
 include/linux/version.h: arch/$(ARCH)/Makefile
 
 # Recalculate MODLIB to reflect the EXTRAVERSION changes (via KERNELRELEASE)
@@ -42,8 +42,6 @@ SUBDIRS += $(ARCH_DIR)/ptproxy
 LIBS += $(ARCH_DIR)/ptproxy/ptproxy.a
 endif
 
-NESTING = 0
-
 ARCH_INCLUDE = $(TOPDIR)/$(ARCH_DIR)/include
 
 # -Derrno=kernel_errno - This turns all kernel references to errno into
@@ -52,16 +50,18 @@ ARCH_INCLUDE = $(TOPDIR)/$(ARCH_DIR)/include
 # errnos.
 
 CFLAGS += $(DEBUG) $(PROFILE) $(ARCH_CFLAGS) -D__arch_um__ \
-	-DSUBARCH=\"$(SUBARCH)\" -DNESTING=$(NESTING) -D_LARGEFILE64_SOURCE \
-	-I$(ARCH_INCLUDE) -Derrno=kernel_errno
+	-DSUBARCH=\"$(SUBARCH)\" -DNESTING=$(CONFIG_NEST_LEVEL) \
+	-D_LARGEFILE64_SOURCE -I$(ARCH_INCLUDE) -Derrno=kernel_errno
 
 LINKFLAGS += -r
 
 LINK_WRAPS = -Wl,--wrap,malloc -Wl,--wrap,free -Wl,--wrap,calloc
 
+SIZE = (($(CONFIG_NEST_LEVEL) + $(CONFIG_KERNEL_HALF_GIGS)) * 0x20000000)
+
 $(ARCH_DIR)/link.ld: $(ARCH_DIR)/link.ld.in
-	m4 -DSTART=$$(($(START_ADDR) - $(NESTING) * 0x10000000)) \
-		-DSUBARCH=$(SUBARCH) -DELF_SUBARCH=$(ELF_SUBARCH) $< > $@
+	m4 -DSTART=$$(($(TOP_ADDR) - $(SIZE))) -DSUBARCH=$(SUBARCH) \
+		-DELF_SUBARCH=$(ELF_SUBARCH) $< > $@
 
 SYMLINK_HEADERS = include/asm-um/archparam.h include/asm-um/system.h \
 	include/asm-um/sigcontext.h include/asm-um/processor.h \
