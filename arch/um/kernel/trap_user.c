@@ -34,6 +34,8 @@ int detach(int pid)
 	return(ptrace(PTRACE_DETACH, pid, 0, SIGSTOP));
 }
 
+int debug = 0;
+
 static int signal_tramp(void *arg)
 {
 	int (*proc)(void *);
@@ -43,6 +45,7 @@ static int signal_tramp(void *arg)
 	signal(SIGUSR1, SIG_IGN);
 	set_timers(0);
 	set_cmdline("(idle thread)");
+	set_extern_pid(0, getpid());
 	proc = arg;
 	return((*proc)(NULL));
 }
@@ -56,7 +59,7 @@ static int start_debugger(int *xterm_pid)
 	master = getmaster(dev, 0);
 	sprintf(flag, "-S%c%c%d", dev[strlen("/dev/pty")], 
 		dev[strlen("/dev/ptyX")], master);
-	strcpy(title, "Kernel debugger");
+	strcpy(title, "UML kernel debugger");
 	if((child = fork()) == 0){
 		execlp("xterm", "xterm", flag, "-T", title, NULL);
 		printk("start_debugger : exec of xterm failed, errno = %d\n", 
@@ -92,6 +95,9 @@ static int start_debugger(int *xterm_pid)
 			printk("start_debugger : TIOCSCTTY failed, errno = %d",
 			       errno);
 		while((read(0, &c, sizeof(c)) == sizeof(c)) && (c != '\n')) ;
+		write(master, "att 1\n", strlen("att 1\n"));
+		write(master, "b start_kernel\n", strlen("b start_kernel\n"));
+		write(master, "c\n", strlen("c\n"));
 		if(tcsetpgrp (0, getpid()) < 0)
 			printk("start_debugger : tcsetpgrp failed, errno = %d",
 			       errno);
@@ -118,7 +124,7 @@ static void signal_usr1(int sig)
 {
 	if(debugger_pid == -1){
 		debugger_pid = start_debugger(&xterm_pid);
-		init_proxy(debugger_pid);
+		init_proxy(debugger_pid, 0, 0);
 	}
 }
 
@@ -142,18 +148,21 @@ int nsignals = 0;
 int debug_trace = 0;
 extern int io_nsignals, io_count, intr_count;
 
-struct timeval last_stepping;
-
 int signals(int (*init_proc)(void *), void *sp)
 {
 	void *task = NULL;
 	int status, pid = 0, sig, cont_type, tracing = 0, op;
-	int last_index, proc_id, stepping = 0;
+	int last_index, proc_id;
 
 	signal(SIGSEGV, signal_segv);
 	signal(SIGUSR1, signal_usr1);
 	printk("tracing thread pid = %d\n", getpid());
-	clone(signal_tramp, sp, CLONE_FILES | SIGCHLD, init_proc);
+	pid = clone(signal_tramp, sp, CLONE_FILES | SIGCHLD, init_proc);
+	if(debug){
+		debugger_pid = start_debugger(&xterm_pid);
+		status = wait_for_stop(pid, SIGSTOP, PTRACE_CONT);
+		init_proxy(debugger_pid, 1, status);
+	}
 	set_cmdline("(tracing thread)");
 	if(debug_trace){
 		printk("Tracing thread pausing to be attached\n");
@@ -187,9 +196,7 @@ int signals(int (*init_proc)(void *), void *sp)
 					       0);
 				signal_record[signal_index++].signal = sig;
 			}
-			stepping = debugger_proxy(status, 
-						 current_external_pid());
-			if(stepping) gettimeofday(&last_stepping, NULL);
+			debugger_proxy(status, current_external_pid());
 			continue;
 		}
 		nsignals++;
@@ -293,14 +300,12 @@ int signals(int (*init_proc)(void *), void *sp)
 				break;
 			}
 			set_tracing(task, tracing);
-			if(stepping == 1) cont_type = PTRACE_SINGLESTEP;
-			else if(tracing != 0) cont_type = PTRACE_SYSCALL;
+			if(tracing != 0) cont_type = PTRACE_SYSCALL;
 			else cont_type = PTRACE_CONT;
 			if(ptrace(cont_type, pid, 0, sig) != 0){
 				panic("ptrace failed to continue process - "
 				      "errno = %d\n", errno);
 			}
-			stepping = 0;
 		}
 	}
 	return(0);
