@@ -32,6 +32,7 @@ fi
 bool 'Virtual serial line' CONFIG_SSL
 tristate 'Host filesystem' CONFIG_HOSTFS
 bool 'Management console' CONFIG_MCONSOLE
+dep_bool 'Magic SysRq key' CONFIG_MAGIC_SYSRQ $CONFIG_MCONSOLE
 endmenu
 
 mainmenu_option next_comment
@@ -67,6 +68,13 @@ endmenu
 if [ "$CONFIG_NET" = "y" ]; then
    source net/Config.in
 fi
+
+mainmenu_option next_comment
+comment 'Network drivers'
+if [ "$CONFIG_NET" = "y" ]; then
+   source drivers/net/Config.in
+fi
+endmenu
 
 if [ "$CONFIG_NET" = "y" ]; then
    mainmenu_option next_comment
