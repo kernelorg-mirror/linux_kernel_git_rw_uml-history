@@ -23,6 +23,7 @@ extern char *strerror(int errnum);
 extern char *ptsname(int __fd);
 extern int munmap(void *, int);
 extern void *sbrk(int increment);
+extern void *malloc(int size);
 
 #endif __KERN_H__
 
