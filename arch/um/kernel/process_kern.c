@@ -305,10 +305,6 @@ int copy_thread(int nr, unsigned long clone_flags, unsigned long sp,
 		PT_REGS_SET_SYSCALL_RETURN(&p->thread.regs, 0);
 		if(sp != 0) PT_REGS_SP(&p->thread.regs) = sp;
 	}
-	else {
-		p->mm = NULL;
-		p->active_mm = NULL;
-	}
 	p->thread.extern_pid = new_pid;
 
 	current->thread.request.op = OP_FORK;
