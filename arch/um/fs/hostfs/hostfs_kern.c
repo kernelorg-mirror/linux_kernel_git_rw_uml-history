@@ -124,16 +124,6 @@ static struct super_operations hostfs_sbops = {
 	statfs:		hostfs_statfs,
 };
 
-loff_t hostfs_llseek(struct file *file, loff_t off, int whence)
-{
-	int err;
-
-	err = default_llseek(file, off, whence);
-	if(err < 0) return(err);
-	lseek_file((int) file->private_data, off, whence);
-	return(0);
-}
-
 ssize_t hostfs_write(struct file *file, const char *buf, size_t len, 
 		     loff_t *start)
 {
@@ -244,7 +234,6 @@ int hostfs_fasync(int fd, struct file *file, int on)
 
 static struct file_operations hostfs_file_fops = {
 	owner:		NULL,
-	llseek:		hostfs_llseek,
 	read:		generic_file_read,
 	write:		hostfs_write,
 	poll:		hostfs_poll,
@@ -658,7 +647,7 @@ struct super_block *hostfs_root_read_super(struct super_block *sb, void *data,
 	kdev_t dev = sb->s_dev;
 	int blocksize = get_hardblocksize(dev);
 
-	if(blocksize == 0) blocksize = 1024;
+	if(blocksize == 0) blocksize = BLOCK_SIZE;
 	if(!(bh = bread (dev, 0, blocksize))) return NULL;
 	if(strncmp(bh->b_data, "HOSTFS:", strlen("HOSTFS:"))) goto out;
 	ret = hostfs_read_super_common(sb, bh->b_data + strlen("HOSTFS:"));
