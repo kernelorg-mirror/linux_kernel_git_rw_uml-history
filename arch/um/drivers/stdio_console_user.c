@@ -48,11 +48,13 @@ void setup_fd(int fd)
     perror("fcntl getting flags");
     return;
   }
-  flags |= O_NDELAY;
+  printk("fd %d has flags 0x%x\n", flags);
+  flags |= O_NONBLOCK;
   if(fcntl(fd, F_SETFL, &flags) < 0){
     perror("fcntl setting flags");
     return;
   }  
+  printk("fd %d now has flags 0x%x\n", flags);
   tcgetattr(fd, &tt);
   cfmakeraw(&tt);
   if(tcsetattr(fd, TCSADRAIN, &tt) < 0){
