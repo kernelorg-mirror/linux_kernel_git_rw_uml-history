@@ -14,6 +14,7 @@
 #include <sys/stat.h>
 #include <sys/time.h>
 #include <sys/fcntl.h>
+#include <sys/socket.h>
 #include <string.h>
 #include <sys/mman.h>
 #include <sys/param.h>
@@ -417,7 +418,7 @@ int do_io(struct io_thread_req *req)
 	return(0);
 }
 
-int kernel_fds[2] = { -1, -1 };
+int kernel_fd = -1;
 
 int io_count = 0;
 
@@ -428,7 +429,7 @@ int io_thread(void *arg)
 
 	signal(SIGWINCH, SIG_IGN);
 	while(1){
-		n = read(kernel_fds[0], &req, sizeof(req));
+		n = read(kernel_fd, &req, sizeof(req));
 		if(n < 0) printk("io_thread - read returned %d, errno = %d\n",
 				 n, errno);
 		else if(n < sizeof(req)){
@@ -437,25 +438,25 @@ int io_thread(void *arg)
 		}
 		io_count++;
 		if(do_io(&req)) req.error = 1;
-		n = write(kernel_fds[1], &req, sizeof(req));
+		n = write(kernel_fd, &req, sizeof(req));
 		if(n != sizeof(req))
 			printk("io_thread - write failed, errno = %d\n",
 			       errno);
 	}
 }
 
-int start_io_thread(unsigned long sp, int *fds_out)
+int start_io_thread(unsigned long sp, int *fd_out)
 {
-	int pid;
+	int pid, fds[2];
 
-	if((kernel_fds[0] = get_pty()) < 0) return(-1);
-	raw(kernel_fds[0], 0);
-	if((fds_out[0] = open(ptsname(kernel_fds[0]), O_RDWR)) < 0){
-		printk("Couldn't open tty for IO\n");
+	if(socketpair(AF_UNIX, SOCK_STREAM, 0, fds) < 0){
+		printk("start_io_thread - socketpair failed, errno = %d\n",
+		       errno);
 		return(-1);
 	}
-	fds_out[1] = fds_out[0];
-	kernel_fds[1] = kernel_fds[0];
+	kernel_fd = fds[0];
+	*fd_out = fds[1];
+
 	pid = clone(io_thread, (void *) sp, CLONE_FILES | CLONE_VM | SIGCHLD,
 		    NULL);
 	if(pid < 0){

@@ -312,7 +312,7 @@ __uml_help(fakehd,
 
 static void do_ubd_request(request_queue_t * q);
 
-int thread_fds[2] = { -1, -1 };
+int thread_fd = -1;
 
 int intr_count = 0;
 
@@ -347,7 +347,7 @@ static void ubd_handler(void)
 
 	DEVICE_INTR = NULL;
 	intr_count++;
-	if(read_ubd_fs(thread_fds[0], &req, sizeof(req)) != sizeof(req)){
+	if(read_ubd_fs(thread_fd, &req, sizeof(req)) != sizeof(req)){
 		printk(KERN_ERR "Pid %d - spurious interrupt in ubd_handler, "
 		       "errno = %d\n", getpid(), errno);
 		end_request(0);
@@ -359,7 +359,7 @@ static void ubd_handler(void)
 		panic("I/O op mismatch");
 	
 	ubd_finish(req.error);
-	reactivate_fd(thread_fds[0]);	
+	reactivate_fd(thread_fd);	
 	do_ubd_request(ubd_queue);
 }
 
@@ -472,8 +472,7 @@ int ubd_init(void)
 	blksize_size[MAJOR_NR] = blk_sizes;
 	blk_size[MAJOR_NR] = sizes;
 	hardsect_size[MAJOR_NR] = hardsect_sizes;
-	ubd_gendisk.next = gendisk_head;
-	gendisk_head = &ubd_gendisk;	
+        add_gendisk(&ubd_gendisk);
 	if (fake_major != 0){
 		char name[sizeof("ubd_nnn\0")];
 
@@ -488,8 +487,7 @@ int ubd_init(void)
 		read_ahead[fake_major] = 8;	/* 8 sector (4kB) read-ahead */
 		blksize_size[fake_major] = blk_sizes;
 		hardsect_size[fake_major] = hardsect_sizes;
-		fake_gendisk.next = gendisk_head;
-		gendisk_head = &fake_gendisk;	
+                add_gendisk(&fake_gendisk);
 	}
 	for(i=0;i<MAX_DEV;i++) ubd_add(i);
 	if(sync){
@@ -498,14 +496,14 @@ int ubd_init(void)
 	}
 	stack = alloc_stack();
 	io_pid = start_io_thread(stack + PAGE_SIZE - sizeof(void *), 
-				 thread_fds);
+				 &thread_fd);
 	if(io_pid < 0){
 		printk(KERN_ERR 
 		       "ubd : Failed to start I/O thread (errno = %d) - "
 		       "falling back to synchronous I/O\n", -io_pid);
 		return(0);
 	}
-	err = um_request_irq(UBD_IRQ, thread_fds[0], ubd_intr, SA_INTERRUPT, 
+	err = um_request_irq(UBD_IRQ, thread_fd, ubd_intr, SA_INTERRUPT, 
 			     "ubd", ubd_dev);
 	if(err != 0) printk(KERN_ERR 
 			    "um_request_irq failed - errno = %d\n", -err);
@@ -717,14 +715,13 @@ static void do_one_request(request_queue_t *q)
 
         if(ubd_dev[dev].cow.file != NULL) cowify_req(&io_req, &ubd_dev[dev]);
 
-	if(thread_fds[0] == -1){
+	if(thread_fd == -1){
 		err = do_io(&io_req);
 		ubd_finish(err);
 	}
 	else {
 		SET_INTR(ubd_handler);
-		n = write_ubd_fs(thread_fds[1], (char *) &io_req, 
-				 sizeof(io_req));
+		n = write_ubd_fs(thread_fd, (char *) &io_req, sizeof(io_req));
 		if(n != sizeof(io_req))
 			printk("write to io thread failed - returned %d, "
 			       "errno %d\n", n, errno);
@@ -738,7 +735,7 @@ static request_queue_t *ubd_get_queue(kdev_t device)
 
 static void do_ubd_request(request_queue_t *q)
 {
-	if(thread_fds[0] == -1){
+	if(thread_fd == -1){
 		while(!QUEUE_EMPTY) do_one_request(q);
 	}
 	else do_one_request(q);
