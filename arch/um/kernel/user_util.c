@@ -182,7 +182,7 @@ __u64 file_size(char *file)
 	return(buf.st_size);
 }
 
-int read_file(char *filename, void *buf, int size)
+int load_initrd(char *filename, void *buf, int size)
 {
 	int fd, n;
 

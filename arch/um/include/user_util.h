@@ -146,7 +146,7 @@ extern char *get_umid(void);
 extern void ptrace_cont_pid(int pid);
 extern void create_pid_file(char *name);
 extern void remap_profiling_buffers(void);
-extern int read_file(char *filename, void *buf, int size);
+extern int load_initrd(char *filename, void *buf, int size);
 #endif
 
 /*

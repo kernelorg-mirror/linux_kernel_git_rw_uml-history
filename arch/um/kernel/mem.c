@@ -108,13 +108,19 @@ void free_initmem(void)
 
 #ifdef CONFIG_BLK_DEV_INITRD
 
-/* It's unclear to me whether the area start -> end is in kernel memory, so
- * this does nothing for now...
- */
-
 void free_initrd_mem(unsigned long start, unsigned long end)
 {
+	if (start < end)
+		printk ("Freeing initrd memory: %ldk freed\n", 
+			(end - start) >> 10);
+	for (; start < end; start += PAGE_SIZE) {
+		ClearPageReserved(virt_to_page(start));
+		set_page_count(virt_to_page(start), 1);
+		free_page(start);
+		totalram_pages++;
+	}
 }
+	
 #endif
 
 int do_check_pgt_cache(int low, int high)

@@ -171,7 +171,7 @@ static void read_initrd(char *initrd)
 	if(size == -1) return;
 	area = alloc_bootmem(size);
 	if(area == NULL) return;
-	if(read_file(initrd, area, size) == -1) return;
+	if(load_initrd(initrd, area, size) == -1) return;
 	initrd_start = (unsigned long) area;
 	initrd_end = initrd_start + size;
 }
