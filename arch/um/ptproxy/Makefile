@@ -1,26 +1,12 @@
-LIB = ptproxy.a
+O_TARGET = built-in.o
 
-OBJS = proxy.o ptrace.o sysdep.o wait.o
+obj-y = proxy.o ptrace.o sysdep.o wait.o
 
-all: $(LIB)
-
-$(LIB): $(OBJS)
-	rm -f $@
-	ar cr $@ $^
-
-proxy.o: proxy.c
-	$(CC) $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
-
-ptrace.o: ptrace.c
-	$(CC) $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
-
-sysdep.o: sysdep.c
-	$(CC) $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
-
-wait.o: wait.c
-	$(CC) $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
-
-clean:
-	rm -f *.o core child ptproxy
+USER_OBJS = $(obj-y)
 
 include $(TOPDIR)/Rules.make
+
+$(USER_OBJS) : %.o: %.c
+	$(CC) $(CFLAGS_$@) $(USER_CFLAGS) -c -o $@ $<
+
+clean:

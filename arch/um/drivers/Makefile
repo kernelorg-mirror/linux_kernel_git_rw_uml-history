@@ -3,7 +3,7 @@
 # Licensed under the GPL
 #
 
-O_TARGET := drivers.o 
+O_TARGET := built-in.o 
 
 CHAN_OBJS := chan_kern.o chan_user.o line.o 
 

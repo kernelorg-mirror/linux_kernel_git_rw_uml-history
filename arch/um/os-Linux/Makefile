@@ -3,7 +3,7 @@
 # Licensed under the GPL
 #
 
-O_TARGET = os.o
+O_TARGET = built-in.o
 
 obj-y = file.o process.o tty.o
 

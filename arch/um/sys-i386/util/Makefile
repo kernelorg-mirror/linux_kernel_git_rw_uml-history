@@ -1,4 +1,8 @@
-all : mk_sc mk_thread
+EXE = mk_sc mk_thread
+
+include $(TOPDIR)/Rules.make
+
+all : $(EXE)
 
 mk_sc : mk_sc.o
 	$(CC) -o mk_sc mk_sc.o
@@ -16,10 +20,9 @@ mk_thread_kern.o : mk_thread_kern.c
 	$(CC) $(CFLAGS) -c $< 
 
 clean :
-	$(RM) mk_sc mk_thread
+	$(RM) $(EXE) *.o
 
 archmrproper : clean
 
 fastdep :
 
-include $(TOPDIR)/Rules.make

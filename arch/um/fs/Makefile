@@ -3,7 +3,7 @@
 # Licensed under the GPL
 #
 
-O_TARGET := fs.o
+O_TARGET := built-in.o
 
 subdir-y =
 subdir-m =
