@@ -237,36 +237,6 @@ int hostfs_fasync(int fd, struct file *file, int on)
 	return(-EINVAL);
 }
 
-#ifdef notdef
-ssize_t hostfs_write(struct file *file, const char *buf, size_t len, 
-                   loff_t *start)
-{
-	unsigned long page = __get_free_page(GFP_KERNEL);
-	int ret, one_len, n;
-
-	if(page == 0) return(-ENOMEM);
-	ret = 0;
-	while(len > 0){
-		one_len = (len < PAGE_SIZE) ? len : PAGE_SIZE;
-		if(copy_from_user((void *) page, &buf[ret], one_len)){
-			ret = -EFAULT;
-			break;
-		}
-		n = write_file(file_hostfs_i(file)->fd, start, (void *) page,
-			       one_len, file->f_flags & O_APPEND);
-		if(n < 0){
-			ret = n;
-			break;
-		}
-		ret += n;
-		len -= n;
-		if(n < one_len) break;
-	}
-	free_page(page);
-	return(ret);
-}
-#endif
-
 static struct file_operations hostfs_file_fops = {
 	owner:		NULL,
 	read:		generic_file_read,
@@ -306,7 +276,7 @@ int hostfs_writepage(struct page *page)
 	buffer = kmap(page);
 	base = 	((unsigned long long) page->index) << PAGE_CACHE_SHIFT;
 
-	err = write_file(inode->u.hostfs_i.fd, &base, buffer, count, 0);
+	err = write_file(inode->u.hostfs_i.fd, &base, buffer, count);
 	if(err != count){
 		ClearPageUptodate(page);
 		goto out;
@@ -385,7 +355,7 @@ int hostfs_commit_write(struct file *file, struct page *page, unsigned from,
 	start = (long long) (page->index << PAGE_CACHE_SHIFT) + from;
 	buffer = kmap(page);
 	err = write_file(file_hostfs_i(file)->fd, &start, buffer + from, 
-			 to - from, 0);
+			 to - from);
 	if(err > 0) err = 0;
 	if(!err && (start > inode->i_size))
 		inode->i_size = start;
