@@ -50,8 +50,11 @@ int file_type(const char *path, int *rdev)
 {
  	struct stat64 buf;
 
-	if(lstat64(path, &buf) < 0) return(-errno);
-	*rdev = buf.st_rdev;
+	if(lstat64(path, &buf) < 0) 
+		return(-errno);
+	if(rdev != NULL) 
+		*rdev = buf.st_rdev;
+
 	if(S_ISDIR(buf.st_mode)) return(OS_TYPE_DIR);
 	else if(S_ISLNK(buf.st_mode)) return(OS_TYPE_SYMLINK);
 	else if(S_ISCHR(buf.st_mode)) return(OS_TYPE_CHARDEV);
@@ -277,12 +280,14 @@ int link_file(const char *to, const char *from)
 
 int do_readlink(char *file, char *buf, int size)
 {
-	int err;
+	int n;
 
-	err = readlink(file, buf, size);
-	if(err < 0) return(-errno);
-	if(err < size) buf[err] = '\0';
-	return(0);	
+	n = readlink(file, buf, size);
+	if(n < 0) 
+		return(-errno);
+	if(n < size) 
+		buf[n] = '\0';
+	return(n);
 }
 
 int rename_file(char *from, char *to)
