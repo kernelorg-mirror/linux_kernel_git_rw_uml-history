@@ -5,6 +5,7 @@
 
 #include "linux/sched.h"
 #include "linux/malloc.h"
+#include "linux/bootmem.h"
 #include "asm/pgtable.h"
 #include "asm/pgalloc.h"
 #include "asm/a.out.h"
@@ -140,15 +141,14 @@ int range_flushes = 0;
 void flush_tlb_range(struct mm_struct *mm, unsigned long start, 
 		     unsigned long end)
 {
-	if(mm != current->mm){
+	if((mm != current->mm) || (atomic_read(&mm->mm_count) > 1)){
 		struct mm_changes *changes = mm->segments;
 		if(changes != NULL){
 			changes->barrier = changes->count;
 			barriers++;
 		}
-		return;
 	}
-	fix_range(mm, start, end);
+	if(mm == current->mm) fix_range(mm, start, end);
 }
 
 void flush_tlb_mm(struct mm_struct *mm)
@@ -187,15 +187,18 @@ void flush_tlb_kernel_vm(void)
 void flush_tlb_page(struct vm_area_struct *vma, unsigned long address)
 {
 	address &= PAGE_MASK;
-	if(vma->vm_mm != current->mm){
+#ifdef notdef
+	if((vma->vm_mm != current->mm) || 
+	   (atomic_read(&vma->vm_mm->mm_count) > 1)){
 		struct mm_changes *changes = vma->vm_mm->segments;
 		if(changes != NULL){
 			ADD_CHANGE(changes, address);
 			page_changes++;
 		}
-		return;
 	}
-	fix_range(current->mm, address, address + PAGE_SIZE);
+#endif
+	if(vma->vm_mm == current->mm) 
+		fix_range(current->mm, address, address + PAGE_SIZE);
 }
 
 void flush_tlb_all(void)
@@ -223,9 +226,7 @@ static unsigned short vm_flags(char r, char w, char x, char p)
 	return(flags);
 }
 
-/* text, data, init_task, data, bss, physical memory in three chunks, 
-   virtual memory area, stack */
-static struct vm_area_struct process_vmas[10 * (NESTING + 1)];
+static struct vm_area_struct *process_vmas;
 static int num_process_vmas = 0;
 
 void add_perm_vma(unsigned long start, unsigned long end, char rperm, 
@@ -233,13 +234,24 @@ void add_perm_vma(unsigned long start, unsigned long end, char rperm,
 {
 	struct vm_area_struct *vma;
 
-	if(num_process_vmas == sizeof(process_vmas)/sizeof(process_vmas[0]))
-		panic("Too many process vmas");
+	if(process_vmas == NULL){
+		int fd, count = 0;
+		fd = open_maps();
+		while(read_map(fd, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 
+			       NULL, NULL, NULL))
+			count++;
+		close_maps(fd);
+		process_vmas = alloc_bootmem((count + 1) * 
+					     sizeof(*process_vmas));
+		if(process_vmas == NULL)
+			panic("Couldn't allocate process_vmas");
+	}
 	vma = &process_vmas[num_process_vmas++];
 	*vma = ((struct vm_area_struct) {
-		&kernel_maps, start, end, NULL, vm_prot(rperm, wperm, xperm, private), 
-		vm_flags(rperm, wperm, xperm, private), 0, NULL, NULL, NULL, NULL, 
-		NULL, offset, NULL, 0
+		&kernel_maps, start, end, NULL, 
+		vm_prot(rperm, wperm, xperm, private), 
+		vm_flags(rperm, wperm, xperm, private), 0, NULL, NULL, NULL, 
+		NULL, NULL, offset, NULL, 0
 	});
 	insert_vm_struct(&kernel_maps, vma);
 }
