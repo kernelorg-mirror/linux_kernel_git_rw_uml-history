@@ -9,6 +9,7 @@
 #ifndef __ASSEMBLY__
 
 #include "linux/config.h"
+#include "asm/page.h"
 
 struct task_struct;
 

@@ -1,5 +1,6 @@
 #include "linux/kernel.h"
 #include "linux/smp.h"
+#include "linux/sched.h"
 #include "asm/ptrace.h"
 #include "sysrq.h"
 

@@ -123,6 +123,9 @@ static int start_kernel_proc(void *unused)
 
 	cpu_tasks[0].pid = pid;
 	cpu_tasks[0].task = current;
+#ifdef CONFIG_SMP
+ 	cpu_online_map = 1;
+#endif
 	if(debug) stop_pid(pid);
 	start_kernel();
 	return(0);
@@ -203,6 +206,16 @@ __uml_setup("root=", uml_root_setup,
 );
 
 #ifdef CONFIG_SMP
+static int __init uml_ncpus_setup(char *line, int *add)
+{
+       if (!sscanf(line, "%d", &ncpus)) {
+               printk("Couldn't parse [%s]\n", line);
+               return -1;
+       }
+
+       return 0;
+}
+
 __uml_setup("ncpus=", uml_ncpus_setup,
 "ncpus=<# of desired CPUs>\n"
 "    This tells an SMP kernel how many virtual processors to start.\n"

@@ -211,6 +211,7 @@ void tracer_panic(char *format, ...)
 
 	va_start(ap, format);
 	vprintf(format, ap);
+	printf("\n");
 	while(1) sleep(10);
 }
 

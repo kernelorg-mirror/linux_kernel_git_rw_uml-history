@@ -3,9 +3,11 @@
  * Licensed under the GPL
  */
 
+#include "linux/config.h"
+
+
 #ifdef CONFIG_SMP
 
-#include "linux/config.h"
 #include "linux/sched.h"
 #include "linux/threads.h"
 #include "asm/smp.h"
@@ -18,7 +20,7 @@
 #include "kern.h"
 
 /* Total count of live CPUs */
-int smp_num_cpus = 0;
+int smp_num_cpus = 1;
 
 /* The 'big kernel lock' */
 spinlock_t kernel_flag = SPIN_LOCK_UNLOCKED;
@@ -26,16 +28,15 @@ spinlock_t kernel_flag = SPIN_LOCK_UNLOCKED;
 /* Per CPU bogomips and other parameters */
 struct cpuinfo_um cpu_data[NR_CPUS];
 
-/* which CPU maps to which logical number */
-int cpu_number_map[NR_CPUS];
+/* CPU online map */
+unsigned long cpu_online_map;
 
 spinlock_t um_bh_lock = SPIN_LOCK_UNLOCKED;
 
 atomic_t global_bh_count;
-atomic_t global_bh_lock;
 
 unsigned char global_irq_holder = NO_PROC_ID;
-unsigned volatile int global_irq_lock;
+unsigned volatile long global_irq_lock;
 
 /* Set when the idlers are all forked */
 int smp_threads_ready = 0;
@@ -112,16 +113,6 @@ int setup_profiling_timer(unsigned int multiplier)
 
 int inited_cpus = 1;
 
-int pid_to_processor_id(int pid)
-{
-	int i;
-
-	for(i=0;i<inited_cpus;i++){
-		if(cpu_tasks[i].pid == pid) return(i);
-	}
-	panic("hard_smp_processor failed");
-	return(-1);
-}
 
 int hard_smp_processor_id(void)
 {
