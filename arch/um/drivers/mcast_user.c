@@ -197,6 +197,8 @@ struct net_user_info mcast_user_info = {
 	open:		mcast_open,
 	close:	 	mcast_close,
 	set_mtu:	mcast_set_mtu,
+	add_address:	NULL,
+	delete_address: NULL,
 	max_packet:	MAX_PACKET - ETH_HEADER_OTHER
 };
 

@@ -193,6 +193,8 @@ struct net_user_info daemon_user_info = {
 	open:		daemon_open,
 	close:	 	daemon_close,
 	set_mtu:	daemon_set_mtu,
+	add_address:	NULL,
+	delete_address: NULL,
 	max_packet:	MAX_PACKET - ETH_HEADER_OTHER
 };
 

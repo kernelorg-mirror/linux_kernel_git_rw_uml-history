@@ -60,6 +60,8 @@ struct net_device *etap_init(int private_size, int index)
 		       epri->hw_addr[0], epri->hw_addr[1], epri->hw_addr[2],
 		       epri->hw_addr[3], epri->hw_addr[4], epri->hw_addr[5]);
 	printk("\n");
+	epri->data_fd = -1;
+	epri->control_fd = -1;
 	return(dev);
 }
 

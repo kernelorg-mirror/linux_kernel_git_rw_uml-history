@@ -29,6 +29,9 @@ struct uml_net_private {
 	void (*close)(int, void *);
 	int (*read)(int, struct sk_buff **skb, struct uml_net_private *);
 	int (*write)(int, struct sk_buff *skb, struct uml_net_private *);
+	
+	void (*add_address)(unsigned char *, void *);
+	void (*delete_address)(unsigned char *, void *);
 	int (*set_mtu)(int mtu, void *);
 	int user[1];
 };

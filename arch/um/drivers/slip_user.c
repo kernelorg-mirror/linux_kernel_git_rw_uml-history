@@ -82,10 +82,11 @@ static int slip_open(void *data)
 {
 	struct slip_data *pri = data;
 	struct slip_tramp_data slip_data;
+	char version_buf[sizeof("nnnnn\0")];
 	char fd_buf[sizeof("nnnnnn\0")], addr_buf[sizeof("nnn.nnn.nnn.nnn\0")];
 	char gate_buf[sizeof("nnn.nnn.nnn.nnn\0")];
-	char *argv[] = { "uml_net", "slip", "up", fd_buf, gate_buf, addr_buf,
-			 NULL };
+	char *argv[] = { "uml_net", version_buf, "slip", "up", fd_buf, 
+			 gate_buf, addr_buf, NULL };
 	int sfd, mfd, disc, sencap;
 
 	if((mfd = get_pty()) < 0){
@@ -101,6 +102,7 @@ static int slip_open(void *data)
 	pri->pos = 0;
 	pri->esc = 0;
 	if(pri->gate_addr != NULL){
+		sprintf(version_buf, "%d", UML_NET_VERSION);
 		sprintf(fd_buf, "%d", sfd);
 		dev_ip_addr(pri->dev, addr_buf, NULL);
 		strcpy(gate_buf, pri->gate_addr);
@@ -134,8 +136,11 @@ static void slip_close(int fd, void *data)
 	struct slip_data *pri = data;
 	struct slip_tramp_data slip_data;
 	char fd_buf[sizeof("nnnnnn\0")], addr_buf[sizeof("nnn.nnn.nnn.nnn\0")];
-	char *argv[] = { "uml_net", "slip", "down", fd_buf, addr_buf, NULL };
+	char version_buf[sizeof("nnnnn\0")];
+	char *argv[] = { "uml_net", "slip", version_buf, "down", fd_buf, 
+			 addr_buf, NULL };
 
+	sprintf(version_buf, "%d", UML_NET_VERSION);
 	sprintf(fd_buf, "%d", pri->slave);
 	dev_ip_addr(pri->dev, addr_buf, NULL);
 	slip_data.args = argv;
@@ -262,6 +267,8 @@ struct net_user_info slip_user_info = {
 	open:		slip_open,
 	close:	 	slip_close,
 	set_mtu:	slip_set_mtu,
+	add_address:	NULL,
+	delete_address: NULL,
 	max_packet:	BUF_SIZE
 };
 

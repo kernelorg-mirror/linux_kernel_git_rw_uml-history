@@ -364,6 +364,8 @@ static int eth_configure(struct uml_net *device, int n)
 	lp->close = device->user->close;
 	lp->read = device->kern->read;
 	lp->write = device->kern->write;
+	lp->add_address = device->user->add_address;
+	lp->delete_address = device->user->delete_address;
 	lp->set_mtu = device->user->set_mtu;
 		
 	if(device->user->init) 
@@ -423,13 +425,50 @@ static struct mc_device net_mc = {
 	remove:		net_remove,
 };
 
-int net_mc_init(void)
+static int uml_inetaddr_event(struct notifier_block *this, unsigned long event,
+			      void *ptr)
+{
+	struct in_ifaddr *ifa = ptr;
+	u32 addr = ifa->ifa_address;
+	struct net_device *dev = ifa->ifa_dev->dev;
+	struct uml_net_private *lp;
+	void (*proc)(unsigned char *addr, void *);
+	unsigned char addr_buf[4];
+
+	if(dev->open != uml_net_open) return NOTIFY_DONE;
+
+	lp = dev->priv;
+	proc = NULL;
+	switch (event){
+	case NETDEV_UP:
+		proc = lp->add_address;
+		break;
+	case NETDEV_DOWN:
+		proc = lp->delete_address;
+		break;
+	}
+	if(proc != NULL){
+		addr_buf[0] = addr & 0xff;
+		addr_buf[1] = (addr >> 8) & 0xff;
+		addr_buf[2] = (addr >> 16) & 0xff;
+		addr_buf[3] = addr >> 24;
+		(*proc)(addr_buf, &lp->user);
+	}
+	return NOTIFY_DONE;
+}
+
+struct notifier_block uml_inetaddr_notifier = {
+	notifier_call:		uml_inetaddr_event,
+};
+
+static int uml_net_init(void)
 {
 	mconsole_register_dev(&net_mc);
+	register_inetaddr_notifier(&uml_inetaddr_notifier);
 	return(0);
 }
 
-__initcall(net_mc_init);
+__initcall(uml_net_init);
 
 static void close_devices(void)
 {
@@ -512,6 +551,26 @@ struct sk_buff *ether_adjust_skb(struct sk_buff *skb, int extra)
 	if(skb != NULL) skb_put(skb, extra);
 	return(skb);
 }
+
+void iter_addresses(void *d, void (*cb)(unsigned char *, void *), void *arg)
+{
+	struct net_device *dev = d;
+	struct in_device *ip = dev->ip_ptr;
+	struct in_ifaddr *in;
+	unsigned char address[4];
+
+	if(ip == NULL) return;
+	in = ip->ifa_list;
+	while(in != NULL){
+		address[0] = in->ifa_address & 0xff;
+		address[1] = (in->ifa_address >> 8) & 0xff;
+		address[2] = (in->ifa_address >> 16) & 0xff;
+		address[3] = in->ifa_address >> 24;
+		(*cb)(address, arg);
+		in = in->ifa_next;
+	}
+}
+
 
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.

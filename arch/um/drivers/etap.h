@@ -8,7 +8,8 @@
 struct ethertap_data {
 	char *dev_name;
 	char *gate_addr;
-	int helper_fd;
+	int data_fd;
+	int control_fd;
 	void *dev;
 	unsigned char hw_addr[ETH_ADDR_LEN];
 	int hw_setup;
