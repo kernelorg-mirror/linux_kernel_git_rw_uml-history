@@ -17,7 +17,7 @@ $(OBJ): $(OBJS) $(OX_OBJS)
 	$(LD) $(LINKFLAGS) --start-group $^ --end-group -o $@
 
 sigcontext.o: sigcontext.c
-	gcc -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
+	$(CC) -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
 
 checksum.S: $(TOPDIR)/arch/$(SUBARCH)/lib/checksum.S
 	ln -s $< $@
