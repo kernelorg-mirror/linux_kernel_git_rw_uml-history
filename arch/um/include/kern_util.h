@@ -30,7 +30,7 @@ extern int current_pid(void *t);
 extern void do_bh(void);
 extern void set_extern_pid(int task_pid, int pid);
 extern unsigned long alloc_stack(void);
-extern int do_signal(void *t, int *error, int *signalled);
+extern int do_signal(void *t, unsigned long *error, int *signalled);
 extern int current_external_pid(void);
 extern void store_syscall(void *t, int syscall, unsigned long arg1, 
 			  unsigned long arg2, unsigned long arg3,
@@ -40,7 +40,7 @@ extern int is_stack_fault(unsigned long sp);
 extern void segv(unsigned long address, int is_write);
 extern int set_user_thread(void *task, int on);
 extern void syscall_ready(void);
-extern void set_syscall_result(void *t, int result, int again, int for_real);
+extern void set_syscall_result(void *t, int result, int again);
 extern void set_tracing(void *t, int tracing);
 extern int is_tracing(void *task);
 extern int get_want_tracing(void *task);
@@ -51,7 +51,6 @@ extern void add_perm_vma(unsigned long start, unsigned long end, char rperm,
 			 unsigned long offset);
 extern void kern_finish_exec(void *task, unsigned long ip, unsigned long sp, 
 			     int pid);
-extern unsigned long *fork_regs(void *task);
 extern int page_size(void);
 extern int need_finish_fork(void);
 extern int do_proc_op(void *t, int proc_id);
@@ -61,7 +60,6 @@ extern char *current_comm(void);
 extern void signal_deliverer(int sig);
 extern int sys_execve(char *file, char **argv, char **env);
 extern void *current_sigstack(void *t);
-extern int temp_syscall_result(void *task, int *again_out);
 extern void set_forced_fault(void *task, unsigned long addr);
 extern unsigned long forced_fault(void);
 extern char *current_cmd(void);
@@ -89,4 +87,10 @@ extern void *get_current_task(void);
 extern void paging_init(void);
 extern unsigned long um_virt_to_phys(void *t, unsigned long addr);
 extern void init_flush_vm(void);
+extern unsigned long *process_state(void *t);
+extern unsigned long *syscall_state(void *t, void **stack_out, 
+				    int *size_out);
+extern int have_signals(void *t);
+extern void save_syscall_stack(void *t, unsigned long sp);
+extern int redoing_syscall(void *t, unsigned long *args_out, long *result_out);
 #endif
