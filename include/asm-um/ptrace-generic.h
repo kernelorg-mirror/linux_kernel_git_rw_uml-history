@@ -8,44 +8,13 @@
 
 #ifndef __ASSEMBLY__
 
-struct ptrace_faultinfo {
-	int is_write;
-	unsigned long addr;
-};
+#include "linux/config.h"
 
-struct ptrace_mmap {
-	unsigned long addr;
-	unsigned long len;
-	unsigned long prot;
-	unsigned long flags;
-	unsigned long fd;
-	unsigned long offset;
-};
+#ifdef CONFIG_MODE_SKAS
 
-struct ptrace_munmap {
-	unsigned long addr;
-	unsigned long len;	
-};
+#include "skas_ptrace.h"
 
-struct ptrace_mprotect {
-	unsigned long addr;
-	unsigned long len;	
-	unsigned long prot;	
-};
-
-struct ptrace_ldt {
-	int func;
-  	void *ptr;
-	unsigned long bytecount;
-};
-
-#define PTRACE_FAULTINFO 32
-#define PTRACE_SIGPENDING 33
-#define PTRACE_MMAP 34
-#define PTRACE_MUNMAP 35
-#define PTRACE_MPROTECT 36
-#define PTRACE_LDT 37
-#define PTRACE_JOIN_MM 38
+#endif
 
 #include "asm/current.h"
 
