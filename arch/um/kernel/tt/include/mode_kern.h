@@ -3,8 +3,8 @@
  * Licensed under the GPL
  */
 
-#ifndef __MODE_TT_H__
-#define __MODE_TT_H__
+#ifndef __TT_MODE_KERN_H__
+#define __TT_MODE_KERN_H__
 
 #include "linux/sched.h"
 #include "asm/page.h"
@@ -34,6 +34,8 @@ extern unsigned long set_task_sizes_tt(int arg, unsigned long *host_size_out,
 				       unsigned long *task_size_out);
 extern int start_uml_tt(void);
 extern struct page *arch_validate_tt(struct page *page, int mask, int order);
+extern int external_pid_tt(struct task_struct *task);
+extern int thread_pid_tt(struct thread_struct *thread);
 
 #define kmem_end_tt (host_task_size - ABOVE_KMEM)
 

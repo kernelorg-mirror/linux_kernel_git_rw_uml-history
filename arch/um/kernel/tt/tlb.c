@@ -22,8 +22,8 @@ static void fix_range(struct mm_struct *mm, unsigned long start_addr,
 	unsigned long addr;
 	int r, w, x, err;
 
-	if((current->thread.extern_pid != -1) && 
-	   (current->thread.extern_pid != os_getpid()))
+	if((current->thread.mode.tt.extern_pid != -1) && 
+	   (current->thread.mode.tt.extern_pid != os_getpid()))
 		panic("fix_range fixing wrong address space, current = 0x%p",
 		      current);
 	if(mm == NULL) return;

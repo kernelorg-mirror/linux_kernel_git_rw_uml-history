@@ -327,8 +327,7 @@ static int copy_sc_from_user(struct pt_regs *to, void *from)
 
 	ret = CHOOSE_MODE(copy_sc_from_user_tt(to->regs.mode.tt, from, 
 					       &signal_frame_sc.arch),
-			  copy_sc_from_user_skas(&to->regs, from, 
-						 current->thread.extern_pid));
+			  copy_sc_from_user_skas(&to->regs, from));
 	return(ret);
 }
 

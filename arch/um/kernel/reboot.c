@@ -19,27 +19,16 @@ static void kill_idlers(int me)
 
 	for(i = 0; i < sizeof(init_tasks)/sizeof(init_tasks[0]); i++){
 		p = init_tasks[i];
-		if((p != NULL) && (p->thread.extern_pid != me) &&
+		if((p != NULL) && (p->thread.mode.tt.extern_pid != me) &&
 		   (p->thread.extern_pid != -1))
-			os_kill_process(p->thread.extern_pid, 0);
+			os_kill_process(p->thread.mode.tt.extern_pid, 0);
 	}
 }
 #endif
 
 static void kill_off_processes(void)
 {
-	struct task_struct *p;
-	int me;
-
-	me = os_getpid();
-	for_each_task(p){
-		int pid = p->thread.extern_pid;
-		if((pid != me) && (pid != -1))
-			os_kill_process(p->thread.extern_pid, 0);
-	}
-	if((init_task.thread.extern_pid != me) &&
-	   (init_task.thread.extern_pid != -1))
-		os_kill_process(init_task.thread.extern_pid, 0);
+	CHOOSE_MODE(kill_off_processes_tt(), kill_off_processes_skas());
 #ifdef CONFIG_SMP
 	kill_idlers(me);
 #endif

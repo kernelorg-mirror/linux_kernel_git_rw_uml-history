@@ -19,6 +19,7 @@ extern void syscall_handler_tt(int sig, struct uml_pt_regs *regs);
 extern void reboot_tt(void);
 extern void halt_tt(void);
 extern int is_tracer_winch(int pid, int fd, void *data);
+extern void kill_off_processes_tt(void);
 
 #endif
 
