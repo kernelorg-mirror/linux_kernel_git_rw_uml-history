@@ -9,6 +9,7 @@
 #include <termios.h>
 #include <string.h>
 #include <sys/resource.h>
+#include <linux/personality.h>
 #include "include/user_util.h"
 
 char padding[256] = { [ 0 ... 127 ] = ' ', '\0' };
@@ -50,7 +51,9 @@ int main(int argc, char **argv, char **envp)
 	}
 	stacksizelim = (lim.rlim_cur + PGD_BOUND - 1) & ~(PGD_BOUND - 1);
 	get_profile_timer();
-	tcgetattr(0, &tt);
+	if(isatty(0)) tcgetattr(0, &tt);
+	else if(isatty(1)) tcgetattr(1, &tt);
+	else tcgetattr(2, &tt);
 	ret = 0;
 	if((new_argv = malloc((argc + 1) * sizeof(char *))) == NULL){
 		perror("Mallocing argv");
@@ -70,7 +73,9 @@ int main(int argc, char **argv, char **envp)
 		perror("Failed to exec kernel");
 		ret = 1;
 	}
-	tcsetattr(0, TCSADRAIN, &tt);
+	if(isatty(0)) tcsetattr(0, TCSADRAIN, &tt);
+	else if(isatty(1)) tcsetattr(1, TCSADRAIN, &tt);
+	else tcsetattr(2, TCSADRAIN, &tt);
 	printf("\n");
 	return(ret);
 }
