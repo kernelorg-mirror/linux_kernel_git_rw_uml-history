@@ -1,6 +1,6 @@
 include arch/$(ARCH)/Makefile-$(SUBARCH)
 
-EXTRAVERSION := $(EXTRAVERSION)-3um
+EXTRAVERSION := $(EXTRAVERSION)-4um
 
 ARCH_DIR = $(TOPDIR)/arch/um
 
