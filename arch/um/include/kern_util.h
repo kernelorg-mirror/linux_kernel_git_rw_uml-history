@@ -57,8 +57,6 @@ extern int need_finish_fork(void);
 extern int do_proc_op(void *t, int proc_id);
 extern void free_stack(unsigned long stack);
 extern void add_input_request(int op, void (*proc)(int), void *arg);
-extern int get_input_request(void *t, void (**proc_out)(int), void **arg_out, 
-			     int *pid_out);
 extern char *current_comm(void);
 extern void signal_deliverer(int sig);
 extern int sys_execve(char *file, char **argv, char **env);
@@ -88,4 +86,5 @@ extern int kernel_thread1(int (*fn)(void *), void * arg, unsigned long flags,
 			  int cpu, int *extern_pid_out);
 extern void finish_fork(void);
 extern void *get_current_task(void);
+extern void paging_init(void);
 #endif
