@@ -48,7 +48,7 @@ static void check_vma(unsigned long addr)
 static int exec_tramp(void *sig_stack)
 {
 	block_signals();
-	init_new_thread(sig_stack, exit_handler);
+	init_new_thread(sig_stack, NULL);
 	kill(getpid(), SIGSTOP);
 	return(0);
 }
@@ -66,16 +66,19 @@ void flush_thread(void)
 	current->thread.request.op = OP_EXEC;
 	current->thread.request.u.exec.pid = new_pid;
 	unprotect_stack((unsigned long) current);
-	set_handler(SIGUSR1, exit_handler, 0, -1);
 	usr1_pid(getpid());
 
         current->thread.extern_pid = new_pid;
-	unblock_signals();
 	free_page(stack);
+	protect(physmem, high_physmem - physmem, 1, 1, 0);
+	stack = (unsigned long) current;
+	protect(stack + PAGE_SIZE, PAGE_SIZE, 0, 0, 0);
+	stack_protections(stack + 2 * PAGE_SIZE, 2 * PAGE_SIZE);
 	force_flush_all();
 	check_brk(brk_start);
 	current->thread.starting_exec = 1;
 	current->thread.mm_changes = 0;
+	unblock_signals();
 }
 
 void start_thread(struct pt_regs * regs, unsigned long eip, unsigned long esp)

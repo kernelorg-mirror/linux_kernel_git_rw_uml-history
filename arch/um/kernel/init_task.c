@@ -42,10 +42,6 @@ void unprotect_stack(unsigned long stack)
 
 void free_task_struct(struct task_struct *task)
 {
-	unsigned long stack;
-
-	stack = (unsigned long) task;
-	unprotect_stack(stack);
 	free_pages((unsigned long) task, 2);
 }
 
