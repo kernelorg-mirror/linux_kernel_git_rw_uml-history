@@ -33,6 +33,7 @@ void timer_irq(int user_mode)
 {
 	int ticks = missed_ticks;
 
+        if(!timer_irq_inited) return;
 	missed_ticks = 0;
 	while(ticks--) do_IRQ(TIMER_IRQ, user_mode);
 }
