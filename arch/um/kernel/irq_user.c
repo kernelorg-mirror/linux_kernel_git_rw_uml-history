@@ -64,16 +64,24 @@ int activate_fd(int irq, int fd, void *dev_id)
 	struct irq_fd *new_fd;
 	int pid, retval;
 
+	for(new_fd = active_fds;new_fd;new_fd = new_fd->next){
+		if(new_fd->fd == fd){
+			printk("Registering fd %d twice\n", fd);
+			printk("Irqs : %d, %d\n", new_fd->irq, irq);
+			printk("Ids : 0x%x, 0x%x\n", new_fd->id, dev_id);
+			return(-EIO);
+		}
+	}
 	if((retval = fcntl(fd, F_SETFL, O_ASYNC | O_NONBLOCK)) < 0){
 		printk("Failed to set O_ASYNC and O_NONBLOCK on fd # %d, "
 		       "errno = %d\n", fd, errno);
-		return(retval);
+		return(-retval);
 	}
 	pid = external_pid(NULL);
 	if((retval = fcntl(fd, F_SETOWN, pid)) < 0){
 		printk("Failed to fcntl F_SETOWN fd %d to pid %d, "
 		       "errno = %d\n", pid, errno);
-		return(retval);
+		return(-retval);
 	}
 	new_fd = um_kmalloc(sizeof(*new_fd));
 	if(new_fd == NULL) return(-ENOMEM);
