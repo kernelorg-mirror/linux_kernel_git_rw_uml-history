@@ -409,7 +409,7 @@ int get_pty(void)
 		return(-1);
 	}
 	if(grantpt(fd) < 0){
-		printk("get_ptr : Couldn't grant pty - errno = %d\n");
+		printk("get_ptr : Couldn't grant pty - errno = %d\n", errno);
 		return(-1);
 	}
 	if(unlockpt(fd) < 0){
