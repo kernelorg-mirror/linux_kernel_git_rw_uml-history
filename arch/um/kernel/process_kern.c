@@ -66,7 +66,6 @@ int pid_to_processor_id(int pid)
 	for(i = 0; i < smp_num_cpus; i++){
 		if(cpu_tasks[i].pid == pid) return(i);
 	}
-	tracer_panic("Couldn't find pid %d in cpu_tasks", pid);
 	return(-1);
 }
 
@@ -82,19 +81,17 @@ void set_init_pid(int pid)
 		panic("Can't create switch pipe for init_task");
 }
 
-int set_user_thread(void *t, int on, int restore_regs, int protect_mem)
+int set_user_mode(void *t, int restore_regs, int protect_mem)
 {
 	struct task_struct *task;
-	int ret;
 
 	task = t ? t : current;
-	if(on == task->thread.tracing) return(on);
-	ret = task->thread.tracing;
-	task->thread.request.op = on ? OP_TRACE_ON : OP_TRACE_OFF;
+	if(task->thread.tracing) return(1);
+	task->thread.request.op = OP_TRACE_ON;
 	task->thread.request.u.tracing.restore_regs = restore_regs;
-	if(on && protect_mem) protect_kernel_mem();
+	if(protect_mem) protect_kernel_mem();
 	usr1_pid(getpid());
-	return(ret);
+	return(0);
 }
 
 void set_tracing(void *task, int tracing)
@@ -402,11 +399,15 @@ int do_proc_op(void *t, int proc_id)
 	switch(op){
 	case OP_NONE:
 	case OP_TRACE_ON:
-	case OP_TRACE_OFF:
 		break;
 	case OP_EXEC:
-		do_exec(thread->extern_pid, thread->request.u.exec.pid);
-		break;
+		{
+			int new_pid = thread->request.u.exec.pid;
+			do_exec(thread->extern_pid, new_pid);
+			thread->extern_pid = new_pid;
+			cpu_tasks[task->processor].pid = new_pid;
+			break;
+		}
 	case OP_THREAD:
 		pid = start_kernel_thread(thread->request.u.thread.new_task,
 					  thread->request.u.thread.proc,
@@ -533,7 +534,7 @@ void finish_fork_handler(int sig)
 	free_page(current->thread.temp_stack);
 	change_sig(SIGUSR1, 1);
 	unblock_signals();
-	set_user_thread(current, 1, 1, 1);
+	set_user_mode(current, 1, 1);
 }
 
 void *process_state(void *t)
@@ -562,22 +563,13 @@ int get_repeat_syscall(void *t)
 
 void set_repeat_syscall(void *t, int again)
 {
-	struct task_struct *task;
+	struct task_struct *task = t ? t : current;
 
-	task = t ? t : current;
 	task->thread.repeat_syscall = again;
 }
 
 void dump_thread(struct pt_regs *regs, struct user *u)
 {
-}
-
-int switching_modes(void *t)
-{
-	struct task_struct *task;
-
-	task = t;
-	return(task->thread.request.op == OP_TRACE_OFF);
 }
 
 void enable_hlt(void)
@@ -775,6 +767,23 @@ static int jail = 0;
 
 static int __init jail_setup(char *line, int *add)
 {
+	int ok = 1;
+#ifdef CONFIG_SMP
+	printf("'jail' may not used used in a kernel with CONFIG_SMP "
+	       "enabled\n");
+	ok = 0;
+#endif
+#ifdef CONFIG_HOSTFS
+	printf("'jail' may not used used in a kernel with CONFIG_HOSTFS "
+	       "enabled\n");
+	ok = 0;
+#endif
+#ifdef CONFIG_MODULES
+	printf("'jail' may not used used in a kernel with CONFIG_MODULES "
+	       "enabled\n");
+	ok = 0;
+#endif	
+	if(!ok) exit(1);
 	jail = 1;
 	*add = 1;
 	return(0);
