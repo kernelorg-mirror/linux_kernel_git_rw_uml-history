@@ -6,18 +6,39 @@ define_bool CONFIG_BINFMT_MISC y
 define_bool CONFIG_BLK_DEV_FHD y
 define_bool CONFIG_STDIO_CONSOLE y
 define_bool CONFIG_SSL y
-define_bool CONFIG_QUOTA y
-define_bool CONFIG_PROC_FS y
-define_bool CONFIG_EXT2_FS y
-define_bool CONFIG_UNIX98_PTYS y
-define_bool CONFIG_DEVPTS_FS y
 define_bool CONFIG_INET y
 define_bool CONFIG_1GB y
+define_bool CONFIG_UNIX98_PTYS y
 define_int CONFIG_UNIX98_PTY_COUNT 256
 define_bool CONFIG_NET_UMN y
 define_bool CONFIG_INET y
 define_bool CONFIG_UNIX y
 define_bool CONFIG_UID16 y
+
+mainmenu_name 'Main Menu'
+
+mainmenu_option next_comment
+comment 'Processor features'
 bool 'Symmetric multi-processing support' CONFIG_SMP
-bool '/dev file system support (EXPERIMENTAL)' CONFIG_DEVFS_FS
-dep_bool '  Debug devfs' CONFIG_DEVFS_DEBUG $CONFIG_DEVFS_FS
+endmenu
+
+mainmenu_option next_comment
+comment 'Filesystem support'
+bool 'Any filesystems other than ext2, proc and devfs' CONFIG_PROMPT_FS
+if [ "$CONFIG_PROMPT_FS" = "y" ]; then
+  source fs/Config.in
+else
+  # TODO: Do any of these 4 define_bool statements need to be outside the `if'?
+  define_bool CONFIG_QUOTA y
+  define_bool CONFIG_PROC_FS y
+  define_bool CONFIG_EXT2_FS y
+  define_bool CONFIG_DEVPTS_FS y
+  bool '/dev file system support (EXPERIMENTAL)' CONFIG_DEVFS_FS
+  dep_bool '  Debug devfs' CONFIG_DEVFS_DEBUG $CONFIG_DEVFS_FS
+fi
+endmenu
+
+mainmenu_option next_comment
+comment 'Kernel hacking'
+bool 'Enable kernel debugging symbols' CONFIG_DEBUGSYM
+endmenu
