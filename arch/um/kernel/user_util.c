@@ -336,11 +336,11 @@ void unblock_shlib_mem(void)
   munmap((void *) 0x40000000, 0x20000000);
 }
 
-int clone_and_wait(int (*fn)(void *), void *sp, int flags)
+int clone_and_wait(int (*fn)(void *), void *arg, void *sp, int flags)
 {
   int pid;
 
-  pid = clone(fn, sp, flags, NULL);
+  pid = clone(fn, sp, flags, arg);
   wait_for_stop(pid, SIGSTOP);
   return(pid);
 }
