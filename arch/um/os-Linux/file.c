@@ -19,25 +19,25 @@
 #include "user.h"
 #include "kern_util.h"
 
-static void copy_stat(struct uml_stat* dst, struct stat64* src)
+static void copy_stat(struct uml_stat *dst, struct stat64 *src)
 {
-	*dst=((struct uml_stat) {
-		.st_dev     = src->st_dev,     /* device */
-		.st_ino     = src->st_ino,     /* inode */
-		.st_mode    = src->st_mode,    /* protection */
-		.st_nlink   = src->st_nlink,   /* number of hard links */
-		.st_uid     = src->st_uid,     /* user ID of owner */
-		.st_gid     = src->st_gid,     /* group ID of owner */
-		.st_size    = src->st_size,    /* total size, in bytes */
-		.st_blksize = src->st_blksize, /* blocksize for filesys I/O */
-		.st_blocks  = src->st_blocks,  /* number of blocks allocated */
-		.st_atime   = src->st_atime,   /* time of last access */
-		.st_mtime   = src->st_mtime,   /* time of last modification */
-		.st_ctime   = src->st_ctime,   /* time of last change */
+	*dst = ((struct uml_stat) {
+		.ust_dev     = src->st_dev,     /* device */
+		.ust_ino     = src->st_ino,     /* inode */
+		.ust_mode    = src->st_mode,    /* protection */
+		.ust_nlink   = src->st_nlink,   /* number of hard links */
+		.ust_uid     = src->st_uid,     /* user ID of owner */
+		.ust_gid     = src->st_gid,     /* group ID of owner */
+		.ust_size    = src->st_size,    /* total size, in bytes */
+		.ust_blksize = src->st_blksize, /* blocksize for filesys I/O */
+		.ust_blocks  = src->st_blocks,  /* number of blocks allocated */
+		.ust_atime   = src->st_atime,   /* time of last access */
+		.ust_mtime   = src->st_mtime,   /* time of last modification */
+		.ust_ctime   = src->st_ctime,   /* time of last change */
 	});
 }
 
-int os_stat_fd(const int fd, struct uml_stat* ubuf)
+int os_stat_fd(const int fd, struct uml_stat *ubuf)
 {
 	struct stat64 sbuf;
 	int err;
@@ -49,22 +49,25 @@ int os_stat_fd(const int fd, struct uml_stat* ubuf)
 	if(err < 0) 
 		return(-errno);
 
-	copy_stat(ubuf, &sbuf);
+	if(ubuf != NULL)
+		copy_stat(ubuf, &sbuf);
 	return(err);
 }
 
-int os_stat_file(const char* file_name, struct uml_stat* ubuf)
+int os_stat_file(const char *file_name, struct uml_stat *ubuf)
 {
 	struct stat64 sbuf;
 	int err;
 
 	do {
 		err = stat64(file_name, &sbuf);
-	} while((err < 0) && (errno==EINTR)) ;
+	} while((err < 0) && (errno == EINTR)) ;
 
 	if(err < 0) 
 		return(-errno);
-	copy_stat(ubuf, &sbuf);
+
+	if(ubuf != NULL)
+		copy_stat(ubuf, &sbuf);
 	return(err);
 }
 
@@ -220,12 +223,12 @@ int os_file_type(char *file)
 	if(err < 0)
 		return(err);
 
-	if(S_ISDIR(buf.st_mode)) return(OS_TYPE_DIR);
-	else if(S_ISLNK(buf.st_mode)) return(OS_TYPE_SYMLINK);
-	else if(S_ISCHR(buf.st_mode)) return(OS_TYPE_CHARDEV);
-	else if(S_ISBLK(buf.st_mode)) return(OS_TYPE_BLOCKDEV);
-	else if(S_ISFIFO(buf.st_mode)) return(OS_TYPE_FIFO);
-	else if(S_ISSOCK(buf.st_mode)) return(OS_TYPE_SOCK);
+	if(S_ISDIR(buf.ust_mode)) return(OS_TYPE_DIR);
+	else if(S_ISLNK(buf.ust_mode)) return(OS_TYPE_SYMLINK);
+	else if(S_ISCHR(buf.ust_mode)) return(OS_TYPE_CHARDEV);
+	else if(S_ISBLK(buf.ust_mode)) return(OS_TYPE_BLOCKDEV);
+	else if(S_ISFIFO(buf.ust_mode)) return(OS_TYPE_FIFO);
+	else if(S_ISSOCK(buf.ust_mode)) return(OS_TYPE_SOCK);
 	else return(OS_TYPE_FILE);
 }
 
@@ -362,7 +365,7 @@ int os_file_size(char *file, long long *size_out)
 		return(err);
 	}
 
-	if(S_ISBLK(buf.st_mode)){
+	if(S_ISBLK(buf.ust_mode)){
 		int fd, blocks;
 
 		fd = os_open_file(file, of_read(OPENFLAGS()), 0);
@@ -381,7 +384,7 @@ int os_file_size(char *file, long long *size_out)
 		os_close_file(fd);
 		return(0);
 	}
-	*size_out = buf.st_size;
+	*size_out = buf.ust_size;
 	return(0);
 }
 

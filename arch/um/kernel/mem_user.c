@@ -121,7 +121,7 @@ static int __init parse_iomem(char *str, int *add)
 	*new = ((struct iomem_region) { .next		= iomem_regions,
 					.driver		= driver,
 					.fd		= fd,
-					.size		= buf.st_size,
+					.size		= buf.ust_size,
 					.phys		= 0,
 					.virt		= 0 });
 	iomem_regions = new;

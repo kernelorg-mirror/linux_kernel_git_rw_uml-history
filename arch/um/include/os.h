@@ -29,18 +29,18 @@
  * (if they are wrong here, they are wrong there...).
  */
 struct uml_stat {
-	int                st_dev;        /* device */
-	unsigned long long st_ino;        /* inode */
-	int                st_mode;       /* protection */
-	int                st_nlink;      /* number of hard links */
-	int                st_uid;        /* user ID of owner */
-	int                st_gid;        /* group ID of owner */
-	unsigned long long st_size;       /* total size, in bytes */
-	int                st_blksize;    /* blocksize for filesystem I/O */
-	unsigned long long st_blocks;     /* number of blocks allocated */
-	unsigned long      st_atime;      /* time of last access */
-	unsigned long      st_mtime;      /* time of last modification */
-	unsigned long      st_ctime;      /* time of last change */
+	int                ust_dev;        /* device */
+	unsigned long long ust_ino;        /* inode */
+	int                ust_mode;       /* protection */
+	int                ust_nlink;      /* number of hard links */
+	int                ust_uid;        /* user ID of owner */
+	int                ust_gid;        /* group ID of owner */
+	unsigned long long ust_size;       /* total size, in bytes */
+	int                ust_blksize;    /* blocksize for filesystem I/O */
+	unsigned long long ust_blocks;     /* number of blocks allocated */
+	unsigned long      ust_atime;      /* time of last access */
+	unsigned long      ust_mtime;      /* time of last modification */
+	unsigned long      ust_ctime;      /* time of last change */
 };
 
 struct openflags {
