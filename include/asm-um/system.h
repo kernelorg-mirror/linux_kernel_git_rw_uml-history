@@ -6,7 +6,9 @@
 #undef prepare_to_switch
 #undef switch_to
 #undef __save_flags
+#undef save_flags
 #undef __restore_flags
+#undef restore_flags
 #undef __cli
 #undef __sti
 #undef cli
@@ -18,23 +20,26 @@
 
 #define prepare_to_switch() do ; while(0)
 
-void switch_to(void *prev, void *next, void *last);
+void *_switch_to(void *prev, void *next);
 
-extern int set_signals(int block);
-extern void block_signals(void);
-extern void unblock_signals(void);
+#define switch_to(prev, next, last) prev = _switch_to(prev, next)
 
-#define local_irq_save(flags) do { (flags) = set_signals(1); } while(0)
+extern int set_signals(void *t, int block);
+extern void block_signals(void *task);
+extern void unblock_signals(void *task);
 
-#define local_irq_restore(flags) do { set_signals(flags); } while(0)
+#define local_irq_save(flags) \
+  do { (flags) = set_signals(current, 1); } while(0)
 
-#define local_irq_enable() unblock_signals()
-#define local_irq_disable() block_signals()
+#define local_irq_restore(flags) do { set_signals(current, flags); } while(0)
 
-#define __sti() unblock_signals()
-#define sti() unblock_signals()
-#define __cli() block_signals()
-#define cli() block_signals()
+#define local_irq_enable() unblock_signals(current)
+#define local_irq_disable() block_signals(current)
+
+#define __sti() unblock_signals(current)
+#define sti() unblock_signals(current)
+#define __cli() block_signals(current)
+#define cli() block_signals(current)
 
 #define __save_flags(x) local_irq_save(x)
 #define save_flags(x) __save_flags(x)
