@@ -7,14 +7,18 @@ OS := $(shell uname -s)
 
 ARCH_DIR = arch/um
 
-subdir-y := fs drivers kernel sys-$(SUBARCH) os-$(OS)
+core-y := kernel sys-$(SUBARCH) os-$(OS)
+drivers-y := fs drivers
+subdir-y := $(core-y) $(drivers-y)
 SUBDIRS += $(foreach dir,$(subdir-y),$(ARCH_DIR)/$(dir))
-LIBS += $(foreach dir,$(subdir-y),$(ARCH_DIR)/$(dir)/built-in.o)
+
+CORE_FILES += $(foreach dir,$(core-y),$(ARCH_DIR)/$(dir)/built-in.o)
+DRIVERS += $(foreach dir,$(drivers-y),$(ARCH_DIR)/$(dir)/built-in.o)
 
 include $(ARCH_DIR)/Makefile-$(SUBARCH)
 include $(ARCH_DIR)/Makefile-os-$(OS)
 
-EXTRAVERSION := $(EXTRAVERSION)-26um
+EXTRAVERSION := $(EXTRAVERSION)-27um
 
 include/linux/version.h: arch/$(ARCH)/Makefile
 
@@ -77,8 +81,9 @@ endif
 
 GEN_HEADERS += $(ARCH_DIR)/include/task.h $(ARCH_DIR)/include/kern_constants.h 
 
-linux: $(ARCH_SYMLINKS) $(SYS_HEADERS) $(GEN_HEADERS) $(ARCH_DIR)/main.o \
-	vmlinux $(ARCH_DIR)/link.ld
+setup: $(ARCH_SYMLINKS) $(SYS_HEADERS) $(GEN_HEADERS) 
+
+linux: setup $(ARCH_DIR)/main.o vmlinux $(ARCH_DIR)/link.ld
 	mv vmlinux vmlinux.o
 	$(CC) -Wl,-T,$(ARCH_DIR)/link.ld -static $(LINK-y) $(LINK_WRAPS) \
 		-o linux $(ARCH_DIR)/main.o vmlinux.o -L/usr/lib -lutil
@@ -132,7 +137,7 @@ $(ARCH_DIR)/include/uml-config.h :
 	ln -sf $(TOPDIR)/include/linux/autoconf.h $@
 
 $(ARCH_DIR)/util/mk_task : $(ARCH_DIR)/util/mk_task_user.c \
-	$(ARCH_DIR)/util/mk_task_kern.c 
+	$(ARCH_DIR)/util/mk_task_kern.c $(SYS_HEADERS)
 	$(MAKE) $(MFLAGS) -C $(ARCH_DIR)/util mk_task
 
 $(ARCH_DIR)/util/mk_constants : $(ARCH_DIR)/util/mk_constants_user.c \
