@@ -224,6 +224,7 @@ int wait_for_stop(int pid, int sig, int cont_type)
 			else if((WSTOPSIG(status) == SIGVTALRM) ||
 				(WSTOPSIG(status) == SIGALRM) ||
 				(WSTOPSIG(status) == SIGIO) ||
+				(WSTOPSIG(status) == SIGPROF) ||
 				(WSTOPSIG(status) == SIGCHLD)){
 				ptrace(cont_type, pid, 0, WSTOPSIG(status));
 				continue;
@@ -234,28 +235,6 @@ int wait_for_stop(int pid, int sig, int cont_type)
 			      "with %d\n", pid, sig);
 		}
 		return(status);
-	}
-}
-
-static int mem_blocked = 0;
-
-void block_shlib_mem(void)
-{
-	if(mem_blocked || (NESTING > 0)) return;
-	mem_blocked = 1;
-	if(mmap((void *) 0x40000000, 0x20000000, PROT_NONE, 
-		MAP_ANONYMOUS | MAP_FIXED | MAP_PRIVATE, -1, 
-		0) != (void *) 0x40000000){
-		printf("mmap failed in linux_main\n");
-		exit(1);
-	}
-}
-
-void unblock_shlib_mem(void)
-{
-	if(NESTING == 0){
-		mem_blocked = 0;
-		munmap((void *) 0x40000000, 0x20000000);
 	}
 }
 
