@@ -123,9 +123,14 @@ void forward_interrupts(int pid)
 	struct irq_fd *irq;
 
 	for(irq=active_fds;irq != NULL;irq = irq->next){
-		if(fcntl(irq->fd, F_SETOWN, pid) < 0)
-			printk("Failed to forward %d to pid %d, "
-			       "errno = %d\n", irq->fd, pid, errno);
+		if(fcntl(irq->fd, F_SETOWN, pid) < 0){
+			int save_errno = errno;
+			if(fcntl(irq->fd, F_GETOWN, 0) != pid){
+				printk("Failed to forward %d to pid %d, "
+				       "errno = %d\n", irq->fd, pid, 
+				       save_errno);
+			}
+		}
 		irq->pid = pid;
 	}
 }
