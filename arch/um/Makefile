@@ -1,6 +1,9 @@
 include arch/$(ARCH)/Makefile-$(SUBARCH)
 
-EXTRAVERSION := $(EXTRAVERSION)-6um
+UML_VERSION = -1um
+EXTRAVERSION := $(EXTRAVERSION)$(UML_VERSION)
+MODLIB  := $(INSTALL_MOD_PATH)/lib/modules/$(KERNELRELEASE)$(UML_VERSION)
+include/linux/version.h: arch/$(ARCH)/Makefile
 
 ARCH_DIR = $(TOPDIR)/arch/um
 
@@ -68,7 +71,7 @@ archclean:
 	rm -f link.ld
 	@$(MAKEBOOT) clean
 
-archdep:
+archdep: $(ARCH_SYMLINKS)
 	@$(MAKEBOOT) dep
 
 include/asm-um/arch:
