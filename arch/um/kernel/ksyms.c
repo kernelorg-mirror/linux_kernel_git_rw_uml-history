@@ -8,6 +8,8 @@
 #include "asm/page.h"
 #include "kern_util.h"
 #include "user_util.h"
+#include "os.h"
+#include "helper.h"
 
 EXPORT_SYMBOL(stop);
 EXPORT_SYMBOL(strtok);
@@ -29,9 +31,15 @@ EXPORT_SYMBOL(arch_validate);
 EXPORT_SYMBOL(region_pa);
 EXPORT_SYMBOL(phys_mem_map);
 
+EXPORT_SYMBOL(os_pipe);
+EXPORT_SYMBOL(helper_wait);
+EXPORT_SYMBOL(run_helper);
+EXPORT_SYMBOL(tracing_pid);
+
 /* This is here because UML expands open to sys_open, not to a system
  * call instruction.
  */
 EXPORT_SYMBOL(sys_open);
 EXPORT_SYMBOL(sys_lseek);
 EXPORT_SYMBOL(sys_read);
+
