@@ -27,8 +27,9 @@ int hz(void)
 
 void timer_handler(int sig)
 {
-	int user_mode;
+	int user_mode, save_errno;
 
+	save_errno = errno;
 	user_mode = set_user_thread(NULL, 0, 0);
 	change_sig(SIGUSR1, 1);
 	unblock_signals();
@@ -40,6 +41,7 @@ void timer_handler(int sig)
 	}		
 	change_sig(SIGUSR1, 0);
 	set_user_thread(NULL, user_mode, 0);
+	errno = save_errno;
 }
 
 void boot_timer_handler(int sig)

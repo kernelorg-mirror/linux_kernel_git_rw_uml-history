@@ -8,6 +8,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
+#include <errno.h>
 #include <sys/types.h>
 #include <sys/time.h>
 #include "user_util.h"
@@ -32,8 +33,9 @@ void sigio_handler(int sig)
 {
 	struct irq_fd *irq_fd;
 	struct timeval tv;
-	int i, n, user_mode;
+	int i, n, user_mode, save_errno;
 
+	save_errno = errno;
 	user_mode = set_user_thread(NULL, 0, 0);
 	change_sig(SIGUSR1, 1);
 	if(user_mode) fill_in_regs(process_state(NULL, NULL, NULL), &sig + 1);
@@ -63,6 +65,7 @@ void sigio_handler(int sig)
 	}
 	change_sig(SIGUSR1, 0);
 	set_user_thread(NULL, user_mode, 0);
+	errno = save_errno;
 }
 
 int activate_fd(int irq, int fd, void *dev_id)

@@ -13,6 +13,8 @@
  * includes.
  */
 
+extern int errno;
+
 extern int getpid(void);
 extern int clone(int (*proc)(void *), void *sp, int flags, void *data);
 extern int sleep(int);
@@ -20,6 +22,7 @@ extern int printf(char *fmt, ...);
 extern char *strerror(int errnum);
 extern char *ptsname(int __fd);
 extern int munmap(void *, int);
+extern void *sbrk(int increment);
 
 #endif __KERN_H__
 
