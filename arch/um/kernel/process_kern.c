@@ -209,7 +209,12 @@ void *_switch_to(void *prev, void *next)
 
 void do_bh(void)
 {
-  if((bh_mask & bh_active) != 0) do_bottom_half();
+#ifndef __SMP__
+	if (softirq_state[0].active&softirq_state[0].mask)
+		do_softirq();
+#else
+	#error Need to update do_bh
+#endif
 }
 
 int ret_from_sys_call(void *t)
