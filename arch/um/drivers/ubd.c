@@ -67,14 +67,20 @@ static struct gendisk fake_gendisk = {
 	&ubd_blops,		/* file operations */
 };
 
+#ifdef CONFIG_BLK_DEV_UBD_SYNC
+#define OPEN_FLAGS O_RDWR | O_SYNC
+#else
+#define OPEN_FLAGS O_RDWR
+#endif
+
 struct {
 	char *file;
 	int count;
 	int fd;
 	int size;
 	int openflags;
-} ubd_dev[MAX_DEV] = { { "root_fs", 0, -1, 0, O_RDWR }, 
-		       [ 1 ... MAX_DEV - 1 ] = { NULL, 0, -1, -1, O_RDWR } };
+} ubd_dev[MAX_DEV] = { { "root_fs", 0, -1, 0, OPEN_FLAGS }, 
+		       [ 1 ... MAX_DEV - 1 ] = { NULL, 0, -1, -1, OPEN_FLAGS } };
 
 static struct hd_driveid ubd_id = {
         cyls:		0,
@@ -141,7 +147,7 @@ int sync = 0;
 static int ubd_setup(char *str)
 {
 	int n;
-	int openflags = O_RDWR;
+	int sync, perm = O_RDWR;
 
 	n = *str++;
 	if(n == '='){
@@ -171,8 +177,13 @@ static int ubd_setup(char *str)
 		printk("ubd_setup : index out of range\n");
 		return(1);
 	}
+	sync = ubd_dev[n].openflags & O_SYNC;
 	if (*str == 'r') {
-		openflags = O_RDONLY;
+		perm = O_RDONLY;
+		str++;
+	}
+	if (*str == 's') {
+		sync = O_SYNC;
 		str++;
 	}
 	if(*str++ != '='){
@@ -180,7 +191,7 @@ static int ubd_setup(char *str)
 		return(1);
 	}
 	ubd_dev[n].file = str;
-	ubd_dev[n].openflags = openflags;
+	ubd_dev[n].openflags = perm | sync;
 	return(1);
 }
 
@@ -340,7 +351,7 @@ static int ubd_open(struct inode * inode, struct file * filp)
 	        return -ENODEV;
 	ubd_dev[n].count++;
 	if ((filp->f_mode & FMODE_WRITE) && 
-	    (ubd_dev[n].openflags == O_RDONLY)){
+	    ((ubd_dev[n].openflags & ~O_SYNC) == O_RDONLY)){
 	        if(--ubd_dev[n].count == 0) close(ubd_dev[n].fd);
 	        return -EROFS;
 	}

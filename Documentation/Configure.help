@@ -10750,6 +10750,26 @@ CONFIG_USB_DSBR
   The module will be called dsbr100.o. If you want to compile it as a
   module, say M here and read Documentation/modules.txt.
 
+Always do synchronous disk IO for UBD
+CONFIG_BLK_DEV_UBD_SYNC
+  The User-Mode Linux port includes a driver called UBD which will let
+  you access arbitrary files on the host computer as block devices.
+  Writes to such a block device are not immediately written to the
+  host's disk; this may cause problems if, for example, the User-Mode
+  Linux 'Virtual Machine' uses a journalling filesystem and the host
+  computer crashes.
+
+  Synchronous operation (i.e. always writing data to the host's disk
+  immediately) is configurable on a per-UBD basis by using a special
+  kernel command line option. Alternatively, you can say Y here to turn
+  on synchronous operation by default for all block.
+
+  If you're running a journalling filesystem (like reiserfs, for example)
+  in your virtual machine, you will want to say Y here. If you care for
+  the safety of the data in your virtual machine, Y is a wise choice too.
+  In all other cases (for example, if you're just playing around with
+  User-Mode Linux) you can choose N.
+
 Prompt for filesystems other than ext2, proc, /dev/pts, /dev
 CONFIG_PROMPT_FS
   Most User-Mode Linux users will use one of the pre-built root
