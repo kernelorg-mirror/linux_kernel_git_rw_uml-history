@@ -50,12 +50,7 @@ void start_thread(struct pt_regs * regs, unsigned long eip, unsigned long esp)
   current->thread.starting_exec = 0;
   add_kernel_vma(current);
   flush_tlb_mm(current->mm);
-  if(current->thread.signal_stack == 0){
-    current->thread.signal_stack = alloc_new_stack();
-    set_sigstack((void *) current->thread.signal_stack, SIGSEGV, 
-		 user_segv_handler, 1, 0, SIGVTALRM);
-  }
-  else set_signal_handler(SIGSEGV, user_segv_handler);
+  set_signal_handler(SIGSEGV, user_segv_handler);
   set_sigstack(NULL, SIGUSR2, syscall_handler, 0, 1, -1);
   memset((void *) (esp & PAGE_MASK), 0, (esp & ~PAGE_MASK) - sizeof(void *));
   current->thread.request.op = OP_EXEC;
@@ -64,9 +59,9 @@ void start_thread(struct pt_regs * regs, unsigned long eip, unsigned long esp)
   usr1_pid(getpid());
 }
 
-void kern_finish_exec(unsigned long ip, unsigned long sp, int pid)
+void kern_finish_exec(void *task, unsigned long ip, unsigned long sp, int pid)
 {
-  set_tracing(1);
+  set_tracing(task, 1);
   finish_exec(pid, ip, sp);
 }
 

@@ -17,8 +17,11 @@ static int kill_off_processes(void)
   return(main_pid);
 }
 
+extern struct task_struct *input_task;
+
 void machine_restart(char * __unused)
 {
+  input_task = current;
   current->thread.request.u.input_request.op = INPUT_REBOOT;
   usr1_pid(kill_off_processes());
   kill_pid(getpid());
@@ -26,6 +29,7 @@ void machine_restart(char * __unused)
 
 void machine_power_off(void)
 {
+  input_task = current;
   current->thread.request.u.input_request.op = INPUT_HALT;
   usr1_pid(kill_off_processes());
   kill_pid(getpid());

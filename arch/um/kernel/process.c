@@ -31,6 +31,11 @@ void usr1_pid(int pid)
   kill(pid, SIGUSR1);
 }
 
+void cont_pid(int pid)
+{
+  kill(pid, SIGCONT);
+}
+
 void exit_thread(void)
 {
 }
@@ -47,7 +52,7 @@ int nhandles = 0;
 
 int handling_signal = 0;
 
-void signal_handler(unsigned long h, int sig)
+void signal_handler(void *task, unsigned long h, int sig)
 {
   __sighandler_t handler, segv_handler;
   int index;
@@ -59,9 +64,9 @@ void signal_handler(unsigned long h, int sig)
   gettimeofday(&handle_record[index].start, NULL);
   handler = (__sighandler_t) h;
   segv_handler = set_signal_handler(SIGSEGV, user_segv_handler);
-  set_user_thread(1);
+  set_user_thread(task, 1);
   (*handler)(sig);
-  set_user_thread(0);
+  set_user_thread(task, 0);
   set_signal_handler(SIGSEGV, segv_handler);
   gettimeofday(&handle_record[index].end, NULL);
 }
@@ -81,7 +86,7 @@ void set_sigstack(void *sig_stack, int sig, void (*handler)(int),
   if(alt_stack){
     stack.ss_sp = (__ptr_t) sig_stack;
     stack.ss_flags = 0;
-    stack.ss_size = page_size() - sizeof(void *);
+    stack.ss_size = 2 * page_size() - sizeof(void *);
     if(sigaltstack(&stack, NULL) != 0)
       panic("sigaltstack failed");
     action.sa_flags |= SA_ONSTACK;
@@ -131,24 +136,21 @@ void trace_myself(void)
     panic("ptrace failed in trace_myself");
 }
 
-struct reg_fd {
-  int fd;
-  void (*proc)(int);
-};
-
-static struct reg_fd reg_fd[32];
+struct reg_fd reg_fd[32];
 static int next_reg = 0;
 static fd_set input_fds;
 static int max_fd;
 static int shutting_down = 0;
 static int do_reboot = 0;
 
+extern void *input_task;
+
 static void handler(int sig)
 {
   void (*proc)(int);
   int op, new_fd, response_pid;
 
-  op = get_input_request(&new_fd, &proc, &response_pid);
+  op = get_input_request(input_task, &new_fd, &proc, &response_pid);
   switch(op){
   case INPUT_REBOOT:
     shutting_down = 1;
@@ -194,7 +196,7 @@ int input_loop(void)
       if(FD_ISSET(i, &fds)){
 	for(j=0;j<next_reg;j++){
 	  if(reg_fd[j].fd == i){
-	    (*reg_fd[j].proc)(i);
+	    input_notify(j);
 	    break;
 	  }
 	}
@@ -223,6 +225,6 @@ void (*set_signal_handler(int sig, void (*new_handler)(int)))(int)
   sigaction(sig, NULL, &action);
   old_handler = action.sa_handler;
   action.sa_handler = new_handler;
-  sigaction(SIGSEGV, &action, NULL);
+  sigaction(sig, &action, NULL);
   return(old_handler);
 }

@@ -50,12 +50,15 @@ static int start_kernel_proc(void *unused)
 {
   int pid;
 
-  pid = linux_getpid();
+  pid = getpid();
   set_extern_pid(0, pid);
   add_signal_handler(SIGSEGV, kern_segv_handler);
   signal_init();
   printk("idle thread pid = %d\n", pid);
-  block_signals();
+  block_signals(NULL);
+  cpu_tasks[0].pid = pid;
+  cpu_tasks[0].task = current;
+  smp_num_cpus = 1;
   start_kernel();
   return(0);
 }
@@ -69,6 +72,8 @@ unsigned long physmem;
 unsigned long start_vm;
 unsigned long end_vm;
 int physmem_inode;
+
+int ncpus = 1;
 
 static unsigned long __init memparse(char *ptr)
 {
@@ -153,14 +158,18 @@ int linux_main(int argc, char **argv)
   free_bootmem(__pa(physmem) + bootmap_size, 
 	       high_physmem - physmem - bootmap_size);
 
-  init_task.thread.kernel_stack_page = 
-    (unsigned long) alloc_bootmem_low_pages(PAGE_SIZE);
-  stack_protections(init_task.thread.kernel_stack_page, PAGE_SIZE);
+  /*
+  init_task_ptr = alloc_bootmem_low_pages(2 * PAGE_SIZE);
+  *((struct task_struct *) init_task_ptr) = 
+    ((struct task_struct) INIT_TASK(init_task_u.task));
+  */
+  init_task.thread.kernel_stack = (unsigned long) &init_task;
+  stack_protections(init_task.thread.kernel_stack, 2 * PAGE_SIZE);
   signal_stack = (unsigned long) alloc_bootmem_low_pages(PAGE_SIZE);
   stack_protections(signal_stack, PAGE_SIZE);
   init_info.proc = start_kernel_proc;
-  init_info.sp = (void *) init_task.thread.kernel_stack_page + 
-    PAGE_SIZE - sizeof(unsigned long);
+  init_info.sp = (void *) init_task.thread.kernel_stack +  2 * PAGE_SIZE -
+    sizeof(unsigned long);
   clone(signals, (void *) signal_stack + PAGE_SIZE - sizeof(unsigned long), 
 	CLONE_FILES | SIGCHLD, &init_info);
   set_cmdline("(input thread)");
@@ -172,7 +181,6 @@ static struct mm_struct init_real_mm = EMPTY_MM;
 void setup_arch(char **cmdline_p)
 {
   *cmdline_p = saved_command_line;
-  current = &init_task;
   current->thread.real_mm = &init_real_mm;
 }
 

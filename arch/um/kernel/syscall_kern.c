@@ -663,46 +663,66 @@ int execute_syscall(int syscall, unsigned long *args)
   return(res);
 }
 
-void store_syscall(int syscall, unsigned long arg1, unsigned long arg2,
-		   unsigned long arg3, unsigned long arg4, unsigned long arg5)
+void store_syscall(void *t, int syscall, unsigned long arg1, 
+		   unsigned long arg2, unsigned long arg3, unsigned long arg4, 
+		   unsigned long arg5)
 {
-  current->thread.syscall.id = syscall;
-  current->thread.syscall.args[0] = arg1;
-  current->thread.syscall.args[1] = arg2;
-  current->thread.syscall.args[2] = arg3;
-  current->thread.syscall.args[3] = arg4;
-  current->thread.syscall.args[4] = arg5;
+  struct task_struct *task;
+
+  task = t;
+  task->thread.syscall.id = syscall;
+  task->thread.syscall.args[0] = arg1;
+  task->thread.syscall.args[1] = arg2;
+  task->thread.syscall.args[2] = arg3;
+  task->thread.syscall.args[3] = arg4;
+  task->thread.syscall.args[4] = arg5;
 }
 
-void set_syscall_result(int result, int for_real)
+void set_syscall_result(void *t, int result, int again, int for_real)
 {
-  if(current->thread.syscall.have_result)
+  struct task_struct *task;
+
+  if(t == NULL) task = current;
+  else task = t;
+  if(task->thread.syscall.have_result)
     panic("Already have result in set_syscall_result");
-  current->thread.syscall.result = result;
-  current->thread.syscall.have_result = for_real;
+  task->thread.syscall.result = result;
+  task->thread.syscall.again = again;
+  task->thread.syscall.have_result = for_real;
 }
 
-int have_syscall_result(int *result_out)
+int have_syscall_result(void *t, int *result_out)
 {
-  if(current->thread.syscall.have_result){
-    current->thread.syscall.have_result = 0;
-    *result_out = current->thread.syscall.result;
+  struct task_struct *task;
+
+  task = t;
+  if(task->thread.syscall.have_result){
+    task->thread.syscall.have_result = 0;
+    *result_out = task->thread.syscall.result;
     return(1);
   }
   else return(0);
 }
 
-int temp_syscall_result(void)
+int temp_syscall_result(void *t, int *again_out)
 {
-  return(current->thread.syscall.result);
+  struct task_struct *task;
+
+  task = t;
+  if(again_out != NULL) *again_out = task->thread.syscall.again;
+  return(task->thread.syscall.result);
 }
 
-int current_syscall(unsigned long *args_out)
+int current_syscall(void *t, unsigned long *args_out)
 {
-  args_out[0] = current->thread.syscall.args[0];
-  args_out[1] = current->thread.syscall.args[1];
-  args_out[2] = current->thread.syscall.args[2];
-  args_out[3] = current->thread.syscall.args[3];
-  args_out[4] = current->thread.syscall.args[4];
-  return(current->thread.syscall.id);
+  struct task_struct *task;
+
+  if(t == NULL) task = current;
+  else task = t;
+  args_out[0] = task->thread.syscall.args[0];
+  args_out[1] = task->thread.syscall.args[1];
+  args_out[2] = task->thread.syscall.args[2];
+  args_out[3] = task->thread.syscall.args[3];
+  args_out[4] = task->thread.syscall.args[4];
+  return(task->thread.syscall.id);
 }

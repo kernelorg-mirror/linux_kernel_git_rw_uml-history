@@ -59,22 +59,20 @@ struct {
 
 int signal_index = 0;
 int nsignals = 0;
-extern int syscall_1615;
 
 int signals(void *arg)
 {
   struct init_thread *init_info;
-  int status, pid, sig, cont_type, tracing, want_tracing, op, init_pid;
-  int last_index, execing_pid;
+  void *task;
+  int status, pid, sig, cont_type, tracing, want_tracing, op;
+  int last_index, proc_id;
 
   signal(SIGSEGV, signal_segv);
   signal(SIGUSR1, signal_usr1);
   register_pid(getpid(), 0);
   printk("signal thread pid = %d\n", getpid());
-  execing_pid = 0;
   init_info = arg;
-  init_pid = clone(signal_tramp, init_info->sp, CLONE_FILES | SIGCHLD, 
-		   init_info->proc);
+  clone(signal_tramp, init_info->sp, CLONE_FILES | SIGCHLD, init_info->proc);
   set_cmdline("(tracing thread)");
   while(1){
     if((pid = linux_wait(-1, &status, WUNTRACED)) <= 0){
@@ -94,7 +92,6 @@ int signals(void *arg)
       sig = WTERMSIG(status);
       if(sig != 9){
 	printk("Child %d exited with signal %d\n", pid, sig);
-	printk("Last execing pid was %d\n", execing_pid);
       }
     }
     else if(WIFSTOPPED(status)){
@@ -111,20 +108,15 @@ int signals(void *arg)
       gettimeofday(&signal_record[signal_index].time, NULL);
       signal_record[signal_index].addr = 0;
       signal_record[signal_index++].signal = sig;
-      tracing = is_tracing();
-      want_tracing = get_want_tracing();
+      proc_id = pid_to_processor_id(pid);
+      task = cpu_tasks[proc_id].task;
+      tracing = is_tracing(task);
+      want_tracing = get_want_tracing(task);
       switch(sig){
       case SIGUSR1:
 	sig = 0;
-	if((op = do_proc_op(pid)) != OP_NONE){
-	  if(op == OP_EXEC){
-	    execing_pid = pid;
-	    continue;
-	  }
-	  else if(op == OP_SWITCH){
-	    kill(current_external_pid(), SIGCONT);
-	    continue;
-	  }
+	if((op = do_proc_op(task, proc_id)) != OP_NONE){
+	  if((op == OP_EXEC) || (op == OP_SWITCH)) continue;
 	}
 	else {
 	  printk("Detaching pid %d\n", pid);
@@ -141,16 +133,18 @@ int signals(void *arg)
       case SIGTRAP:
 	sig = 0;
 	if((tracing == want_tracing) && (tracing != 0)){
-	  do_syscall(pid);
+	  do_syscall(task, pid);
 	  continue;
 	}
 	break;
       case SIGUSR2:
-	if(is_tracing()) panic("tracing in a system call");
+	if(is_tracing(task)) panic("tracing in a system call");
 	break;
       case SIGVTALRM:
 	/* XXX this causes interrupts to be lost */
-	if(sigs_blocked()){
+	if(sigs_blocked(task)){
+	  extern int blocked_sigs;
+	  blocked_sigs++;
 	  if(tracing != 0) cont_type = PTRACE_SYSCALL;
 	  else cont_type = PTRACE_CONT;
 	  if(ptrace(cont_type, pid, 0, 0) < 0){
@@ -163,7 +157,7 @@ int signals(void *arg)
 	break;
       }
       tracing = want_tracing;
-      set_tracing(want_tracing);
+      set_tracing(task, want_tracing);
       if(tracing != 0) cont_type = PTRACE_SYSCALL;
       else cont_type = PTRACE_CONT;
       if(ptrace(cont_type, pid, 0, sig) != 0){
@@ -202,6 +196,7 @@ void user_segv_handler(int sig)
   int is_user;
 
   sc = (struct sigcontext_struct *) (&sig + 1);
+  if((((unsigned long) &sig) & ~4095) > 0xaf000000) panic("signal on wrong stack");
   if((addr = forced_fault()) != 0){
     sc->cr2 = addr;
     sc->err = 2;
@@ -209,10 +204,10 @@ void user_segv_handler(int sig)
     kill(getpid(), SIGSTOP);
   }
   else {
-    block_signals();
-    is_user = set_user_thread(0);
+    block_signals(NULL);
+    is_user = set_user_thread(NULL, 0);
     segv_handler(sc);
-    set_user_thread(is_user);
-    unblock_signals();
+    set_user_thread(NULL, is_user);
+    unblock_signals(NULL);
   }
 }

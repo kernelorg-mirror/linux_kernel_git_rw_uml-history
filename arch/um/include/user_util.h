@@ -34,6 +34,20 @@ struct init_thread {
   void *sp;
 };
 
+struct cpu_task {
+  int pid;
+  void *task;
+};
+
+struct reg_fd {
+  int fd;
+  void (*proc)(int);
+};
+
+extern struct reg_fd reg_fd[];
+
+extern struct cpu_task cpu_tasks[];
+
 extern int physmem_fd;
 
 extern unsigned long low_physmem;
@@ -68,19 +82,16 @@ extern void map(unsigned long virt, unsigned long phys, unsigned long len,
 extern void unmap(unsigned long address, unsigned long len);
 extern void protect(unsigned long addr, unsigned long len, int r, int w, 
 		    int x);
-extern void register_new_child(int pid, int cont, int handle_stop);
 extern void stop_pid(int pid);
 extern void kill_pid(int pid);
 extern void trap_pid(int pid);
 extern void usr1_pid(int pid);
+extern void cont_pid(int pid);
 extern int __personality(int);
-extern void signal_handler(unsigned long handler, int sig);
+extern void signal_handler(void *task, unsigned long handler, int sig);
 extern void syscall_handler(int sig);
-extern void store_syscall(int syscall, unsigned long arg1, unsigned long arg2,
-			  unsigned long arg3, unsigned long arg4, 
-			  unsigned long arg5);
-extern int have_syscall_result(int *result_out);
-extern void do_syscall(int pid);
+extern int have_syscall_result(void *t, int *result_out);
+extern void do_syscall(void *task, int pid);
 extern void kern_segv_handler(int sig);
 extern void user_segv_handler(int sig);
 extern void wait_for_stop(int pid, int sig);
@@ -98,7 +109,7 @@ extern void block_shlib_mem(void);
 extern void unblock_shlib_mem(void);
 extern void get_profile_timer(void);
 extern void set_timers(void);
-extern int clone_and_wait(int (*fn)(void *), void *sp, int flags);
+extern int clone_and_wait(int (*fn)(void *), void *arg, void *sp, int flags);
 extern int get_main_pid(void);
 extern int input_loop(void);
 extern void usr1_and_wait(int pid);

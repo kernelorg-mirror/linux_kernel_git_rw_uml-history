@@ -1,8 +1,8 @@
-#include <linux/mm.h>
-#include <linux/sched.h>
-
-#include <asm/uaccess.h>
-#include <asm/pgtable.h>
+#include "linux/mm.h"
+#include "linux/sched.h"
+#include "asm/uaccess.h"
+#include "asm/pgtable.h"
+#include "user_util.h"
 
 static struct vm_area_struct init_mmap = INIT_MMAP;
 static struct fs_struct init_fs = INIT_FS;
@@ -18,4 +18,17 @@ struct mm_struct init_mm = INIT_MM(init_mm);
  * "init_task" linker map entry..
  */
 
-union task_union init_task_union = { INIT_TASK(init_task_union.task) };
+union task_union init_task_union 
+__attribute__((__section__(".data.init_task"))) = 
+{ INIT_TASK(init_task_union.task) };
+
+struct task_struct *alloc_task_struct(void){
+  struct task_struct *task;
+
+  task = (struct task_struct *) __get_free_pages(GFP_KERNEL,1);
+  if(task == NULL) return(NULL);
+  task->thread = (struct thread_struct) INIT_THREAD;
+  task->thread.kernel_stack = (unsigned long) task;
+  stack_protections((unsigned long) task, 2 * PAGE_SIZE);
+  return(task);
+}
