@@ -96,7 +96,8 @@ static int daemon_open(void *data)
 		return(-ENOMEM);
 	}
 
-	if(connect(pri->control, ctl_addr, sizeof(*ctl_addr)) < 0){
+	if(connect(pri->control, (struct sockaddr *) ctl_addr, 
+		   sizeof(*ctl_addr)) < 0){
 		printk("daemon_open : control connect failed, errno = %d\n",
 		       errno);
 		err = -ENOTCONN;
@@ -121,7 +122,7 @@ static int daemon_open(void *data)
 		err = -ENOMEM;
 		goto out;
 	}
-	if(bind(fd, local_addr, sizeof(*local_addr)) < 0){
+	if(bind(fd, (struct sockaddr *) local_addr, sizeof(*local_addr)) < 0){
 		printk("daemon_open : data bind failed, errno = %d\n", 
 		       errno);
 		close(fd);
@@ -162,7 +163,8 @@ int daemon_user_write(int fd, void *buf, int len, struct daemon_data *pri)
 	int n;
 	struct sockaddr_un *data_addr = pri->data_addr;
 
-	n = sendto(fd, buf, len, 0, data_addr, sizeof(*data_addr));
+	n = sendto(fd, buf, len, 0, (struct sockaddr *) data_addr, 
+		   sizeof(*data_addr));
 	if(n < 0){
 		if(errno == EAGAIN) return(0);
 		return(-errno);

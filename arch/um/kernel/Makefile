@@ -17,14 +17,14 @@ UNMAP_CFLAGS := $(patsubst -pg -DPROFILING,,$(USER_CFLAGS))
 UNMAP_CFLAGS := $(patsubst -fprofile-arcs -ftest-coverage,,$(UNMAP_CFLAGS))
 
 ifeq ($(CONFIG_MODULES), y)
-  DMODULES = -DCONFIG_MODULES
+  DMODULES = -D__CONFIG_MODULES__
 endif
 
 ifeq ($(CONFIG_MODVERSIONS), y)
-  DMODVERSIONS = -DCONFIG_MODVERSIONS
+  DMODVERSIONS = -D__CONFIG_MODVERSIONS__
 endif
 
-CFLAGS_user_syms.o = -DAUTOCONF_INCLUDED $(DMODULES) $(DMODVERSIONS) -I- \
+CFLAGS_user_syms.o = -D__AUTOCONF_INCLUDED__ $(DMODULES) $(DMODVERSIONS) -I- \
 	-I../include
 
 all: $(OBJ) unmap_fin.o

@@ -15,7 +15,6 @@
 #include <errno.h>
 #include <sched.h>
 #include <signal.h>
-#include <errno.h>
 #include <sys/wait.h>
 #include <sys/ptrace.h>
 #include <sys/mman.h>

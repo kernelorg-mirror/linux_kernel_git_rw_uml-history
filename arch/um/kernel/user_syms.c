@@ -9,7 +9,7 @@
 #include <sys/vfs.h>
 #include "user_util.h"
 
-/* XXX All the CONFIG_* stuff is broken because this file can't include
+/* XXX All the __CONFIG_* stuff is broken because this file can't include
  * config.h
  */
 
@@ -28,13 +28,13 @@ struct module_symbol
 #define __MODULE_STRING_1(x)	#x
 #define __MODULE_STRING(x)	__MODULE_STRING_1(x)
 
-#if !defined(AUTOCONF_INCLUDED)
+#if !defined(__AUTOCONF_INCLUDED__)
 
 #define __EXPORT_SYMBOL(sym,str)   error config_must_be_included_before_module
 #define EXPORT_SYMBOL(var)	   error config_must_be_included_before_module
 #define EXPORT_SYMBOL_NOVERS(var)  error config_must_be_included_before_module
 
-#elif !defined(CONFIG_MODULES)
+#elif !defined(__CONFIG_MODULES__)
 
 #define __EXPORT_SYMBOL(sym,str)
 #define EXPORT_SYMBOL(var)
@@ -49,7 +49,7 @@ const struct module_symbol __ksymtab_##sym 		\
 __attribute__((section("__ksymtab"))) =			\
 { (unsigned long)&sym, __kstrtab_##sym }
 
-#if defined(MODVERSIONS) || !defined(CONFIG_MODVERSIONS)
+#if defined(__MODVERSIONS__) || !defined(__CONFIG_MODVERSIONS__)
 #define EXPORT_SYMBOL(var)  __EXPORT_SYMBOL(var, __MODULE_STRING(var))
 #else
 #define EXPORT_SYMBOL(var)  __EXPORT_SYMBOL(var, __MODULE_STRING(__VERSIONED_SYMBOL(var)))
@@ -63,12 +63,15 @@ EXPORT_SYMBOL(__errno_location);
 
 EXPORT_SYMBOL(access);
 EXPORT_SYMBOL(open);
+EXPORT_SYMBOL(open64);
 EXPORT_SYMBOL(close);
 EXPORT_SYMBOL(read);
 EXPORT_SYMBOL(write);
 EXPORT_SYMBOL(__xstat);
 EXPORT_SYMBOL(__lxstat);
+EXPORT_SYMBOL(__lxstat64);
 EXPORT_SYMBOL(lseek);
+EXPORT_SYMBOL(lseek64);
 EXPORT_SYMBOL(chown);
 EXPORT_SYMBOL(truncate);
 EXPORT_SYMBOL(utime);
@@ -90,6 +93,7 @@ EXPORT_SYMBOL(seekdir);
 EXPORT_SYMBOL(telldir);
 
 EXPORT_SYMBOL(statfs);
+EXPORT_SYMBOL(statfs64);
 
 EXPORT_SYMBOL(memcpy);
 EXPORT_SYMBOL(getuid);

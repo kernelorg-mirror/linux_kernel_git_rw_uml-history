@@ -28,7 +28,7 @@ extern void perror(char *err);
 extern int kill(int pid, int sig);
 extern int getuid(void);
 
-#endif __KERN_H__
+#endif
 
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.
