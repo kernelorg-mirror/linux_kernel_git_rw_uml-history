@@ -101,7 +101,7 @@ static int log_chunk(int fd, const char *buf, int len)
 		n = os_write_file(fd, chunk, try);
 		if(n != try) {
 			if(n < 0) 
-				return(n)
+				return(n);
 			return(-EIO);
 		}
 		if(missed != 0)
