@@ -255,7 +255,7 @@ static int kern_do_signal(void *t, sigset_t *oldset, unsigned long *error,
 				/* FALLTHRU */
 
 			default:
-				sigaddset(&task->signal, signr);
+				sigaddset(&task->pending.signal, signr);
 				recalc_sigpending(task);
 				task->flags |= PF_SIGNALED;
 				do_exit(exit_code);

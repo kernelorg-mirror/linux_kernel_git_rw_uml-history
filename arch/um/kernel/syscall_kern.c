@@ -30,7 +30,7 @@ long sys_fork(void)
 	long ret;
 
 	current->thread.forking = 1;
-        ret = do_fork(SIGCHLD, 0, NULL);
+        ret = do_fork(SIGCHLD, 0, NULL, 0);
 	current->thread.forking = 0;
 	return(ret);
 }
@@ -40,7 +40,7 @@ long sys_clone(unsigned long clone_flags, unsigned long newsp)
 	long ret;
 
 	current->thread.forking = 1;
-	ret = do_fork(clone_flags, newsp, NULL);
+	ret = do_fork(clone_flags, newsp, NULL, 0);
 	current->thread.forking = 0;
 	return(ret);
 }
@@ -50,7 +50,7 @@ long sys_vfork(void)
 	long ret;
 
 	current->thread.forking = 1;
-	ret = do_fork(CLONE_VFORK | CLONE_VM | SIGCHLD, 0, NULL);
+	ret = do_fork(CLONE_VFORK | CLONE_VM | SIGCHLD, 0, NULL, 0);
 	current->thread.forking = 0;
 	return(ret);
 }

@@ -273,6 +273,7 @@ extern inline pmd_t * pmd_offset(pgd_t * dir, unsigned long address)
 #define swp_entry_to_pte(x)		((pte_t) { (x).val })
 
 #define PageSkip(x) (0)
+#define kern_addr_valid(addr) (1)
 
 #define module_map      vmalloc
 #define module_unmap    vfree

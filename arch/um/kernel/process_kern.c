@@ -174,7 +174,7 @@ int kernel_thread1(int (*fn)(void *), void * arg, unsigned long flags,
 	struct task_struct *new_task;
 	int pid;
 
-	pid = do_fork(CLONE_VM | flags, 0, NULL);
+	pid = do_fork(CLONE_VM | flags, 0, NULL, 0);
 	if(pid < 0) panic("do_fork failed in kernel_thread");
 	new_task = get_task(pid, 1);
 	current->thread.request.op = OP_THREAD;
@@ -265,7 +265,8 @@ void exit_thread(void)
 }
 
 int copy_thread(int nr, unsigned long clone_flags, unsigned long sp,
-		struct task_struct * p, struct pt_regs * regs)
+		unsigned long stack_top, struct task_struct * p, 
+		struct pt_regs * regs)
 {
 	p->thread = (struct thread_struct) INIT_THREAD;
 	p->thread.kernel_stack = (unsigned long) p;
@@ -509,7 +510,7 @@ void force_sigbus(void)
 {
 	printk("Killing pid %d because of a lack of memory\n", current->pid);
 	lock_kernel();
-	sigaddset(&current->signal, SIGBUS);
+	sigaddset(&current->pending.signal, SIGBUS);
 	recalc_sigpending(current);
 	current->flags |= PF_SIGNALED;
 	do_exit(SIGBUS | 0x80);
