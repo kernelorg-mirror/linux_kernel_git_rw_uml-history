@@ -12,7 +12,7 @@ struct task_struct;
 
 #include "linux/config.h"
 #include "linux/signal.h"
-#include "asm/segment.h"
+#include "linux/list.h"
 #include "asm/ptrace.h"
 #include "asm/siginfo.h"
 
@@ -31,9 +31,12 @@ struct proc_tt_mode {
 #endif
 
 #ifdef CONFIG_MODE_SKAS
+struct thread_mmu;
+
 struct proc_skas_mode {
 	void *switch_buf;
 	void *fork_buf;
+	struct thread_mmu *mmu;
 };
 #endif
 
@@ -110,17 +113,6 @@ extern void free_task_struct(struct task_struct *task);
 extern void release_thread(struct task_struct *);
 extern int kernel_thread(int (*fn)(void *), void * arg, unsigned long flags);
 extern void dump_thread(struct pt_regs *regs, struct user *u);
-
-static inline void release_segments(struct mm_struct *mm)
-{
-}
-
-static inline void copy_segments(struct task_struct *p, 
-				 struct mm_struct *new_mm)
-{
-}
-
-#define forget_segments() do ; while(0)
 
 extern unsigned long thread_saved_pc(struct thread_struct *t);
 

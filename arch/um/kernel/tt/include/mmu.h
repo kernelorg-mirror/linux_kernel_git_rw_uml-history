@@ -6,8 +6,25 @@
 #ifndef __TT_MMU_H
 #define __TT_MMU_H
 
+#include "linux/sched.h"
+
 struct mmu_context_tt {
 };
+
+static inline void release_segments_tt(struct mm_struct *mm)
+{
+}
+
+static inline void copy_segments_tt(struct task_struct *p, 
+				    struct mm_struct *new_mm)
+{
+}
+
+static inline int init_new_context_tt(struct task_struct *task, 
+				      struct mm_struct *mm)
+{
+	return(0);
+}
 
 #endif
 

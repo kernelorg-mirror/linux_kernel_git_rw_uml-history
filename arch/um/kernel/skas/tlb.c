@@ -7,13 +7,15 @@
 #include "linux/sched.h"
 #include "asm/page.h"
 #include "asm/pgtable.h"
+#include "asm/mmu.h"
 #include "user_util.h"
 #include "mem_user.h"
 #include "skas.h"
 #include "os.h"
 
-static void fix_range(int pid, struct mm_struct *mm, unsigned long start_addr, 
-		      unsigned long end_addr, int force)
+static void fix_pid_range(int pid, struct mm_struct *mm, 
+			  unsigned long start_addr, unsigned long end_addr, 
+			  int force)
 {
 	pgd_t *npgd;
 	pmd_t *npmd;
@@ -62,6 +64,23 @@ static void fix_range(int pid, struct mm_struct *mm, unsigned long start_addr,
 			addr += PMD_SIZE;
 		}
 	}
+}
+
+static void fix_range(struct mm_struct *mm, unsigned long start_addr, 
+		      unsigned long end_addr, int force)
+{
+	struct thread_mmu *mmu;
+	struct list_head *ele;
+
+	spin_lock(&mmu_lock);
+
+	list_for_each(ele, &mm->context.skas.task_list){
+		mmu = list_entry(ele, struct thread_mmu, list);
+		fix_pid_range(mmu->task->thread.extern_pid, mm, start_addr, 
+			      end_addr, force);
+	}
+
+	spin_unlock(&mmu_lock);
 }
 
 static void flush_kernel_vm_range(unsigned long start, unsigned long end)
@@ -126,22 +145,19 @@ void flush_tlb_range_skas(struct mm_struct *mm, unsigned long start,
 {
 	if(mm == NULL)
 		flush_kernel_vm_range(start, end);
-	else fix_range(mm->context.skas.task->thread.extern_pid, mm, start, 
-		       end, 0);
+	else fix_range(mm, start, end, 0);
 }
 
 void flush_tlb_mm_skas(struct mm_struct *mm)
 {
 	if(mm == NULL)
 		flush_tlb_kernel_vm_skas();
-	else fix_range(mm->context.skas.task->thread.extern_pid, mm, 0, 
-		       host_task_size, 0);
+	else fix_range(mm, 0, host_task_size, 0);
 }
 
 void force_flush_all_skas(void)
 {
-	fix_range(current->thread.extern_pid, current->mm, 0, 
-		  host_task_size, 1);
+	fix_range(current->mm, 0, host_task_size, 1);
 }
 
 /*

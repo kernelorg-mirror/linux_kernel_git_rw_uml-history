@@ -11,9 +11,11 @@
 #include "asm/uaccess.h"
 #include "tlb.h"
 #include "skas.h"
+#include "mmu.h"
 
 void flush_thread_skas(void)
 {
+	struct thread_mmu *mmu;
 	int pid;
 
 	if(current->thread.extern_pid == -1){
@@ -22,6 +24,20 @@ void flush_thread_skas(void)
 			do_exit(SIGKILL);
 		current->thread.extern_pid = pid;
 	}
+
+	mmu = current->thread.mode.skas.mmu;
+
+	spin_lock(&mmu_lock);
+	if(mmu == NULL){
+		mmu = alloc_thread_mmu(current);
+		if(mmu == NULL)
+			do_exit(SIGKILL);
+	}
+	else list_del_init(&mmu->list);
+
+	list_add(&mmu->list, &current->mm->context.skas.task_list);
+	spin_unlock(&mmu_lock);
+
 	force_flush_all();
 }
 

@@ -7,6 +7,7 @@
 #define __ARCH_UM_MMU_H
 
 #include "linux/config.h"
+#include "linux/sched.h"
 #include "choose-mode.h"
 
 #ifdef CONFIG_MODE_TT
@@ -25,6 +26,18 @@ typedef union {
 	struct mmu_context_skas skas;
 #endif
 } mm_context_t;
+
+static inline void release_segments(struct mm_struct *mm)
+{
+	CHOOSE_MODE_PROC(release_segments_tt, release_segments_skas, mm);
+}
+
+static inline int init_new_context(struct task_struct *task, 
+				   struct mm_struct *mm)
+{
+	return(CHOOSE_MODE_PROC(init_new_context_tt, init_new_context_skas, 
+				task, mm));
+}
 
 #endif
 

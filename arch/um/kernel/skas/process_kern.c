@@ -4,6 +4,7 @@
  */
 
 #include "linux/sched.h"
+#include "linux/slab.h"
 #include "kern_util.h"
 #include "time_user.h"
 #include "signal_user.h"
@@ -73,6 +74,14 @@ void release_thread_skas(struct task_struct *task)
 
 void exit_thread_skas(void)
 {
+	spin_lock(&mmu_lock);
+	if(current->thread.mode.skas.mmu != NULL){
+		list_del(&current->thread.mode.skas.mmu->list);
+		kfree(current->thread.mode.skas.mmu);
+		current->thread.mode.skas.mmu = NULL;
+	}
+	spin_lock(&mmu_lock);
+
 	os_kill_process(current->thread.extern_pid, 1);
 }
 
@@ -91,18 +100,32 @@ void fork_handler(int sig)
 	userspace(current->thread.extern_pid, &current->thread.regs.regs);
 }
 
+struct thread_mmu *alloc_thread_mmu(struct task_struct *task)
+{
+	struct thread_mmu *mmu;
+
+	mmu = kmalloc(sizeof(*mmu), GFP_KERNEL);
+	if(mmu == NULL)
+		return(NULL);
+
+	INIT_LIST_HEAD(&mmu->list);
+	mmu->task = task;
+	task->thread.mode.skas.mmu = mmu;
+	return(mmu);
+}
+
 extern unsigned long exec_regs[];
 
 int copy_thread_skas(int nr, unsigned long clone_flags, unsigned long sp,
 		     unsigned long stack_top, struct task_struct * p, 
 		     struct pt_regs *regs)
 {
+	struct thread_mmu *mmu;
   	void (*handler)(int);
-  	int pid;
+  	int pid, ret;
 
+	p->thread.mode.skas.mmu = NULL;
 	if(current->thread.forking){
-		if(clone_flags & CLONE_VM)
-			return(-EINVAL);
 	  	pid = user_thread(p->thread.kernel_stack);
 		if(pid < 0)
 		  	return(pid);
@@ -112,6 +135,15 @@ int copy_thread_skas(int nr, unsigned long clone_flags, unsigned long sp,
 		       sizeof(p->thread.regs.regs.mode.skas.regs));
 		REGS_SET_SYSCALL_RETURN(p->thread.regs.regs.mode.skas.regs, 0);
 		if(sp != 0) REGS_SP(p->thread.regs.regs.mode.skas.regs) = sp;
+
+		ret = -ENOMEM;
+		mmu = alloc_thread_mmu(p);
+		if(mmu == NULL) 
+			goto out;
+
+		spin_lock(&mmu_lock);
+		list_add(&mmu->list, &p->mm->context.skas.task_list);
+		spin_unlock(&mmu_lock);
 
 		handler = fork_handler;
 	}
@@ -125,7 +157,9 @@ int copy_thread_skas(int nr, unsigned long clone_flags, unsigned long sp,
 	new_thread((void *) p->thread.kernel_stack, 
 		   &p->thread.mode.skas.switch_buf, 
 		   &p->thread.mode.skas.fork_buf, handler);
-	return(0);
+	ret = 0;
+ out:
+	return(ret);
 }
 
 void init_idle_skas(void)

@@ -6,6 +6,13 @@
 #ifndef __MMU_H
 #define __MMU_H
 
+#include "linux/sched.h"
+
+static inline void copy_segments(struct task_struct *p, 
+				 struct mm_struct *new_mm)
+{
+}
+
 #include "um_mmu.h"
 
 #endif
