@@ -13,8 +13,9 @@
 #include "task.h"
 #include "sigcontext.h"
 
-void sig_handler_common_skas(int sig, struct sigcontext *sc)
+void sig_handler_common_skas(int sig, void *sc_ptr)
 {
+	struct sigcontext *sc = sc_ptr;
 	struct uml_pt_regs save_regs, *r;
 	struct signal_info *info;
 	int save_errno = errno;

@@ -16,7 +16,7 @@ extern int copy_sc_from_user_skas(struct uml_pt_regs *regs, void *from_ptr);
 extern int copy_sc_to_user_skas(void *to_ptr, void *fp, 
 				struct uml_pt_regs *regs, 
 				unsigned long fault_addr, int fault_type);
-extern void sig_handler_common_skas(int sig, struct sigcontext *sc);
+extern void sig_handler_common_skas(int sig, void *sc_ptr);
 extern void halt_skas(void);
 extern void reboot_skas(void);
 extern void kill_off_processes_skas(void);

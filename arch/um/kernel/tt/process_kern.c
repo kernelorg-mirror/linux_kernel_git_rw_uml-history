@@ -60,7 +60,8 @@ void *_switch_to_tt(void *prev, void *next)
 		panic("write of switch_pipe failed, errno = %d", -err);
 
 	reading = 1;
-	if(from->state == TASK_ZOMBIE) os_kill_process(os_getpid(), 0);
+	if(from->state == TASK_ZOMBIE)
+		os_kill_process(os_getpid(), 0);
 
 	err = os_read_file(from->thread.mode.tt.switch_pipe[0], &c, sizeof(c));
 	if(err != sizeof(c))
