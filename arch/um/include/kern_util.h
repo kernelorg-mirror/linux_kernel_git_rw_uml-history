@@ -45,7 +45,7 @@ extern void set_tracing(void *t, int tracing);
 extern int is_tracing(void *task);
 extern int get_want_tracing(void *task);
 extern int segv_syscall(void);
-extern int ret_from_sys_call(void *t);
+extern void ret_from_sys_call(void *t);
 extern void add_perm_vma(unsigned long start, unsigned long end, char rperm,
 			 char wperm, char xperm, char private, 
 			 unsigned long offset);
@@ -93,4 +93,5 @@ extern unsigned long *syscall_state(void *t, void **stack_out,
 extern int have_signals(void *t);
 extern void save_syscall_stack(void *t, unsigned long sp);
 extern int redoing_syscall(void *t, unsigned long *args_out, long *result_out);
+extern void zero_address(unsigned long sp);
 #endif
