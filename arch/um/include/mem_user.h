@@ -53,7 +53,7 @@ extern int create_mem_file(unsigned long len);
 extern void setup_range(int fd, char *driver, unsigned long start,
 			unsigned long total, struct mem_region *region,
 			void *reserved);
-extern void map(unsigned long virt, void *p, unsigned long len, 
+extern void map(unsigned long virt, unsigned long p, unsigned long len, 
 		int r, int w, int x);
 extern int unmap(void *addr, int len);
 extern int protect(unsigned long addr, unsigned long len, int r, int w, 
@@ -70,6 +70,9 @@ extern void setup_physmem(unsigned long start, unsigned long usable,
 			  unsigned long len);
 extern int setup_region(struct mem_region *region, void *entry);
 extern void add_iomem(char *name, int fd, int size);
+extern struct mem_region *phys_region(unsigned long phys);
+extern unsigned long phys_offset(unsigned long phys);
+extern void unmap_physmem(void);
 
 #endif
 

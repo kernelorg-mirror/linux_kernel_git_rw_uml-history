@@ -42,7 +42,7 @@ extern char *tempdir;
 
 extern unsigned long _stext, _etext, _sdata, _edata, __bss_start, _end;
 extern unsigned long _unprotected_end;
-extern void *brk_start;
+extern unsigned long brk_start;
 
 extern int pty_sigio_works;
 
@@ -113,6 +113,7 @@ extern int arch_handle_signal(int sig, struct uml_pt_regs *regs);
 extern int file_size(char *file, long long *size_out);
 extern void user_time_init(void);
 extern unsigned long pid_pc(int pid);
+extern int arch_fixup(unsigned long address, void *sc_ptr);
 
 #endif
 

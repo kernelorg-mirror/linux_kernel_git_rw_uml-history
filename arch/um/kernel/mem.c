@@ -56,12 +56,44 @@ int kmalloc_ok = 0;
 struct mem_region *regions[NREGIONS] = { [ 0 ... NREGIONS - 1 ] = NULL };
 #define REGION_SIZE ((0xffffffff & ~REGION_MASK) + 1)
 
+static unsigned long brk_end;
+
+static void map_cb(void *unused)
+{
+	map(brk_end, __pa(brk_end), uml_reserved - brk_end, 1, 1, 0);
+}
+
+void unmap_physmem(void)
+{
+	unmap((void *) brk_end, uml_reserved - brk_end);
+}
+
+extern char __binary_start;
+
 void mem_init(void)
 {
+	unsigned long start;
+
 	max_mapnr = num_physpages = max_low_pfn;
 
         /* clear the zero-page */
         memset((void *) empty_zero_page, 0, PAGE_SIZE);
+
+	/* Map in the area just after the brk now that kmalloc is about
+	 * to be turned on.
+	 */
+	brk_end = (unsigned long) ROUND_UP(sbrk(0));
+	map_cb(NULL);
+	tracing_cb(map_cb, NULL);
+	free_bootmem(__pa(brk_end), uml_reserved - brk_end);
+	uml_reserved = brk_end;
+
+	/* Fill in any hole at the start of the binary */
+	start = (unsigned long) &__binary_start;
+	if(uml_physmem != start){
+		map(uml_physmem, __pa(uml_physmem), start - uml_physmem,
+		    1, 1, 0);
+	}
 
 	/* this will put all low memory onto the freelists */
 	totalram_pages += free_all_bootmem();
@@ -435,7 +467,7 @@ __initcall(setup_iomem);
 static struct mem_region physmem_region;
 static struct vm_reserved physmem_reserved;
 
-void setup_physmem(unsigned long start, unsigned long usable,
+void setup_physmem(unsigned long start, unsigned long reserve_end,
 		   unsigned long len)
 {
 	struct mem_region *region = &physmem_region;
@@ -455,11 +487,13 @@ void setup_physmem(unsigned long start, unsigned long usable,
 		setup_range(-1, NULL, start, cur, region, reserved);
 
 		if(do_free){
-			unsigned long reserve = usable - start;
-			bootmap_size = init_bootmem(PFN_UP(__pa(usable)), 
-						    PFN_UP(__pa(start + len)));
+			unsigned long reserve = reserve_end - start;
+			int pfn = PFN_UP(__pa(reserve_end));
+			int delta = (len - reserve) >> PAGE_SHIFT;
+
+			bootmap_size = init_bootmem(pfn, pfn + delta);
 			reserve_bootmem(__pa(start), reserve >> PAGE_SHIFT);
-			free_bootmem(__pa(usable) + bootmap_size,
+			free_bootmem(__pa(reserve_end) + bootmap_size,
 				     cur - bootmap_size - reserve);
 			do_free = 0;
 		}
@@ -477,6 +511,11 @@ struct mem_region *phys_region(unsigned long phys)
 	if(regions[n] == NULL) 
 		panic("Physical address in uninitialized region");
 	return(regions[n]);
+}
+
+unsigned long phys_offset(unsigned long phys)
+{
+	return(phys_addr(phys));
 }
 
 struct page *phys_mem_map(unsigned long phys)

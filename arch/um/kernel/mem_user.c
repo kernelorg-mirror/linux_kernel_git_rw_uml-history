@@ -196,33 +196,22 @@ void log(char *fmt, ...)
 }
 #endif
 
-void map(unsigned long virt, void *p, unsigned long len, 
+void map(unsigned long virt, unsigned long phys, unsigned long len, 
 	 int r, int w, int x)
 {
 	struct mem_region *region;
-	unsigned long phys = (unsigned long) p;
 	void *loc;
-	int prot, i, n;
+	int prot;
 
 	prot = (r ? PROT_READ : 0) | (w ? PROT_WRITE : 0) | 
 		(x ? PROT_EXEC : 0);
-	n = nregions();
-	for(i = 0; i < n; i++){
-		region = regions[i];
-		if(region == NULL) continue;
-		if((phys >= region->start) &&
-		   (phys < region->start + region->len))
-			goto found;
-	}
-	panic("No physical or IO memory region for address 0x%x\n", phys);
-	return;
+	region = phys_region(phys);
 
- found:	
-	phys -= region->start;
 	loc = mmap((void *) virt, len, prot, MAP_SHARED | MAP_FIXED, 
-		   region->fd, phys);
-	if(loc != (void *) virt)
+		   region->fd, phys_offset(phys));
+	if(loc != (void *) virt){
 		panic("Error mapping a page - errno = %d", errno);
+	}
 }
 
 int unmap(void *addr, int len)
@@ -235,7 +224,7 @@ int unmap(void *addr, int len)
 }
 
 int protect(unsigned long addr, unsigned long len, int r, int w, int x,
-	     int must_succeed)
+	    int must_succeed)
 {
 	int prot;
 

@@ -63,7 +63,7 @@ static void fix_range(struct mm_struct *mm, unsigned long start_addr,
 					panic("munmap failed, errno = %d\n",
 					      -err);
 				if(pte_present(*npte))
-					map(addr, pte_address(*npte),
+					map(addr, pte_val(*npte) & PAGE_MASK,
 					    PAGE_SIZE, r, w, x);
 			}
 			else if(pte_newprot(*npte))
@@ -108,7 +108,7 @@ static void flush_kernel_vm_range(unsigned long start, unsigned long end,
 					panic("munmap failed, errno = %d\n",
 					      -err);
 				if(pte_present(*pte))
-					map(addr, pte_address(*pte),
+					map(addr, pte_val(*pte) & PAGE_MASK,
 					    PAGE_SIZE, 1, 1, 1);
 			}
 			else if(pte_newprot(*pte)){
