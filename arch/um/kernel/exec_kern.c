@@ -45,6 +45,10 @@ static void check_vma(unsigned long addr)
 	if((vma == NULL) || (vma->vm_start > addr)) force_sigbus();
 }
 
+/* See comment above fork_tramp for why sigstop is defined and used like
+ * this
+ */
+
 static int sigstop = SIGSTOP;
 
 static int exec_tramp(void *sig_stack)

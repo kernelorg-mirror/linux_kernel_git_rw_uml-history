@@ -103,6 +103,16 @@ void init_new_thread(void *sig_stack, void (*usr1_handler)(int))
 	init_irq_signals(sig_stack != NULL);
 }
 
+/* This sigstop business works around a bug in gcc's -pg support.  
+ * Normally a procedure's mcount call comes after esp has been copied to 
+ * ebp and the new frame is constructed.  With procedures with no locals,
+ * the mcount comes before, as the first thing that the procedure does.
+ * When that procedure is main for a thread, ebp comes in as NULL.  So,
+ * when mcount dereferences it, it segfaults.  So, UML works around this
+ * by adding a non-optimizable local to the various trampolines, fork_tramp
+ * and outer_tramp below, and exec_tramp.
+ */
+
 static int sigstop = SIGSTOP;
 
 int fork_tramp(void *sig_stack)
@@ -122,6 +132,8 @@ struct tramp {
 	int flags;
 	int pid;
 };
+
+/* See above for why sigkill is here */
 
 int sigkill = SIGKILL;
 
