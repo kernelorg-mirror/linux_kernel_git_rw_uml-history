@@ -298,7 +298,10 @@ void initial_thread_cb_skas(void (*proc)(void *), void *arg)
 	cb_back = &here;
 	if(setjmp(here) == 0)
 		longjmp(initial_jmpbuf, 2);
-	
+
+	cb_proc = NULL;
+	cb_arg = NULL;
+	cb_back = NULL;
 }
 
 void halt_skas(void)
@@ -346,6 +349,29 @@ void switch_mm_skas(int mm_fd)
 void kill_off_processes_skas(void)
 {
 	os_kill_process(userspace_pid, 1);
+}
+
+void init_registers(int pid)
+{
+	int err;
+
+	if(ptrace(PTRACE_GETREGS, pid, 0, exec_regs) < 0)
+		panic("check_ptrace : PTRACE_GETREGS failed, errno = %d", 
+		      errno);
+
+	err = ptrace(PTRACE_GETFPXREGS, pid, 0, exec_fpx_regs);
+	if(!err)
+		return;
+
+	have_fpx_regs = 0;
+	if(errno != EIO)
+		panic("check_ptrace : PTRACE_GETFPXREGS failed, errno = %d", 
+		      errno);
+
+	err = ptrace(PTRACE_GETFPREGS, pid, 0, exec_fp_regs);
+	if(err)
+		panic("check_ptrace : PTRACE_GETFPREGS failed, errno = %d", 
+		      errno);
 }
 
 /*

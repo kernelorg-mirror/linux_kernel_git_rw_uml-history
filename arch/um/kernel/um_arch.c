@@ -276,8 +276,6 @@ static void __init uml_postsetup(void)
 	return;
 }
 
-unsigned long dummy_reg = 0;
-
 /* Set during early boot */
 unsigned long brk_start;
 static struct vm_reserved kernel_vm_reserved;

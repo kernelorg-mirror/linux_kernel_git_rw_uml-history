@@ -291,7 +291,7 @@ int tracer(int (*init_proc)(void *), void *sp)
 			else last_index = signal_index[proc_id] - 1;
 			if(((sig == SIGPROF) || (sig == SIGVTALRM) || 
 			    (sig == SIGALRM)) &&
-			   (signal_record[proc_id][last_index].signal == sig) &&
+			   (signal_record[proc_id][last_index].signal == sig)&&
 			   (signal_record[proc_id][last_index].pid == pid))
 				signal_index[proc_id] = last_index;
 			signal_record[proc_id][signal_index[proc_id]].pid = pid;

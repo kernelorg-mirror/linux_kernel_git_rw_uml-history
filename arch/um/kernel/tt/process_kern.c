@@ -32,7 +32,7 @@ void *_switch_to_tt(void *prev, void *next)
 	/* jailing and SMP are incompatible, so this doesn't need to be 
 	 * made per-cpu 
 	 */
-	static int reading; 
+	static int reading;
 
 	from = prev;
 	to = next;
@@ -150,8 +150,6 @@ static int new_thread_proc(void *stack)
  * copy_thread copies the parent's signcontext, including the signal mask
  * onto the signal frame.
  */
-
-extern void schedule_tail(struct task_struct *prev);
 
 static void finish_fork_handler(int sig)
 {
@@ -450,7 +448,7 @@ void set_init_pid(int pid)
 
 int singlestepping_tt(void *t)
 {
-	struct task_struct *task = (struct task_struct *) t;
+	struct task_struct *task = t;
 
 	if(task->thread.mode.tt.singlestep_syscall)
 		return(0);
@@ -459,7 +457,7 @@ int singlestepping_tt(void *t)
 
 void clear_singlestep(void *t)
 {
-	struct task_struct *task = (struct task_struct *) t;
+	struct task_struct *task = t;
 
 	task->ptrace &= ~PT_DTRACE;
 }

@@ -3,10 +3,14 @@
  * Licensed under the GPL
  */
 
+#include "linux/init.h"
 #include "linux/config.h"
 #include "mconsole_kern.h"
 
 #ifdef CONFIG_MCONSOLE
+
+extern int gdb_config(char *str);
+extern int gdb_remove(char *unused);
 
 static struct mc_device gdb_mc = {
 	name:		"gdb",

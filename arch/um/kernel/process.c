@@ -39,6 +39,7 @@
 #include "mode.h"
 #ifdef CONFIG_MODE_SKAS
 #include "skas_ptrace.h"
+#include "skas.h"
 #endif
 
 void init_new_thread_stack(void *sig_stack, void (*usr1_handler)(int))
@@ -238,29 +239,6 @@ int run_kernel_thread(int (*fn)(void *), void *arg, void **jmp_ptr)
 	return(0);
 }
 
-static void init_registers(int pid)
-{
-	int err;
-
-	if(ptrace(PTRACE_GETREGS, pid, 0, exec_regs) < 0)
-		panic("check_ptrace : PTRACE_GETREGS failed, errno = %d", 
-		      errno);
-
-	err = ptrace(PTRACE_GETFPXREGS, pid, 0, exec_fpx_regs);
-	if(!err)
-		return;
-
-	have_fpx_regs = 0;
-	if(errno != EIO)
-		panic("check_ptrace : PTRACE_GETFPXREGS failed, errno = %d", 
-		      errno);
-
-	err = ptrace(PTRACE_GETFPREGS, pid, 0, exec_fp_regs);
-	if(err)
-		panic("check_ptrace : PTRACE_GETFPREGS failed, errno = %d", 
-		      errno);
-}
-
 int can_do_skas(void)
 {
 #ifdef CONFIG_MODE_SKAS
@@ -293,8 +271,9 @@ int can_do_skas(void)
 	return(ret);
 #else
 	return(0);
-#endif	
+#endif
 }
+
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.
  * Emacs will notice this stuff at the end of the file and automatically

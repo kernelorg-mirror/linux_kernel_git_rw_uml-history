@@ -290,7 +290,7 @@ int os_rcv_fd(int fd, int *helper_pid_out)
 
 	else if(n != sizeof(iov.iov_len))
 		*helper_pid_out = -1;
-  
+
 	cmsg = CMSG_FIRSTHDR(&msg);
 	if(cmsg == NULL){
 		printk("rcv_fd didn't receive anything, error = %d\n", errno);

@@ -3,6 +3,7 @@
  * Licensed under the GPL
  */
 
+#include "linux/init.h"
 #include "linux/proc_fs.h"
 #include "linux/proc_mm.h"
 #include "linux/file.h"

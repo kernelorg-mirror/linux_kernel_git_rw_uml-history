@@ -13,18 +13,21 @@ USER_OBJS = bugs.o ptrace_user.o sigcontext.o fault.o
 
 SYMLINKS = semaphore.c extable.c
 
+semaphore.c-dir = kernel
+extable.c-dir = mm
+
 include $(TOPDIR)/Rules.make
 
 $(USER_OBJS) : %.o: %.c
 	$(CC) $(CFLAGS_$@) $(USER_CFLAGS) -c -o $@ $<
 
-semaphore.c:
-	-rm -f $@
-	-ln -s $(TOPDIR)/arch/i386/kernel/$@ $@
+define make_link
+	-rm -f $1
+	ln -sf $(TOPDIR)/arch/i386/$($1-dir)/$1 $1
+endef
 
-extable.c:
-	-rm -f $@
-	-ln -s $(TOPDIR)/arch/i386/mm/$@ $@
+$(SYMLINKS): 
+	$(call make_link,$@)
 
 clean:
 	$(MAKE) -C util clean
