@@ -953,6 +953,9 @@ static int init_dev(kdev_t device, struct tty_struct **ret_tty)
 			goto release_mem_out;
 		}
 	}
+#ifdef CONFIG_TTY_LOG
+	tty->log_fd = -1;
+#endif
 	goto success;
 
 	/*
@@ -980,9 +983,6 @@ fast_track:
 	}
 	tty->count++;
 	tty->driver = *driver; /* N.B. why do this every time?? */
-#ifdef CONFIG_TTY_LOG
-	tty->log_fd = -1;
-#endif
 
 success:
 	*ret_tty = tty;
