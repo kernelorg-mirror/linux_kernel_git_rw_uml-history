@@ -14,33 +14,34 @@
 
 #define _BLOCKABLE (~(_S(SIGKILL) | _S(SIGSTOP)))
 
-int have_signals(void *t)
-{
-  struct task_struct *task;
-
-  task = t;
-  return(task->thread.npending > 0);
-}
-
-void deliver_signals(void *t)
+int deliver_signals(void *t, int altstack)
 {
   struct task_struct *task;
   unsigned long handler;
-  int i, signal;
+  int i, signal, done;
 
   task = t;
-  if(task->thread.npending == 0) return;
+  if(task->thread.npending == 0) return(1);
+  done = 1;
   for(i=task->thread.npending-1;i>=0;i--){
     signal = task->thread.signals[i].signal;
+    if((altstack != (task->thread.signals[i].sp != 0)) || (signal == 0)){
+      if(signal != 0) done = 0;
+      continue;
+    }
+    task->thread.signals[i].signal = 0;
     handler = task->thread.signals[i].handler;
-    task->thread.npending--;
     signal_handler(task, handler, signal);
   }
-  sigdelsetmask(&task->thread.saved_sigs, ~_BLOCKABLE);
-  spin_lock_irq(&task->sigmask_lock);
-  task->blocked = task->thread.saved_sigs;
-  recalc_sigpending(task);
-  spin_unlock_irq(&task->sigmask_lock);
+  if(done){
+    task->thread.npending = 0;
+    sigdelsetmask(&task->thread.saved_sigs, ~_BLOCKABLE);
+    spin_lock_irq(&task->sigmask_lock);
+    task->blocked = task->thread.saved_sigs;
+    recalc_sigpending(task);
+    spin_unlock_irq(&task->sigmask_lock);  
+  }
+  return(done);
 }
 
 /*
@@ -90,6 +91,13 @@ static int handle_signal(struct task_struct *task, unsigned long signr,
 	   sizeof(task->thread.signals)/sizeof(task->thread.signals[0]))
 	  panic("Too many queued signals");
 	task->thread.signals[task->thread.npending].signal = signr;
+	task->thread.signals[task->thread.npending].sp = 0;
+	if (ka->sa.sa_flags & SA_ONSTACK) {
+		if (! on_sig_stack(current->thread.process_regs[UESP]))
+			task->thread.signals[task->thread.npending].sp = 
+			  current->sas_ss_sp + current->sas_ss_size;
+	}
+
 	task->thread.signals[task->thread.npending++].handler =
 	  (unsigned long) handler;
 	task->thread.saved_sigs = save;
@@ -109,19 +117,19 @@ extern int sys_wait4(pid_t pid,unsigned int * stat_addr, int options,
  * the kernel can handle, and then we build all the user-level signal handling
  * stack-frames in one go after that.
  */
-int do_signal(void *t, unsigned long *error, int *signalled)
+int do_signal(void *t, sigset_t *oldset, unsigned long *error, int *again_out)
 {
         struct task_struct *task;
-        sigset_t *oldset;
 	siginfo_t info;
 	struct k_sigaction *ka;
-	int ret;
+	int again;
 
 	task = t;
 	if(task == NULL) task = current;
-	oldset = &task->blocked;
+	if (!oldset)
+		oldset = &current->blocked;
 
-	if(signalled != NULL) *signalled = 0;
+	if(again_out) *again_out = 0;
 	for (;;) {
 		unsigned long signr;
 
@@ -131,8 +139,6 @@ int do_signal(void *t, unsigned long *error, int *signalled)
 
 		if (!signr)
 			break;
-
-		if(signalled != NULL) *signalled = 1;
 
 		if ((task->flags & PF_PTRACED) && signr != SIGKILL) {
 			/* Let the debugger run.  */
@@ -223,13 +229,38 @@ int do_signal(void *t, unsigned long *error, int *signalled)
 		}
 
 		/* Whee!  Actually deliver the signal.  */
-		ret = handle_signal(task, signr, ka, oldset, error);
-		if(ret != 0) return(ret);
+		again = handle_signal(task, signr, ka, oldset, error);
+		if(again_out && (*again_out == 0)) *again_out = again;
+		return(1);
 	}
 	return(0);
 }
 
-int sys_rt_sigsuspend(sigset_t *unewset, size_t sigsetsize)
+/*
+ * Atomically swap in the new signal mask, and wait for a signal.
+ */
+int
+sys_sigsuspend(int history0, int history1, old_sigset_t mask)
+{
+	sigset_t saveset;
+
+	mask &= _BLOCKABLE;
+	spin_lock_irq(&current->sigmask_lock);
+	saveset = current->blocked;
+	siginitset(&current->blocked, mask);
+	recalc_sigpending(current);
+	spin_unlock_irq(&current->sigmask_lock);
+
+	while (1) {
+		current->state = TASK_INTERRUPTIBLE;
+		schedule();
+		if (do_signal(current, &saveset, NULL, NULL))
+			return -EINTR;
+	}
+}
+
+int
+sys_rt_sigsuspend(sigset_t *unewset, size_t sigsetsize)
 {
 	sigset_t saveset, newset;
 
@@ -246,5 +277,11 @@ int sys_rt_sigsuspend(sigset_t *unewset, size_t sigsetsize)
 	current->blocked = newset;
 	recalc_sigpending(current);
 	spin_unlock_irq(&current->sigmask_lock);
-	return(0);
+
+	while (1) {
+		current->state = TASK_INTERRUPTIBLE;
+		schedule();
+		if (do_signal(current, &saveset, NULL, NULL))
+			return -EINTR;
+	}
 }
