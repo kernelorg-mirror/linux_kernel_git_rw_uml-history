@@ -10,11 +10,13 @@
 #include "linux/reboot.h"
 #include "linux/utsname.h"
 #include "linux/ctype.h"
+#include "linux/interrupt.h"
 #include "asm/irq.h"
 #include "user_util.h"
 #include "kern_util.h"
 #include "kern.h"
 #include "mconsole.h"
+#include "mconsole_kern.h"
 
 extern int create_listening_socket(void);
 extern int get_request(int fd, struct mconsole_request *req);
@@ -33,16 +35,45 @@ int do_unlink_socket(struct notifier_block *notifier, unsigned long what,
 	return(unlink_socket());
 }
 
+LIST_HEAD(mc_requests);
+
+void mc_tasklet(unsigned long unused)
+{
+	struct mconsole_entry *req;
+	unsigned long flags;
+	int done;
+
+	do {
+		save_flags(flags);
+		req = list_entry(mc_requests.next, struct mconsole_entry, 
+				 list);
+		list_del(&req->list);
+		done = list_empty(&mc_requests);
+		handle_request(&req->request);
+		kfree(req);
+		restore_flags(flags);
+	} while(!done);
+}
+
+DECLARE_TASKLET(mconsole_tasklet, mc_tasklet, 0);
+
 void mconsole_interrupt(int irq, void *dev_id, struct pt_regs *regs)
 {
 	int fd;
+	struct mconsole_entry *new;
 	struct mconsole_request req;
 
 	fd = (int) dev_id;
 	while (get_request(fd, &req)) {
-		handle_request(&req);
+		new = kmalloc(sizeof(req), GFP_ATOMIC);
+		if(new == NULL)
+			mconsole_reply(&req, "ERR Out of memory");
+		else {
+			new->request = req;
+			list_add(&new->list, &mc_requests);
+		}
 	}
-
+	tasklet_schedule(&mconsole_tasklet);
 	reactivate_fd(fd);
 }
 
@@ -58,72 +89,72 @@ void mconsole_version(struct mconsole_request *req)
 
 void mconsole_halt(struct mconsole_request *req)
 {
-	static struct tq_struct halt = {
-		routine:	(void (*)(void *))machine_halt,
-	};
-
 	mconsole_reply(req, "OK");
-	schedule_task(&halt);
+	machine_halt();
 }
 
 void mconsole_reboot(struct mconsole_request *req)
 {
-	static struct tq_struct reboot = {
-		routine:	(void (*)(void *))machine_restart,
-	};
-
 	mconsole_reply(req, "OK");
-	schedule_task(&reboot);
+	machine_restart(NULL);
 }
 
-static struct config_command configs[] = {
-	{ "gdb=", config_gdb },
-};
+LIST_HEAD(mconsole_devices);
+
+void mconsole_register_dev(struct mc_device *new)
+{
+	list_add(&new->list, &mconsole_devices);
+}
+
+static struct mc_device *mconsole_find_dev(char *name)
+{
+	struct list_head *ele;
+	struct mc_device *dev;
+
+	list_for_each(ele, &mconsole_devices){
+		dev = list_entry(ele, struct mc_device, list);
+		if(!strncmp(name, dev->name, strlen(dev->name)))
+			return(dev);
+	}
+	return(NULL);
+}
 
 void mconsole_config(struct mconsole_request *req)
 {
-	struct config_command *c;
+	struct mc_device *dev;
 	char *ptr = req->buf, *ok;
-	int i, err;
+	int err;
 
 	ptr += strlen("config");
 	while(isspace(*ptr)) ptr++;
-	for(i=0;i<sizeof(configs)/sizeof(configs[0]);i++){
-		c = &configs[i];
-		if(!strncmp(ptr, c->command, strlen(c->command))){
-			err = c->handler(&ptr[strlen(c->command)]);
-			if(err) ok = "ERR";
-			else ok = "OK";
-			mconsole_reply(req, ok);
-			return;
-		}
+	dev = mconsole_find_dev(ptr);
+	if(dev == NULL){
+		mconsole_reply(req, "ERR Bad configuration option");
+		return;
 	}
-	mconsole_reply(req, "ERR Bad configuration option");	
+	err = (*dev->config)(&ptr[strlen(dev->name)]);
+	if(err) ok = "ERR";
+	else ok = "OK";
+	mconsole_reply(req, ok);
 }
-
-static struct remove_command removes[] = {
-	{ "gdb", remove_gdb },
-};
 
 void mconsole_remove(struct mconsole_request *req)
 {
-	struct remove_command *r;
+	struct mc_device *dev;	
 	char *ptr = req->buf, *ok;
-	int i, err;
+	int err;
 
 	ptr += strlen("remove");
 	while(isspace(*ptr)) ptr++;
-	for(i=0;i<sizeof(removes)/sizeof(removes[0]);i++){
-		r = &removes[i];
-		if(!strncmp(ptr, r->command, strlen(r->command))){
-			err = r->handler();
-			if(err) ok = "ERR";
-			else ok = "OK";
-			mconsole_reply(req, ok);
-			return;
-		}
+	dev = mconsole_find_dev(ptr);
+	if(dev == NULL){
+		mconsole_reply(req, "ERR Bad remove option");
+		return;
 	}
-	mconsole_reply(req, "ERR Bad remove option");	
+	err = (*dev->remove)(&ptr[strlen(dev->name)]);
+	if(err) ok = "ERR";
+	else ok = "OK";
+	mconsole_reply(req, ok);
 }
 
 int mconsole_init(void)

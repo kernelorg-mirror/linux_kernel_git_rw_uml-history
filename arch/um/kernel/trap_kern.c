@@ -18,6 +18,7 @@
 #include "kern.h"
 #include "chan.h"
 #include "debug.h"
+#include "mconsole_kern.h"
 
 extern int nsyscalls;
 
@@ -217,10 +218,11 @@ static void config_gdb_cb(void *arg)
 	init_proxy(debugger_pid, 0, 0);
 }
 
-int config_gdb(char *str)
+int gdb_config(char *str)
 {
 	struct gdb_data data;
 
+	if(*str++ != '=') return(-1);
 	data.str = str;
 	tracing_cb(config_gdb_cb, &data);
 	return(data.err);
@@ -231,11 +233,25 @@ void remove_gdb_cb(void *unused)
 	exit_debugger_cb(NULL);
 }
 
-int remove_gdb(void)
+int gdb_remove(char *unused)
 {
 	tracing_cb(remove_gdb_cb, NULL);
 	return(0);
 }
+
+static struct mc_device gdb_mc = {
+	name:		"gdb",
+	config:		gdb_config,
+	remove:		gdb_remove,
+};
+
+int gdb_mc_init(void)
+{
+	mconsole_register_dev(&gdb_mc);
+	return(0);
+}
+
+__initcall(gdb_mc_init);
 
 void signal_usr1(int sig)
 {
