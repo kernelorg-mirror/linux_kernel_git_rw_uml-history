@@ -144,6 +144,7 @@ void set_task_sizes(int arg)
 }
 
 unsigned long uml_physmem;
+unsigned long uml_reserved;
 
 unsigned long start_vm;
 unsigned long end_vm;
@@ -297,8 +298,10 @@ int linux_main(int argc, char **argv)
 	brk_start = sbrk(0);
 	remap_data(ROUND_DOWN(&__bss_start), ROUND_UP(brk_start), 1);
 
-	/* Start physical memory at least 4M after the current brk */
-	uml_physmem = ROUND_4M(brk_start) + (1 << 22);
+	uml_physmem = START;
+
+	/* Reserve up to 4M after the current brk */
+	uml_reserved = ROUND_4M(brk_start) + (1 << 22);
 
 	setup_machinename(system_utsname.machine);
 
@@ -308,7 +311,7 @@ int linux_main(int argc, char **argv)
 	set_usable_vm(uml_physmem, get_kmem_end());
 	high_physmem = uml_physmem + physmem_size;
 	high_memory = (void *) high_physmem;
-	setup_physmem(uml_physmem, physmem_size);
+	setup_physmem(uml_physmem, uml_reserved, physmem_size);
 
 	/* Kernel vm starts after physical memory and is either the size
 	 * of physical memory or the remaining space left in the kernel

@@ -83,7 +83,7 @@ void setup_one_range(int n, int fd, char *driver, unsigned long start,
 	if(region == NULL){
 		region = malloc(sizeof(*region));
 		if(region == NULL){
-			perror("Allocating iomem struct");
+			perror("Allocating mem_region");
 			exit(1);
 		}
 	}
@@ -96,9 +96,9 @@ void setup_one_range(int n, int fd, char *driver, unsigned long start,
 
 int setup_region(struct mem_region *region, void *entry)
 {
-	void *loc;
+	void *loc, *start;
 	char *driver;
-	int err;
+	int err, offset;
 
 	if(region->start != -1){
 		err = reserve_vm(region->start, 
@@ -120,10 +120,18 @@ int setup_region(struct mem_region *region, void *entry)
 		       "driver '%s' (length %d)\n", driver, region->len);
 		return(-1);
 	}
-	loc = mmap((void *) region->start, region->len,
-		   PROT_READ | PROT_WRITE, 
-		   MAP_SHARED | MAP_FIXED, region->fd, 0);
-	if(loc != (void *) region->start){
+	if(region->start == uml_physmem){
+		start = (void *) uml_reserved;
+		offset = uml_reserved - uml_physmem;
+	}
+	else {
+		start = (void *) region->start;
+		offset = 0;
+	}
+
+	loc = mmap(start, region->len - offset, PROT_READ | PROT_WRITE, 
+		   MAP_SHARED | MAP_FIXED, region->fd, offset);
+	if(loc != start){
 		perror("Mapping memory");
 		exit(1);
 	}

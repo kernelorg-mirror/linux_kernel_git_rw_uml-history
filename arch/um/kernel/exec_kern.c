@@ -62,7 +62,7 @@ void flush_thread(void)
 	usr1_pid(getpid());
 
 	free_page(stack);
-	protect(uml_physmem, high_physmem - uml_physmem, 1, 1, 0, 1);
+	protect(uml_reserved, high_physmem - uml_reserved, 1, 1, 0, 1);
 	task_protections((unsigned long) current);
 	force_flush_all();
 	unblock_signals();

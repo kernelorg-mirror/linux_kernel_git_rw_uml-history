@@ -66,7 +66,8 @@ extern void setup_one_range(int n, int fd, char *driver, unsigned long start,
 			    unsigned long len, struct mem_region *region);
 extern int reserve_vm(unsigned long start, unsigned long end, void *e);
 extern unsigned long get_vm(unsigned long len);
-extern void setup_physmem(unsigned long start, unsigned long len);
+extern void setup_physmem(unsigned long start, unsigned long usable,
+			  unsigned long len);
 extern int setup_region(struct mem_region *region, void *entry);
 extern void add_iomem(char *name, int fd, int size);
 

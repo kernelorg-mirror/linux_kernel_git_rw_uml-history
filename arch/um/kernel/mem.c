@@ -435,12 +435,13 @@ __initcall(setup_iomem);
 static struct mem_region physmem_region;
 static struct vm_reserved physmem_reserved;
 
-void setup_physmem(unsigned long start, unsigned long len)
+void setup_physmem(unsigned long start, unsigned long usable,
+		   unsigned long len)
 {
 	struct mem_region *region = &physmem_region;
 	struct vm_reserved *reserved = &physmem_reserved;
 	unsigned long cur;
-	int do_free = 1, start_pfn, bootmap_size;
+	int do_free = 1, bootmap_size;
 
 	do {
 		cur = min(len, (unsigned long) REGION_SIZE);
@@ -454,11 +455,12 @@ void setup_physmem(unsigned long start, unsigned long len)
 		setup_range(-1, NULL, start, cur, region, reserved);
 
 		if(do_free){
-			start_pfn = PFN_UP(__pa(start));
-			bootmap_size = init_bootmem(start_pfn, 
-						    len >> PAGE_SHIFT);
-			free_bootmem(__pa(start) + bootmap_size,
-				     cur - bootmap_size);
+			unsigned long reserve = usable - start;
+			bootmap_size = init_bootmem(PFN_UP(__pa(usable)), 
+						    PFN_UP(__pa(start + len)));
+			reserve_bootmem(__pa(start), reserve >> PAGE_SHIFT);
+			free_bootmem(__pa(usable) + bootmap_size,
+				     cur - bootmap_size - reserve);
 			do_free = 0;
 		}
 		start += cur;
