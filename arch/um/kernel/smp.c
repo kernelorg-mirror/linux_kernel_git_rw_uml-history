@@ -93,7 +93,15 @@ void synchronize_bh(void)
 
 void smp_send_stop(void)
 {
-	printk(KERN_INFO "Stopping all CPUs\n");
+	int i;
+ 
+	printk(KERN_INFO "Stopping all CPUs...");
+	for(i = 0; i < ncpus; i++){
+		if(i == current->processor)
+			continue;
+		write(cpu_data[i].ipi_pipe[1], "S", 1);
+	}
+	printk("done\n");
 }
 
 
@@ -235,6 +243,12 @@ void IPI_handler(int cpu)
 
 		case 'R':
 			current->need_resched = 1;
+			break;
+
+		case 'S':
+			printk("CPU#%d stopping\n", cpu);
+			while(1)
+				pause();
 			break;
 
 		default:
