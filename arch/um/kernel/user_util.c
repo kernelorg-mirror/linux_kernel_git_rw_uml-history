@@ -150,29 +150,19 @@ void remap_data(void *segment_start, void *segment_end)
 		       NULL) != 0){
 		if(((unsigned long) segment_start >= start) && 
 		   ((unsigned long) segment_end <= end)){
-			prot = 0;
-			if(r == 'r') prot |= PROT_READ;
-			if(w == 'w') prot |= PROT_WRITE;
-			if(x == 'x') prot |= PROT_EXEC;
-			size = (unsigned long) segment_end - (unsigned long) segment_start;
+			prot = PROT_READ | PROT_WRITE | PROT_EXEC;
+			size = (unsigned long) segment_end - 
+				(unsigned long) segment_start;
 			data = create_vm_file(size);
-			if((addr = mmap(NULL, size, PROT_WRITE | PROT_READ, MAP_SHARED, 
-					data, 0)) < 0){
+			if((addr = mmap(NULL, size, PROT_WRITE | PROT_READ, 
+					MAP_SHARED, data, 0)) < 0){
 				perror("mapping new data segment");
 				exit(1);
 			}
 			memcpy(addr, segment_start, size);
-			if(munmap(segment_start, size) < 0){
-				perror("unmapping old data segment");
-				exit(1);
-			}
-			if(mmap(segment_start, size, prot, MAP_SHARED | MAP_FIXED,
-				data, 0) != segment_start){
-				perror("mapping new data segment");
-				exit(1);
-			}
-			if(munmap(addr, size) < 0){
-				perror("unmapping new data segment");
+			if(switcheroo(data, prot, addr, segment_start, 
+				      size) < 0){
+				printf("switcheroo failed\n");
 				exit(1);
 			}
 			close_maps(fd);
@@ -258,14 +248,6 @@ void map(unsigned long virt, unsigned long phys, unsigned long len, int r,
 		phys) != (void *) virt){
 		perror("Mapping a page");
 		exit(1);
-	}
-}
-
-void unmap(unsigned long address, unsigned long len)
-{
-	if(munmap((void *) address, len) < 0){
-		printk("munmap of 0x%x(%d) failed - errno = %d\n", address,
-		       len, errno);
 	}
 }
 

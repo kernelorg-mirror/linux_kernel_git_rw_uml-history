@@ -45,7 +45,7 @@ ARCH_SYMLINKS = include/asm-um/arch arch/um/include/sysdep
 linux: $(ARCH_SYMLINKS) $(ARCH_DIR)/main.o vmlinux $(ARCH_DIR)/link.ld
 	mv vmlinux vmlinux.o
 	gcc -Wl,-T,$(ARCH_DIR)/link.ld $(LINK_PROFILE) -o linux -static \
-		$(ARCH_DIR)/main.o vmlinux.o $(UM_LIBS)
+		$(ARCH_DIR)/main.o vmlinux.o
 	rm -f $(ARCH_DIR)/link.ld
 
 fcheck: linux

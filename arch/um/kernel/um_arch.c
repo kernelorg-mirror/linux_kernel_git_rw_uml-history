@@ -123,7 +123,7 @@ void set_cmdline(char *cmd)
 	       argv1_end - argv1_begin - strlen(argv1_begin));  
 }
 
-extern unsigned long _sdata, _edata, __bss_start, _end;
+extern unsigned long _stext, _etext, _sdata, _edata, __bss_start, _end;
 extern int debug_trace;
 
 int linux_main(int argc, char **argv)
@@ -134,6 +134,7 @@ int linux_main(int argc, char **argv)
 	char *retptr;
 	void *sp;
 
+	remap_data(ROUND_DOWN(&_stext), ROUND_UP(&_etext));
 	remap_data(ROUND_DOWN(&_sdata), ROUND_UP(&_edata));
 	remap_data(ROUND_DOWN(&__bss_start), ROUND_UP(&_end));
 	block_shlib_mem();

@@ -3,7 +3,8 @@ LIB = um.a
 OBJS = process.o current.o exec_kern.o exec_user.o irq.o irq_user.o mem.o \
 	ptrace.o reboot.o resource.o segment.o setup.o signal_user.o \
 	smp.o syscall_kern.o syscall_user.o sys_call_table.o \
-	time.o time_kern.o tlb.o trap_kern.o trap_user.o um_arch.o user_util.o
+	time.o time_kern.o tlb.o trap_kern.o trap_user.o um_arch.o \
+	user_util.o
 
 OX_OBJS = process_kern.o init_task.o signal_kern.o
 
@@ -12,7 +13,7 @@ EXTRA_CFLAGS += -I../include
 USER_CFLAGS = $(patsubst -I%,,$(CFLAGS))
 USER_CFLAGS += -I../include
 
-all: $(LIB)
+all: $(LIB) unmap_fin.o
 
 exec_user.o: exec_user.c
 	gcc -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
@@ -38,6 +39,9 @@ user_util.o: user_util.c
 
 irq_user.o: irq_user.c
 	gcc -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
+
+unmap_fin.o : unmap.o
+	ld -r -o $@ $< -lc
 
 $(LIB): $(OBJS) $(OX_OBJS)
 	rm -f $@
