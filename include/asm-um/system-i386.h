@@ -3,6 +3,8 @@
 
 #include "asm/system-generic.h"
 
+#define __HAVE_ARCH_CMPXCHG 1
+
 static inline unsigned long __cmpxchg(volatile void *ptr, unsigned long old,
 				      unsigned long new, int size)
 {
