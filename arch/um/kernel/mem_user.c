@@ -191,7 +191,8 @@ unsigned long find_iomem(char *driver, unsigned long *len_out)
 	struct mem_region *region;
 
 	for(region = mem_list; region ; region = region->next) {
-		if(!strcmp(region->driver, driver)) {
+		if((region->driver != NULL) &&
+		   !strcmp(region->driver, driver)){
 			*len_out = region->usable;
 			return(region->start);
 		}

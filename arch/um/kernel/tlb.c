@@ -85,8 +85,7 @@ static void fix_range(struct mm_struct *proc_mm, unsigned long start_addr,
 			if(force || !pte_present(*npte) || pte_newpage(*npte)){
 				munmap((void *) addr, PAGE_SIZE);
 				if(pte_present(*npte))
-					map(addr, 
-					    page_address(pte_page(*npte)), 
+					map(addr, pte_address(*npte),
 					    PAGE_SIZE, r, w, x);
 			}
 			else if(pte_newprot(*npte))
@@ -143,7 +142,7 @@ void init_flush_vm(void)
 					w = 0;
 					x = 1;
 				}
-				map(addr, page_address(pte_page(*npte)), 
+				map(addr, pte_address(*npte),
 				    PAGE_SIZE, r, w, x);
 			}
 			addr += PAGE_SIZE;

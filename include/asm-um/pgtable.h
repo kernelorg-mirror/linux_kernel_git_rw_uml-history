@@ -195,6 +195,7 @@ extern inline void pgd_clear(pgd_t * pgdp)	{ }
 #define pages_to_mb(x) ((x) >> (20-PAGE_SHIFT))
 #define pte_page(x) \
     (mem_map+((unsigned long)((__pa(pte_val(x)) >> PAGE_SHIFT))))
+#define pte_address(x) ((void *) ((unsigned long) pte_val(x) & PAGE_MASK))
 
 extern inline pte_t pte_mknewprot(pte_t pte)
 {
