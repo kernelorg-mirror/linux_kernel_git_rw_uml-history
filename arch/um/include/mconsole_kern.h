@@ -11,7 +11,7 @@
 
 struct mconsole_entry {
 	struct list_head list;
-	struct mconsole_request request;
+	struct mc_request request;
 };
 
 struct mc_device {

@@ -6,37 +6,57 @@
 #ifndef __MCONSOLE_H__
 #define __MCONSOLE_H__
 
-struct mconsole_request
+#define MCONSOLE_MAGIC (0xcafebabe)
+#define MCONSOLE_MAX_DATA (512)
+#define MCONSOLE_VERSION (1)
+
+struct mconsole_request {
+	unsigned long magic;
+	int version;
+	int len;
+	char data[MCONSOLE_MAX_DATA];
+};
+
+struct mconsole_reply {
+	int err;
+	int more;
+	int len;
+	char data[MCONSOLE_MAX_DATA];
+};
+
+struct mc_request
 {
 	int has_correct_credentials;
 	int len;
-	char buf[512];
 
 	int originating_fd;
 	int originlen;
 	unsigned char origin[128];			/* sockaddr_un */
+
+	struct mconsole_request request;
 };
 
 struct mconsole_command
 {
 	char *command;
-	void (*handler)(struct mconsole_request *req);
+	void (*handler)(struct mc_request *req);
 };
 
 extern char mconsole_socket_name[];
 
 extern int mconsole_unlink_socket(void);
-extern int mconsole_reply(struct mconsole_request *req, char *reply);
-extern void mconsole_version(struct mconsole_request *req);
-extern void mconsole_help(struct mconsole_request *req);
-extern void mconsole_halt(struct mconsole_request *req);
-extern void mconsole_reboot(struct mconsole_request *req);
-extern void mconsole_config(struct mconsole_request *req);
-extern void mconsole_remove(struct mconsole_request *req);
-extern void mconsole_sysrq(struct mconsole_request *req);
-extern void mconsole_handle_request(struct mconsole_request *req);
+extern int mconsole_reply(struct mc_request *req, char *reply, int err,
+			  int more);
+extern void mconsole_version(struct mc_request *req);
+extern void mconsole_help(struct mc_request *req);
+extern void mconsole_halt(struct mc_request *req);
+extern void mconsole_reboot(struct mc_request *req);
+extern void mconsole_config(struct mc_request *req);
+extern void mconsole_remove(struct mc_request *req);
+extern void mconsole_sysrq(struct mc_request *req);
+extern void mconsole_handle_request(struct mc_request *req);
 extern int mconsole_create_listening_socket(void);
-extern int mconsole_get_request(int fd, struct mconsole_request *req);
+extern int mconsole_get_request(int fd, struct mc_request *req);
 
 #endif
 

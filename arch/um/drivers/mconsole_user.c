@@ -48,14 +48,36 @@ static int has_correct_credentials(struct msghdr *msg)
 	return 0;
 }
 
-int mconsole_get_request(int fd, struct mconsole_request *req)
+int mconsole_reply_v0(struct mc_request *req, char *reply)
+{
+        struct iovec iov;
+        struct msghdr msg;
+
+        iov.iov_base = reply;
+        iov.iov_len = strlen(reply);
+
+        msg.msg_name = &(req->origin);
+        msg.msg_namelen = req->originlen;
+        msg.msg_iov = &iov;
+        msg.msg_iovlen = 1;
+        msg.msg_control = NULL;
+        msg.msg_controllen = 0;
+        msg.msg_flags = 0;
+
+        return sendmsg(req->originating_fd, &msg, 0);
+}
+
+#define MIN(a,b) ((a)<(b) ? (a):(b))
+
+int mconsole_get_request(int fd, struct mc_request *req)
 {
 	char anc[64];
 	struct iovec iov;
 	struct msghdr msg;
+	int len;
 
-	iov.iov_base = req->buf;
-	iov.iov_len = sizeof(req->buf) - 1;
+	iov.iov_base = &req->request;
+	iov.iov_len = sizeof(req->request);
 
 	msg.msg_name = &(req->origin);
 	msg.msg_namelen = sizeof(req->origin);
@@ -69,23 +91,35 @@ int mconsole_get_request(int fd, struct mconsole_request *req)
 	if (req->len < 0)
 		return 0;
 
-	if (req->len < sizeof(req->buf))
-		req->buf[req->len] = 0;
-
 	req->originlen = msg.msg_namelen;
 	req->originating_fd = fd;
 	req->has_correct_credentials = has_correct_credentials(&msg);
 
-	return 1;
+	if(req->request.magic != MCONSOLE_MAGIC){
+		/* Unversioned request */
+		len = MIN(sizeof(req->request.data) - 1, 
+			  strlen((char *) &req->request));
+		memmove(req->request.data, &req->request, len);
+		req->request.data[len] = '\0';
+
+		req->request.magic = MCONSOLE_MAGIC;
+		req->request.version = 0;
+		req->request.len = len;
+
+		mconsole_reply_v0(req, "ERR Version 0 mconsole clients are "
+				  "not supported by this driver");
+		return(0);
+	}
+
+	return(1);
 }
 
-int mconsole_reply(struct mconsole_request *req, char *reply)
+int mconsole_reply(struct mc_request *req, char *str, int err, int more)
 {
 	struct iovec iov;
 	struct msghdr msg;
-
-	iov.iov_base = reply;
-	iov.iov_len = strlen(reply);
+	struct mconsole_reply reply;
+	int total, len, n;
 
 	msg.msg_name = &(req->origin);
 	msg.msg_namelen = req->originlen;
@@ -95,7 +129,29 @@ int mconsole_reply(struct mconsole_request *req, char *reply)
 	msg.msg_controllen = 0;
 	msg.msg_flags = 0;
 
-	return sendmsg(req->originating_fd, &msg, 0);
+	total = strlen(str);
+	do {
+		reply.err = err;
+
+		/* err can only be true on the first packet */
+		err = 0;
+
+		len = MIN(total, MCONSOLE_MAX_DATA - 1);
+
+		if(len == total) reply.more = more;
+		else reply.more = 1;
+
+		memcpy(reply.data, str, len);
+		reply.data[len] = '\0';
+		total -= len;
+		reply.len = len + 1;
+
+		iov.iov_base = &reply;
+		iov.iov_len = sizeof(reply) + reply.len - sizeof(reply.data);
+		n = sendmsg(req->originating_fd, &msg, 0);
+		if(n < 0) return(-errno);
+	} while(total > 0);
+	return(0);
 }
 
 int mconsole_unlink_socket(void)
@@ -138,7 +194,7 @@ int mconsole_create_listening_socket(void)
 	return sock;
 }
 
-void mconsole_handle_request(struct mconsole_request *req)
+void mconsole_handle_request(struct mc_request *req)
 {
 	struct mconsole_command *cmd;
 	int i;
@@ -148,12 +204,13 @@ void mconsole_handle_request(struct mconsole_request *req)
 
 	for(i=0;i<sizeof(commands)/sizeof(commands[0]);i++){
 		cmd = &commands[i];
-		if (!strncmp(req->buf, cmd->command, strlen(cmd->command))) {
+		if(!strncmp(req->request.data, cmd->command, 
+			    strlen(cmd->command))){
 			cmd->handler(req);
 			return;
 		}
 	}
-	mconsole_reply(req, "ERR unknown command");
+	mconsole_reply(req, "Unknown command", 1, 0);
 }
 
 /*

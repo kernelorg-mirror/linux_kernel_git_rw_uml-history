@@ -20,8 +20,8 @@
 #include "mconsole_kern.h"
 
 extern int create_listening_socket(void);
-extern int get_request(int fd, struct mconsole_request *req);
-extern void handle_request(struct mconsole_request *req);
+extern int get_request(int fd, struct mc_request *req);
+extern void handle_request(struct mc_request *req);
 
 static int do_unlink_socket(struct notifier_block *notifier, 
 			    unsigned long what, void *data)
@@ -64,34 +64,34 @@ void mconsole_interrupt(int irq, void *dev_id, struct pt_regs *regs)
 {
 	int fd;
 	struct mconsole_entry *new;
-	struct mconsole_request req;
+	struct mc_request req;
 
 	fd = (int) dev_id;
 	while (mconsole_get_request(fd, &req)) {
 		new = kmalloc(sizeof(req), GFP_ATOMIC);
 		if(new == NULL)
-			mconsole_reply(&req, "ERR Out of memory");
+			mconsole_reply(&req, "Out of memory", 1, 0);
 		else {
 			new->request = req;
 			list_add(&new->list, &mc_requests);
 		}
 	}
-	schedule_task(&mconsole_task);
+	if(!list_empty(&mc_requests)) schedule_task(&mconsole_task);
 	reactivate_fd(fd);
 }
 
-void mconsole_version(struct mconsole_request *req)
+void mconsole_version(struct mc_request *req)
 {
 	char version[256];
 
-	sprintf(version, "OK %s %s %s %s %s", system_utsname.sysname, 
+	sprintf(version, "%s %s %s %s %s", system_utsname.sysname, 
 		system_utsname.nodename, system_utsname.release, 
 		system_utsname.version, system_utsname.machine);
-	mconsole_reply(req, version);
+	mconsole_reply(req, version, 0, 0);
 }
 
-#define UML_MCONSOLE_HELPTEXT "OK
-Commands:
+#define UML_MCONSOLE_HELPTEXT \
+"Commands:
     version - Get kernel version
     help - Print this message
     halt - Halt UML
@@ -101,20 +101,20 @@ Commands:
     remove <dev> - Remove a device from the client
 "
 
-void mconsole_help(struct mconsole_request *req)
+void mconsole_help(struct mc_request *req)
 {
-	mconsole_reply(req, UML_MCONSOLE_HELPTEXT) ;
+	mconsole_reply(req, UML_MCONSOLE_HELPTEXT, 0, 0);
 }
 
-void mconsole_halt(struct mconsole_request *req)
+void mconsole_halt(struct mc_request *req)
 {
-	mconsole_reply(req, "OK");
+	mconsole_reply(req, "", 0, 0);
 	machine_halt();
 }
 
-void mconsole_reboot(struct mconsole_request *req)
+void mconsole_reboot(struct mc_request *req)
 {
-	mconsole_reply(req, "OK");
+	mconsole_reply(req, "", 0, 0);
 	machine_restart(NULL);
 }
 
@@ -138,60 +138,56 @@ static struct mc_device *mconsole_find_dev(char *name)
 	return(NULL);
 }
 
-void mconsole_config(struct mconsole_request *req)
+void mconsole_config(struct mc_request *req)
 {
 	struct mc_device *dev;
-	char *ptr = req->buf, *ok;
+	char *ptr = req->request.data;
 	int err;
 
 	ptr += strlen("config");
 	while(isspace(*ptr)) ptr++;
 	dev = mconsole_find_dev(ptr);
 	if(dev == NULL){
-		mconsole_reply(req, "ERR Bad configuration option");
+		mconsole_reply(req, "Bad configuration option", 1, 0);
 		return;
 	}
 	err = (*dev->config)(&ptr[strlen(dev->name)]);
-	if(err) ok = "ERR";
-	else ok = "OK";
-	mconsole_reply(req, ok);
+	mconsole_reply(req, "", err, 0);
 }
 
-void mconsole_remove(struct mconsole_request *req)
+void mconsole_remove(struct mc_request *req)
 {
 	struct mc_device *dev;	
-	char *ptr = req->buf, *ok;
+	char *ptr = req->request.data;
 	int err;
 
 	ptr += strlen("remove");
 	while(isspace(*ptr)) ptr++;
 	dev = mconsole_find_dev(ptr);
 	if(dev == NULL){
-		mconsole_reply(req, "ERR Bad remove option");
+		mconsole_reply(req, "Bad remove option", 1, 0);
 		return;
 	}
 	err = (*dev->remove)(&ptr[strlen(dev->name)]);
-	if(err) ok = "ERR";
-	else ok = "OK";
-	mconsole_reply(req, ok);
+	mconsole_reply(req, "", err, 0);
 }
 
 #ifdef CONFIG_MAGIC_SYSRQ
-void mconsole_sysrq(struct mconsole_request *req)
+void mconsole_sysrq(struct mc_request *req)
 {
-	char *ptr = req->buf;
+	char *ptr = req->request.data;
 
 	ptr += strlen("sysrq");
 	while(isspace(*ptr)) ptr++;
 
 	handle_sysrq(*ptr, (struct pt_regs *) &current->thread.process_regs,
 		     NULL, NULL);
-	mconsole_reply(req, "OK");
+	mconsole_reply(req, "", 0, 0);
 }
 #else
-void mconsole_sysrq(struct mconsole_request *req)
+void mconsole_sysrq(struct mc_request *req)
 {
-	mconsole_reply(req, "ERR sysrq not compiled in");
+	mconsole_reply(req, "Sysrq not compiled in", 1, 0);
 }
 #endif
 
