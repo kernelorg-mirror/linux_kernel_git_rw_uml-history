@@ -116,8 +116,8 @@ extern void tracing_reboot(void);
 extern void tracing_halt(void);
 extern void tracing_cb(void (*proc)(void *), void *arg);
 extern void probe_stack(unsigned long sp);
-extern void debugger_signal(int status, pid_t pid);
-extern void child_signal(pid_t pid, int status);
+extern void debugger_signal(int status, int pid);
+extern void child_signal(int pid, int status);
 extern int init_ptrace_proxy(int idle_pid, int *xterm_pid_out, int startup);
 #endif
 
