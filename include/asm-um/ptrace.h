@@ -11,8 +11,8 @@
 #undef user_mode
 #undef instruction_pointer
 
-struct pt_regs { int foo; };
+struct pt_regs { int user_mode; };
 
-#define user_mode(regs) ((current)->thread.tracing)
+#define user_mode(regs) ((regs)->user_mode)
 
 #endif
