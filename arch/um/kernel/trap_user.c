@@ -243,6 +243,7 @@ int signals(int (*init_proc)(void *), void *sp)
 		else debugger_pid = init_ptrace_proxy(pid, 1, debug_stop);
 		if(debug_parent){
 			debugger_parent = parent_pid(debugger_pid);
+			init_parent_proxy(debugger_parent);
 			err = attach(debugger_parent);
 			if(err){
 				printk("Failed to attach debugger parent %d, "

@@ -7,6 +7,7 @@ terms and conditions.
 **********************************************************************/
 
 #include <errno.h>
+#include <signal.h>
 #include <sys/wait.h>
 #include <sys/ptrace.h>
 #include <asm/ptrace.h>
@@ -45,6 +46,11 @@ int proxy_wait_return(struct debugger *debugger, pid_t unused)
 	/* pause will return -EINTR, which happens to be right for wait */
 	debugger_normal_return(debugger, -1);
 	return(0);
+}
+
+int parent_wait_return(struct debugger *debugger, pid_t unused)
+{
+	debugger_normal_return(debugger, -1);
 }
 
 int real_wait_return(struct debugger *debugger)

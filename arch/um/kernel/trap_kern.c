@@ -152,6 +152,7 @@ void unlock_trap(void)
 
 extern int debugger_pid;
 extern int debugger_fd;
+extern int debugger_parent;
 
 #ifdef CONFIG_PT_PROXY
 
@@ -203,6 +204,8 @@ static void exit_debugger_cb(void *unused)
 		}
 		else kill_child_dead(debugger_pid);
 		debugger_pid = -1;
+		if(debugger_parent != -1)
+			detach(debugger_parent, SIGINT);
 	}
 	if(xterm_data != NULL) xterm_close(xterm_fd, xterm_data);
 }
@@ -378,6 +381,15 @@ int config_gdb(char *str)
 int remove_gdb(void)
 {
 	return(-1);
+}
+
+int init_parent_proxy(int pid)
+{
+	return(-1);
+}
+
+void debugger_parent_signal(int status, int pid)
+{
 }
 
 #endif

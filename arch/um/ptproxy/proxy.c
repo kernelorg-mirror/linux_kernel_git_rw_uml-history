@@ -30,11 +30,46 @@ Jeff Dike (jdike@karaya.com) : Modified for integration into uml
 #include "user_util.h"
 #include "user.h"
 
+static int debugger_wait(debugger_state *debugger, int *status, int options,
+			 int (*syscall)(debugger_state *debugger, pid_t child),
+			 int (*normal_return)(debugger_state *debugger, 
+					      pid_t unused),
+			 int (*wait_return)(debugger_state *debugger, 
+					    pid_t unused))
+{
+	if(debugger->real_wait){
+		debugger->handle_trace = normal_return;
+		syscall_continue(debugger->pid);
+		debugger->real_wait = 0;
+		return(1);
+	}
+	debugger->wait_status_ptr = status;
+	debugger->wait_options = options;
+	if((debugger->debugee != NULL) && debugger->debugee->event){
+		syscall_continue(debugger->pid);
+		wait_for_stop(debugger->pid, SIGTRAP, PTRACE_SYSCALL,
+			      NULL);
+		(*wait_return)(debugger, -1);
+		return(0);
+	}
+	else if(debugger->wait_options & WNOHANG){
+		syscall_cancel(debugger->pid, 0);
+		debugger->handle_trace = syscall;
+		return(0);
+	}
+	else {
+		syscall_pause(debugger->pid);
+		debugger->handle_trace = wait_return;
+		debugger->waiting = 1;
+	}
+	return(1);
+}
+
 /*
  * Handle debugger trap, i.e. syscall.
  */
 
-int debugger_syscall (debugger_state *debugger, pid_t child)
+int debugger_syscall(debugger_state *debugger, pid_t child)
 {
 	long arg1, arg2, arg3, arg4, arg5, result;
 	int syscall, ret = 0;
@@ -58,31 +93,10 @@ int debugger_syscall (debugger_state *debugger, pid_t child)
 
 	case __NR_waitpid:
 	case __NR_wait4:
-		if(debugger->real_wait){
-			debugger->handle_trace = debugger_normal_return;
-			syscall_continue (debugger->pid);
-			debugger->real_wait = 0;
-			break;
-		}
-		debugger->wait_status_ptr = (int *) arg2;
-		debugger->wait_options = arg3;
-		if(debugger->debugee->event){
-			syscall_continue(debugger->pid);
-			wait_for_stop(debugger->pid, SIGTRAP, PTRACE_SYSCALL,
-				      NULL);
-			proxy_wait_return(debugger, -1);
+		if(!debugger_wait(debugger, (int *) arg2, arg3, 
+				  debugger_syscall, debugger_normal_return, 
+				  proxy_wait_return))
 			return(0);
-		}
-		else if(debugger->wait_options & WNOHANG){
-			syscall_cancel(debugger->pid, 0);
-			debugger->handle_trace = debugger_syscall;
-			return(0);
-		}
-		else {
-			syscall_pause(debugger->pid);
-			debugger->handle_trace = proxy_wait_return;
-			debugger->waiting = 1;
-		}
 		break;
 
 	case __NR_kill:
@@ -99,29 +113,45 @@ int debugger_syscall (debugger_state *debugger, pid_t child)
 		debugger->handle_trace = debugger_normal_return;
 	}
 
-	syscall_continue (debugger->pid);
-	return(ret);
+	syscall_continue(debugger->pid);
+	return(0);
 }
 
-static int current_parent_syscall = 0;
+static debugger_state parent;
+static int parent_syscall(debugger_state *debugger, int pid);
 
-static int parent_syscall(int pid)
+int init_parent_proxy(int pid)
+{
+	parent = ((debugger_state) { pid :		pid ,
+				     wait_options :	0,
+				     wait_status_ptr :	NULL,
+				     waiting :		0,
+				     real_wait :	0,
+				     expecting_child :	0,
+				     handle_trace : 	parent_syscall,
+				     debugee :		NULL } );
+	return(0);
+}
+
+int parent_normal_return(debugger_state *debugger, pid_t unused)
+{
+	debugger->handle_trace = parent_syscall;
+	syscall_continue(debugger->pid);
+	return(0);
+}
+
+static int parent_syscall(debugger_state *debugger, int pid)
 {
 	long arg1, arg2, arg3, arg4, arg5;
+	int syscall;
 
-	if(current_parent_syscall == 0){
-		current_parent_syscall = get_syscall(pid, &arg1, &arg2, &arg3,
-						     &arg4, &arg5);
-		if((current_parent_syscall == __NR_waitpid) || 
-		   (current_parent_syscall == __NR_wait4)){
-			ptrace(PTRACE_SYSCALL, pid, 0, 0);
-		}
-		else ptrace(PTRACE_SYSCALL, pid, 0, 0);
+	syscall = get_syscall(pid, &arg1, &arg2, &arg3, &arg4, &arg5);
+		
+	if((syscall == __NR_waitpid) || (syscall == __NR_wait4)){
+		debugger_wait(&parent, (int *) arg2, arg3, parent_syscall,
+			      parent_normal_return, parent_wait_return);
 	}
-	else {
-		ptrace(PTRACE_SYSCALL, pid, 0, 0);
-		current_parent_syscall = 0;
-	}
+	else ptrace(PTRACE_SYSCALL, pid, 0, 0);
 	return(0);
 }
 
@@ -226,7 +256,7 @@ void debugger_parent_signal(int status, int pid)
 
 	if(WIFSTOPPED(status)){
 		sig = WSTOPSIG(status);
-		if(sig == SIGTRAP) parent_syscall(pid);
+		if(sig == SIGTRAP) (*parent.handle_trace)(&parent, pid);
 		else ptrace(PTRACE_SYSCALL, pid, 0, sig);
 	}
 }

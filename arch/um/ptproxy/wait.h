@@ -10,5 +10,6 @@ terms and conditions.
 
 extern int proxy_wait_return(struct debugger *debugger, pid_t unused);
 extern int real_wait_return(struct debugger *debugger);
+extern int parent_wait_return(struct debugger *debugger, pid_t unused);
 
 #endif
