@@ -24,7 +24,7 @@ void *_switch_to(void *prev, void *next);
 
 #define switch_to(prev, next, last) prev = _switch_to(prev, next)
 
-extern int set_signals(int block);
+extern int set_signals(int enable);
 extern void block_signals(void);
 extern void unblock_signals(void);
 

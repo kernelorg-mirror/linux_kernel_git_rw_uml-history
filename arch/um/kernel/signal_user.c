@@ -41,16 +41,16 @@ static int block_mask(sigset_t *mask)
 	return(sigs);
 }
 
-int set_signals(int block)
+int set_signals(int enable)
 {
 	sigset_t mask, unmask, old;
 
 	sigemptyset(&mask);
 	sigemptyset(&unmask);
-	if(block & (1 << SIGIO_BIT)) sigaddset(&mask, SIGIO);
-	else sigaddset(&unmask, SIGIO);
-	if(block & (1 << SIGVTALRM_BIT)) sigaddset(&mask, SIGVTALRM);
-	else sigaddset(&unmask, SIGVTALRM);
+	if(enable & (1 << SIGIO_BIT)) sigaddset(&unmask, SIGIO);
+	else sigaddset(&mask, SIGIO);
+	if(enable & (1 << SIGVTALRM_BIT)) sigaddset(&unmask, SIGVTALRM);
+	else sigaddset(&mask, SIGVTALRM);
 	if(sigprocmask(SIG_BLOCK, &mask, &old) < 0)
 		panic("Failed to change signal mask");
 	if(sigprocmask(SIG_UNBLOCK, &unmask, NULL) < 0)
