@@ -15,7 +15,8 @@
 
 #define MAXTOKEN 64
 
-int have_cmov = -1;
+int cpu_has_cmov = -1;
+int cpu_has_xmm = -1;
 
 static char token(int fd, char *buf, int len, char stop)
 {
@@ -42,13 +43,12 @@ static char token(int fd, char *buf, int len, char stop)
 	return(c);
 }
 
-void arch_check_bugs(void)
+static void check_cpu_feature(char *feature, int *have_it)
 {
 	char buf[MAXTOKEN], c;
 	int fd, len = sizeof(buf)/sizeof(buf[0]), n;
 
-	printk("Checking for host processor cmov support...");
-
+	printk("Checking for host processor %s support...", feature);
 	fd = open("/proc/cpuinfo", O_RDONLY);
 	if(fd < 0){
 		printk("Couldn't open /proc/cpuinfo, errno = %d\n", errno);
@@ -89,17 +89,23 @@ void arch_check_bugs(void)
 		if(c < 0) goto out;
 		else if(c == '\n') break;
 
-		if(!strcmp(buf, "cmov")){
-			have_cmov = 1;
+		if(!strcmp(buf, feature)){
+			*have_it = 1;
 			goto out;
 		}
 	}
-	have_cmov = 0;
+	*have_it = 0;
  out:
-	if(have_cmov == 0) printk("No\n");
-	else if(have_cmov == 1) printk("Yes\n");
+	if(*have_it == 0) printk("No\n");
+	else if(*have_it == 1) printk("Yes\n");
 	close(fd);
 	return;
+}
+
+void arch_check_bugs(void)
+{
+	check_cpu_feature("cmov", &cpu_has_cmov);
+	check_cpu_feature("xmm", &cpu_has_xmm);
 }
 
 int arch_handle_signal(int sig, struct uml_pt_regs *regs)
@@ -115,18 +121,18 @@ int arch_handle_signal(int sig, struct uml_pt_regs *regs)
 	if((*((char *) ip) != 0x0f) || ((*((char *) (ip + 1)) & 0xf0) != 0x40))
 		return(0);
 
-	if(have_cmov == 0)
+	if(cpu_has_cmov == 0)
 		panic("SIGILL caused by cmov, which this processor doesn't "
 		      "implement, boot a filesystem compiled for older "
 		      "processors");
-	else if(have_cmov == 1)
+	else if(cpu_has_cmov == 1)
 		panic("SIGILL caused by cmov, which this processor claims to "
 		      "implement");
-	else if(have_cmov == -1)
+	else if(cpu_has_cmov == -1)
 		panic("SIGILL caused by cmov, couldn't tell if this processor "
 		      "implements it, boot a filesystem compiled for older "
 		      "processors");
-	else panic("Bad value for have_cmov (%d)", have_cmov);
+	else panic("Bad value for cpu_has_cmov (%d)", cpu_has_cmov);
 	return(0);
 }
 
