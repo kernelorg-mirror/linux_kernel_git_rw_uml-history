@@ -34,7 +34,7 @@ void etap_tramp(void *arg)
 	struct etap_open_data *data = arg;
 	int pid, status, n;
 	char fd_buf[sizeof("nnnnnn\0")], addr_buf[sizeof("nnn.nnn.nnn.nnn\0")];
-	char gate_buf[sizeof("nnn.nnn.nnn.nnn\0")], zero;
+	char gate_buf[sizeof("nnn.nnn.nnn.nnn\0")], c;
 	char *args[] = { "ethertap_helper", data->name, fd_buf, 
 			 gate_buf, addr_buf, NULL };
 
@@ -48,15 +48,19 @@ void etap_tramp(void *arg)
 		exit(errno);
 	}
 	else if(pid < 0) data->err = errno;
-	if((n = read(data->me, &zero, sizeof(zero))) != sizeof(zero)){
+	n = read(data->me, &c, sizeof(c));
+	if(n != sizeof(c)){
 		printk("etap_open - failed to read response from helper : "
 		       "return = %d, errno = %d\n", n, errno);
 		if(waitpid(pid, &status, 0) < 0) data->err = errno;
-		else if(!WIFEXITED(status) || (WEXITSTATUS(status) != 1))
+		else if(!WIFEXITED(status) || (WEXITSTATUS(status) != 1)){
 			printk("'ethertap_helper' didn't exit with "
 			       "status 1\n");
-		data->err = EINVAL;
+			data->err = EINVAL;
+		}
+		else data->err = EINVAL;
 	}
+	else if(c != 1) data->err = EINVAL;
 }
 
 static int etap_open(void *data)
