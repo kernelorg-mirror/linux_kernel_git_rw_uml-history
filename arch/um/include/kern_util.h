@@ -87,4 +87,6 @@ extern int kernel_thread1(int (*fn)(void *), void * arg, unsigned long flags,
 extern void finish_fork(void);
 extern void *get_current_task(void);
 extern void paging_init(void);
+extern unsigned long um_virt_to_phys(void *t, unsigned long addr);
+extern void init_flush_vm(void);
 #endif
