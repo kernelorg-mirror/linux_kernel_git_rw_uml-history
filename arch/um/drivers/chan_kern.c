@@ -503,7 +503,7 @@ void chan_interrupt(struct list_head *chans, struct tq_struct *task,
  * adjust the settings for this buffer only.  This must remain at the end
  * of the file.
  * ---------------------------------------------------------------------------
- * Local .variables= 
- * .c-file-style = "linux"
- * .End= 
+ * Local variables:
+ * c-file-style: = "linux"
+ * End:
  */
