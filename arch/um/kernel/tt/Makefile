@@ -5,7 +5,7 @@
 
 O_TARGET = tt.o
 
-obj-y = process_kern.o syscall_user.o tracer.o
+obj-y = exec_kern.o process_kern.o syscall_user.o tracer.o
 
 USER_OBJS = $(filter %_user.o,$(obj-y)) tracer.o
 

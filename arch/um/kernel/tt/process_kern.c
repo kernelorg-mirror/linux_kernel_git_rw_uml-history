@@ -8,11 +8,16 @@
 #include "linux/kernel.h"
 #include "asm/system.h"
 #include "asm/pgalloc.h"
+#include "asm/ptrace.h"
 #include "irq_user.h"
 #include "signal_user.h"
 #include "kern_util.h"
+#include "user_util.h"
 #include "os.h"
 #include "kern.h"
+#include "sigcontext.h"
+#include "time_user.h"
+#include "tlb.h"
 
 void *_switch_to_tt(void *prev, void *next)
 {
@@ -85,6 +90,107 @@ void *_switch_to_tt(void *prev, void *next)
 	local_irq_restore(flags);
 
 	return(current->thread.prev_sched);
+}
+
+void release_thread_tt(struct task_struct *task)
+{
+	os_kill_process(task->thread.extern_pid);
+}
+
+void exit_thread_tt(void)
+{
+	close(current->thread.switch_pipe[0]);
+	close(current->thread.switch_pipe[1]);
+}
+
+extern void schedule_tail(struct task_struct *prev);
+
+static void new_thread_handler(int sig)
+{
+	int (*fn)(void *);
+	void *arg;
+
+	fn = current->thread.request.u.thread.proc;
+	arg = current->thread.request.u.thread.arg;
+	current->thread.regs.regs.mode.tt = (void *) (&sig + 1);
+	suspend_new_thread(current->thread.switch_pipe[0]);
+
+	block_signals();
+	enable_timer();
+	free_page(current->thread.temp_stack);
+	set_cmdline("(kernel thread)");
+	force_flush_all();
+	if(current->thread.prev_sched != NULL)
+		schedule_tail(current->thread.prev_sched);
+	current->thread.prev_sched = NULL;
+	change_sig(SIGUSR1, 1);
+	change_sig(SIGVTALRM, 1);
+	change_sig(SIGPROF, 1);
+	unblock_signals();
+	if(!run_kernel_thread(fn, arg, &current->thread.exec_buf))
+		do_exit(0);
+}
+
+static int new_thread_proc(void *stack)
+{
+	change_sig(SIGIO, 0);
+	change_sig(SIGVTALRM, 0);
+	change_sig(SIGPROF, 0);
+	init_new_thread(stack, new_thread_handler);
+	os_usr1_process(os_getpid());
+	return(0);
+}
+
+int copy_thread_tt(int nr, unsigned long clone_flags, unsigned long sp,
+		   unsigned long stack_top, struct task_struct * p, 
+		   struct pt_regs *regs)
+{
+	int (*tramp)(void *);
+	int new_pid, err;
+	unsigned long stack;
+	
+	if(current->thread.forking)
+		tramp = fork_tramp;
+	else {
+		tramp = new_thread_proc;
+		p->thread.request.u.thread = current->thread.request.u.thread;
+	}
+
+	err = os_pipe(p->thread.switch_pipe, 1, 1);
+	if(err){
+		printk("copy_thread : pipe failed, errno = %d\n", -err);
+		return(err);
+	}
+
+	stack = alloc_stack(0, 0);
+	if(stack == 0){
+		printk(KERN_ERR "copy_thread : failed to allocate "
+		       "temporary stack\n");
+		return(-ENOMEM);
+	}
+
+	clone_flags &= CLONE_VM;
+	p->thread.temp_stack = stack;
+	new_pid = start_fork_tramp((void *) p->thread.kernel_stack, stack,
+				   clone_flags, tramp);
+	if(new_pid < 0){
+		printk(KERN_ERR "copy_thread : clone failed - errno = %d\n", 
+		       -new_pid);
+		return(new_pid);
+	}
+
+	if(current->thread.forking){
+		sc_to_sc(p->thread.regs.regs.mode.tt, 
+			 current->thread.regs.regs.mode.tt);
+		SC_SET_SYSCALL_RETURN(p->thread.regs.regs.mode.tt, 0);
+		if(sp != 0) SC_SP(p->thread.regs.regs.mode.tt) = sp;
+	}
+	p->thread.extern_pid = new_pid;
+
+	current->thread.request.op = OP_FORK;
+	current->thread.request.u.fork.pid = new_pid;
+	os_usr1_process(os_getpid());
+	return(0);
 }
 
 /*

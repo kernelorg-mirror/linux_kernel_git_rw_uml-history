@@ -228,7 +228,8 @@ int run_kernel_thread(int (*fn)(void *), void *arg, void **jmp_ptr)
 	jmp_buf buf;
 
 	*jmp_ptr = &buf;
-	if(setjmp(buf)) return(1);
+	if(setjmp(buf)) 
+		return(1);
 	(*fn)(arg);
 	return(0);
 }

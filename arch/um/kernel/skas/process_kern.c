@@ -10,6 +10,7 @@
 #include "skas.h"
 #include "os.h"
 #include "user_util.h"
+#include "tlb.h"
 
 void *_switch_to_skas(void *prev, void *next)
 {
@@ -52,12 +53,12 @@ void new_thread_handler(int sig)
 	current->thread.prev_sched = NULL;
 
 	unblock_signals();
-	n = run_kernel_thread(fn, arg, &current->thread.mode.skas.exec_buf);
+	n = run_kernel_thread(fn, arg, &current->thread.exec_buf);
 	if(n == 1)
-		do_exit(0);
-	else if(n == 2)
 		userspace(current->thread.extern_pid, 
 			  &current->thread.regs.regs);
+	else if(n == 2)
+		do_exit(0);
 }
 
 void new_thread_proc(void *stack, void (*handler)(int sig))
@@ -65,6 +66,65 @@ void new_thread_proc(void *stack, void (*handler)(int sig))
 	block_signals();
 	init_new_thread(stack, handler);
 	os_usr1_process(os_getpid());
+}
+
+void release_thread_skas(struct task_struct *task)
+{
+}
+
+void exit_thread_skas(void)
+{
+	os_kill_process(current->thread.extern_pid);	
+}
+
+void fork_handler(int sig)
+{
+	change_sig(SIGUSR1, 1);
+	thread_wait(&current->thread.mode.skas.switch_buf, 
+		    current->thread.mode.skas.fork_buf);
+  	
+	force_flush_all();
+	if(current->thread.prev_sched != NULL)
+		schedule_tail(current->thread.prev_sched);
+	current->thread.prev_sched = NULL;
+	unblock_signals();
+
+	userspace(current->thread.extern_pid, &current->thread.regs.regs);
+}
+
+extern unsigned long exec_regs[];
+
+int copy_thread_skas(int nr, unsigned long clone_flags, unsigned long sp,
+		     unsigned long stack_top, struct task_struct * p, 
+		     struct pt_regs *regs)
+{
+  	void (*handler)(int);
+  	int pid;
+
+	if(current->thread.forking){
+	  	pid = user_thread(p->thread.kernel_stack);
+		if(pid < 0)
+		  	return(pid);
+		p->thread.extern_pid = pid;
+	  	memcpy(p->thread.regs.regs.mode.skas, 
+		       current->thread.regs.regs.mode.skas, 
+		       sizeof(p->thread.regs.regs.mode.skas));
+		REGS_SET_SYSCALL_RETURN(p->thread.regs.regs.mode.skas, 0);
+		if(sp != 0) REGS_SP(p->thread.regs.regs.mode.skas) = sp;
+
+		handler = fork_handler;
+	}
+	else {
+	  	memcpy(p->thread.regs.regs.mode.skas, exec_regs, 
+		       sizeof(p->thread.regs.regs.mode.skas));
+                p->thread.request.u.thread = current->thread.request.u.thread;
+		handler = new_thread_handler;
+	}
+
+	new_thread((void *) p->thread.kernel_stack, 
+		   &p->thread.mode.skas.switch_buf, 
+		   &p->thread.mode.skas.fork_buf, handler);
+	return(0);
 }
 
 /*

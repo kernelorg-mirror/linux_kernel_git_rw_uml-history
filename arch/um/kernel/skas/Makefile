@@ -5,7 +5,7 @@
 
 O_TARGET = skas.o
 
-obj-y = process.o process_kern.o syscall_user.o
+obj-y = exec_kern.o exec_user.o process.o process_kern.o syscall_user.o
 
 USER_OBJS = $(filter %_user.o,$(obj-y)) process.o
 

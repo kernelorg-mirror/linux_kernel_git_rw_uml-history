@@ -27,7 +27,6 @@ struct proc_tt_mode {
 
 struct proc_skas_mode {
 	void *switch_buf;
-	void *exec_buf;
 	void *fork_buf;
 };
 
@@ -46,7 +45,7 @@ struct thread_struct {
 	struct task_struct *prev_sched;
 	unsigned long temp_stack;
 	int switch_pipe[2];
-	void *jmp;
+	void *exec_buf;
 	struct arch_thread arch;
 	int singlestep_syscall;
 	union {
@@ -86,7 +85,7 @@ struct thread_struct {
 	prev_sched:		NULL, \
 	temp_stack:		0, \
 	switch_pipe:		{ -1, -1 }, \
-	jmp:			NULL, \
+	exec_buf:		NULL, \
 	arch:			INIT_ARCH_THREAD, \
 	singlestep_syscall:	0, \
 	request:		{ 0 } \

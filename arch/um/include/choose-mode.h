@@ -18,6 +18,9 @@
 #define CHOOSE_MODE(tt, skas) (tt)
 #endif
 
+#define CHOOSE_MODE_PROC(tt, skas, args...) \
+	CHOOSE_MODE(tt(args), skas(args))
+
 #endif
 
 /*

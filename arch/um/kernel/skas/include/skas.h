@@ -6,6 +6,8 @@
 #ifndef __SKAS_H
 #define __SKAS_H
 
+#include "sysdep/ptrace.h"
+
 extern void thread_wait(void *sw, void *fb);
 extern void switch_threads(void *me, void *next);
 extern void start_idle_thread(void *stack, void *switch_buf_ptr, 
@@ -15,6 +17,9 @@ extern void userspace(int pid, struct uml_pt_regs *regs);
 extern void new_thread_proc(void *stack, void (*handler)(int sig));
 extern void remove_sigstack(void);
 extern void new_thread_handler(int sig);
+extern void new_thread(void *stack, void **switch_buf_ptr, void **fork_buf_ptr,
+		       void (*handler)(int));
+extern void syscall(struct uml_pt_regs *regs);
 
 #endif
 

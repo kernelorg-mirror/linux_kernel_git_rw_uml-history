@@ -15,6 +15,8 @@
 #include "user.h"
 #include "skas.h"
 
+unsigned long exec_regs[FRAME_SIZE];
+
 #define PTRACE_FAULTINFO 10
 #define PTRACE_SIGPENDING 11
 #define PTRACE_MMAP 20

@@ -6,8 +6,6 @@
 #ifndef __MODE_SKAS_H__
 #define __MODE_SKAS_H__
 
-extern void *_switch_to_skas(void *prev, void *next);
-
 #endif
 
 /*

@@ -40,7 +40,7 @@
 #include "sigcontext.h"
 #include "2_5compat.h"
 #include "os.h"
-#include "mode.h"
+#include "mode_kern.h"
 #include "choose-mode.h"
 
 /* This is a per-cpu array.  A processor only modifies its entry and it only
@@ -146,44 +146,6 @@ unsigned long alloc_stack(int order, int atomic)
 	return(page);
 }
 
-extern void schedule_tail(struct task_struct *prev);
-
-static void new_thread_handler(int sig)
-{
-	int (*fn)(void *);
-	void *arg;
-
-	fn = current->thread.request.u.thread.proc;
-	arg = current->thread.request.u.thread.arg;
-	current->thread.regs.regs.mode.tt = (void *) (&sig + 1);
-	suspend_new_thread(current->thread.switch_pipe[0]);
-
-	block_signals();
-	enable_timer();
-	free_page(current->thread.temp_stack);
-	set_cmdline("(kernel thread)");
-	force_flush_all();
-	if(current->thread.prev_sched != NULL)
-		schedule_tail(current->thread.prev_sched);
-	current->thread.prev_sched = NULL;
-	change_sig(SIGUSR1, 1);
-	change_sig(SIGVTALRM, 1);
-	change_sig(SIGPROF, 1);
-	unblock_signals();
-	if(!run_kernel_thread(fn, arg, &current->thread.jmp))
-		do_exit(0);
-}
-
-static int new_thread_proc(void *stack)
-{
-	change_sig(SIGIO, 0);
-	change_sig(SIGVTALRM, 0);
-	change_sig(SIGPROF, 0);
-	init_new_thread(stack, new_thread_handler);
-	os_usr1_process(os_getpid());
-	return(0);
-}
-
 int kernel_thread(int (*fn)(void *), void * arg, unsigned long flags)
 {
 	int pid;
@@ -225,13 +187,12 @@ void interrupt_end(void)
 
 void release_thread(struct task_struct *task)
 {
-	os_kill_process(task->thread.extern_pid);
+	CHOOSE_MODE(release_thread_tt(task), release_thread_skas(task));
 }
 
 void exit_thread(void)
 {
-	close(current->thread.switch_pipe[0]);
-	close(current->thread.switch_pipe[1]);
+	CHOOSE_MODE(exit_thread_tt(), exit_thread_skas());
 	unprotect_stack((unsigned long) current);
 }
 
@@ -243,6 +204,8 @@ void exit_thread(void)
  * copy_thread copies the parent's signcontext, including the signal mask
  * onto the signal frame.
  */
+
+extern void schedule_tail(struct task_struct *prev);
 
 void finish_fork_handler(int sig)
 {
@@ -298,54 +261,11 @@ int copy_thread(int nr, unsigned long clone_flags, unsigned long sp,
 		unsigned long stack_top, struct task_struct * p, 
 		struct pt_regs *regs)
 {
-	int new_pid, err;
-	unsigned long stack;
-	int (*tramp)(void *);
-
 	p->thread = (struct thread_struct) INIT_THREAD;
 	p->thread.kernel_stack = (unsigned long) p + 2 * PAGE_SIZE;
 
-	if(current->thread.forking)
-		tramp = fork_tramp;
-	else {
-		tramp = new_thread_proc;
-		p->thread.request.u.thread = current->thread.request.u.thread;
-	}
-
-	err = os_pipe(p->thread.switch_pipe, 1, 1);
-	if(err){
-		printk("copy_thread : pipe failed, errno = %d\n", -err);
-		return(err);
-	}
-
-	stack = alloc_stack(0, 0);
-	if(stack == 0){
-		printk(KERN_ERR "copy_thread : failed to allocate "
-		       "temporary stack\n");
-		return(-ENOMEM);
-	}
-
-	clone_flags &= CLONE_VM;
-	p->thread.temp_stack = stack;
-	new_pid = start_fork_tramp((void *) p->thread.kernel_stack, stack,
-				   clone_flags, tramp);
-	if(new_pid < 0){
-		printk(KERN_ERR "copy_thread : clone failed - errno = %d\n", 
-		       -new_pid);
-		return(new_pid);
-	}
-
-	if(current->thread.forking){
-		sc_to_sc(p->thread.regs.regs.mode.tt, current->thread.regs.regs.mode.tt);
-		PT_REGS_SET_SYSCALL_RETURN(&p->thread.regs, 0);
-		if(sp != 0) PT_REGS_SP(&p->thread.regs) = sp;
-	}
-	p->thread.extern_pid = new_pid;
-
-	current->thread.request.op = OP_FORK;
-	current->thread.request.u.fork.pid = new_pid;
-	os_usr1_process(os_getpid());
-	return(0);
+	return(CHOOSE_MODE_PROC(copy_thread_tt, copy_thread_skas, nr, 
+				clone_flags, sp, stack_top, p, regs));
 }
 
 void tracing_reboot(void)

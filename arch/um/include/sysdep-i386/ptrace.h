@@ -20,7 +20,7 @@ struct uml_pt_regs {
 		void *tt;
 #endif
 #ifdef CONFIG_MODE_SKAS
-		unsigned long skas[UPT_FRAME_SIZE];
+		unsigned long skas[HOST_FRAME_SIZE];
 #endif
 	} mode;
 };
@@ -122,7 +122,8 @@ extern int mode_tt;
 	} while (0)
 
 #define UPT_SET_SYSCALL_RETURN(regs, res) \
-	SC_SET_SYSCALL_RETURN((regs)->mode.tt, (res))
+	CHOOSE_MODE(SC_SET_SYSCALL_RETURN((regs)->mode.tt, (res)), \
+                    REGS_SET_SYSCALL_RETURN((regs)->mode.skas, (res)))
 
 #define UPT_RESTART_SYSCALL(regs) SC_RESTART_SYSCALL((regs)->mode.tt)
 #define UPT_ORIG_SYSCALL(regs) UPT_EAX(regs)
