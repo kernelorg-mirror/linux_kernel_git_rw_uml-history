@@ -6,7 +6,9 @@
 #ifndef __2_5_COMPAT_H__
 #define __2_5_COMPAT_H__
 
-#if PATCHLEVEL == 4
+#include "linux/version.h"
+
+#if LINUX_VERSION_CODE < KERNEL_VERSION(2, 5, 0)
 
 #define major(dev) MAJOR(dev)
 #define minor(dev) MINOR(dev)
