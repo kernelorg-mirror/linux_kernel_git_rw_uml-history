@@ -191,7 +191,7 @@ int attach_debugger(int idle_pid, int pid)
 	return(pid);
 }
 
-void exit_debugger(void)
+static void exit_debugger(void)
 {
 	close_chan_pair(&gdb_chan);
 }
