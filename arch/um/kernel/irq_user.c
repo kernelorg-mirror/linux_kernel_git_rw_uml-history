@@ -28,13 +28,14 @@ static struct irq_fd *active_fds = NULL;
 static fd_set active_fd_mask;
 static int max_fd = -1;
 static fd_set fds;
+static fd_set save_fds;
 
 void sigio_handler(int sig)
 {
 	struct sigcontext_struct *sc;
-	struct irq_fd *irq_fd;
+	struct irq_fd *irq_fd, *next;
 	struct timeval tv;
-	int i, n, user_mode, save_errno;
+	int i, n, user_mode, save_errno, count;
 
 	sc = (struct sigcontext_struct *) (&sig + 1);
 	user_mode = user_context(sc->esp_at_signal);
@@ -42,23 +43,36 @@ void sigio_handler(int sig)
 	change_sig(SIGUSR1, 1);
 	if(user_mode) fill_in_regs(process_state(NULL, NULL, NULL), sc);
 	fds = active_fd_mask;
-	tv.tv_sec = 0;
-	tv.tv_usec = 0;
-	if((n = select(max_fd + 1, &fds, NULL, NULL, &tv)) < 0){
-		printk("sigio_handler : select returned %d, "
-		       "errno = %d\n", n, errno);
-		return;
-	}
-	for(i=0;i<=max_fd;i++){
-		if(FD_ISSET(i, &fds)) FD_CLR(i, &active_fd_mask);
-	}
-	for(irq_fd=active_fds;irq_fd != NULL;irq_fd = irq_fd->next){
-		if(FD_ISSET(irq_fd->fd, &fds)) irq_fd->active = 1;
-	}
-	for(irq_fd=active_fds;irq_fd != NULL;irq_fd = irq_fd->next){
-		if(irq_fd->active){
-			irq_fd->active = 0;
-			do_IRQ(irq_fd->irq, user_mode);
+	while(1){
+		tv.tv_sec = 0;
+		tv.tv_usec = 0;
+		if((n = select(max_fd + 1, &fds, NULL, NULL, &tv)) < 0){
+			printk("sigio_handler : select returned %d, "
+			       "errno = %d\n", n, errno);
+			break;
+		}
+		save_fds = fds;
+		count = 0;
+		for(i=0;i<=max_fd;i++){
+			if(FD_ISSET(i, &fds)){
+				FD_CLR(i, &active_fd_mask);
+				count++;
+			}
+		}
+		if(count == 0) break;
+		for(irq_fd=active_fds;irq_fd != NULL;irq_fd = irq_fd->next){
+			if(FD_ISSET(irq_fd->fd, &fds)) irq_fd->active = 1;
+		}
+		fds = save_fds;
+		for(irq_fd=active_fds;irq_fd != NULL;irq_fd = next){
+			/* This mysterious assignment protects us against
+			 * the irq handler freeing the irq from under us.
+			 */
+			next = irq_fd->next;
+			if(irq_fd->active){
+				irq_fd->active = 0;
+				do_IRQ(irq_fd->irq, user_mode);
+			}
 		}
 	}
 	if(user_mode){
