@@ -13,12 +13,12 @@
 #include "linux/spinlock.h"
 #include "linux/utsname.h"
 #include <linux/seq_file.h>
+#include "linux/delay.h"
 #include "asm/page.h"
 #include "asm/pgtable.h"
 #include "asm/ptrace.h"
 #include "asm/elf.h"
 #include "asm/user.h"
-#include "asm/delay.h"
 #include "ubd_user.h"
 #include "asm/current.h"
 #include "user_util.h"
@@ -26,6 +26,7 @@
 #include "kern.h"
 #include "mprot.h"
 #include "mem_user.h"
+#include "mem.h"
 #include "umid.h"
 #include "initrd.h"
 #include "init.h"
@@ -145,10 +146,6 @@ unsigned long start_vm;
 unsigned long end_vm;
 
 int ncpus = 1;
-
-#define PFN_UP(x)	(((x) + PAGE_SIZE-1) >> PAGE_SHIFT)
-#define PFN_DOWN(x)	((x) >> PAGE_SHIFT)
-#define PFN_PHYS(x)	((x) << PAGE_SHIFT)
 
 static char *argv1_begin = NULL;
 static char *argv1_end = NULL;
@@ -274,11 +271,13 @@ extern int debug_trace;
 extern int jail;
 void *brk_start;
 
+static struct vm_reserved kernel_vm_reserved;
+
 int linux_main(int argc, char **argv)
 {
-	unsigned long start_pfn, end_pfn, bootmap_size;
+	unsigned long avail;
 	unsigned long virtmem_size;
-	unsigned int i, add;
+	unsigned int i, add, err;
 	void *sp;
 
 	for (i = 1; i < argc; i++){
@@ -303,34 +302,32 @@ int linux_main(int argc, char **argv)
 	argv1_begin = argv[1];
 	argv1_end = &argv[1][strlen(argv[1])];
   
+	set_usable_vm(uml_physmem, get_kmem_end());
+	high_physmem = uml_physmem + physmem_size;
+	setup_physmem(uml_physmem, physmem_size);
+
 	/* Kernel vm starts after physical memory and is either the size
 	 * of physical memory or the remaining space left in the kernel
 	 * area of the address space, whichever is smaller.
 	 */
-	high_physmem = uml_physmem + physmem_size;
+
 	start_vm = VMALLOC_START;
 	if(start_vm >= get_kmem_end())
 		panic("Physical memory too large to allow any kernel "
 		      "virtual memory");
 
 	virtmem_size = physmem_size;
-	if(physmem_size > get_kmem_end() - start_vm)
-		virtmem_size = get_kmem_end() - start_vm;
+	avail = get_kmem_end() - start_vm;
+	if(physmem_size > avail) virtmem_size = avail;
 	end_vm = start_vm + virtmem_size;
 
 	if(virtmem_size < physmem_size)
 		printk(KERN_INFO "Kernel virtual memory size shrunk to %ld "
 		       "bytes\n", virtmem_size);
 
-	setup_range(-1, NULL, uml_physmem, physmem_size, 
-		    physmem_size + VMALLOC_OFFSET + virtmem_size);
-	setup_memory();
+	err = reserve_vm(high_physmem, end_vm, &kernel_vm_reserved);
+	if(err)	panic("Failed to reserve VM area for kernel VM\n");
 
-	start_pfn = PFN_UP(__pa(uml_physmem));
-	end_pfn = PFN_DOWN(__pa(high_physmem));
-	bootmap_size = init_bootmem(start_pfn, end_pfn - start_pfn);
-	free_bootmem(__pa(uml_physmem) + bootmap_size, 
-		     high_physmem - uml_physmem - bootmap_size);
   	uml_postsetup();
 
 	init_task.thread.kernel_stack = (unsigned long) &init_task + 

@@ -32,15 +32,17 @@ extern void stop(void);
 
 #endif /* __ASSEMBLY__ */
 
-extern unsigned long uml_physmem;
-
 #define __va_space (8*1024*1024)
 
-#define __pa(x)	((unsigned long) (x) - (uml_physmem))
-#define __va(x)	((void *) ((unsigned long) (x) + (uml_physmem)))
+extern unsigned long region_pa(void *virt);
+extern void *region_va(unsigned long phys);
 
-#define virt_to_page(kaddr)	(mem_map + (__pa(kaddr) >> PAGE_SHIFT))
-#define VALID_PAGE(page)	((page - mem_map) < max_mapnr)
+#define __pa(virt) region_pa((void *) (virt))
+#define __va(phys) region_va((unsigned long) (phys))
+
+extern struct page *page_mem_map(struct page *page);
+
+#define VALID_PAGE(page) (page_mem_map(page) != NULL)
 
 extern struct page *arch_validate(struct page *page, int mask, int order);
 #define HAVE_ARCH_VALIDATE

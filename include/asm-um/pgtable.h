@@ -78,23 +78,17 @@ extern unsigned long end_vm;
 #define VMALLOC_VMADDR(x) ((unsigned long)(x))
 #define VMALLOC_END	(end_vm)
 
-/*
- * The 4MB page is guessing..  Detailed in the infamous "Chapter H"
- * of the Pentium details, but assuming intel did the straightforward
- * thing, this bit set in the page directory entry just means that
- * the page directory entry points directly to a 4MB-aligned block of
- * memory. 
- */
 #define _PAGE_PRESENT	0x001
 #define _PAGE_NEWPAGE	0x002
 #define _PAGE_PROTNONE	0x004	/* If not present */
 #define _PAGE_RW	0x008
 #define _PAGE_USER	0x010
-#define _PAGE_PCD       0x020
-#define _PAGE_ACCESSED	0x040
-#define _PAGE_DIRTY	0x080
-#define _PAGE_NEWPROT   0x100
+#define _PAGE_ACCESSED	0x020
+#define _PAGE_DIRTY	0x040
+#define _PAGE_NEWPROT   0x080
 
+#define REGION_MASK	0xf0000000
+#define REGION_SHIFT	28
 
 #define _PAGE_TABLE	(_PAGE_PRESENT | _PAGE_RW | _PAGE_USER | _PAGE_ACCESSED | _PAGE_DIRTY)
 #define _KERNPG_TABLE	(_PAGE_PRESENT | _PAGE_RW | _PAGE_ACCESSED | _PAGE_DIRTY)
@@ -172,6 +166,9 @@ extern pte_t * __bad_pagetable(void);
 
 #define pte_clear(xp)	do { pte_val(*(xp)) = _PAGE_NEWPAGE; } while (0)
 
+#define phys_region_index(x) (((x) & REGION_MASK) >> REGION_SHIFT)
+#define pte_region_index(x) phys_region_index(pte_val(x))
+
 #define pmd_none(x)	(!(pmd_val(x) & ~_PAGE_NEWPAGE))
 #define	pmd_bad(x)	((pmd_val(x) & (~PAGE_MASK & ~_PAGE_USER)) != _KERNPG_TABLE)
 #define pmd_present(x)	(pmd_val(x) & _PAGE_PRESENT)
@@ -195,12 +192,20 @@ static inline void pgd_clear(pgd_t * pgdp)	{ }
  * Permanent address of a page. Obviously must never be
  * called on a highmem page.
  */
+
 #define page_address(page) ({ if (!(page)->virtual) BUG(); (page)->virtual; })
-#define __page_address(page) ({ PAGE_OFFSET + (((page) - mem_map) << PAGE_SHIFT); })
 #define pages_to_mb(x) ((x) >> (20-PAGE_SHIFT))
 
-#define pte_page(x) (mem_map + ((pte_val(x)) >> PAGE_SHIFT))
+extern struct page *pte_mem_map(pte_t pte);
+extern struct page *phys_mem_map(unsigned long phys);
+
+#define pte_page(x) (pte_mem_map(x) + ((phys_addr(pte_val(x))) >> PAGE_SHIFT))
 #define pte_address(x) (__va(pte_val(x) & PAGE_MASK))
+#define mk_phys(a, r) ((a) + (r << REGION_SHIFT))
+#define phys_addr(p) ((p) & ~REGION_MASK)
+#define phys_page(p) (phys_mem_map(p) + ((phys_addr(p)) >> PAGE_SHIFT))
+#define virt_to_page(kaddr) \
+	(phys_mem_map(__pa(kaddr)) + (phys_addr(__pa(kaddr)) >> PAGE_SHIFT))
 
 static inline pte_t pte_mknewprot(pte_t pte)
 {
@@ -309,6 +314,8 @@ static inline pte_t pte_mkuptodate(pte_t pte)
 	return(pte); 
 }
 
+extern unsigned long page_to_phys(struct page *page);
+
 /*
  * Conversion functions: convert a page and protection to a page entry,
  * and a page entry and page directory to the page they refer to.
@@ -318,14 +325,14 @@ static inline pte_t pte_mkuptodate(pte_t pte)
 ({					\
 	pte_t __pte;                    \
                                         \
-	pte_val(__pte) = ((page - mem_map) << PAGE_SHIFT) + pgprot_val(pgprot);\
+	pte_val(__pte) = page_to_phys(page) + pgprot_val(pgprot);\
 	if(pte_present(__pte)) pte_mknewprot(pte_mknewpage(__pte)); \
 	__pte;                          \
 })
 
 /* This takes a physical page address that is used by the remapping functions */
 #define mk_pte_phys(physpage, pgprot) \
-({ pte_t __pte; pte_val(__pte) = physpage + pgprot_val(pgprot); __pte; })
+	pte_mknewpage(mk_pte(phys_page(physpage), pgprot))
 
 static inline pte_t pte_modify(pte_t pte, pgprot_t newprot)
 {
@@ -334,8 +341,7 @@ static inline pte_t pte_modify(pte_t pte, pgprot_t newprot)
 	return pte; 
 }
 
-#define pmd_page(pmd) \
-(pmd_val(pmd) & PAGE_MASK)
+#define pmd_page(pmd) (pmd_val(pmd) & PAGE_MASK)
 
 /* to find an entry in a page-table-directory. */
 #define pgd_index(address) ((address >> PGDIR_SHIFT) & (PTRS_PER_PGD-1))

@@ -42,16 +42,8 @@
 #include "kern_util.h"
 #include "user.h"
 #include "user_util.h"
+#include "mem_user.h"
 #include "init.h"
-
-struct mem_region {
-	struct mem_region *next;
-	char *driver;
-	unsigned long start;
-	unsigned long usable;
-	unsigned long total;
-	int fd;
-};
 
 struct mem_region physmem_region;
 
@@ -83,53 +75,59 @@ int create_mem_file(unsigned long len)
 	return(fd);
 }
 
-void setup_range(int fd, char *driver, unsigned long start, 
-		 unsigned long usable, unsigned long total)
+void setup_one_range(int n, int fd, char *driver, unsigned long start, 
+		     unsigned long len, struct mem_region *region)
 {
-	struct mem_region *region, *next;
-
-	if(fd == -1){
-		fd = create_mem_file(usable);
-		region = &physmem_region;
-		next = physmem_region.next;
-	}
-	else {
+	if(fd == -1)
+		fd = create_mem_file(len);
+	if(region == NULL){
 		region = malloc(sizeof(*region));
 		if(region == NULL){
 			perror("Allocating iomem struct");
 			exit(1);
 		}
-		next = physmem_region.next;
 	}
-	*region = ((struct mem_region) { next, driver, start, usable, 
-					 total, fd } );
-	if(region != &physmem_region) physmem_region.next = region;
+	*region = ((struct mem_region) { driver :	driver, 
+					 start :	start, 
+					 len :		len, 
+					 fd :		fd } );
+	regions[n] = region;
 }
 
-void __init setup_memory(void)
+int setup_region(struct mem_region *region, void *entry)
 {
-	struct mem_region *region;
 	void *loc;
-	unsigned long start;
-	int page;
+	char *driver;
+	int err;
 
-	start = -1;
-	region = mem_list;
-	page = page_size();
-	while(region){
-		if(region->start != -1) start = region->start;
-		else region->start = start;
-		loc = mmap((void *) region->start, region->usable,
-			   PROT_READ | PROT_WRITE, MAP_SHARED | MAP_FIXED,
-			   region->fd, 0);
-		if(loc != (void *) region->start){
-			perror("Mapping memory");
-			exit(1);
+	if(region->start != -1){
+		err = reserve_vm(region->start, 
+				 region->start + region->len, entry);
+		if(err){
+			printk("setup_region : failed to reserve "
+			       "0x%x - 0x%x for driver '%s'\n",
+			       region->start, 
+			       region->start + region->len,
+			       region->driver);
+			return(-1);
 		}
-		start += region->total;
-		start = (start + page - 1) & ~(page - 1);
-		region = region->next;
 	}
+	else region->start = get_vm(region->len);
+	if(region->start == 0){
+		if(region->driver == NULL) driver = "physmem";
+		else driver = region->driver;
+		printk("setup_region : failed to find vm for "
+		       "driver '%s' (length %d)\n", driver, region->len);
+		return(-1);
+	}
+	loc = mmap((void *) region->start, region->len,
+		   PROT_READ | PROT_WRITE, 
+		   MAP_SHARED | MAP_FIXED, region->fd, 0);
+	if(loc != (void *) region->start){
+		perror("Mapping memory");
+		exit(1);
+	}
+	return(0);
 }
 
 static int __init parse_iomem(char *str, int *add)
@@ -141,26 +139,28 @@ static int __init parse_iomem(char *str, int *add)
 	driver = str;
 	file = strchr(str,',');
 	if(file == NULL){
-		printk(__FUNCTION__ " failed to parse iomem\n");
-		return 1;
+		printk("parse_iomem : failed to parse iomem\n");
+		return(1);
 	}
 	*file = '\0';
 	file++;
 	fd = open(file, O_RDWR);
 	if(fd < 0){
-		perror("Couldn't open io file");
-		return 1;
+		printk("parse_iomem - Couldn't open io file, errno = %d\n", 
+		       errno);
+		return(1);
 	}
 	if(fstat(fd, &buf) < 0) {
-		perror(__FUNCTION__ "fstat - cannot fstat file");
-		exit(1);
+		printk("parse_iomem - cannot fstat file, errno = %d\n", errno);
+		return(1);
 	}
-	setup_range(fd, driver, -1, buf.st_size, buf.st_size);
-	return 0;
+	add_iomem(driver, fd, buf.st_size);
+	return(0);
 }
-__uml_setup("iomem=",parse_iomem,
+
+__uml_setup("iomem=", parse_iomem,
 "iomem=<name>,<file>\n"
-"    Configure <file> as a named IO memory region named <name>.\n\n"
+"    Configure <file> as an IO memory region named <name>.\n\n"
 );
 
 #ifdef notdef
@@ -194,23 +194,27 @@ void map(unsigned long virt, void *p, unsigned long len,
 	struct mem_region *region;
 	unsigned long phys = (unsigned long) p;
 	void *loc;
-	int prot;
+	int prot, i, n;
 
 	prot = (r ? PROT_READ : 0) | (w ? PROT_WRITE : 0) | 
 		(x ? PROT_EXEC : 0);
-	for(region = mem_list; region ; region = region->next) {
-		if((phys < region->start) || 
-		   (phys >= region->start + region->usable))
-			continue;
-		phys -= region->start;
-		loc = mmap((void *) virt, len, prot, MAP_SHARED | MAP_FIXED, 
-			   region->fd, phys);
-		if(loc != (void *) virt){
-			panic("Error mapping a page - errno = %d", errno);
-		}
-		return;
+	n = nregions();
+	for(i = 0; i < n; i++){
+		region = regions[i];
+		if(region == NULL) continue;
+		if((phys >= region->start) &&
+		   (phys < region->start + region->len))
+			goto found;
 	}
 	panic("No physical or IO memory region for address 0x%x\n", phys);
+	return;
+
+ found:	
+	phys -= region->start;
+	loc = mmap((void *) virt, len, prot, MAP_SHARED | MAP_FIXED, 
+		   region->fd, phys);
+	if(loc != (void *) virt)
+		panic("Error mapping a page - errno = %d", errno);
 }
 
 int unmap(void *addr, int len)
@@ -240,11 +244,15 @@ int protect(unsigned long addr, unsigned long len, int r, int w, int x,
 unsigned long find_iomem(char *driver, unsigned long *len_out)
 {
 	struct mem_region *region;
+	int i, n;
 
-	for(region = mem_list; region ; region = region->next) {
+	n = nregions();
+	for(i = 0; i < n; i++){
+		region = regions[i];
+		if(region == NULL) continue;
 		if((region->driver != NULL) &&
 		   !strcmp(region->driver, driver)){
-			*len_out = region->usable;
+			*len_out = region->len;
 			return(region->start);
 		}
 	}

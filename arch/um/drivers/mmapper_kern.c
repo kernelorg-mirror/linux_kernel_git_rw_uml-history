@@ -23,7 +23,7 @@
 #include "user_util.h"
  
 static unsigned long mmapper_size;
-static char *p_buf = NULL;
+static unsigned long p_buf = 0;
 static char *v_buf = NULL;
 
 static ssize_t
@@ -82,8 +82,7 @@ mmapper_mmap(struct file *file, struct vm_area_struct * vma)
 	/* XXX A comment above remap_page_range says it should only be
 	 * called when the mm semaphore is held
 	 */
-	if (remap_page_range(vma->vm_start, (unsigned long) p_buf,
-			     size, vma->vm_page_prot))
+	if (remap_page_range(vma->vm_start, p_buf, size, vma->vm_page_prot))
 		goto out;
 	ret = 0;
 out:
@@ -117,14 +116,15 @@ static int __init mmapper_init(void)
 {
 	printk(KERN_INFO "Mapper v0.1\n");
 
-	p_buf = (char *) find_iomem("mmapper", &mmapper_size);
+	v_buf = (char *) find_iomem("mmapper", &mmapper_size);
+	if(mmapper_size == 0) return(0);
 
-	v_buf = p_buf;
+	p_buf = __pa(v_buf);
 
 	devfs_register (NULL, "mmapper", DEVFS_FL_DEFAULT, 
 			30, 0, S_IFCHR | S_IRUGO | S_IWUGO, 
 			&mmapper_fops, NULL); 
-	devfs_mk_symlink(NULL, "mmapper", DEVFS_FL_DEFAULT, "mmapper0",
+	devfs_mk_symlink(NULL, "mmapper0", DEVFS_FL_DEFAULT, "mmapper",
 			 NULL, NULL);
 	return(0);
 }
