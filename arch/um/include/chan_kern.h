@@ -6,6 +6,7 @@
 #ifndef __CHAN_KERN_H__
 #define __CHAN_KERN_H__
 
+#include "linux/tty.h"
 #include "linux/list.h"
 #include "chan_user.h"
 
@@ -19,11 +20,6 @@ struct chan {
 	enum chan_init_pri pri;
 	struct chan_ops *ops;
 	void *data;
-};
-
-struct winch_handler {
-	struct list_head list;
-	void (*proc)(void);
 };
 
 extern void chan_interrupt(struct list_head *chans, struct tty_struct *tty);
@@ -43,8 +39,6 @@ extern int chan_window_size(struct list_head *chans,
 			     unsigned short *rows_out, 
 			     unsigned short *cols_out);
 extern int chan_out_fd(struct list_head *chans);
-extern void run_winch_handlers(void);
-extern void add_winch_handler(struct winch_handler *handler);
 
 #endif
 

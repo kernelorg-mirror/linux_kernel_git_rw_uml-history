@@ -5,7 +5,7 @@
 
 OBJ := um_drivers.o
 
-CHAN_OBJS = chan_kern.o chan_user.o fd.o port.o port_kern.o pty.o \
+CHAN_OBJS = chan_kern.o chan_user.o fd.o line.o port.o port_kern.o pty.o \
 	tty.o xterm.o 
 
 OBJS-y = 

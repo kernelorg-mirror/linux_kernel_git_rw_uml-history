@@ -304,24 +304,6 @@ void chan_interrupt(struct list_head *chans, struct tty_struct *tty)
 	if(tty) tty_flip_buffer_push(tty);
 }
 
-struct list_head winch_handlers = LIST_HEAD_INIT(winch_handlers);
-
-void add_winch_handler(struct winch_handler *handler)
-{
-	list_add(&handler->list, &winch_handlers);
-}
-
-void run_winch_handlers(void)
-{
-	struct list_head *ele;
-	struct winch_handler *handler;
-
-	list_for_each(ele, &winch_handlers){
-		handler = list_entry(ele, struct winch_handler, list);
-		(*handler->proc)();
-	}
-}
-
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.
  * Emacs will notice this stuff at the end of the file and automatically
