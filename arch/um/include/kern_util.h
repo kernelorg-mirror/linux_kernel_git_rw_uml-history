@@ -74,11 +74,7 @@ extern void init_flush_vm(void);
 extern void *process_state(void *t, unsigned long *cr2_out, int *err_out);
 extern struct sys_pt_regs *syscall_state(void *t, void **stack_out, 
 					 int *size_out);
-extern int have_signals(void *t, int altstack);
 extern void syscall_trace(void);
-extern void save_altstack(void *t, unsigned long sp);
-extern struct sys_pt_regs *altstack_state(void *t, void **stack_out, 
-					  int *size_out);
 extern int hz(void);
 extern int switching_modes(void *t);
 extern void idle_timer(void);
@@ -89,7 +85,6 @@ extern void interrupt_end(void);
 extern void tracing_reboot(void);
 extern void tracing_halt(void);
 extern void tracing_cb(void (*proc)(void *), void *arg);
-extern void probe_stack(unsigned long sp);
 extern void debugger_signal(int status, int pid);
 extern void child_signal(int pid, int status);
 extern int init_ptrace_proxy(int idle_pid, int startup, int stop);
@@ -115,7 +110,6 @@ extern int attach_debugger(int idle_pid, int pid, int stop);
 extern void *round_up(unsigned long addr);
 extern void *round_down(unsigned long addr);
 extern void bad_segv(unsigned long address, unsigned long ip, int is_write);
-extern void handling_signal(void *t);
 extern int config_gdb(char *str);
 extern int remove_gdb(void);
 extern char *uml_strdup(char *string);

@@ -28,6 +28,7 @@
 #include "user_util.h"
 #include "kern_util.h"
 #include "kern.h"
+#include "signal_kern.h"
 
 struct cpu_task cpu_tasks[NR_CPUS] = { [0 ... NR_CPUS - 1] = { -1, NULL } };
 
@@ -112,7 +113,7 @@ static int new_thread_proc(void *t)
 	task->thread.extern_pid = pid;
 	stop_pid(pid);
 	set_cmdline("(kernel thread)");
-	init_flush_vm();
+	flush_tlb_all();
 	if(current->thread.request.u.cswitch.from != NULL)
 		schedule_tail(current->thread.request.u.cswitch.from);
 	(*fn)(arg);
@@ -212,7 +213,7 @@ void *_switch_to(void *prev, void *next)
 	forward_interrupts(to->thread.extern_pid);
 	block_signals();
 	usr1_pid(getpid());
-	flush_tlb_kernel_vm();
+	flush_tlb_all();
 	unblock_signals();
 	return(current->thread.request.u.cswitch.from);
 }
@@ -518,8 +519,7 @@ void force_sigbus(void)
 
 void finish_fork_handler(int sig)
 {
-	init_flush_vm();
-	flush_tlb_kernel_vm();
+	force_flush_all();
 	if(current->mm != current->p_pptr->mm)
 		protect(physmem, high_physmem - physmem, 1, 1, 0);
 	task_protections((unsigned long) current);
@@ -571,70 +571,8 @@ void set_repeat_syscall(int again)
 	current->thread.repeat_syscall = again;
 }
 
-void save_altstack(void *t, unsigned long sp)
-{
-	struct task_struct *task;
-	void *stack;
-	int n;
-
-	if(t == NULL) task = current;
-	else task = t;
-	if(task->thread.altstack != NULL) kfree(task->thread.altstack);
-	n = PAGE_SIZE - (sp & ~PAGE_MASK);
-	stack = kmalloc(n, GFP_KERNEL);
-	if(stack == NULL) panic("save_altstack : kmalloc failed");
-	memcpy(stack, (void *) sp, n);
-	task->thread.altstack = stack;
-	task->thread.altstack_size = n;
-}
-
-struct sys_pt_regs *altstack_state(void *t, void **stack_out, int *size_out)
-{
-	struct task_struct *task;
-
-	if(t == NULL) task = current;
-	else task = t;
-	if(stack_out != NULL) *stack_out = task->thread.altstack;
-	if(size_out != NULL) *size_out = task->thread.altstack_size;
-	return(&task->thread.altstack_regs);
-}
-
-extern int signal_frame_size;
-
-void probe_stack(unsigned long sp)
-{
-	int n, delta;
-
-	delta = signal_frame_size;
-	get_user(n, (int *) sp);
-	put_user(n, (int *) sp);
-	get_user(n, (int *) (sp - delta));
-	put_user(n, (int *) (sp - delta));
-}
-
 void dump_thread(struct pt_regs *regs, struct user *u)
 {
-}
-
-void handling_signal(void *t)
-{
-	struct task_struct *task = t;
-
-	task->thread.signal.state = SIGNAL_HANDLING;
-}
-
-int have_signals(void *t, int altstack)
-{
-	struct task_struct *task;
-
-	if(t == NULL) task = current;
-	else task = t;
-	if(task->thread.signal.state == SIGNAL_PENDING){
-		if((altstack && (task->thread.signal.sp != 0)) ||
-		    (!altstack && (task->thread.signal.sp == 0)))
-			return(1);
-	}
-	return(0);
 }
 
 int switching_modes(void *t)

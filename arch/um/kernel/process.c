@@ -24,6 +24,7 @@
 #include "kern_util.h"
 #include "user.h"
 #include "process.h"
+#include "signal_kern.h"
 #include "sysdep/ptrace.h"
 #include "sysdep/sigcontext.h"
 

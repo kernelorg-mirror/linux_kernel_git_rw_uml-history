@@ -26,6 +26,7 @@
 #include "user_util.h"
 #include "kern_util.h"
 #include "user.h"
+#include "signal_kern.h"
 #include "sysdep/ptrace.h"
 
 /* XXX Bogus */
