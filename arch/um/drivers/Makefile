@@ -25,6 +25,7 @@ OBJS-$(CONFIG_PORT_CHAN) += port.o port_kern.o
 OBJS-$(CONFIG_PTY_CHAN) += pty.o
 OBJS-$(CONFIG_TTY_CHAN) += tty.o 
 OBJS-$(CONFIG_XTERM_CHAN) += xterm.o 
+OBJS-$(CONFIG_UML_WATCHDOG) += harddog.o harddog_user.o
 
 OBJS = stdio_console.o $(OBJS-y) $(CHAN_OBJS)
 

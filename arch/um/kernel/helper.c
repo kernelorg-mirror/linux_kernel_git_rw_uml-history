@@ -21,11 +21,21 @@ struct helper_data {
 	int fd;
 };
 
+int helper_pause = 0;
+
+static void helper_hup(int sig)
+{
+}
+
 static int helper_child(void *arg)
 {
 	struct helper_data *data = arg;
 	char **argv = data->argv;
 
+	if(helper_pause){
+		signal(SIGHUP, helper_hup);
+		pause();
+	}
 	if(data->pre_exec != NULL)
 		(*data->pre_exec)(data->pre_data);
 	execvp(argv[0], argv);
@@ -108,6 +118,18 @@ int run_helper_thread(int (*proc)(void *), void *arg, unsigned int flags,
 	}
         else *stack_out = stack;
 	return(pid);
+}
+
+int helper_wait(int pid, int block)
+{
+	int ret;
+
+	ret = waitpid(pid, NULL, WNOHANG);
+	if(ret < 0){
+		printk("helper_wait : waitpid failed, errno = %d\n", errno);
+		return(-errno);
+	}
+	return(ret);
 }
 
 /*

@@ -296,6 +296,11 @@ int mconsole_console_notify(const char *str, int n)
 	return(mconsole_notify(notify_socket, MCONSOLE_CONSOLE, str, n));
 }
 
+char *mconsole_notify_socket(void)
+{
+	return(notify_socket);
+}
+
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.
  * Emacs will notice this stuff at the end of the file and automatically

@@ -175,7 +175,8 @@ static inline int strnlen_user(void *str, int len)
 
 struct exception_table_entry
 {
-        unsigned long unused;
+        unsigned long insn;
+	unsigned long fixup;
 };
 
 #endif

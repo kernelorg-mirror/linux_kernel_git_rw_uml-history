@@ -72,6 +72,7 @@ extern int mconsole_get_request(int fd, struct mc_request *req);
 extern int mconsole_notify(char *sock_name, int type, const void *data, 
 			   int len);
 extern int mconsole_console_notify(const char *str, int n);
+extern char *mconsole_notify_socket(void);
 
 #endif
 
