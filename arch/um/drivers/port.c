@@ -137,11 +137,11 @@ void port_connect_tramp(void *d)
 		dup2(data->sock_fd, 2);
 		close(data->sock_fd);
 		dup2(data->pipe_fds[1], 3);
-		close(data->pipe_fds[0]);
 		close(data->pipe_fds[1]);
 		execlp("/usr/sbin/in.telnetd", "in.telnetd", "-L", 
 		       "/usr/lib/uml/port-helper", NULL);
 		shutdown(3, SHUT_RDWR);
+		shutdown(data->pipe_fds[0], SHUT_RDWR);
 		data->err = errno;
 		exit(1);
 	}
