@@ -4,7 +4,6 @@
 #include "linux/interrupt.h"
 #include "linux/mm.h"
 #include "linux/malloc.h"
-#include "linux/tasks.h"
 #include "asm/irq.h"
 #include "asm/signal.h"
 #include "asm/errno.h"
