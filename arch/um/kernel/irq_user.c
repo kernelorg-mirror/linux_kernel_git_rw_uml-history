@@ -42,11 +42,9 @@ void sigio_handler(int sig, void *sc, int usermode)
 		fds = active_fd_mask;
 		if((n = select(max_fd + 1, &fds, NULL, NULL, &tv)) < 0){
 			if(errno == EINTR) continue;
-			else {
-				printk("sigio_handler : select returned %d, "
-				       "errno = %d\n", n, errno);
-				break;
-			}
+			printk("sigio_handler : select returned %d, "
+			       "errno = %d\n", n, errno);
+			break;
 		}
 		if(n == 0) break;
 		for(i=0;i<=max_fd;i++){
