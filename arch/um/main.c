@@ -32,6 +32,7 @@ int main(int argc, char **argv, char **envp)
     ret = 1;
   }
   tcsetattr(0, TCSADRAIN, &tt);
+  printf("\n");
   return(ret);
 }
 
