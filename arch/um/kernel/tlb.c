@@ -100,7 +100,7 @@ static void flush_kernel_vm_range(unsigned long start, unsigned long end,
 	int updated = 0, err;
 
 	mm = &init_mm;
-	for(addr = start_vm; addr < end_vm;){
+	for(addr = start; addr < end;){
 		pgd = pgd_offset(mm, addr);
 		pmd = pmd_offset(pgd, addr);
 		if(pmd_present(*pmd)){
@@ -173,6 +173,11 @@ void mprotect_kernel_vm(int w)
 void flush_tlb_kernel_vm(void)
 {
 	flush_kernel_vm_range(start_vm, end_vm, 1);
+}
+
+void __flush_tlb_one(unsigned long addr)
+{
+	flush_kernel_vm_range(addr, addr + PAGE_SIZE, 1);
 }
 
 void flush_tlb_range(struct mm_struct *mm, unsigned long start, 
