@@ -31,7 +31,7 @@
 #include "init.h"
 #include "chan_user.h"
 #include "irq_user.h"
-#include "frame.h"
+#include "frame_user.h"
 #include "syscall_user.h"
 #include "ptrace_user.h"
 #include "task.h"
@@ -85,6 +85,7 @@ static int signal_tramp(void *arg)
 	kill(getpid(), SIGSTOP);
 	change_sig(SIGWINCH, 0);
 	signal(SIGUSR1, SIG_IGN);
+	change_sig(SIGCHLD, 0);
 	signal(SIGSEGV, (__sighandler_t) sig_handler);
 	set_timers(0);
 	set_cmdline("(idle thread)");
