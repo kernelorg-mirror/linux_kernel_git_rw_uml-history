@@ -41,10 +41,11 @@ extern syscall_handler_t sys_ni_syscall;
 	[ __NR_pivot_root ] = sys_pivot_root, \
 	[ __NR_mincore ] = sys_mincore, \
 	[ __NR_madvise ] = sys_madvise, \
-        [ 222 ] = sys_ni_syscall,
+        [ 222 ] = sys_ni_syscall, 
         
+/* 222 doesn't yet have a name in include/asm-i386/unistd.h */
 
-#define LAST_SYSCALL __NR_gettid
+#define LAST_ARCH_SYSCALL 222
 
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.

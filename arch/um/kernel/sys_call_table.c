@@ -219,10 +219,19 @@ extern syscall_handler_t sys_madvise;
 extern syscall_handler_t sys_fcntl64;
 extern syscall_handler_t sys_getdents64;
 extern syscall_handler_t sys_gettid;
+extern syscall_handler_t sys_readahead;
 
 extern syscall_handler_t um_mount;
 extern syscall_handler_t um_time;
 extern syscall_handler_t um_stime;
+
+#define LAST_GENERIC_SYSCALL __NR_readahead
+
+#if LAST_GENERIC_SYSCALL > LAST_ARCH_SYSCALL
+#define LAST_SYSCALL LAST_GENERIC_SYSCALL
+#else
+#define LAST_SYSCALL LAST_ARCH_SYSCALL
+#endif
 
 syscall_handler_t *sys_call_table[] = {
 	[ 0 ] = sys_ni_syscall,
@@ -429,6 +438,7 @@ syscall_handler_t *sys_call_table[] = {
 	[ __NR_getdents64 ] = sys_getdents64,
         [ __NR_security ] = sys_ni_syscall,
 	[ __NR_gettid ] = sys_gettid,
+	[ __NR_readahead ] = sys_readahead,
 	ARCH_SYSCALLS
 	[ LAST_SYSCALL + 1 ... NR_syscalls ] = 
 	        (syscall_handler_t *) sys_ni_syscall

@@ -36,7 +36,7 @@ int old_mmap(unsigned long addr, unsigned long len,
 	[ __NR_madvise ] = sys_madvise, \
 	[ __NR_mincore ] = sys_mincore, 
 
-#define LAST_SYSCALL __NR_mincore
+#define LAST_ARCH_SYSCALL __NR_mincore
 
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.
