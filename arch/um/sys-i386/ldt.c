@@ -3,9 +3,6 @@
  * Licensed under the GPL
  */
 
-#include "linux/sched.h"
-#include "asm/ptrace.h"
-
 int sys_modify_ldt(int func, void *ptr, unsigned long bytecount)
 {
        return modify_ldt(func, ptr, bytecount);

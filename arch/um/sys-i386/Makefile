@@ -19,6 +19,9 @@ $(OBJ): $(OBJS) $(OX_OBJS)
 sigcontext.o: sigcontext.c
 	$(CC) -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
 
+ldt.o: ldt.c
+	$(CC) -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
+
 checksum.S old-checksum.c: 
 	-rm -f $@
 	-ln -s $(TOPDIR)/arch/i386/lib/$@ $@
