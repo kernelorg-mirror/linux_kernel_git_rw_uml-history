@@ -56,7 +56,7 @@ void fd_close(int fd, void *d)
 	struct fd_chan *data = d;
 
 	if(data->raw && isatty(fd)){
-		tcsetattr(fd, TCSADRAIN, &data->tt);
+		tcsetattr(fd, TCSAFLUSH, &data->tt);
 		data->raw = 0;
 	}
 }

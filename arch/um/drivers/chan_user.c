@@ -55,10 +55,10 @@ int generic_console_write(int fd, const char *buf, int n, void *unused)
 		tcgetattr(fd, &save);
 		new = save;
 		new.c_oflag |= OPOST;
-		tcsetattr(fd, TCSADRAIN, &new);
+		tcsetattr(fd, TCSAFLUSH, &new);
 	}
 	err = generic_write(fd, buf, n, NULL);
-	if(isatty(fd)) tcsetattr(fd, TCSADRAIN, &save);
+	if(isatty(fd)) tcsetattr(fd, TCSAFLUSH, &save);
 	return(err);
 }
 
