@@ -117,6 +117,7 @@ extern void interrupt_end(void);
 extern void tracing_reboot(void);
 extern void tracing_halt(void);
 extern void tracing_cb(void (*proc)(void *), void *arg);
+extern void probe_stack(unsigned long sp);
 #endif
 
 /*

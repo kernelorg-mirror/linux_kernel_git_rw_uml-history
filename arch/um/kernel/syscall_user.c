@@ -76,9 +76,9 @@ int alt_stack_handler(void *arg)
 void syscall_handler(int unused)
 {
 	struct sys_pt_regs *regs;
-	unsigned long args[6], sp;
+	unsigned long args[6];
 	long result;
-	int index, syscall, again, n;
+	int index, syscall, again;
 
 	if(current_pid(NULL) == 1){
 		set_sigstack(current_sigstack(NULL));
@@ -118,13 +118,7 @@ void syscall_handler(int unused)
 	gettimeofday(&syscall_record[index].end, NULL);
 	ret_from_sys_call(NULL);
 	set_syscall_result(NULL, UM_SYSCALL_RET(regs), again);
-	if(have_signals(NULL, 0)){
-		sp = UM_SP(regs);
-		n = *((int *) sp);
-		set_address(sp, n);
-		n = *((int *) (sp - 512));
-		set_address(sp - 512, n);
-	}
+	if(have_signals(NULL, 0)) probe_stack(UM_SP(regs));
 	set_user_thread(NULL, 1, 1);
 }
 
@@ -159,8 +153,6 @@ int exit_kernel(int pid, void *task, int *signal_out)
 		tracing = 0;
 	}
 	else if(checking_sigs() || again){
-		if(ptrace(PTRACE_GETREGS, pid, 0, regs) < 0)
-			panic("Couldn't read registers");
 		regs = syscall_state(task, &stack, &n);
 		if(ptrace(PTRACE_SETREGS, pid, 0, regs) < 0)
 			panic("Couldn't restart system call");

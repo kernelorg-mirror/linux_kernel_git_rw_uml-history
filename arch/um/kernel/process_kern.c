@@ -606,6 +606,17 @@ void set_address(unsigned long sp, int n)
 	*((int *) sp) = n;
 }
 
+void probe_stack(unsigned long sp)
+{
+	int n, delta;
+
+	delta = current->thread.syscall_stack_size;
+	n = *((int *) sp);
+	set_address(sp, n);
+	n = *((int *) (sp - delta));
+	set_address(sp - delta, n);
+}
+
 void dump_thread(struct pt_regs *regs, struct user *u)
 {
 }
@@ -675,6 +686,8 @@ void interrupt_end(void)
 {
 	if(current->need_resched) schedule();
 	if(current->thread.npending == 0) do_signal(current, NULL, NULL, NULL);
+	if(current->thread.npending > 0) 
+		probe_stack(current->thread.process_regs.regs[UESP]);
 }
 
 void *um_kmalloc(int size)
