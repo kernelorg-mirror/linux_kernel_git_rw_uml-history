@@ -13,6 +13,7 @@
 
 #include <errno.h>
 #include <unistd.h>
+#include <linux/inet.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <sys/time.h>

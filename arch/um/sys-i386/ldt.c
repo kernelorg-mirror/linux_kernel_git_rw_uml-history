@@ -3,6 +3,8 @@
  * Licensed under the GPL
  */
 
+extern int modify_ldt(int func, void *ptr, unsigned long bytecount);
+
 int sys_modify_ldt(int func, void *ptr, unsigned long bytecount)
 {
        return modify_ldt(func, ptr, bytecount);
