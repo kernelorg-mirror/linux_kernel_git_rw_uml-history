@@ -20,7 +20,7 @@ endif
 NESTING = 0
 
 CFLAGS += $(DEBUG) $(PROFILE) $(COVER) $(ARCH_CFLAGS) -D__arch_um__ \
-	-fwritable-strings -DSUBARCH=\"$(SUBARCH)\" -DNESTING=$(NESTING)
+	-DSUBARCH=\"$(SUBARCH)\" -DNESTING=$(NESTING)
 
 LINKFLAGS += -r
 
