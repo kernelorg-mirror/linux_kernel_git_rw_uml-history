@@ -111,7 +111,7 @@ extern int init_ptrace_proxy(int idle_pid, int *xterm_pid_out, int startup,
 			     int stop);
 extern void add_process_vmas(void);
 extern void check_stack_overflow(void *ptr);
-extern void deliver_trap(void);
+extern void deliver_sig(int sig);
 extern int singlestepping(void *t);
 extern void not_implemented(void);
 extern void setup_kernel_stack(void);

@@ -247,6 +247,7 @@ int signals(int (*init_proc)(void *), void *sp)
 			case SIGIO:
 			case SIGALRM:
 			case SIGVTALRM:
+			case SIGFPE:
 				tracing = 0;
 				break;
 			case SIGPROF:
@@ -318,7 +319,7 @@ void segv_handler(int sig)
 	set_user_thread(NULL, is_user, 0, 0);
 }
 
-void trap_handler(int sig)
+void sig_handler(int sig)
 {
 	struct sigcontext_struct *sc;
 	int user_mode, restore = 0;
@@ -331,7 +332,7 @@ void trap_handler(int sig)
 		restore = 1;
 		fill_in_regs(process_state(NULL, NULL, NULL), &sig + 1);
 	}
-	deliver_trap();
+	deliver_sig(sig);
 	if(user_mode){
 		interrupt_end();
 		block_signals();

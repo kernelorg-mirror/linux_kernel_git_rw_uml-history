@@ -115,7 +115,9 @@ static int new_thread_proc(void *t)
 	set_handler(SIGUSR2, process_stack_handler, SA_NODEFER, -1);
 	set_handler(SIGSEGV, segv_handler, 0, SIGVTALRM, SIGALRM, SIGUSR1, 
 		    SIGIO, -1);
-	set_handler(SIGTRAP, trap_handler, 0, SIGVTALRM, SIGALRM, SIGUSR1, 
+	set_handler(SIGTRAP, sig_handler, 0, SIGVTALRM, SIGALRM, SIGUSR1, 
+		    SIGIO, -1);
+	set_handler(SIGFPE, sig_handler, 0, SIGVTALRM, SIGALRM, SIGUSR1, 
 		    SIGIO, -1);
 	set_timers(1);
 	init_irq_signals(0);

@@ -126,7 +126,7 @@ extern void *update_brk(void);
 extern void check_brk(void *process_brk);
 extern void idle_sleep(int secs);
 extern int get_one_stack(char **stack_out, struct sys_pt_regs *regs_out);
-extern void trap_handler(int sig);
+extern void sig_handler(int sig);
 #endif
 
 /*
