@@ -53,7 +53,7 @@ void new_thread_handler(int sig)
 		schedule_tail(current->thread.prev_sched);
 	current->thread.prev_sched = NULL;
 
-	unblock_signals();
+	init_new_thread_signals(1);
 	n = run_kernel_thread(fn, arg, &current->thread.exec_buf);
 	if(n == 1)
 		userspace(current->thread.extern_pid, 
@@ -64,8 +64,7 @@ void new_thread_handler(int sig)
 
 void new_thread_proc(void *stack, void (*handler)(int sig))
 {
-	block_signals();
-	init_new_thread(stack, handler);
+	init_new_thread_stack(stack, handler);
 	os_usr1_process(os_getpid());
 }
 
@@ -128,20 +127,35 @@ int copy_thread_skas(int nr, unsigned long clone_flags, unsigned long sp,
 	return(0);
 }
 
-void initial_thread_cb_skas(void (*proc)(void *), void *arg)
-{
-	panic("initial_thread_cb_skas");
-}
-
 void init_idle_skas(void)
 {
 	cpu_tasks[current->processor].pid = os_getpid();
+}
+
+extern void start_kernel(void);
+
+static int start_kernel_proc(void *unused)
+{
+	int pid;
+
+	block_signals();
+	pid = os_getpid();
+
+	cpu_tasks[0].pid = pid;
+	cpu_tasks[0].task = current;
+#ifdef CONFIG_SMP
+ 	cpu_online_map = 1;
+#endif
+	start_kernel();
+	return(0);
 }
 
 int start_uml_skas(void)
 {
 	capture_signal_stack();
 
+	init_task.thread.request.u.thread.proc = start_kernel_proc;
+	init_task.thread.request.u.thread.arg = NULL;
 	start_idle_thread((void *) init_task.thread.kernel_stack,
 			  &init_task.thread.mode.skas.switch_buf,
 			  &init_task.thread.mode.skas.fork_buf);
