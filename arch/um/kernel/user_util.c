@@ -186,19 +186,18 @@ struct grantpt_info {
 	int err;
 };
 
-static int grantpt_cb(void *arg)
+static void grantpt_cb(void *arg)
 {
 	struct grantpt_info *info = arg;
 
 	info->res = grantpt(info->fd);
 	info->err = errno;
-	return(0);
 }
 
 int get_pty(void)
 {
 	struct grantpt_info info;
-	int fd, err;
+	int fd;
 
 	if((fd = open("/dev/ptmx", O_RDWR)) < 0){
 		printk("get_pty : Couldn't open /dev/ptmx - errno = %d\n",
@@ -207,14 +206,8 @@ int get_pty(void)
 	}
 
 	info.fd = fd;
-	err = run_helper_thread(grantpt_cb, &info, CLONE_VM | CLONE_FILES, 
-				NULL);
+	tracing_cb(grantpt_cb, &info);
 
-	if(err < 0){
-		printk("get_pty : run_helper_thread failed - errno = %d\n", 
-		       -err);
-		return(-1);
-	}
 	if(info.res < 0){
 		printk("get_pty : Couldn't grant pty - errno = %d\n", 
 		       info.err);
