@@ -84,9 +84,7 @@ int debugger_syscall(debugger_state *debugger, pid_t child)
 		break;
 
 	case __NR_ptrace:
-#ifdef notdef
 		if(debugger->debugee->pid != 0) arg2 = debugger->debugee->pid;
-#endif
 		if(!debugger->debugee->in_context) 
 			child = debugger->debugee->pid;
 		result = proxy_ptrace(debugger, arg1, arg2, arg3, arg4, child,
@@ -128,7 +126,7 @@ static int parent_syscall(debugger_state *debugger, int pid);
 
 int init_parent_proxy(int pid)
 {
-	parent = ((debugger_state) { pid :		pid ,
+	parent = ((debugger_state) { pid :		pid,
 				     wait_options :	0,
 				     wait_status_ptr :	NULL,
 				     waiting :		0,
