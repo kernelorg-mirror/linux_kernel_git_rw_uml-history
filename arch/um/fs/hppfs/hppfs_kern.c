@@ -10,6 +10,9 @@
 
 struct hppfs_private {
 	int host_file;
+	unsigned int host_sock:1;
+	unsigned int host_filter:1;
+	unsigned int sent_data:1;
 	struct file proc_file;
 };
 
@@ -47,19 +50,41 @@ static struct inode_operations hppfs_dir_iops = {
 	lookup:		hppfs_lookup,
 };
 
+static ssize_t read_proc(struct file *file, struct file *hppfs_file, char *buf,
+			 ssize_t count, loff_t *ppos)
+{
+	ssize_t (*read)(struct file *, char *, size_t, loff_t *);
+	ssize_t n;
+
+	read = file->f_dentry->d_inode->i_fop->read;
+		
+	file->f_pos = hppfs_file->f_pos;
+	n = (*read)(file, buf, count, &file->f_pos);
+	hppfs_file->f_pos = file->f_pos;
+	if(ppos) *ppos = file->f_pos;
+	return(n);
+}
+
 static ssize_t hppfs_read(struct file *file, char *buf, size_t count, 
 			  loff_t *ppos)
 {
 	struct hppfs_private *data = file->private_data;
-	struct file *proc_file;
-	ssize_t (*read)(struct file *, char *, size_t, loff_t *);
 	int n, fd;
 
 	fd = data->host_file;
 	if(fd > 0){
-		n = os_seek_file(fd, *ppos);
-		if(n < 0)
-			return(n);
+		if(!data->host_sock){
+			n = os_seek_file(fd, *ppos);
+			if(n < 0)
+				return(n);
+		}
+		else if(data->host_filter && !data->sent_data){
+			while((n = read_proc(&data->proc_file, file, buf, 
+					     count, NULL)) > 0)
+				os_write_file(fd, buf, n);
+			os_shutdown_socket(fd, 0, 1);
+			data->sent_data = 1;
+		}
 
 		n = os_read_file(fd, buf, count);
 		if(n < 0)
@@ -67,20 +92,12 @@ static ssize_t hppfs_read(struct file *file, char *buf, size_t count,
 
 		*ppos += n;
 	}
-	else {
-		proc_file = &data->proc_file;
-		read = proc_file->f_dentry->d_inode->i_fop->read;
-		
-		proc_file->f_pos = file->f_pos;
-		n = (*read)(proc_file, buf, count, &proc_file->f_pos);
-		file->f_pos = proc_file->f_pos;
-		*ppos = file->f_pos;
-	}
+	else n = read_proc(&data->proc_file, file, buf, count, ppos);
 
 	return(n);
 }
 
-static char *dentry_name(struct dentry *dentry)
+static char *dentry_name(struct dentry *dentry, int extra)
 {
 	struct dentry *parent;
 	char *root, *name;
@@ -95,7 +112,7 @@ static char *dentry_name(struct dentry *dentry)
 	
 	root = "proc";
 	len += strlen(root);
-	name = kmalloc(len + 1, GFP_KERNEL);
+	name = kmalloc(len + extra + 1, GFP_KERNEL);
 	if(name == NULL) return(NULL);
 
 	name[len] = '\0';
@@ -111,12 +128,30 @@ static char *dentry_name(struct dentry *dentry)
 	return(name);
 }
 
+static int open_host_sock(char *host_file, int *filter_out)
+{
+	char *end;
+	int fd;
+
+	end = &host_file[strlen(host_file)];
+	strcpy(end, "/rw");
+	*filter_out = 1;
+	fd = os_connect_socket(host_file);
+	if(fd > 0)
+		return(fd);
+
+	strcpy(end, "/r");
+	*filter_out = 0;
+	fd = os_connect_socket(host_file);
+	return(fd);
+}
+
 static int hppfs_open(struct inode *inode, struct file *file)
 {
 	struct hppfs_private *data;
 	struct dentry *proc_dentry;
 	char *host_file;
-	int err;
+	int err, fd, type, filter;
 
 	err = -ENOMEM;
 	data = kmalloc(sizeof(*data), GFP_KERNEL);
@@ -124,17 +159,30 @@ static int hppfs_open(struct inode *inode, struct file *file)
 		goto out;
 
 	data->host_file = -1;
-	host_file = dentry_name(file->f_dentry);
+	host_file = dentry_name(file->f_dentry, strlen("/rw"));
 	if(host_file == NULL)
 		goto out_free2;
 
-	err = os_open_file(host_file, of_read(OPENFLAGS()), 0);
-	if(err >= 0) 
-		data->host_file = err;
+	type = os_file_type(host_file);
+	if(type == OS_TYPE_FILE){
+		fd = os_open_file(host_file, of_read(OPENFLAGS()), 0);
+		if(fd >= 0) 
+			data->host_file = fd;
+		data->host_sock = 0;
+	}
+	else if(type == OS_TYPE_DIR){
+		fd = open_host_sock(host_file, &filter);
+		if(fd > 0){
+			data->host_file = fd;
+			data->host_sock = 1;
+			data->sent_data = 0;
+			data->host_filter = filter;
+		}
+	}
+	kfree(host_file);
 
 	proc_dentry = inode->u.hppfs_i.proc_dentry;
-	err = init_private_file(&data->proc_file, proc_dentry, 
-				file->f_mode);
+	err = init_private_file(&data->proc_file, proc_dentry, file->f_mode);
 	if(err)
 		goto out_free1;
 
@@ -145,6 +193,32 @@ static int hppfs_open(struct inode *inode, struct file *file)
  out_free1:
 	kfree(host_file);
  out_free2:
+	kfree(data);
+ out:
+	return(err);
+}
+
+static int hppfs_dir_open(struct inode *inode, struct file *file)
+{
+	struct hppfs_private *data;
+	struct dentry *proc_dentry;
+	int err;
+
+	err = -ENOMEM;
+	data = kmalloc(sizeof(*data), GFP_KERNEL);
+	if(data == NULL)
+		goto out;
+	data->host_file = -1;
+	proc_dentry = inode->u.hppfs_i.proc_dentry;
+	err = init_private_file(&data->proc_file, proc_dentry, file->f_mode);
+	if(err)
+		goto out_free;
+
+	file->f_pos = data->proc_file.f_pos;
+	file->private_data = data;
+	return(0);
+
+ out_free:
 	kfree(data);
  out:
 	return(err);
@@ -185,7 +259,7 @@ static struct file_operations hppfs_file_fops = {
 static struct file_operations hppfs_dir_fops = {
 	owner:		NULL,
 	readdir:	hppfs_readdir,
-	open:		hppfs_open,
+	open:		hppfs_dir_open,
 	release:	hppfs_dir_release,
 	fsync:		hppfs_fsync,
 };
