@@ -86,7 +86,7 @@ extern syscall_handler_t sys_gettimeofday;
 extern syscall_handler_t sys_settimeofday;
 extern syscall_handler_t sys_getgroups16;
 extern syscall_handler_t sys_setgroups16;
-extern syscall_handler_t sys_select;
+extern syscall_handler_t old_select;
 extern syscall_handler_t sys_symlink;
 extern syscall_handler_t sys_lstat;
 extern syscall_handler_t sys_readlink;
@@ -316,7 +316,7 @@ syscall_handler_t *sys_call_table[] = {
 	[ __NR_settimeofday ] = sys_settimeofday,
 	[ __NR_getgroups ] = sys_getgroups16,
 	[ __NR_setgroups ] = sys_setgroups16,
-	[ __NR_select ] = sys_select,
+	[ __NR_select ] = old_select,
 	[ __NR_symlink ] = sys_symlink,
 	[ __NR_oldlstat ] = sys_lstat,
 	[ __NR_readlink ] = sys_readlink,
