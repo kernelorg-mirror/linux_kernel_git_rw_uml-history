@@ -45,11 +45,6 @@ static void etap_init(struct net_device *dev, int index)
 	epri->control_fd = -1;
 }
 
-static unsigned short etap_protocol(struct sk_buff *skb)
-{
-	return(eth_type_trans(skb, skb->dev));
-}
-
 static int etap_read(int fd, struct sk_buff **skb, struct uml_net_private *lp)
 {
 	int len;
@@ -80,7 +75,7 @@ static int etap_write(int fd, struct sk_buff **skb, struct uml_net_private *lp)
 
 struct net_kern_info ethertap_kern_info = {
 	init:			etap_init,
-	protocol:		etap_protocol,
+	protocol:		eth_protocol,
 	read:			etap_read,
 	write: 			etap_write,
 };

@@ -77,8 +77,7 @@ int slip_setup(char *str, struct uml_net *dev)
 	dev->kern = &slip_kern_info;
 	dev->private_size = sizeof(struct slip_data);
 	dev->transport_index = slip_count++;
-	if(*str != ',') return(0);
-	str++;
+
 	if(str[0] != '\0') slip_priv[n].gate_addr = str;
 	return(0);
 }

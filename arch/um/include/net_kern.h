@@ -60,6 +60,7 @@ extern struct sk_buff *ether_adjust_skb(struct sk_buff *skb, int extra);
 extern int tap_setup_common(char *str, char *type, char **dev_name, 
 			    char *hw_addr, int *hw_setup, char **gate_addr);
 extern void register_transport(struct transport *new);
+extern unsigned short eth_protocol(struct sk_buff *skb);
 
 #endif
 

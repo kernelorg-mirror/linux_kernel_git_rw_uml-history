@@ -44,11 +44,6 @@ static void tuntap_init(struct net_device *dev, int index)
 	tpri->fd = -1;
 }
 
-static unsigned short tuntap_protocol(struct sk_buff *skb)
-{
-	return(eth_type_trans(skb, skb->dev));
-}
-
 static int tuntap_read(int fd, struct sk_buff **skb, 
 		       struct uml_net_private *lp)
 {
@@ -66,7 +61,7 @@ static int tuntap_write(int fd, struct sk_buff **skb,
 
 struct net_kern_info tuntap_kern_info = {
 	init:			tuntap_init,
-	protocol:		tuntap_protocol,
+	protocol:		eth_protocol,
 	read:			tuntap_read,
 	write: 			tuntap_write,
 };

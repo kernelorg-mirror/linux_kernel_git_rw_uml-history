@@ -42,11 +42,6 @@ void daemon_init(struct net_device *dev, int index)
 	printk("\n");
 }
 
-static unsigned short daemon_protocol(struct sk_buff *skb)
-{
-	return(eth_type_trans(skb, skb->dev));
-}
-
 static int daemon_read(int fd, struct sk_buff **skb, 
 		       struct uml_net_private *lp)
 {
@@ -65,7 +60,7 @@ static int daemon_write(int fd, struct sk_buff **skb,
 
 static struct net_kern_info daemon_kern_info = {
 	init:			daemon_init,
-	protocol:		daemon_protocol,
+	protocol:		eth_protocol,
 	read:			daemon_read,
 	write:			daemon_write,
 };
@@ -74,31 +69,22 @@ static int daemon_count = 0;
 
 int daemon_setup(char *str, struct uml_net *dev)
 {
-	int err, n = daemon_count;
+	char *mac_str = NULL, *remain;
+	int index = daemon_count++;
 
 	dev->user = &daemon_user_info;
 	dev->kern = &daemon_kern_info;
 	dev->private_size = sizeof(struct daemon_data);
-	dev->transport_index = daemon_count++;
-	if(*str != ',') return(0);
-	str++;
- 	if(*str != ','){
- 		err = setup_etheraddr(str, dev->mac);
- 		if(!err) dev->have_mac = 1;
- 	}
-	str = strchr(str, ',');
-	if(str == NULL) return(0);
-	*str++ = '\0';
-	if(*str != ',') daemon_priv[n].sock_type = str;
-	str = strchr(str, ',');
-	if(str == NULL) return(0);
-	*str++ = '\0';
-	if(*str != ',') daemon_priv[n].ctl_sock = str;
-	str = strchr(str, ',');
-	if(str == NULL) return(0);
-	*str = '\0';
-	printk(KERN_WARNING "daemon_setup : Ignoring data socket "
-	       "specification\n");
+	dev->transport_index = index;
+
+	remain = split_if_spec(str, &mac_str, &daemon_priv[index].sock_type,
+			       &daemon_priv[index].ctl_sock, NULL);
+	if(remain != NULL)
+		printk(KERN_WARNING "daemon_setup : Ignoring data socket "
+		       "specification\n");
+	
+	if(setup_etheraddr(mac_str, dev->mac))
+		dev->have_mac = 1;
 	return(0);
 }
 
@@ -115,6 +101,7 @@ static int register_daemon(void)
 }
 
 __initcall(register_daemon);
+
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.
  * Emacs will notice this stuff at the end of the file and automatically

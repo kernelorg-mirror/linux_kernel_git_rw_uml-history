@@ -46,11 +46,6 @@ void mcast_init(struct net_device *dev, int index)
 	printk("\n");
 }
 
-static unsigned short mcast_protocol(struct sk_buff *skb)
-{
-	return eth_type_trans(skb, skb->dev);
-}
-
 static int mcast_read(int fd, struct sk_buff **skb, struct uml_net_private *lp)
 {
 	*skb = ether_adjust_skb(*skb, ETH_HEADER_OTHER);
@@ -68,7 +63,7 @@ static int mcast_write(int fd, struct sk_buff **skb,
 
 static struct net_kern_info mcast_kern_info = {
 	init:			mcast_init,
-	protocol:		mcast_protocol,
+	protocol:		eth_protocol,
 	read:			mcast_read,
 	write:			mcast_write,
 };
@@ -77,54 +72,48 @@ static int mcast_count = 0;
 
 int mcast_setup(char *str, struct uml_net *dev)
 {
-	int err, n = mcast_count;
-	int num = 0;
-	char *p1, *p2;
+	int index = mcast_count++, n;
+	char *mac_str = NULL, *port_str = NULL, *ttl_str = NULL, *remain;
+	char *last;
 
 	dev->user = &mcast_user_info;
 	dev->kern = &mcast_kern_info;
 	dev->private_size = sizeof(struct mcast_data);
-	dev->transport_index = mcast_count++;
+	dev->transport_index = index;
 
-	/* somewhat more sophisticated parser, needed for in_aton */
+	remain = split_if_spec(str, &mac_str, &mcast_priv[index].addr, 
+			       &port_str, &ttl_str, NULL);
+	if(remain != NULL){
+		printk(KERN_ERR "mcast_setup - Extra garbage on "
+		       "specification : '%s'\n", remain);
+		return(1);
+	}
+	
+	if(setup_etheraddr(mac_str, dev->mac))
+		dev->have_mac = 1;
 
-	p1 = str;
-	if (*str == ',')
-		p1++;
-	while (p1 && *p1) {
-		if ((p2 = strchr(p1, ',')))
-			*p2++ = '\0';
-		if (strlen(p1) > 0) {
-			switch (num) {
-			case 0:
-				/* First argument: Ethernet address */
-				err = setup_etheraddr(p1, dev->mac);
-				if (!err) 
-					dev->have_mac = 1;
-				break;
-			case 1:
-				/* Second argument: Multicast group */
-				mcast_priv[n].addr = p1;
-				break;
-			case 2:
-				/* Third argument: Port number */
-				mcast_priv[n].port = 
-					htons(simple_strtoul(p1, NULL, 10));
-				break;
-			case 3:
-				/* Fourth argument: TTL */
-				mcast_priv[n].ttl = 
-						simple_strtoul(p1, NULL, 10);
-				break;
-			}
+	if(port_str != NULL){
+		n = simple_strtoul(port_str, &last, 10);
+		if(*last != '\0'){
+			printk(KERN_ERR "mcast_setup - Bad port : '%s'\n", 
+			       port_str);
+			return(1);
 		}
-		p1 = p2;
-		num++;
+		mcast_priv[index].port = htons(n);
+	}
+
+	if(ttl_str != NULL){
+		mcast_priv[index].ttl = simple_strtoul(ttl_str, &last, 10);
+		if(*last != '\0'){
+			printk(KERN_ERR "mcast_setup - Bad ttl : '%s'\n", 
+			       ttl_str);
+			return(1);
+		}
 	}
 
 	printk(KERN_INFO "Configured mcast device: %s:%u-%u\n",
-		mcast_priv[n].addr, mcast_priv[n].port,
-		mcast_priv[n].ttl);
+		mcast_priv[index].addr, mcast_priv[index].port,
+		mcast_priv[index].ttl);
 
 	return(0);
 }
@@ -142,6 +131,7 @@ static int register_mcast(void)
 }
 
 __initcall(register_mcast);
+
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.
  * Emacs will notice this stuff at the end of the file and automatically
