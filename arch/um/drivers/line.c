@@ -14,6 +14,7 @@
 #include "line.h"
 #include "kern.h"
 #include "user_util.h"
+#include "kern_util.h"
 #include "os.h"
 
 #define LINE_BUFSIZE 4096
@@ -384,6 +385,10 @@ void line_get_config(struct line *lines, int num, char *str,
 	line = &lines[n];
 	if(!line->valid){
 		mconsole_reply(req, "none", 0, 0);
+		return;
+	}
+	else if(line->count == 0){
+		mconsole_reply(req, line->init_str, 0, 0);
 		return;
 	}
 
