@@ -47,7 +47,7 @@ void start_thread(struct pt_regs * regs, unsigned long eip, unsigned long esp)
   current->thread.starting_exec = 0;
   add_kernel_vma(current);
   flush_tlb_mm(current->mm);
-  set_signal_handler(SIGSEGV, user_segv_handler);
+  set_signal_handler(SIGSEGV, segv_handler);
   current->thread.request.op = OP_EXEC;
   current->thread.request.u.exec.ip = eip;
   current->thread.request.u.exec.sp = esp;
