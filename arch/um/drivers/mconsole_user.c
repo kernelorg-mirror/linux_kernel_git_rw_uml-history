@@ -158,7 +158,7 @@ int mconsole_create_listening_socket(void)
 {
 	struct sockaddr_un addr;
 	char file[256];
-	int sock, err, yes = 1;
+	int sock, err;
 
 	sock = socket(PF_UNIX, SOCK_DGRAM, 0);
 	if (sock < 0) {
@@ -182,8 +182,6 @@ int mconsole_create_listening_socket(void)
 			return(-1);
 		}
 	}
-
-	setsockopt(sock, SOL_SOCKET, SO_PASSCRED, &yes, sizeof(yes));
 
 	return sock;
 }
