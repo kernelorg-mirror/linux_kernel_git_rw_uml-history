@@ -312,29 +312,29 @@ static inline int check_area(void *ptr, int size)
 
 static int check_readlink(struct pt_regs *regs)
 {
-	return(check_area((void *) regs->regs.args[2], regs->regs.args[3]));
+	return(check_area((void *) regs->regs.args[1], regs->regs.args[2]));
 }
 
 static int check_utime(struct pt_regs *regs)
 {
-	return(check_area((void *) regs->regs.args[2],
+	return(check_area((void *) regs->regs.args[1],
 			  sizeof(struct utimbuf)));
 }
 
 static int check_oldstat(struct pt_regs *regs)
 {
-	return(check_area((void *) regs->regs.args[2], 
+	return(check_area((void *) regs->regs.args[1], 
 			  sizeof(struct __old_kernel_stat)));
 }
 
 static int check_stat(struct pt_regs *regs)
 {
-	return(check_area((void *) regs->regs.args[2], sizeof(struct stat)));
+	return(check_area((void *) regs->regs.args[1], sizeof(struct stat)));
 }
 
 static int check_stat64(struct pt_regs *regs)
 {
-	return(check_area((void *) regs->regs.args[2], sizeof(struct stat64)));
+	return(check_area((void *) regs->regs.args[1], sizeof(struct stat64)));
 }
 
 struct bogus {
@@ -342,7 +342,7 @@ struct bogus {
 	int (*check_params)(struct pt_regs *);
 };
 
-struct bogus this_is_bogus[] = {
+struct bogus this_is_bogus[256] = {
 	[ __NR_mknod ] = { 1, NULL },
 	[ __NR_mkdir ] = { 1, NULL },
 	[ __NR_rmdir ] = { 1, NULL },
@@ -375,6 +375,7 @@ struct bogus this_is_bogus[] = {
 	[ __NR_lstat ] = { 1, check_stat },
 	[ __NR_stat64 ] = { 1, check_stat64 },
 	[ __NR_lstat64 ] = { 1, check_stat64 },
+	[ __NR_chown32 ] = { 1, NULL },
 };
 
 /* sys_utimes */
