@@ -51,10 +51,9 @@ static struct task_struct *get_task(int pid, int require)
 	return(ret);
 }
 
-int external_pid(void *t)
+int external_pid(void)
 {
-	return ((t) ? ((struct task_struct *)t)->thread.extern_pid : 
-		current->thread.extern_pid);
+	return(current->thread.extern_pid);
 }
 
 void free_stack(unsigned long stack)
@@ -72,8 +71,7 @@ int set_user_thread(void *t, int on, int restore_regs, int protect_mem)
 	struct task_struct *task;
 	int ret;
 
-	if(t == NULL) task = current;
-	else task = t;
+	task = t ? t : current;
 	if(on == task->thread.tracing) return(on);
 	ret = task->thread.tracing;
 	task->thread.request.op = on ? OP_TRACE_ON : OP_TRACE_OFF;
@@ -90,8 +88,7 @@ void set_tracing(void *task, int tracing)
 
 int is_tracing(void *t)
 {
-	return ((t) ? ((struct task_struct *)t)->thread.tracing : 
-		current->thread.tracing);
+	return (((struct task_struct *) t)->thread.tracing);
 }
 
 extern void schedule_tail(struct task_struct *prev);
@@ -111,7 +108,7 @@ static int new_thread_proc(void *t)
 	task->thread.extern_pid = pid;
 	stop_pid(pid);
 	set_cmdline("(kernel thread)");
-	flush_tlb_all();
+	force_flush_all();
 	if(current->thread.request.u.cswitch.from != NULL)
 		schedule_tail(current->thread.request.u.cswitch.from);
 	(*fn)(arg);
@@ -219,12 +216,10 @@ void *_switch_to(void *prev, void *next)
 	return(current->thread.request.u.cswitch.from);
 }
 
-void ret_from_sys_call(void *t)
+void ret_from_sys_call(void)
 {
-	struct task_struct *task = ((t) ? t : current);
-
-	if(task->need_resched) schedule();
-	if(task->sigpending != 0) do_signal(NULL, NULL);
+	if(current->need_resched) schedule();
+	if(current->sigpending != 0) do_signal(NULL, NULL);
 }
 
 void release_thread(struct task_struct *task)
@@ -542,10 +537,8 @@ struct sys_pt_regs *syscall_state(void *t, void **stack_out, int *size_out)
 
 int get_repeat_syscall(void *t)
 {
-	struct task_struct *task;
+	struct task_struct *task = t;
 
-	if(t == NULL) task = current;
-	else task = t;
 	return(task->thread.repeat_syscall);
 }
 

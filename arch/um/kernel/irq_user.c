@@ -81,7 +81,7 @@ int activate_fd(int irq, int fd, void *dev_id)
 		       "errno = %d\n", fd, errno);
 		return(-retval);
 	}
-	pid = external_pid(NULL);
+	pid = external_pid();
 	if((retval = fcntl(fd, F_SETOWN, pid)) < 0){
 		printk("Failed to fcntl F_SETOWN fd %d to pid %d, "
 		       "errno = %d\n", pid, errno);
@@ -93,7 +93,7 @@ int activate_fd(int irq, int fd, void *dev_id)
 	new_fd->id = dev_id;
 	new_fd->irq = irq;
 	new_fd->fd = fd;
-	new_fd->pid = external_pid(NULL);
+	new_fd->pid = external_pid();
 	active_fds = new_fd;
 	if(fd > max_fd) max_fd = fd;
 	FD_SET(fd, &active_fd_mask);

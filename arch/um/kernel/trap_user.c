@@ -134,7 +134,7 @@ int signals(int (*init_proc)(void *), void *sp)
 		if(pid == debugger_pid){
 			if(WIFEXITED(status) || WIFSIGNALED(status))
 				debugger_pid = -1;
-			debugger_signal(status, external_pid(NULL));
+			debugger_signal(status, external_pid());
 			continue;
 		}
 		nsignals++;
@@ -247,7 +247,7 @@ int signals(int (*init_proc)(void *), void *sp)
 				sig = 0;
 				break;
 			case SIGHUP:
-				if(pid != external_pid(NULL)) continue;
+				if(pid != external_pid()) continue;
 				sig = 0;
 				break;				
 			default:
@@ -428,6 +428,7 @@ static int __init uml_debug_setup(char *line, int *add)
 	}
 	return 0;
 }
+
 __uml_setup("debug",uml_debug_setup,
 "debug\n"
 "    Starts up the kernel under the control of gdb. See the \n"

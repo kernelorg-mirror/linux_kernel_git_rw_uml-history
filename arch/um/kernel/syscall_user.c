@@ -77,7 +77,7 @@ int syscall_handler(void *unused)
 	syscall_trace();
 	syscall_record[index].result = result;
 	gettimeofday(&syscall_record[index].end, NULL);
-	ret_from_sys_call(NULL);
+	ret_from_sys_call();
 
 	/* XXX 
 	 * This is a race, set_user_thread has to be called with signals off
