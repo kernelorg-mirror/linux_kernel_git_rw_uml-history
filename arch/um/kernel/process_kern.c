@@ -1,5 +1,5 @@
 /* 
- * Copyright (C) 2000 Jeff Dike (jdike@karaya.com)
+ * Copyright (C) 2000, 2001, 2002 Jeff Dike (jdike@karaya.com)
  * Licensed under the GPL
  */
 
@@ -34,6 +34,7 @@
 #include "init.h"
 #include "irq_user.h"
 #include "tlb.h"
+#include "frame.h"
 #include "2_5compat.h"
 
 struct cpu_task cpu_tasks[NR_CPUS] = { [0 ... NR_CPUS - 1] = { -1, NULL } };
@@ -84,14 +85,13 @@ void set_init_pid(int pid)
 		panic("Can't create switch pipe for init_task");
 }
 
-int set_user_mode(void *t, int restore_regs, int protect_mem)
+int set_user_mode(void *t, int protect_mem)
 {
 	struct task_struct *task;
 
 	task = t ? t : current;
 	if(task->thread.tracing) return(1);
 	task->thread.request.op = OP_TRACE_ON;
-	task->thread.request.u.tracing.restore_regs = restore_regs;
 	if(protect_mem) protect_kernel_mem(1);
 	usr1_pid(getpid());
 	return(0);
@@ -164,7 +164,7 @@ static int start_kernel_thread(struct task_struct *task, int (*fn)(void *),
 	task->mm = NULL;
 	task->active_mm = NULL;
 #ifdef CONFIG_SMP
-	if(cpu !=  NO_PROC_ID){
+	if(cpu != NO_PROC_ID){
 		unsigned char c;
 
 		cpu_tasks[cpu].pid = extern_pid;
@@ -280,27 +280,6 @@ void exit_thread(void)
 	unprotect_stack((unsigned long) current);
 }
 
-char *generic_stack = NULL;
-char *generic_stack_mask = NULL;
-int generic_stack_size = 0;
-struct sys_pt_regs generic_regs;
-struct sys_pt_regs generic_regs_mask;
-
-void set_syscall_regs(void *t)
-{
-	struct sys_pt_regs *regs;
-	int i;
-	struct task_struct *task = t;
-
-	regs = &task->thread.syscall_regs;
-	for(i = 0; i < sizeof(regs->regs)/sizeof(regs->regs[0]); i++){
-		task->thread.syscall_regs.regs[i] = generic_regs.regs[i];
-		if(generic_regs_mask.regs[i]) 
-			task->thread.syscall_regs.regs[i] += 
-				task->thread.kernel_stack + 2 * PAGE_SIZE;
-	}
-}
-
 /* This sigusr1 business works around a bug in gcc's -pg support.  
  * Normally a procedure's mcount call comes after esp has been copied to 
  * ebp and the new frame is constructed.  With procedures with no locals,
@@ -333,8 +312,9 @@ int copy_thread(int nr, unsigned long clone_flags, unsigned long sp,
 
 	p->thread = (struct thread_struct) INIT_THREAD;
 	p->thread.kernel_stack = (unsigned long) p + 2 * PAGE_SIZE;
-	p->thread.tracing = current->thread.forking;
-	set_syscall_regs(p);
+	p->thread.process_regs = current->thread.process_regs;
+	p->thread.syscall_sp = p->thread.kernel_stack + 2 * PAGE_SIZE - 
+		signal_frame_sc.len;
 	if(pipe(p->thread.switch_pipe) < 0)
 		panic("copy_thread : pipe failed");
 	if(current->thread.forking){
@@ -349,8 +329,6 @@ int copy_thread(int nr, unsigned long clone_flags, unsigned long sp,
 			return(new_pid);
 		}
 
-		p->thread.tracing = 0;
-		p->thread.process_regs = current->thread.process_regs;
 		UM_SET_SYSCALL_RETURN(&p->thread.process_regs, 0);
 		if(sp != 0) UM_SP(&p->thread.process_regs) = sp;
 		p->thread.extern_pid = new_pid;
@@ -534,7 +512,7 @@ void finish_fork_handler(int sig)
 	free_page(current->thread.temp_stack);
 	change_sig(SIGUSR1, 1);
 	unblock_signals();
-	set_user_mode(current, 1, 1);
+	set_user_mode(current, 1);
 }
 
 void *process_state(void *t)
@@ -544,14 +522,11 @@ void *process_state(void *t)
 	return(&task->thread.process_regs);
 }
 
-struct sys_pt_regs *syscall_state(void *t, void **stack_out, int *size_out)
+void *syscall_sp(void *t)
 {
-	struct task_struct *task;
+	struct task_struct *task = t;
 
-	task = t;
-	*stack_out = generic_stack;
-	*size_out = generic_stack_size;
-	return(&task->thread.syscall_regs);
+	return((void *) task->thread.syscall_sp);
 }
 
 int get_repeat_syscall(void *t)
@@ -620,101 +595,9 @@ void not_implemented(void)
 
 EXPORT_SYMBOL(not_implemented);
 
-void *diff_stacks(int size, char *stack1, struct sys_pt_regs *regs1, 
-		  char *stack2, struct sys_pt_regs *regs2, char **mask_out,
-		  struct sys_pt_regs *regs_out, 
-		  struct sys_pt_regs *regs_mask_out)
-{
-	char *mask;
-	void *new;
-	unsigned long s1, s2, n1, n2, off1, off2, i;
-
-	s1 = (unsigned long) stack1;
-	s2 = (unsigned long) stack2;
-	new = malloc(size);
-	mask = malloc(size);
-	if((new == NULL) || (mask == NULL)){
-		perror("diff_stacks : allocating new stack and mask");
-		exit(1);
-	}
-	memset(mask, 0, size);
-	for(i = PAGE_SIZE - size; i < PAGE_SIZE - sizeof(void *); i++){
-		/* This is horribly word-length- and byte-order-dependent */
-		n1 = stack1[i] | (stack1[i + 1] << 8) |
-			(stack1[i + 2] << 16) | stack1[i + 3] << 24;
-		n2 = stack2[i] | (stack2[i + 1] << 8) |
-			(stack2[i + 2] << 16) | stack2[i + 3] << 24;
-
-		/* Internal pointers have to be different on different
-		 * stacks, and they have to point to the stack page.  If not,
-		 * then keep looking.
-		 */
-		if((n1 == n2) || ((n1 & PAGE_MASK) != s1) || 
-		   ((n2 & PAGE_MASK) != s2)) continue;
-
-		/* The offsets have to be the same and they have to point
-		 * within the used area of the stack.
-		 */
-		off1 = n1 & ~PAGE_MASK;
-		off2 = n2 & ~PAGE_MASK;
-		if((off1 == off2) && (off1 > PAGE_SIZE - size)){
-			*((unsigned long *) &stack1[i]) -= s1 + PAGE_SIZE;
-			mask[i - (PAGE_SIZE - size)] = 1;
-			i += sizeof(unsigned long);
-		}
-	}
-	memcpy((char *) new, &stack1[PAGE_SIZE - size], size);
-	for(i = 0; i < sizeof(regs1->regs)/sizeof(regs1->regs[0]); i++){
-		regs_out->regs[i] = regs1->regs[i];
-		regs_mask_out->regs[i] = 0;
-		if((regs1->regs[i] == regs2->regs[i]) || 
-		   ((regs1->regs[i] & PAGE_MASK) != s1) || 
-		   ((regs2->regs[i] & PAGE_MASK) != s2)) continue;
-		off1 = regs1->regs[i] & ~PAGE_MASK;
-		off2 = regs2->regs[i] & ~PAGE_MASK;
-		if((off1 == off2) && (off1 >= PAGE_SIZE - size)){
-			regs_out->regs[i] = regs1->regs[i] - s1 - PAGE_SIZE;
-			regs_mask_out->regs[i] = 1;
-		}
-	}
-	*mask_out = mask;
-	return(new);
-}
-
-void setup_kernel_stack(void)
-{
-	struct sys_pt_regs regs1, regs2;
-	char *stack1, *stack2;
-	int size;
-
-	size = get_one_stack(syscall_handler, NULL, &stack1, &regs1);
-	if(get_one_stack(syscall_handler, NULL, &stack2, &regs2) != size){
-		printf("setup_kernel_stack : differing stack sizes\n");
-		exit(1);
-	}
-
-	generic_stack = diff_stacks(size, stack1, &regs1, stack2, &regs2, 
-				    &generic_stack_mask, &generic_regs, 
-				    &generic_regs_mask);
-	generic_stack_size = size;
-
-	if((munmap(stack1, PAGE_SIZE) < 0) || 
-	   (munmap(stack2, PAGE_SIZE) < 0)){
-		perror("setup_kernel_stack : unmapping temp stacks");
-		exit(1);
-	}
-}
-
 int user_context(unsigned long sp)
 {
 	return((sp & (PAGE_MASK << 1)) != current->thread.kernel_stack);
-}
-
-int get_restore_regs(void *t)
-{
-	struct task_struct *task = t;
-
-	return(task->thread.request.u.tracing.restore_regs);
 }
 
 extern void remove_umid_dir(void);
@@ -848,6 +731,11 @@ void unprotect_kernel_mem(int delay_signals)
 void protect_kernel_mem(int delay_signals)
 {
 	mprotect_kernel_mem(0, delay_signals);
+}
+
+void *get_init_task(void)
+{
+	return(&init_task_union.task);
 }
 
 /*

@@ -134,43 +134,6 @@ void trace_myself(void)
 		panic("ptrace failed in trace_myself");
 }
 
-int get_one_stack(int (*proc)(void *), void *arg, char **stack_out, 
-		  struct sys_pt_regs *regs_out)
-{
-	void *stack;
-	unsigned long sp;
-	int pid, n;
-
-	if((stack = mmap(NULL, page_size(), 
-			 PROT_READ | PROT_WRITE | PROT_EXEC,
-			 MAP_PRIVATE | MAP_ANONYMOUS, -1, 0)) == MAP_FAILED){
-		perror("get_one_stack : couldn't mmap stack");
-		exit(1);		
-	}
-	sp = stack_sp((unsigned long) stack);
-	pid = clone(proc, (void *) sp, SIGCHLD | CLONE_VM, arg);
-	if(pid < 0){
-		perror("get_one_stack : couldn't start thread");
-		exit(1);
-	}
-	wait_for_stop(pid, SIGSTOP, PTRACE_CONT);
-	if(ptrace(PTRACE_ATTACH, pid, 0, 0) < 0){
-		perror("get_one_stack : couldn't attach to child");
-		exit(1);
-	}
-	if(ptrace_getregs(pid, regs_out) < 0){
-		perror("get_one_stack : couldn't get registers");
-		exit(1);
-	}
-	kill(pid, SIGKILL);
-	kill(pid, SIGCONT);
-	waitpid(pid, NULL, 0);
-	n = page_size() - (UM_SP(regs_out) & ~page_mask());
-	*stack_out = stack;
-	
-	return(n);
-}
-
 void attach_process(int pid)
 {
 	if((ptrace(PTRACE_ATTACH, pid, 0, 0) < 0) ||
@@ -179,25 +142,6 @@ void attach_process(int pid)
 	wait_for_stop(pid, SIGSTOP, PTRACE_CONT);
 	if(ptrace(PTRACE_CONT, pid, 0, 0) < 0)
 		tracer_panic("OP_FORK failed to continue process");
-}
-
-int signal_frame_size;
-static void *local_addr;
-
-static void frame_size(int sig)
-{
-	int n;
-
-	signal_frame_size = (unsigned long) local_addr - (unsigned long) &n;
-}
-
-void calc_sigframe_size(void)
-{
-	int n;
-
-	signal(SIGUSR1, frame_size);
-	local_addr = &n;
-	usr1_pid(getpid());
 }
 
 void tracer_panic(char *format, ...)

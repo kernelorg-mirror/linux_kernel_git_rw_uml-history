@@ -1,5 +1,5 @@
 /* 
- * Copyright (C) 2000 Jeff Dike (jdike@karaya.com)
+ * Copyright (C) 2000, 2001, 2002 Jeff Dike (jdike@karaya.com)
  * Licensed under the GPL
  */
 
@@ -27,6 +27,7 @@
 #include "user.h"
 #include "signal_kern.h"
 #include "sysdep/ptrace.h"
+#include "frame.h"
 
 /* XXX Bogus */
 #define ERESTARTSYS	512
@@ -46,13 +47,12 @@ int syscall_index = 0;
 extern int timer_ready;
 extern int signal_frame_size;
 
-int syscall_handler(void *unused)
+void syscall_handler(int unused)
 {
 	struct sys_pt_regs *regs;
 	long result;
 	int index, syscall, again;
 
-	kill(getpid(), SIGSTOP);
 	unprotect_kernel_mem(1);
 	timer_ready = 1;
 	syscall_trace();
@@ -83,66 +83,63 @@ int syscall_handler(void *unused)
 	 * This is a race, set_user_mode has to be called with signals off
 	 */
 	timer_ready = 0;
-	set_user_mode(NULL, 1, 1);
-	return(0);
+	set_user_mode(NULL, 1);
+}
+
+static void setup_syscall(void *task, int pid, struct sys_pt_regs *regs)
+{
+	void *sp;
+	unsigned long save_ip, save_sp;
+
+	sp = syscall_sp(task);
+	memcpy(sp, signal_frame_sc.data, signal_frame_sc.len);
+	save_sp = UM_SP(regs);
+	UM_SP(regs) = (unsigned long) sp;
+	save_ip = UM_IP(regs);
+	UM_IP(regs) = (unsigned long) syscall_handler;
+	if(ptrace_setregs(pid, regs) < 0)
+		tracer_panic("Couldn't set system call state");	
+	UM_SP(regs) = save_sp;
+	UM_IP(regs) = save_ip;
 }
 
 int exit_kernel(int pid, void *task)
 {
-	void *stack;
 	struct sys_pt_regs *regs;
-	int tracing, again, n, restore;
+	int again;
 
-	tracing = 1;
 	again = get_repeat_syscall(task);
 	set_repeat_syscall(task, 0);
-	restore = get_restore_regs(task);
 	regs = process_state(task);
-	if(restore){
-		if(ptrace_setregs(pid, regs) < 0)
-			tracer_panic("Couldn't restore registers");
+	if(ptrace_setregs(pid, regs) < 0)
+		tracer_panic("Couldn't restore registers");
+	if(again){
+		setup_syscall(task, pid, regs);
+		return(0);
 	}
-	if(have_signals(task)){
-		if(!restore) ptrace_getregs(pid, regs);
-		regs = signal_state(task);
-		if(ptrace_setregs(pid, regs) < 0)
-			panic("Couldn't set alternate stack state");
-		lock_signalled_task(task);
-	}
-	else if(again){
-		regs = syscall_state(task, &stack, &n);
-		if(ptrace_setregs(pid, regs) < 0)
-			panic("Couldn't restart system call");
-		memcpy((void *) UM_SP(regs), stack, n);
-		tracing = 0;
-	}
-	return(tracing);
+	return(1);
 }
 
 int do_syscall(void *task, int pid)
 {
-	void *stack;
 	struct sys_pt_regs *regs, proc_regs;
-	int syscall, n;
+	int syscall;
 
 	if(ptrace_getregs(pid, &proc_regs) < 0)
 		tracer_panic("Couldn't read registers");
 
 	syscall = UM_SYSCALL_NR(&proc_regs);
 	if(syscall < 1) return(0);
-	
-	if((syscall != __NR_sigreturn) &&
-	   ((unsigned long *) UM_IP(&proc_regs) >= &_stext) && 
+
+	if(((unsigned long *) UM_IP(&proc_regs) >= &_stext) && 
 	   ((unsigned long *) UM_IP(&proc_regs) <= &_etext))
 		tracer_panic("I'm tracing myself and I can't get out");
 
 	regs = process_state(task);
 	*regs = proc_regs;
 	set_tracing(task, 0);
-	regs = syscall_state(task, &stack, &n);
-	if(ptrace_setregs(pid, regs) < 0)
-		tracer_panic("Couldn't set system call state");
-	memcpy((void *) UM_SP(regs), stack, n);
+
+	setup_syscall(task, pid, regs);
 
 	if(ptrace(PTRACE_POKEUSER, pid, UM_SYSCALL_NR_OFFSET, 
 		  __NR_getpid) < 0){

@@ -31,6 +31,7 @@
 #include "init.h"
 #include "chan_user.h"
 #include "irq_user.h"
+#include "frame.h"
 
 static void signal_segv(int sig)
 {
@@ -74,6 +75,7 @@ static int signal_tramp(void *arg)
 		panic("Unmapping stack failed");
 	if(ptrace(PTRACE_TRACEME, 0, 0, 0) < 0)
 		panic("ptrace PTRACE_TRACEME failed");
+	kill(getpid(), SIGSTOP);
 	signal(SIGUSR1, SIG_IGN);
 	signal(SIGSEGV, (__sighandler_t) sig_handler);
 	set_timers(0);
@@ -180,15 +182,27 @@ int signals(int (*init_proc)(void *), void *sp)
 	void *task = NULL;
 	unsigned long eip = 0;
 	int status, pid = 0, sig, cont_type, tracing = 0, op = 0;
-	int last_index, proc_id, strace = 0;
+	int last_index, proc_id, n, strace = 0;
 
-	setup_kernel_stack();
-	setup_signal_stack();
-	calc_sigframe_size();
+	capture_signal_stack();
 	signal(SIGPIPE, SIG_IGN);
 	tracing_pid = getpid();
 	printk("tracing thread pid = %d\n", tracing_pid);
+
 	pid = clone(signal_tramp, sp, CLONE_FILES | SIGCHLD, init_proc);
+	n = waitpid(pid, &status, WUNTRACED);
+	if(n < 0){
+		printf("waitpid on idle thread failed, errno = %d\n", errno);
+		exit(1);
+	}
+	if((ptrace_getregs(pid, process_state(get_init_task())) < 0) ||
+	   (ptrace(PTRACE_CONT, pid, 0, 0) < 0)){
+		printf("Failed to get idle thread registers or continue it, "
+		       "errno = %d\n", errno);
+		exit(1);
+	}
+	if(ptrace(PTRACE_CONT, pid, 0, 0) < 0)
+
 	signal(SIGSEGV, signal_segv);
 	signal(SIGUSR1, signal_usr1);
 	set_handler(SIGINT, last_ditch_exit, SA_ONESHOT | SA_NODEFER, -1);
@@ -323,7 +337,7 @@ int signals(int (*init_proc)(void *), void *sp)
 
 			if(!tracing && (debugger_pid != -1) && (sig != 0) &&
 				(sig != SIGALRM) && (sig != SIGVTALRM) &&
-				(sig != SIGSEGV)){
+				(sig != SIGSEGV) && (sig != SIGTRAP)){
 				child_signal(pid, status);
 				continue;
 			}
@@ -436,7 +450,7 @@ void irq_handler(int sig, struct sigcontext sc)
 	if(user) interrupt_end();
 	block_signals();
 	change_sig(SIGUSR1, 0);
-	if(user) set_user_mode(NULL, 1, 0);
+	if(user) set_user_mode(NULL, 0);
 	errno = save_errno;
 	if(user) timer_ready = 0;
 	timer_on = save_timer;
@@ -460,7 +474,7 @@ void sig_handler(int sig, struct sigcontext sc)
 	if(user) interrupt_end();
 	block_signals();
 	change_sig(SIGUSR1, 0);
-	if(user) set_user_mode(NULL, 1, 0);
+	if(user) set_user_mode(NULL, 0);
 	errno = save_errno;
 	if(user) timer_ready = 0;
 	timer_on = save_timer;

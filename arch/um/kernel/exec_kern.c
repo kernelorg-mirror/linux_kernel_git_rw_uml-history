@@ -16,14 +16,6 @@
 #include "tlb.h"
 #include "2_5compat.h"
 
-static void check_vma(unsigned long addr)
-{
-	struct vm_area_struct *vma;
-
-	vma = find_vma(current->mm, addr);
-	if((vma == NULL) || (vma->vm_start > addr)) force_sigbus();
-}
-
 /* See comment above fork_tramp for why sigstop is defined and used like
  * this
  */
@@ -71,12 +63,8 @@ void flush_thread(void)
 
 void start_thread(struct pt_regs * regs, unsigned long eip, unsigned long esp)
 {
-	check_vma(current->mm->brk - 1);
-	check_vma(eip);
 	set_fs(USER_DS);
 	flush_tlb_mm(current->mm);
-	if(UM_SP(&current->thread.process_regs) == 0)
-		current->thread.process_regs = current->thread.syscall_regs;
 	UM_IP(&current->thread.process_regs) = eip;
 	UM_SP(&current->thread.process_regs) = esp;
 	UM_ELF_ZERO(&current->thread.process_regs) = 0;
@@ -97,7 +85,7 @@ static int execve1(char *file, char **argv, char **env)
 
 int um_execve(char *file, char **argv, char **env)
 {
-	if(execve1(file, argv, env) == 0) set_user_mode(current, 1, 1);
+	if(execve1(file, argv, env) == 0) set_user_mode(current, 1);
 	return(-1);
 }
 

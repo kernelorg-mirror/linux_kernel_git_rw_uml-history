@@ -1,10 +1,10 @@
 OBJ = um.o
 
-OBJS = process.o exec_kern.o exec_user.o init_task.o irq.o \
-	irq_user.o mem.o mem_user.o ptrace.o reboot.o resource.o \
-	setup.o signal_user.o smp.o syscall_kern.o syscall_user.o \
-	sysrq.o sys_call_table.o time.o time_kern.o tlb.o trap_kern.o \
-	trap_user.o uaccess_user.o um_arch.o umid.o user_util.o
+OBJS = exec_kern.o exec_user.o frame_kern.o frame_user.o init_task.o irq.o \
+	irq_user.o mem.o mem_user.o process.o ptrace.o reboot.o resource.o \
+	setup.o signal_user.o smp.o syscall_kern.o syscall_user.o sysrq.o \
+	sys_call_table.o time.o time_kern.o tlb.o trap_kern.o trap_user.o \
+	uaccess_user.o um_arch.o umid.o user_util.o
 
 ifeq ($(CONFIG_BLK_DEV_INITRD), y)
   OBJS += initrd_kern.o initrd_user.o

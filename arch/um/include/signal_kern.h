@@ -9,7 +9,6 @@
 #include "sysdep/ptrace.h"
 
 extern void signal_deliverer(int sig);
-extern struct sys_pt_regs *signal_state(void *t);
 extern int probe_stack(unsigned long sp, int delta);
 extern int have_signals(void *t);
 extern void *signal_context(void *t, unsigned long *cr2_out, int *err_out);

@@ -30,17 +30,9 @@ struct thread_struct {
 	int tracing;
 	int forking;
 	unsigned long kernel_stack;
-	struct {
-		int state;
-		int signal;
-		unsigned long handler;
-		struct siginfo info;
-	} signal;
 	struct signal_context *signal_context;
 	int nsyscalls;
 	struct sys_pt_regs process_regs;
-	struct sys_pt_regs syscall_regs;
-	struct sys_pt_regs altstack_regs;
 	unsigned long cr2;
 	int err;
 	int repeat_syscall;
@@ -50,6 +42,7 @@ struct thread_struct {
 	struct task_struct *prev_sched;
 	unsigned long temp_stack;
 	int switch_pipe[2];
+	unsigned long syscall_sp;
 	struct {
 		int op;
 		union {
@@ -73,9 +66,6 @@ struct thread_struct {
 				void (*proc)(void *);
 				void *arg;
 			} cb;
-			struct {
-				int restore_regs;
-			} tracing;
 		} u;
 	} request;
 };
@@ -86,15 +76,9 @@ struct thread_struct {
 	tracing:		0, \
 	forking:		0, \
 	kernel_stack:		0, \
-	signal: 	{ \
-                		state:	SIGNAL_NONE, \
-				signal: 0, \
-				handler:0 \
-			}, \
+	signal_context:		NULL, \
 	nsyscalls:		0, \
         process_regs:   	EMPTY_REGS, \
-	syscall_regs:		EMPTY_REGS, \
-	altstack_regs:		EMPTY_REGS, \
 	cr2:			0, \
 	err:			0, \
 	repeat_syscall:		0, \
@@ -103,6 +87,7 @@ struct thread_struct {
 	prev_sched:		NULL, \
 	temp_stack:		0, \
 	switch_pipe:		{ -1, -1 }, \
+	syscall_sp:		-1, \
 	request:		{ 0 } \
 }
 

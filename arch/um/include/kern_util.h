@@ -28,7 +28,7 @@ extern int do_signal(unsigned long *error, int *again_out);
 extern int is_stack_fault(unsigned long sp);
 extern unsigned long segv(unsigned long address, unsigned long ip, 
 			  int is_write, int is_user);
-extern int set_user_mode(void *task, int restore_regs, int protect_mem);
+extern int set_user_mode(void *task, int protect_mem);
 extern void syscall_ready(void);
 extern void set_tracing(void *t, int tracing);
 extern int is_tracing(void *task);
@@ -62,8 +62,7 @@ extern void paging_init(void);
 extern unsigned long um_virt_to_phys(void *t, unsigned long addr);
 extern void init_flush_vm(void);
 extern void *process_state(void *t);
-extern struct sys_pt_regs *syscall_state(void *t, void **stack_out, 
-					 int *size_out);
+extern void *syscall_sp(void *t);
 extern void syscall_trace(void);
 extern int hz(void);
 extern void idle_timer(void);
@@ -82,8 +81,6 @@ extern void check_stack_overflow(void *ptr);
 extern void relay_signal(int sig, void *sc, int usermode);
 extern int singlestepping(void *t);
 extern void not_implemented(void);
-extern void setup_kernel_stack(void);
-extern void set_syscall_regs(void *t);
 extern void finish_fork_handler(int sig);
 extern int user_context(unsigned long sp);
 extern void timer_irq(int user_mode);
@@ -93,7 +90,6 @@ extern void unprotect_stack(unsigned long stack);
 extern void kern_start_exec(int new_pid);
 extern void do_exitcalls(void);
 extern void do_uml_exitcalls(void);
-extern int get_restore_regs(void *t);
 extern int attach_debugger(int idle_pid, int pid, int stop);
 extern void *round_up(unsigned long addr);
 extern void *round_down(unsigned long addr);
@@ -105,10 +101,6 @@ extern void unprotect_kernel_mem(int delay_signals);
 extern void protect_kernel_mem(int delay_signals);
 extern unsigned long get_kmem_end(void);
 extern void set_kmem_end(unsigned long);
-extern void *diff_stacks(int size, char *stack1, struct sys_pt_regs *regs1, 
-			 char *stack2, struct sys_pt_regs *regs2, 
-			 char **mask_out, struct sys_pt_regs *regs_out, 
-			 struct sys_pt_regs *regs_out_mask);
 extern void set_task_sizes(int arg);
 extern void uml_cleanup(void);
 extern int pid_to_processor_id(int pid);
@@ -116,6 +108,7 @@ extern void set_current(void *t);
 extern void lock_signalled_task(void *t);
 extern void IPI_handler(int cpu);
 extern int jail_setup(char *line, int *add);
+extern void *get_init_task(void);
 
 #endif
 

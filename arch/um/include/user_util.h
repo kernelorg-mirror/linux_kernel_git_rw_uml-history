@@ -60,7 +60,6 @@ extern void stop_pid(int pid);
 extern void kill_pid(int pid);
 extern void usr1_pid(int pid);
 extern int __personality(int);
-extern int syscall_handler(void *unused);
 extern int do_syscall(void *task, int pid);
 extern int wait_for_stop(int pid, int sig, int cont_type);
 extern void *add_signal_handler(int sig, void (*handler)(int));
@@ -88,8 +87,6 @@ extern void *um_kmalloc(int size);
 extern int raw(int fd, int complain);
 extern int switcheroo(int fd, int prot, void *from, void *to, int size);
 extern void idle_sleep(int secs);
-extern int get_one_stack(int (*proc)(void *), void *arg, char **stack_out, 
-			 struct sys_pt_regs *regs_out);
 extern void setup_machinename(char *machine_out);
 extern void setup_hostinfo(void);
 extern void add_arg(char *cmd_line, char *arg);
