@@ -2,7 +2,7 @@
 #define _UM_PARAM_H
 
 #ifndef HZ
-#define HZ 20
+#define HZ 50
 #endif
 
 #define EXEC_PAGESIZE   4096
@@ -18,7 +18,7 @@
 #define MAXHOSTNAMELEN  64      /* max length of hostname */
 
 #ifdef __KERNEL__
-# define CLOCKS_PER_SEC 100     /* frequency at which times() counts */
+# define CLOCKS_PER_SEC 100    /* frequency at which times() counts */
 #endif
 
 #endif
