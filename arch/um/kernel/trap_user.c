@@ -158,15 +158,6 @@ int signals(int (*init_proc)(void *), void *sp)
 			gettimeofday(&signal_record[signal_index].time, NULL);
 			eip = ptrace(PTRACE_PEEKUSER, pid, EIP * 4, 0);
 			signal_record[signal_index].addr = eip;
-				
-#ifdef notdef
-			if(((signal_record[signal_index].addr & 0x1fff) > 
-			    0x1f00) &&
-			   ((signal_record[signal_index].addr & ~0x1fff) ==
-			    (unsigned long) current_sigstack(NULL))){
-				printk("We have a problem\n");
-			}
-#endif
 			signal_record[signal_index++].signal = sig;
 #ifdef __SMP__
 			proc_id = pid_to_processor_id(pid);
@@ -315,15 +306,11 @@ static void (*handlers[])(int, void *, int) = {
 	[ SIGALRM ] timer_handler
 };
 
-int irq_enters = 0;
-int irq_exits = 0;
-
 void irq_handler(int sig)
 {
 	struct sigcontext_struct *sc;
 	int user_mode, save_errno = errno;
 
-	irq_enters++;
 	sc = (struct sigcontext_struct *) (&sig + 1);
 	user_mode = user_context(sc->esp_at_signal);
 	change_sig(SIGUSR1, 1);
@@ -336,18 +323,13 @@ void irq_handler(int sig)
 	change_sig(SIGUSR1, 0);
 	set_user_thread(NULL, user_mode);
 	errno = save_errno;
-	irq_exits++;
 }
-
-int sig_enters = 0;
-int sig_exits = 0;
 
 void sig_handler(int sig)
 {
 	struct sigcontext_struct *sc;
 	int user_mode, save_errno = errno;
 
-	sig_enters++;
 	sc = (struct sigcontext_struct *) (&sig + 1);
 	user_mode = user_context(sc->esp_at_signal);
 	change_sig(SIGUSR1, 1);
@@ -363,7 +345,6 @@ void sig_handler(int sig)
 	change_sig(SIGUSR1, 0);
 	set_user_thread(NULL, user_mode);
 	errno = save_errno;
-	sig_exits++;
 }
 
 /*
