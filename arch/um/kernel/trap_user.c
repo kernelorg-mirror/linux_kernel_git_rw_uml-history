@@ -335,7 +335,7 @@ int signals(int (*init_proc)(void *), void *sp)
 			if(!tracing && (debugger_pid != -1) && (sig != 0) &&
 				(sig != SIGALRM) && (sig != SIGVTALRM) &&
 				(sig != SIGSEGV) && (sig != SIGTRAP) &&
-				(sig != SIGUSR2)){
+				(sig != SIGUSR2) && (sig != SIGIO)){
 				child_signal(pid, status);
 				continue;
 			}
