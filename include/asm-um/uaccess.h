@@ -104,7 +104,7 @@ static inline int copy_to_user(void *to, const void *from, int n)
 #define get_user(x, ptr) \
 ({ \
         const __typeof__((*ptr)) *private_ptr = (ptr); \
-        (access_ok(VERIFY_READ, private_ptr, sizeof(x)) ? \
+        (access_ok(VERIFY_READ, private_ptr, sizeof(*private_ptr)) ? \
 	 __get_user(x, private_ptr) : ((x) = 0, -EFAULT)); \
 })
 
@@ -124,7 +124,7 @@ static inline int copy_to_user(void *to, const void *from, int n)
 #define put_user(x, ptr) \
 ({ \
         __typeof__(*(ptr)) *private_ptr = (ptr); \
-        (access_ok(VERIFY_WRITE, private_ptr, sizeof(x)) ? \
+        (access_ok(VERIFY_WRITE, private_ptr, sizeof(*private_ptr)) ? \
 	 __put_user(x, private_ptr) : -EFAULT); \
 })
 
