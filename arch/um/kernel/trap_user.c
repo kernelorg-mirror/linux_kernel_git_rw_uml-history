@@ -60,6 +60,8 @@ struct {
 int signal_index = 0;
 int nsignals = 0;
 
+unsigned long last_eax = 0;
+
 int signals(void *arg)
 {
   struct init_thread *init_info;
@@ -156,6 +158,7 @@ int signals(void *arg)
 	  }
 	  continue;
 	}
+	last_eax = ptrace(PTRACE_PEEKUSER, pid, EAX * 4, NULL);
 	break;
       default:
 	break;
@@ -205,7 +208,6 @@ void user_segv_handler(int sig)
   int is_user;
 
   sc = (struct sigcontext_struct *) (&sig + 1);
-  if((((unsigned long) &sig) & ~4095) > 0xaf000000) panic("signal on wrong stack");
   if((addr = forced_fault()) != 0){
     sc->cr2 = addr;
     sc->err = 2;
