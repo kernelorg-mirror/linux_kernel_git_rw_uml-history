@@ -2,8 +2,6 @@ LIB = ptproxy.a
 
 OBJS = proxy.o ptrace.o sysdep.o wait.o
 
-USER_CFLAGS := $(patsubst -U$(SUBARCH),,$(USER_CFLAGS))
-
 all: $(LIB)
 
 $(LIB): $(OBJS)
