@@ -18,6 +18,7 @@ extern void sig_handler_common_tt(int sig, struct sigcontext *sc);
 extern void syscall_handler_tt(int sig, struct uml_pt_regs *regs);
 extern void reboot_tt(void);
 extern void halt_tt(void);
+extern int is_tracer_winch(int pid, int fd, void *data);
 
 #endif
 
