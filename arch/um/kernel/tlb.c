@@ -48,6 +48,31 @@ static void fix_range(struct mm_struct *proc_mm, unsigned long start_addr,
 		else if(addr == end_vm) mm = proc_mm;
 		npgd = pgd_offset(mm, addr);
 		npmd = pmd_offset(npgd, addr);
+#ifdef notdef
+		if((mm == proc_mm) && pmd_present(*npmd)){
+			npte = pte_offset(npmd, addr);
+			r = pte_read(*npte);
+			w = pte_write(*npte);
+			x = pte_exec(*npte);
+			if(!pte_dirty(*npte)) w = 0;
+			if(!pte_young(*npte)){
+				r = 0;
+				w = 0;
+			}
+			if(pte_newpage(*npte)){
+				munmap((void *) addr, PAGE_SIZE);
+				if(pte_present(*npte))
+					map(addr, 
+					    page_address(pte_page(*npte)), 
+					    PAGE_SIZE, r, w, x);
+			}
+			else if(pte_newprot(*npte))
+				protect(addr, PAGE_SIZE, r, w, x);
+			*npte = pte_mkuptodate(*npte);
+			addr += PAGE_SIZE;
+			continue;
+		}
+#endif
 		opgd = pgd_offset(current->thread.real_mm, addr);
 		opmd = pmd_offset(opgd, addr);
 		if(pmd_present(*npmd)){
@@ -62,9 +87,9 @@ static void fix_range(struct mm_struct *proc_mm, unsigned long start_addr,
 				r = pte_read(*npte);
 				w = pte_write(*npte);
 				x = pte_exec(*npte);
-				if(!pte_dirty(*npte))
+				if(!pte_dirty(*npte) && (mm == proc_mm))
 					w = 0;
-				if(!pte_young(*npte))
+				if(!pte_young(*npte) && (mm == proc_mm))
 					r = 0;
 				if(mm == &init_mm){
 					if((pte_val(*npte) & ~PAGE_MASK) ==
