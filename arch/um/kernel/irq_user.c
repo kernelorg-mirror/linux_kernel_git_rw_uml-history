@@ -129,6 +129,9 @@ void forward_interrupts(int pid)
 		if(fcntl(irq->fd, F_SETOWN, pid) < 0){
 			int save_errno = errno;
 			if(fcntl(irq->fd, F_GETOWN, 0) != pid){
+				/* XXX Just remove the irq rather than
+				 * print out an infinite stream of these
+				 */
 				printk("Failed to forward %d to pid %d, "
 				       "errno = %d\n", irq->fd, pid, 
 				       save_errno);
