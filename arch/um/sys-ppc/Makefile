@@ -22,4 +22,6 @@ clean:
 
 fastdep:
 
+modules:
+
 include $(TOPDIR)/Rules.make

@@ -17,6 +17,8 @@ define_bool CONFIG_UNIX y
 define_bool CONFIG_UID16 y
 define_bool CONFIG_SYSCTL y
 define_bool CONFIG_BLK_DEV_RAM y
+define_bool CONFIG_MODULES y
+define_bool CONFIG_AUTOFS_FS m
 
 mainmenu_name 'Main Menu'
 

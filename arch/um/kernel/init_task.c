@@ -1,8 +1,11 @@
 #include "linux/mm.h"
 #include "linux/sched.h"
+#include <linux/module.h>
 #include "asm/uaccess.h"
 #include "asm/pgtable.h"
 #include "user_util.h"
+
+EXPORT_SYMBOL(current_task);
 
 static struct vm_area_struct init_mmap = INIT_MMAP;
 static struct fs_struct init_fs = INIT_FS;

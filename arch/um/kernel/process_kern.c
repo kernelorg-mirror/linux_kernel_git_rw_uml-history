@@ -11,6 +11,7 @@
 #include "linux/fs.h"
 #include "linux/utime.h"
 #include "linux/smp_lock.h"
+#include <linux/module.h>
 #include "asm/unistd.h"
 #include "asm/mman.h"
 #include "asm/segment.h"
@@ -21,6 +22,14 @@
 #include "user_util.h"
 #include "kern_util.h"
 #include "kern.h"
+
+EXPORT_SYMBOL(__up_wakeup);
+EXPORT_SYMBOL(__down_failed);
+EXPORT_SYMBOL(stop);
+EXPORT_SYMBOL(strtok);
+EXPORT_SYMBOL(physmem);
+
+unsigned long *sys_call_table = NULL;
 
 struct cpu_task cpu_tasks[NR_CPUS] = { [0 ... NR_CPUS - 1] = { -1, NULL } };
 
@@ -666,6 +675,16 @@ int restore_state(void *t)
 	ret = task->thread.restore_state;
 	task->thread.restore_state = 0;
 	return(ret);
+}
+
+void enable_hlt(void)
+{
+	panic("enable_hlt");
+}
+
+void disable_hlt(void)
+{
+	panic("disable_hlt");
 }
 
 /*

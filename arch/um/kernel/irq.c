@@ -92,3 +92,8 @@ int probe_irq_off(unsigned long n)
 void init_irq_proc (void)
 {
 }
+
+void free_irq(unsigned int irq, void *dev_id)
+{
+  panic("free_irq");
+}

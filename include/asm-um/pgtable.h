@@ -271,6 +271,9 @@ extern inline pmd_t * pmd_offset(pgd_t * dir, unsigned long address)
 
 #define PageSkip(x) (0)
 
+#define module_map      vmalloc
+#define module_unmap    vfree
+
 #endif
 
 #endif

@@ -2,6 +2,7 @@
 #include "linux/stddef.h"
 #include "linux/spinlock.h"
 #include "linux/sched.h"
+#include <linux/module.h>
 #include "asm/param.h"
 #include "asm/current.h"
 #include "kern_util.h"
@@ -81,3 +82,5 @@ int hz(void)
 {
   return(HZ);
 }
+
+EXPORT_SYMBOL(set_signals);

@@ -73,4 +73,10 @@ static inline unsigned long clear_user(void *mem, unsigned long len)
 
 #define strlen_user(str) (strlen(str) + 1)
 #define strnlen_user(str, n) (strlen(str) + 1)
+
+struct exception_table_entry
+{
+        unsigned long insn, fixup;
+};
+
 #endif

@@ -1,10 +1,11 @@
 LIB = um.a
 
-OBJS = process.o current.o exec_kern.o exec_user.o init_task.o \
-	irq.o mem.o process_kern.o ptrace.o reboot.o \
-	resource.o segment.o setup.o signal_kern.o signal_user.o \
-	smp.o syscall_kern.o syscall_user.o time.o time_kern.o tlb.o \
-	trap_kern.o trap_user.o um_arch.o user_util.o
+OBJS = process.o current.o exec_kern.o exec_user.o irq.o mem.o ptrace.o \
+	reboot.o resource.o segment.o setup.o signal_kern.o signal_user.o \
+	smp.o syscall_kern.o syscall_user.o time.o tlb.o trap_kern.o \
+	trap_user.o um_arch.o user_util.o
+
+OX_OBJS = process_kern.o init_task.o time_kern.o
 
 CFLAGS += -I../include
 
@@ -34,11 +35,15 @@ time.o: time.c
 user_util.o: user_util.c
 	gcc -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
 
-$(LIB): $(OBJS)
+$(LIB): $(OBJS) $(OX_OBJS)
 	rm -f $@
 	ar cr $@ $^
 
 clean:
-	rm -f $(OBJS)
+	rm -f $(OBJS) $(OX_OBJS)
+
+modules:
 
 fastdep:
+
+include $(TOPDIR)/Rules.make
