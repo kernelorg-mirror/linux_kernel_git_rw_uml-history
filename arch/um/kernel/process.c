@@ -97,16 +97,12 @@ static int sigusr1 = SIGUSR1;
 
 int fork_tramp(void *sig_stack)
 {
-	sigset_t sigs;
 	int sig = sigusr1;
 
 	block_signals();
 	init_new_thread(sig_stack, finish_fork_handler);
 
-	sigemptyset(&sigs);
-	sigaddset(&sigs, SIGTERM);
-	if(sigprocmask(SIG_BLOCK, &sigs, NULL) < 0)
-		panic("switch - sigprocmask failed, errno = %d\n", errno);
+	lock_fork_fd(sig_stack);
 
 	kill(getpid(), sig);
 	return(0);
@@ -248,66 +244,14 @@ void tracer_panic(char *format, ...)
 	while(1) sleep(10);
 }
 
-void switch_pids(int to, int die, void *t)
+void suspend_new_thread(int fd)
 {
-	sigset_t new, old;
-	int vtalrm, alrm;
-
-	sigemptyset(&new);
-	sigaddset(&new, SIGTERM);
-
-	/* We don't want clock ticks waking up processes that are not
-	 * in context
-	 */
-	sigaddset(&new, SIGVTALRM);
-	sigaddset(&new, SIGALRM);
-	if(sigprocmask(SIG_BLOCK, &new, &old) < 0)
-		panic("switch_pids - sigprocmask1 failed, errno = %d\n",
-		      errno);
-
-	vtalrm = sigismember(&old, SIGVTALRM);
-	alrm = sigismember(&old, SIGALRM);
-	sigaddset(&old, SIGVTALRM);
-	sigaddset(&old, SIGALRM);
-		
-	set_current(t);
-	if(kill(to, SIGTERM) < 0)
-		printk("switch_pids : kill failed, errno = %d\n", errno);
-	if(die) kill(getpid(), SIGKILL);
-
-	sigsuspend(&old);
-
-	if(vtalrm) sigdelset(&old, SIGVTALRM);
-	if(alrm) sigdelset(&old, SIGALRM);
-	if(sigprocmask(SIG_SETMASK, &old, NULL) < 0)
-		panic("switch_pids - sigprocmask2 failed, errno = %d\n",
-		      errno);
-}
-
-void fork_suspend(void)
-{
-	sigset_t sigs;
+	char c;
 
 	kill(getpid(), SIGSTOP);
-	if(sigprocmask(SIG_BLOCK, NULL, &sigs) < 0)
-		panic("switch - sigprocmask1 failed, errno = %d\n", errno);
-	sigdelset(&sigs, SIGTERM);
-	sigsuspend(&sigs);
-	if(sigprocmask(SIG_SETMASK, &sigs, NULL) < 0)
-		panic("switch - sigprocmask2 failed, errno = %d\n", errno);
-}
 
-void thread_suspend(void)
-{
-	sigset_t sigs;
-
-	sigemptyset(&sigs);
-	sigaddset(&sigs, SIGTERM);
-	if(sigprocmask(SIG_BLOCK, &sigs, NULL) < 0)
-		panic("thread_suspend - sigprocmask failed, errno = %d\n",
-		      errno);
-
-	fork_suspend();
+	if(read(fd, &c, sizeof(c)) != sizeof(c))
+		panic("read failed in suspend_new_thread");
 }
 
 /*

@@ -127,13 +127,14 @@ void set_handler(int sig, void (*handler)(int), int flags, ...)
 		panic("sigaction failed");
 }
 
-void change_sig(int signal, int on)
+int change_sig(int signal, int on)
 {
-	sigset_t sigset;
+	sigset_t sigset, old;
 
 	sigemptyset(&sigset);
 	sigaddset(&sigset, signal);
-	sigprocmask(on ? SIG_UNBLOCK : SIG_BLOCK, &sigset, NULL);
+	sigprocmask(on ? SIG_UNBLOCK : SIG_BLOCK, &sigset, &old);
+	return(sigismember(&old, signal));
 }
 
 void signal_handler(void *task, unsigned long h, int sig, void *pinfo)

@@ -112,7 +112,9 @@ extern void *diff_stacks(int size, char *stack1, struct sys_pt_regs *regs1,
 			 char **mask_out, struct sys_pt_regs *regs_out, 
 			 struct sys_pt_regs *regs_out_mask);
 extern void set_task_sizes(int arg);
-extern void set_current(void *t);
+extern void uml_cleanup(void);
+extern void lock_fork_fd(void *stack);
+
 #endif
 
 /*

@@ -70,6 +70,8 @@ void free_stack(unsigned long stack)
 void set_init_pid(int pid)
 {
 	init_task.thread.extern_pid = pid;
+	if(pipe(init_task.thread.switch_pipe) < 0)
+		panic("Can't create switch pipe for init_task");
 }
 
 int set_user_thread(void *t, int on, int restore_regs, int protect_mem)
@@ -113,7 +115,7 @@ static int new_thread_proc(void *t)
 	arg = task->thread.request.u.thread.arg;
 	task->thread.extern_pid = pid;
 
-	thread_suspend();
+	suspend_new_thread(task->thread.switch_pipe[0]);
 
 	set_cmdline("(kernel thread)");
 	force_flush_all();
@@ -210,6 +212,8 @@ void switch_mm(struct mm_struct *prev, struct mm_struct *next,
 void *_switch_to(void *prev, void *next)
 {
 	struct task_struct *from, *to;
+	int vtalrm, alrm;
+	char c;
 
 	from = prev;
 	to = next;
@@ -219,7 +223,20 @@ void *_switch_to(void *prev, void *next)
 	forward_interrupts(to->thread.extern_pid);
 	block_signals();
 
-	switch_pids(to->thread.extern_pid, (from->state == TASK_ZOMBIE), to);
+	vtalrm = change_sig(SIGVTALRM, 0);
+	alrm = change_sig(SIGALRM, 0);
+
+	c = 0;
+	current = to;
+	if(write(to->thread.switch_pipe[1], &c, sizeof(c)) != sizeof(c))
+		panic("write of switch_pipe failed");
+
+	if(from->state == TASK_ZOMBIE) kill_pid(getpid());
+	if(read(from->thread.switch_pipe[0], &c, sizeof(c)) != sizeof(c))
+		panic("read of switch_pipe failed");
+
+	change_sig(SIGVTALRM, vtalrm);
+	change_sig(SIGALRM, alrm);
 
 	flush_tlb_all();
 	unblock_signals();
@@ -235,6 +252,8 @@ void ret_from_sys_call(void)
 
 void release_thread(struct task_struct *task)
 {
+	close(task->thread.switch_pipe[0]);
+	close(task->thread.switch_pipe[1]);
 	kill_pid(task->thread.extern_pid);
 }
 
@@ -275,6 +294,8 @@ int copy_thread(int nr, unsigned long clone_flags, unsigned long sp,
 	p->thread.kernel_stack = (unsigned long) p + 2 * PAGE_SIZE;
 	p->thread.tracing = current->thread.forking;
 	set_syscall_regs(p);
+	if(pipe(p->thread.switch_pipe) < 0)
+		panic("copy_thread : pipe failed");
 	if(current->thread.forking){
 		stack = alloc_stack();
 		clone_vm = (p->mm == current->mm);
@@ -477,9 +498,15 @@ void force_sigbus(void)
 	do_exit(SIGBUS | 0x80);
 }
 
+static int finish_fork_fd = -1;
+static spinlock_t fork_fd_lock = SPIN_LOCK_UNLOCKED;
+
 void finish_fork_handler(int sig)
 {
-	fork_suspend();
+	int fd = finish_fork_fd;
+
+	spin_unlock(fork_fd_lock);
+	suspend_new_thread(fd);
 	
 	force_flush_all();
 	if(current->mm != current->p_pptr->mm)
@@ -493,6 +520,16 @@ void finish_fork_handler(int sig)
 	change_sig(SIGUSR1, 1);
 	unblock_signals();
 	set_user_thread(current, 1, 1, 1);
+}
+
+void lock_fork_fd(void *stack)
+{
+	/* Convert kernel stack into task struct */
+	struct task_struct *task = 
+		((void *) ((unsigned long) stack & (PAGE_MASK << 2)));
+
+	spin_lock(&fork_fd_lock);
+	finish_fork_fd = task->thread.switch_pipe[0];
 }
 
 void *get_current_task(void)

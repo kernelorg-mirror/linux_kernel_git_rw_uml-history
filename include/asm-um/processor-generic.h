@@ -49,6 +49,7 @@ struct thread_struct {
 	int vm_seq;
 	struct task_struct *prev_sched;
 	unsigned long temp_stack;
+	int switch_pipe[2];
 	struct {
 		int op;
 		union {
@@ -101,6 +102,7 @@ struct thread_struct {
 	vm_seq:			0, \
 	prev_sched:		NULL, \
 	temp_stack:		0, \
+	switch_pipe:		{ -1, -1 }, \
 	request:		{ 0 } \
 }
 
