@@ -6,6 +6,7 @@
 #include <netinet/in.h>
 #include <arpa/inet.h>
 #include <sys/time.h>
+#include <time.h>
 #include <sched.h>
 #include <signal.h>
 #include <errno.h>
@@ -13,10 +14,71 @@
 #include "user_util.h"
 #include "eth_net.h"
 
+int uml_net_user_mac(void)
+{
+	static int first = 1;
+
+	if(first) {
+		srand(time(NULL));
+		first = 0;
+	}
+	return rand();
+}
+
+static int nb_write(int fd, void *buf, int tot) {
+	int len = 0;
+	int remain = tot;
+	int retval;
+
+write_try_again:
+	retval = write(fd, buf+len, remain);
+	if (retval < 0) {
+		if (errno == EAGAIN || errno == EINTR) {
+			goto write_try_again;
+		}
+		return -1;
+	}
+	if (retval < remain) {
+		remain -= retval;
+		len += retval;
+		goto write_try_again;
+	}
+	return 0;
+}
+
+static int nb_read(int fd, void *buf, int tot, int flag) {
+	int len = 0;
+	int remain = tot;
+	int retval;
+
+read_try_again:
+	retval = read(fd, buf+len, remain);
+	if (retval < 0) {
+		if (errno == EINTR) {
+			goto read_try_again;
+		}
+		if (flag && (errno == EAGAIN)) {
+			goto read_try_again;
+		} else {
+			return 0;
+		}
+		return -1;
+	}
+	if(retval < remain) {
+		if(!retval) {
+			return -1;
+		}
+		len += retval;
+		remain -= retval;
+		flag = 1;
+		goto read_try_again;
+	}
+	return tot;
+}
+
 int uml_net_user_join(int fd, int net_num)
 {
 	unsigned int header[3];
-	int retval = 0;
 
 	if (fd < 0)
 		return -ENOTCONN;
@@ -25,32 +87,26 @@ int uml_net_user_join(int fd, int net_num)
 	header[1] = htonl(sizeof(unsigned int));
 	header[2] = htonl(net_num);
 
-try_again1:
-	retval = write(fd, header, UML_HDR_SIZE + sizeof(unsigned int));
-	if (retval < 0) {
-		if (errno == EAGAIN || errno == EINTR) {
-			goto try_again1;
-		}
-	}
-	return 0;
+	return nb_write(fd, header, UML_HDR_SIZE + sizeof(unsigned int));
 }
 
-int uml_net_user_open(struct sockaddr *addr, void *dev, int irq)
+int uml_net_user_open(struct sockaddr *addr, void *dev, int irq,int net_num)
 {
-	struct sockaddr_in *sin = (struct sockaddr_in *)addr;
 	int new_fd;
-	int ret;
 
-	if ((new_fd = socket(PF_INET, SOCK_STREAM, 0)) < 0)
+	if ((new_fd = socket(addr->sa_family, SOCK_STREAM, 0)) < 0)
 		return -ENOMEM;
 
-	if (connect(new_fd,(struct sockaddr*)sin,
+	if (connect(new_fd,(struct sockaddr*)addr,
 		    sizeof(struct sockaddr)) < 0) {
 		close(new_fd);
 		return -ENOTCONN;
 	}
 
-	ret = activate_fd(irq, new_fd, dev);
+        if(uml_net_user_join(new_fd,net_num) < 0) {
+		close(new_fd);
+		return -ENOTCONN;
+	}
 
 	return new_fd;
 }
@@ -60,27 +116,23 @@ int uml_net_user_tx(int fd, char *buffer, int len)
         unsigned char hbuf[MAX_PACKET + UML_HDR_SIZE];
         unsigned char *buf = hbuf + UML_HDR_SIZE;
 	unsigned int *header = (unsigned int*)hbuf;
-	// unsigned int header[2];
 	int retval = 0;
 
         if (fd < 0)
 		return -ENOTCONN;
+
+	if(len > MAX_PACKET) panic("Too big packet");
 
         memcpy(buf,buffer,len);
 
 	header[0] = htonl(PACKET_DATA);
 	header[1] = htonl(len);
 
-try_again2:
-	retval = write(fd, hbuf, UML_HDR_SIZE + len);
-	if (retval < 0) {
-		if (errno == EINTR) {
-			goto try_again2;
-		}
-	} else {
-          retval -= UML_HDR_SIZE;
+	retval = nb_write(fd, hbuf, UML_HDR_SIZE + len);
+	if (retval) {
+		return -1;
         }
-	return retval;
+	return len;
 }
 
 int uml_net_user_rx(int fd, char *buf, int len)
@@ -89,23 +141,16 @@ int uml_net_user_rx(int fd, char *buf, int len)
 	int header[2];
 
         if (fd < 0)
-		return 0;
+		return -1;
 
-try_again3:
-	retval = read(fd, header, UML_HDR_SIZE);
-	if (retval <= 0) {
-		if (errno == EINTR) {
-			goto try_again3;
-		}
-		return retval;
-	} else {
-try_again4:
-		retval = read(fd, buf, ntohl(header[1]));
-		if (retval <= 0) {
-			if (errno == EAGAIN || errno == EINTR) {
-				goto try_again4;
-			}
-			return retval;
+	retval = nb_read(fd, header, UML_HDR_SIZE,0);
+	if (retval < 0) {
+		return -1;
+	}
+	if(retval) {
+		retval = nb_read(fd, buf, ntohl(header[1]),1);
+		if (retval < 0) {
+			return -1;
 		}
 	}
 
@@ -115,6 +160,6 @@ try_again4:
 
 int __inline__ uml_net_user_close(int fd)
 {
-	close(fd);
+	shutdown(fd,SHUT_RDWR);
 	return 0;
 }
