@@ -5,6 +5,8 @@
 
 #undef STACK_TOP
 
-#define STACK_TOP (TASK_SIZE - 0x10000000)
+extern unsigned long stacksizelim;
+
+#define STACK_TOP (TASK_SIZE - (stacksizelim * (NESTING + 1)))
 
 #endif
