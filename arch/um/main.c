@@ -158,7 +158,13 @@ void *__wrap_malloc(int size)
 {
 	if(allocating_monbuf){
 		unsigned long start, end;
-		int fd = create_mem_file(size);
+		int fd;
+
+		/* Turn this off now in case create_mem_file tries allocating
+		 * memory
+		 */
+		allocating_monbuf = 0;
+		fd = create_mem_file(size);
 
 		/* Calculate this here because linux_main hasn't run yet
 		 * and host_task_size figures in STACK_TOP, which figures
