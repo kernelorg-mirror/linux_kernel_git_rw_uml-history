@@ -204,7 +204,7 @@ int sys_ptrace(long request, long pid, long addr, long data)
 	}
 
 	case PTRACE_SETREGS: { /* Set all gp regs in the child. */
-		unsigned long tmp;
+		unsigned long tmp = 0;
 	  	if (!access_ok(VERIFY_READ, (unsigned *)data, 17*sizeof(long))) {
 			ret = -EIO;
 			break;
