@@ -23,7 +23,7 @@ long execute_syscall_skas(void *r)
 	nsyscalls++;
 	syscall = UPT_SYSCALL_NR(&regs->regs);
 
-	if((syscall >= NR_syscalls) || (syscall < 0))
+	if((syscall >= NR_syscalls) || (syscall < 1))
 		res = -ENOSYS;
 	else res = EXECUTE_SYSCALL(syscall, regs);
 
