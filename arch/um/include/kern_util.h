@@ -71,4 +71,5 @@ extern int sigs_blocked(void);
 extern int set_signals(int on);
 void block_signals(void);
 void unblock_signals(void);
+void force_sigbus(void);
 #endif

@@ -31,8 +31,21 @@ static void add_kernel_vma(struct task_struct *task)
   }
 }
 
+struct vm_area_struct last_checked_vma;
+
+static void check_vma(unsigned long addr)
+{
+  struct vm_area_struct *vma;
+
+  vma = find_vma(current->mm, addr);
+  if(vma != NULL) last_checked_vma = *vma;
+  if((vma == NULL) || (vma->vm_start > addr)) force_sigbus();
+}
+
 void start_thread(struct pt_regs * regs, unsigned long eip, unsigned long esp)
 {
+  check_vma(current->mm->brk - 1);
+  check_vma(eip);
   current->addr_limit.seg = STACK_TOP;
   current->thread.starting_exec = 0;
   add_kernel_vma(current);
