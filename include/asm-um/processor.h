@@ -15,6 +15,7 @@ struct mm_struct;
 
 struct pending_sig {
   int signal;
+  unsigned long sp;
   unsigned long handler;
 };
 
@@ -36,9 +37,12 @@ struct thread_struct {
   unsigned long syscall_regs[17];
   void *syscall_stack;
   int syscall_stack_size;
+  unsigned long altstack_regs[17];
+  void *altstack;
+  int altstack_size;
   struct {
     int id;
-    unsigned long args[5];
+    unsigned long args[6];
     int have_result;
     int result;
     int again;
@@ -53,6 +57,7 @@ struct thread_struct {
       struct {
 	struct task_struct *task;
 	unsigned long tramp_stack;
+	unsigned long sp;
       } fork;
       struct {
 	struct task_struct *to;
@@ -87,7 +92,8 @@ struct thread_struct {
 #define INIT_THREAD { -1, 0, 0, 0, 0, NULL, 0, 0, 0, \
                       { [ 0 ... 31 ] = { 0, 0 } }, 0, { { 0 } }, 0, \
                       { [ 0 ... 16 ] = 0 }, { [ 0 ... 16 ] = 0 }, NULL, 0, \
-                      { -1, { -1, -1, -1, -1, -1 }, 0, -1, 0 }, { 0 } }
+                      { [ 0 ... 16 ] = 0 }, NULL, 0, \
+                      { -1, { -1, -1, -1, -1, -1, -1 }, 0, -1, 0 }, { 0 } }
 
 #define THREAD_SIZE (2*PAGE_SIZE)
 
