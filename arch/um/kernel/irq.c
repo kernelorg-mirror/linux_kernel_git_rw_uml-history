@@ -1,5 +1,6 @@
 #include "linux/stddef.h"
 #include "asm/ptrace.h"
+#include "linux/cache.h"
 #include "linux/interrupt.h"
 #include "linux/mm.h"
 #include "linux/malloc.h"
