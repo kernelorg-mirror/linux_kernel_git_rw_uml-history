@@ -60,29 +60,32 @@ void setup_fd(int fd)
   }
 }
 
+struct xterm_info {
+  char tty[2];
+  int fd;
+  int console_num;
+  int *pid_out;
+};
+
 static void xterm_tramp(void *arg)
 {
-  unsigned long args;
-  int n, tty, pid;
-  char title[sizeof("Virtual Console nn\0")], flag[sizeof("Sxxnn\0")], c1, c2;
+  struct xterm_info *info;
+  int pid;
+  char title[sizeof("Virtual Console nn\0")], flag[sizeof("Sxxnn\0")];
 
-  args = (unsigned long) arg;
-  c1 = args >> 24;
-  c2 = (args >> 16) & 0xff;
-  tty = (args >> 8) & 0xff;
-  n = (args & 0xff);
-  sprintf(flag, "-S%c%c%d", c1, c2, tty);
-  sprintf(title, "Virtual Console %d", n);
-  if((pid = fork()) != 0){
-    register_pid(pid, 0);    
-  }
+  info = arg;
+  sprintf(flag, "-S%c%c%d", info->tty[0], info->tty[1], info->fd);
+  sprintf(title, "Virtual Console %d", info->console_num);
+  if((pid = fork()) != 0) *info->pid_out = pid;
   else {
     execlp("xterm", "xterm", flag, "-T", title, NULL);
+    exit(1);
   }
 }
 
-int open_vt(int n)
+int open_vt(int n, int *pid_out)
 {
+  struct xterm_info info;
   int master, slave;
   char dev[] = "/dev/ptyXX", c;
 
@@ -90,10 +93,12 @@ int open_vt(int n)
   dev[strlen("/dev/")] = 't';
   slave = open(dev, O_RDWR);
   if(slave != -1){
-    add_input_request(INPUT_CB, (void (*)(int)) xterm_tramp, 
-		      (void *) ((dev[strlen("/dev/pty")] << 24) | 
-				(dev[strlen("/dev/ptyX")] << 16) |
-				(master << 8) | n));
+    info.tty[0] = dev[strlen("/dev/pty")];
+    info.tty[1] = dev[strlen("/dev/ptyX")];
+    info.fd = master;
+    info.console_num = n;
+    info.pid_out = pid_out;
+    input_cb(xterm_tramp, &info, sizeof(info));
     while((read(slave, &c, sizeof(c)) == sizeof(c)) && (c != '\n')) ;
   }
   setup_fd(slave);
