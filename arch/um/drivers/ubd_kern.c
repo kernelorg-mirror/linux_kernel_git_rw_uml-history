@@ -46,6 +46,7 @@ static int ubd_release(struct inode * inode, struct file * file);
 static int ubd_ioctl(struct inode * inode, struct file * file,
 		     unsigned int cmd, unsigned long arg);
 static int ubd_revalidate(kdev_t rdev);
+static int ubd_revalidate1(kdev_t rdev);
 
 #define MAX_DEV (8)
 #define MAX_MINOR (MAX_DEV << UBD_SHIFT)
@@ -155,7 +156,7 @@ struct ubd {
         cow:			DEFAULT_COW, \
 }
 
-struct ubd ubd_dev[MAX_DEV] = { [ 0 ... MAX_DEV - 1 ] = DEFAULT_UBD }; /* XXX SMP */
+struct ubd ubd_dev[MAX_DEV] = { [ 0 ... MAX_DEV - 1 ] = DEFAULT_UBD };
 
 static int ubd0_init(void)
 {
@@ -166,16 +167,10 @@ static int ubd0_init(void)
 
 __initcall(ubd0_init);
 
-static struct hd_driveid ubd_id = { /* XXX SMP */
-        cyls:		0,
-	heads:		128,
-	sectors:	32,
-};
-
-/* Only changed by fake_ide_setupm which is a setup */
+/* Only changed by fake_ide_setup which is a setup */
 static int fake_ide = 0;
-static struct proc_dir_entry *proc_ide_root = NULL; /* XXX SMP */
-static struct proc_dir_entry *proc_ide = NULL; /* XXX SMP */
+static struct proc_dir_entry *proc_ide_root = NULL;
+static struct proc_dir_entry *proc_ide = NULL;
 
 static void make_proc_ide(void)
 {
@@ -198,7 +193,6 @@ static int proc_ide_read_media(char *page, char **start, off_t off, int count,
 	else len = count;
 	*start = page + off;
 	return len;
-	
 }
 
 static void make_ide_entries(char *dev_name)
@@ -207,7 +201,15 @@ static void make_ide_entries(char *dev_name)
 	char name[64];
 
 	if(!fake_ide) return;
+
+	/* Without locking this could race if a UML was booted with no 
+	 * disks and then two mconsole requests which add disks came in 
+	 * at the same time.
+	 */
+	spin_lock(&ubd_lock);
 	if(proc_ide_root == NULL) make_proc_ide();
+	spin_unlock(&ubd_lock);
+
 	dir = proc_mkdir(dev_name, proc_ide);
 	ent = create_proc_entry("media", S_IFREG|S_IRUGO, dir);
 	if(!ent) return;
@@ -236,7 +238,7 @@ static int ubd_setup_common(char *str, int *index_out)
 {
 	struct openflags flags = global_openflags;
 	char *backing_file;
-	int n;
+	int n, err;
 
 	if(index_out) *index_out = -1;
 	n = *str++;
@@ -259,7 +261,7 @@ static int ubd_setup_common(char *str, int *index_out)
 		spin_lock(&ubd_lock);
 		if(!fake_major_allowed){
 			printk(KERN_ERR "Can't assign a fake major twice\n");
-			goto out;
+			goto out1;
 		}
 
 		fake_gendisk.major = major;
@@ -269,7 +271,7 @@ static int ubd_setup_common(char *str, int *index_out)
 		printk(KERN_INFO "Setting extra ubd major number to %d\n",
 		       major);
 		err = 0;
-	out:
+	out1:
 		spin_unlock(&ubd_lock);
 		return(err);
 	}
@@ -289,9 +291,12 @@ static int ubd_setup_common(char *str, int *index_out)
 		return(1);
 	}
 
+	err = 1;
+	spin_lock(&ubd_lock);
+
 	if(ubd_dev[n].file != NULL){
 		printk(KERN_ERR "ubd_setup : device already configured\n");
-		return(1);
+		goto out2;
 	}
 
 	if(index_out) *index_out = n;
@@ -306,8 +311,10 @@ static int ubd_setup_common(char *str, int *index_out)
 	}
 	if(*str++ != '='){
 		printk(KERN_ERR "ubd_setup : Expected '='\n");
-		return(1);
+		goto out2;
 	}
+
+	err = 0;
 	backing_file = strchr(str, ',');
 	if(backing_file){
 		*backing_file = '\0';
@@ -318,7 +325,9 @@ static int ubd_setup_common(char *str, int *index_out)
 		ubd_dev[n].is_dir = 1;
 	ubd_dev[n].cow.file = backing_file;
 	ubd_dev[n].boot_openflags = flags;
-	return(0);
+ out2:
+	spin_unlock(&ubd_lock);
+	return(err);
 }
 
 static int ubd_setup(char *str)
@@ -426,8 +435,9 @@ void kill_io_thread(void)
 
 __uml_exitcall(kill_io_thread);
 
-devfs_handle_t ubd_dir_handle; /* XXX SMP */
-devfs_handle_t ubd_fake_dir_handle; /* XXX SMP */
+/* Initialized in an initcall, and unchanged thereafter */
+devfs_handle_t ubd_dir_handle;
+devfs_handle_t ubd_fake_dir_handle;
 
 static int ubd_add(int n)
 {
@@ -435,32 +445,35 @@ static int ubd_add(int n)
 	char name[sizeof("nnnnnn\0")], dev_name[sizeof("ubd0x")];
 	int err;
 
-	if(ubd_dev[n].file == NULL) return(-1);
+	err = -1;
+	if(ubd_dev[n].file == NULL)
+		goto out;
 
-	err = ubd_revalidate(MKDEV(MAJOR_NR, n << UBD_SHIFT));
+	err = ubd_revalidate1(MKDEV(MAJOR_NR, n << UBD_SHIFT));
 	if(err)
-		return(err);
+		goto out;
 
 	sprintf(name, "%d", n);
 	real = devfs_register(ubd_dir_handle, name, DEVFS_FL_REMOVABLE,
 			      MAJOR_NR, n << UBD_SHIFT,
 			      S_IFBLK | S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP,
 			      &ubd_blops, NULL);
+	if(real == NULL) 
+		goto out;
+	ubd_dev[n].real = real;
 
-	spin_lock(&ubd_lock);
 	if(fake_major != 0){
 		fake = devfs_register(ubd_fake_dir_handle, name, 
 				      DEVFS_FL_REMOVABLE, fake_major,
 				      n << UBD_SHIFT, 
 				      S_IFBLK | S_IRUSR | S_IWUSR | S_IRGRP | 
 				      S_IWGRP, &ubd_blops, NULL);
-		if(fake == NULL) return(-1); /* XXX Fix this */
+		err = -1;
+		if(fake == NULL)
+			goto out_unregister;
+
 		ubd_dev[n].fake = fake;
 	}
-	spin_unlock(&ubd_lock);
-
-	if(real == NULL) return(-1);
-	ubd_dev[n].real = real;
 
 	if(!strcmp(ubd_gendisk.major_name, "ubd"))
 		sprintf(dev_name, "%s%d", ubd_gendisk.major_name, n);
@@ -469,6 +482,12 @@ static int ubd_add(int n)
 
 	make_ide_entries(dev_name);
 	return(0);
+
+ out_unregister:
+	devfs_unregister(real);
+	ubd_dev[n].real = NULL;
+ out:
+	return(err);
 }
 
 static int ubd_config(char *str)
@@ -487,30 +506,43 @@ static int ubd_config(char *str)
 	}
 	if(n == -1) return(0);
 
+	spin_lock(&ubd_lock);
 	err = ubd_add(n);
-	if(err){
+	if(err)
 		ubd_dev[n].file = NULL;
-		return(err);
-	}
+	spin_unlock(&ubd_lock);
 
-	return(0);
+	return(err);
 }
 
 static int ubd_remove(char *str)
 {
 	struct ubd *dev;
-	int n;
+	int n, err;
 
-	if(!isdigit(*str)) return(-1);
+	if(!isdigit(*str))
+		return(-1);
 	n = *str - '0';
-	if(n > MAX_DEV) return(-1);
+	if(n > MAX_DEV) 
+		return(-1);
 	dev = &ubd_dev[n];
-	if(dev->file == NULL) return(0);
-	if(dev->count > 0) return(-1);
-	if(dev->real != NULL) devfs_unregister(dev->real);
-	if(dev->fake != NULL) devfs_unregister(dev->fake);
+
+	spin_lock(&ubd_lock);
+	err = 0;
+	if(dev->file == NULL)
+		goto out;
+	err = -1;
+	if(dev->count > 0)
+		goto out;
+	if(dev->real != NULL) 
+		devfs_unregister(dev->real);
+	if(dev->fake != NULL) 
+		devfs_unregister(dev->fake);
 	*dev = ((struct ubd) DEFAULT_UBD);
-	return(0);
+	err = 0;
+ out:
+	spin_unlock(&ubd_lock);
+	return(err);
 }
 
 static struct mc_device ubd_mc = {
@@ -837,7 +869,12 @@ static int ubd_ioctl(struct inode * inode, struct file * file,
 	struct hd_geometry *loc = (struct hd_geometry *) arg;
  	struct ubd *dev;
 	int n, minor, err;
-
+	struct hd_driveid ubd_id = {
+		cyls:		0,
+		heads:		128,
+		sectors:	32,
+	};
+	
         if(!inode) return(-EINVAL);
 	minor = MINOR(inode->i_rdev);
 	n = minor >> UBD_SHIFT;
@@ -911,7 +948,7 @@ static int ubd_ioctl(struct inode * inode, struct file * file,
 	}
 }
 
-static int ubd_revalidate(kdev_t rdev)
+static int ubd_revalidate1(kdev_t rdev)
 {
 	int i, n, offset, err = 0, pcount = 1 << UBD_SHIFT;
 	struct ubd *dev;
@@ -921,7 +958,6 @@ static int ubd_revalidate(kdev_t rdev)
 	offset = n << UBD_SHIFT;
 	dev = &ubd_dev[n];
 
-	spin_lock(&ubd_lock);
 	if(dev->is_dir) 
 		goto out;
 	
@@ -965,6 +1001,15 @@ static int ubd_revalidate(kdev_t rdev)
 	} 
 	else err = -ENODEV;
  out:
+	return(err);
+}
+
+static int ubd_revalidate(kdev_t rdev)
+{
+	int err;
+
+	spin_lock(&ubd_lock);
+	err = ubd_revalidate1(rdev);
 	spin_unlock(&ubd_lock);
 	return(err);
 }

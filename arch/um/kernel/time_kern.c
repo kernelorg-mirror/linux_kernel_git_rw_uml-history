@@ -31,9 +31,10 @@ int timer_irq_inited = 0;
 /* kern_timer_on and missed_ticks are modified after kernel memory has been 
  * write-protected, so this puts it in a section which will be left 
  * write-enabled.
+ * These don't need locking since interrupts are taken only on CPU 0.
  */
-int __attribute__ ((__section__ (".unprotected"))) kern_timer_on = 0; /* XXX SMP */
-int __attribute__ ((__section__ (".unprotected"))) missed_ticks = 0; /* XXX SMP */
+int __attribute__ ((__section__ (".unprotected"))) kern_timer_on = 0;
+int __attribute__ ((__section__ (".unprotected"))) missed_ticks = 0;
 
 void timer_irq(struct uml_pt_regs *regs)
 {
@@ -87,6 +88,7 @@ long um_stime(int * tptr)
 	return 0;
 }
 
+/* XXX Needs to be moved under sys-i386 */
 void __delay(um_udelay_t time)
 {
 	/* Stolen from the i386 __loop_delay */
@@ -115,6 +117,18 @@ void __const_udelay(um_udelay_t usecs)
 
 	n = (loops_per_jiffy * HZ * usecs) / 1000000;
 	for(i=0;i<n;i++) ;
+}
+
+static spinlock_t timer_spinlock = SPIN_LOCK_UNLOCKED;
+
+void time_lock(void)
+{
+	spin_lock(&timer_spinlock);
+}
+
+void time_unlock(void)
+{
+	spin_unlock(&timer_spinlock);
 }
 
 int __init timer_init(void)

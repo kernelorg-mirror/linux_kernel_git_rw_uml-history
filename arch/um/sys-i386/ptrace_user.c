@@ -59,8 +59,9 @@ static void read_debugregs(int pid, unsigned long *regs)
 	}
 }
 
-static unsigned long kernel_debugregs[8] = { [ 0 ... 7 ] = 0 }; /* XXX SMP */
-static int debugregs_seq = 0; /* XXX SMP */
+/* Accessed only by the tracing thread */
+static unsigned long kernel_debugregs[8] = { [ 0 ... 7 ] = 0 };
+static int debugregs_seq = 0;
 
 void arch_enter_kernel(void *task, int pid)
 {

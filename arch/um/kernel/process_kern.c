@@ -211,7 +211,10 @@ void *_switch_to(void *prev, void *next)
 	unsigned long flags;
 	int err, vtalrm, alrm, prof;
 	char c;
-	static int reading; /* XXX SMP */
+	/* jailing and SMP are incompatible, so this doesn't need to be 
+	 * made per-cpu 
+	 */
+	static int reading; 
 
 	from = prev;
 	to = next;
@@ -714,7 +717,8 @@ static void mprotect_kernel_mem(int w)
 	mprotect_kernel_vm(w);
 }
 
-int jail_timer_off = 0; /* XXX SMP */
+/* No SMP problems since jailing and SMP are incompatible */
+int jail_timer_off = 0;
 
 void unprotect_kernel_mem(void)
 {

@@ -14,6 +14,7 @@
 #include "user.h"
 #include "process.h"
 #include "signal_user.h"
+#include "time_user.h"
 
 extern struct timeval xtime;
 
@@ -114,20 +115,24 @@ void set_timers(int set_signal)
 		set_interval(ITIMER_VIRTUAL);
 }
 
-struct timeval local_offset = { 0, 0 }; /* XXX SMP */
+struct timeval local_offset = { 0, 0 };
 
 void do_gettimeofday(struct timeval *tv)
 {
+	time_lock();
 	gettimeofday(tv, NULL);
 	timeradd(tv, &local_offset, tv);
+	time_unlock();
 }
 
 void do_settimeofday(struct timeval *tv)
 {
 	struct timeval now;
 
+	time_lock();
 	gettimeofday(&now, NULL);
 	timersub(tv, &now, &local_offset);
+	time_unlock();
 }
 
 void idle_sleep(int secs)
