@@ -59,19 +59,16 @@ unsigned long thread_saved_pc(struct thread_struct *thread)
  *	Returns number of bytes written to buffer.
  */
 
-/* Copied from the -ac tree prematurely:
-   unsigned *cpu_np
-	unsigned n;
-	/ * No SMP at the moment, so just toggle 0/1 * /
-	n = *cpu_np;
-	*cpu_np = 1;
-	if (n != 0) {
-		return (0);
-	}
-*/
-
 static int show_cpuinfo(struct seq_file *m, void *v)
 {
+	int index;
+
+	index = (struct cpuinfo_um *)v - cpu_data;
+#ifdef CONFIG_SMP
+	if (!(cpu_online_map & (1 << index)))
+		return 0;
+#endif
+
 	seq_printf(m, "processor\t: user-mode\n");
 	seq_printf(m, "bogomips\t: %lu.%02lu\n",
 		   loops_per_jiffy/(500000/HZ),
