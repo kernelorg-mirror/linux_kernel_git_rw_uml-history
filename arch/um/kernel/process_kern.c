@@ -442,8 +442,11 @@ static spinlock_t input_mask_lock = SPIN_LOCK_UNLOCKED;
 
 extern struct tasklet_struct input_tasklet;
 
+int ios = 0;
+
 void input_notify(int index)
 {
+	ios++;
 	tasklet_schedule(&input_tasklet);
 	spin_lock(&input_mask_lock);
 	input_mask |= (1 << index);
