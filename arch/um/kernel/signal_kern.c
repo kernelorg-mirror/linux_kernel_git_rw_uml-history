@@ -9,11 +9,15 @@
 #include "linux/wait.h"
 #include "linux/kernel.h"
 #include "linux/smp_lock.h"
+#include "linux/module.h"
 #include "asm/signal.h"
 #include "asm/uaccess.h"
 #include "user_util.h"
 #include "kern_util.h"
 #include "kern.h"
+
+EXPORT_SYMBOL(block_signals);
+EXPORT_SYMBOL(unblock_signals);
 
 int copy_siginfo_to_user(siginfo_t *to, siginfo_t *from)
 {
