@@ -14233,6 +14233,31 @@ CONFIG_UML_NET_SLIP
   UMLs on a single host).  You may choose more than one without
   conflict.  If you don't need UML networking, say N.
 
+SLiRP transport
+CONFIG_UML_NET_SLIRP
+  The SLiRP User-Mode Linux network transport allows a running UML
+  to network by invoking a program that can handle SLIP encapsulated
+  packets.  This is commonly (but not limited to) the application
+  known as SLiRP, a program that can re-socket IP packets back onto
+  the host on which it is run.  Only IP packets are supported,
+  unlike other network transports that can handle all Ethernet
+  frames.  In general, slirp allows the UML the same IP connectivity
+  to the outside world that the host user is permitted, and unlike
+  other transports, SLiRP works without the need of root level
+  privleges, setuid binaries, or SLIP devices on the host.  This
+  also means not every type of connection is possible, but most
+  situations can be accomodated with carefully crafted slirp
+  commands that can be passed along as part of the network device's
+  setup string.  The effect of this transport on the UML is similar
+  that of a host behind a firewall that masquerades all network
+  connections passing through it (but is less secure).
+
+  To use this you should first have slirp compiled somewhere
+  accessible on the host, and have read its documentation.  If you
+  don't need UML networking, say N.
+
+  Startup example: "eth0=slirp,FE:FD:01:02:03:04,/usr/local/bin/slirp"
+
 Default main console channel initialization
 CONFIG_CON_ZERO_CHAN
   This is the string describing the channel to which the main console

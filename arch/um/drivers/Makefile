@@ -7,10 +7,11 @@ O_TARGET := drivers.o
 
 CHAN_OBJS := chan_kern.o chan_user.o line.o 
 
-list-multi := slip.o daemon.o mcast.o mconsole.o net.o ubd.o hostaudio.o \
-	pcap.o port.o harddog.o
+list-multi := slip.o slirp.o daemon.o mcast.o mconsole.o net.o ubd.o \
+	hostaudio.o pcap.o port.o harddog.o
 
 slip-objs := slip_kern.o slip_user.o
+slirp-objs := slirp_kern.o slirp_user.o
 daemon-objs := daemon_kern.o daemon_user.o
 mcast-objs := mcast_kern.o mcast_user.o
 pcap-objs := pcap_kern.o pcap_user.o -lpcap -L/usr/lib
@@ -26,6 +27,7 @@ export-objs := mconsole_kern.o
 obj-y = 
 obj-$(CONFIG_SSL) += ssl.o 
 obj-$(CONFIG_UML_NET_SLIP) += slip.o
+obj-$(CONFIG_UML_NET_SLIRP) += slirp.o
 obj-$(CONFIG_UML_NET_DAEMON) += daemon.o 
 obj-$(CONFIG_UML_NET_MCAST) += mcast.o 
 obj-$(CONFIG_UML_NET_PCAP) += pcap.o 
@@ -69,6 +71,8 @@ archmrproper:
 daemon.o : $(daemon-objs)
 
 slip.o : $(slip-objs)
+
+slirp.o : $(slirp-objs)
 
 mcast.o : $(mcast-objs)
 

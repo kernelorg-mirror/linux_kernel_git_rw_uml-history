@@ -7,6 +7,7 @@ bool 'Virtual network device' CONFIG_UML_NET
 dep_bool '  Ethertap transport' CONFIG_UML_NET_ETHERTAP $CONFIG_UML_NET
 dep_bool '  TUN/TAP transport' CONFIG_UML_NET_TUNTAP $CONFIG_UML_NET
 dep_bool '  SLIP transport' CONFIG_UML_NET_SLIP $CONFIG_UML_NET
+dep_bool '  SLiRP transport' CONFIG_UML_NET_SLIRP $CONFIG_UML_NET
 dep_bool '  Daemon transport' CONFIG_UML_NET_DAEMON $CONFIG_UML_NET
 dep_bool '  Multicast transport' CONFIG_UML_NET_MCAST $CONFIG_UML_NET
 dep_bool '  pcap transport' CONFIG_UML_NET_PCAP $CONFIG_UML_NET
