@@ -115,31 +115,19 @@ int read_file(int fd, unsigned long long *offset, char *buf, int len)
 {
 	int n;
 
-	if(lseek64(fd, *offset, SEEK_SET) != *offset)
-		return(-errno);
-	n = read(fd, buf, len);
+	n = pread64(fd, buf, len, *offset);
 	if(n < 0) return(-errno);
 	*offset += n;
 	return(n);
 }
 
-int write_file(int fd, unsigned long long *offset, const char *buf, int len,
-	       int append)
+int write_file(int fd, unsigned long long *offset, const char *buf, int len)
 {
-	unsigned long long off;
-	int n, where;
+	int n;
 
-	off = *offset;
-	where = SEEK_SET;
-	if(append){
-		where = SEEK_END;
-		off = 0;
-	}
-	if((off = lseek64(fd, off, where)) == (off_t) -1)
-		return(-errno);
-	n = write(fd, buf, len);
+	n = pwrite64(fd, buf, len, *offset);
 	if(n < 0) return(-errno);
-	*offset = off + n;
+	*offset += n;
 	return(n);
 }
 
