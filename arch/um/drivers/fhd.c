@@ -187,14 +187,14 @@ static int fhd_ioctl(struct inode * inode, struct file * file,
 	if (dev > MAX_DEV)
 		return -EINVAL;
 	switch (cmd) {
+	        struct hd_geometry g;
 		case HDIO_GETGEO:
-			KERN_UNTESTED();
 			if (!loc)  return -EINVAL;
-			err = verify_area(VERIFY_WRITE, loc, sizeof(*loc));
-			if (err)
-				return err;
-			KERN_UNTESTED();
-			return 0;
+			g.heads = 128;
+			g.sectors = 32;
+			g.cylinders = fhd_dev[dev].size / (128 * 32);
+			g.start = 2;
+			return copy_to_user(loc, &g, sizeof g) ? -EFAULT : 0; 
 		case BLKRASET:
 			KERN_UNTESTED();
 			if(!suser())  return -EACCES;
@@ -221,7 +221,6 @@ static int fhd_ioctl(struct inode * inode, struct file * file,
 			return 0;
 
 		case BLKRRPART: /* Re-read partition tables */
-			KERN_UNTESTED();
 			return 0; /* revalidate_hddisk(inode->i_rdev, 1); */
 
 		case HDIO_SET_UNMASKINTR:
