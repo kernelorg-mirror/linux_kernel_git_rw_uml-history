@@ -7,6 +7,7 @@
 #include "linux/mm.h"
 #include "linux/errno.h"
 #include "linux/smp_lock.h"
+#include "linux/proc_mm.h"
 #include "asm/ptrace.h"
 #include "asm/uaccess.h"
 #include "kern_util.h"
@@ -23,8 +24,6 @@ extern long do_mmap2(struct task_struct *task, unsigned long addr,
 		     unsigned long len, unsigned long prot, 
 		     unsigned long flags, unsigned long fd,
 		     unsigned long pgoff);
-
-extern struct mm_struct *proc_mm_get_mm(int fd);
 
 int sys_ptrace(long request, long pid, long addr, long data)
 {
@@ -263,7 +262,7 @@ int sys_ptrace(long request, long pid, long addr, long data)
 		ret = -EIO;
 		break;
 	}
-
+#ifdef CONFIG_PROC_MM
 	case PTRACE_SWITCH_MM: {
 		struct mm_struct *old = child->mm;
 		struct mm_struct *new = proc_mm_get_mm(data);
@@ -280,7 +279,7 @@ int sys_ptrace(long request, long pid, long addr, long data)
 		ret = 0;
 		break;
 	}
-
+#endif
 	default:
 		ret = -EIO;
 		break;

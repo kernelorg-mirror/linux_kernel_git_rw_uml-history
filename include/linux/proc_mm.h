@@ -6,6 +6,8 @@
 #ifndef __PROC_MM_H
 #define __PROC_MM_H
 
+#include "linux/sched.h"
+
 #define MM_MMAP 54
 #define MM_MUNMAP 55
 #define MM_MPROTECT 56
@@ -40,5 +42,7 @@ struct proc_mm_op {
 		int copy_segments;
 	} u;
 };
+
+extern struct mm_struct *proc_mm_get_mm(int fd);
 
 #endif
