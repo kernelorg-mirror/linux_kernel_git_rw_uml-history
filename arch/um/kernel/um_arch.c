@@ -294,8 +294,7 @@ int linux_main(int argc, char **argv)
 #ifndef CONFIG_SMP_
 	current = &init_task;
 #endif
-	protect(((unsigned long) &init_task) + PAGE_SIZE, PAGE_SIZE, 0, 0, 0);
-	stack_protections(init_task.thread.kernel_stack, 2 * PAGE_SIZE);
+	task_protections((unsigned long) &init_task);
 	sp = (void *) init_task.thread.kernel_stack + 2 * PAGE_SIZE - 
 		sizeof(unsigned long);
 	return(signals(start_kernel_proc, sp));

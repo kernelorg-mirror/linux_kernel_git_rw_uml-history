@@ -172,9 +172,25 @@ void stop(void)
 	while(1) sleep(1000000);
 }
 
-void stack_protections(unsigned long address, int len)
+void stack_protections(unsigned long address)
 {
-	mprotect((void *) address, len, PROT_READ | PROT_WRITE | PROT_EXEC);
+	int prot = PROT_READ | PROT_WRITE | PROT_EXEC;
+
+        if(mprotect((void *) address, page_size(), prot) < 0)
+		panic("protecting stack failed, errno = %d", errno);
+}
+
+void task_protections(unsigned long address)
+{
+	unsigned long guard = address + page_size();
+	unsigned long stack = guard + page_size();
+	int prot = 0;
+
+	if(mprotect((void *) stack, page_size(), prot) < 0)
+		panic("protecting guard page failed, errno = %d", errno);
+	prot = PROT_READ | PROT_WRITE | PROT_EXEC;
+	if(mprotect((void *) stack, 2 * page_size(), prot) < 0)
+		panic("protecting stack failed, errno = %d", errno);
 }
 
 void protect(unsigned long addr, unsigned long len, int r, int w, int x)
@@ -183,10 +199,8 @@ void protect(unsigned long addr, unsigned long len, int r, int w, int x)
 
 	prot = (r ? PROT_READ : 0) | (w ? PROT_WRITE : 0) | 
 		(x ? PROT_EXEC : 0);
-	if(mprotect((void *) addr, len, prot) == -1){
-		perror("Protecting a page");
-		panic("protect failed");
-	}
+	if(mprotect((void *) addr, len, prot) == -1)
+		panic("protect failed, errno = %d", errno);
 }
 
 int wait_for_stop(int pid, int sig, int cont_type)

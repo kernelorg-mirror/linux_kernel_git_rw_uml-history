@@ -60,7 +60,8 @@ extern unsigned long get_brk(void);
 extern __u64 file_size(char *file);
 extern void stop(void);
 extern int proc_start_thread(unsigned long ip, unsigned long sp);
-extern void stack_protections(unsigned long address, int len);
+extern void stack_protections(unsigned long address);
+extern void task_protections(unsigned long address);
 extern void abandon_proc_space(int (*proc)(void *), unsigned long sp);
 extern int signals(int (*init_proc)(void *), void *sp);
 extern void map(unsigned long virt, void *p, unsigned long len, 

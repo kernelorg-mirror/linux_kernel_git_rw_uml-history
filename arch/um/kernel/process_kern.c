@@ -124,7 +124,7 @@ unsigned long alloc_stack(void)
 
 	if((page = __get_free_page(GFP_KERNEL)) == 0)
 		panic("Couldn't allocate new stack");
-	stack_protections(page, PAGE_SIZE);
+	stack_protections(page);
 	return(page);
 }
 
@@ -518,15 +518,11 @@ void force_sigbus(void)
 
 void finish_fork_handler(int sig)
 {
-	unsigned long stack;
-
 	init_flush_vm();
 	check_brk(brk_start);
 	if(current->mm != current->p_pptr->mm)
 		protect(physmem, high_physmem - physmem, 1, 1, 0);
-	stack = (unsigned long) current;
-	protect(stack + PAGE_SIZE, PAGE_SIZE, 0, 0, 0);
-	stack_protections(stack + 2 * PAGE_SIZE, 2 * PAGE_SIZE);
+	task_protections((unsigned long) current);
 	if(current->thread.request.u.fork_finish.from)
 		schedule_tail(current->thread.request.u.fork_finish.from);
 	free_page(current->thread.request.u.fork_finish.stack);
