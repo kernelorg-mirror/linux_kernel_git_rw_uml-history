@@ -97,9 +97,6 @@ int main(int argc, char **argv, char **envp)
 			new_argv[i] = argv[i - 1];
 		new_argv[argc + 1] = NULL;
 		
-#ifdef PROFILING
-		disable_profile_timer();
-#endif
 		execvp(new_argv[0], new_argv);
 		perror("execing with extended args");
 		exit(1);
@@ -108,7 +105,6 @@ int main(int argc, char **argv, char **envp)
 	linux_prog = argv[0];
 
 	set_stklim();
-	set_task_sizes();
 
 	if((new_argv = malloc((argc + 1) * sizeof(char *))) == NULL){
 		perror("Mallocing argv");
@@ -136,59 +132,10 @@ int main(int argc, char **argv, char **envp)
 	return(uml_exitcode);
 }
 
-/* Changed in  __wrap___monstartup and __wrap_malloc very early */
-static int allocating_monbuf = 0;
-
-#ifdef PROFILING
-extern void __real___monstartup (unsigned long, unsigned long);
-
-void __wrap___monstartup (unsigned long lowpc, unsigned long highpc)
-{
-	allocating_monbuf = 1;
-	__real___monstartup(lowpc, highpc);
-	allocating_monbuf = 0;
-	get_profile_timer();
-}
-#endif
-
 extern void *__real_malloc(int);
-extern unsigned long host_task_size;
-
-/* Set in __wrap_malloc early */
-static void *gmon_buf = NULL;
 
 void *__wrap_malloc(int size)
 {
-	if(allocating_monbuf){
-		unsigned long start, end;
-		int fd;
-
-		/* Turn this off now in case create_mem_file tries allocating
-		 * memory
-		 */
-		allocating_monbuf = 0;
-		fd = create_mem_file(size);
-
-		/* Calculate this here because linux_main hasn't run yet
-		 * and host_task_size figures in STACK_TOP, which figures
-		 * in kmem_end.
-		 */
-		set_task_sizes();
-
-		/* Same with stacksizelim */
-		set_stklim();
-
-		end = get_kmem_end();
-		start = (end - size) & PAGE_MASK;
-		gmon_buf = mmap((void *) start, size, PROT_READ | PROT_WRITE,
-			    MAP_SHARED | MAP_FIXED, fd, 0);
-		if(gmon_buf != (void *) start){
-			perror("Creating gprof buffer");
-			exit(1);
-		}
-		set_kmem_end(start);
-		return(gmon_buf);
-	}
 	if(kmalloc_ok && (getpid() != tracing_pid)) return(um_kmalloc(size));
 	else return(__real_malloc(size));
 }
@@ -206,10 +153,6 @@ extern void __real_free(void *);
 
 void __wrap_free(void *ptr)
 {
-	/* Could maybe unmap the gmon buffer, but we're just about to
-	 * exit anyway
-	 */
-	if(ptr == gmon_buf) return;
 	if(kmalloc_ok && (getpid() != tracing_pid)) kfree(ptr);
 	else __real_free(ptr);
 }

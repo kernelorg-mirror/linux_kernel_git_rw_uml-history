@@ -100,16 +100,10 @@ pte_t * __bad_pagetable(void)
 	return(NULL);
 }
 
-/* Set in main */
+/* Set in linux_main */
 unsigned long host_task_size;
 unsigned long task_size;
 unsigned long uml_start;
-
-void set_task_sizes(void)
-{
-	uml_start = CHOOSE_MODE_PROC(set_task_sizes_tt, set_task_sizes_skas, 0,
-				     &host_task_size, &task_size);
-}
 
 /* Set in early boot */
 unsigned long uml_physmem;
@@ -267,6 +261,9 @@ int linux_main(int argc, char **argv)
 	}
 	if(have_root == 0) add_arg(saved_command_line, DEFAULT_COMMAND_LINE);
 
+	mode_tt = !can_do_skas();
+	uml_start = CHOOSE_MODE_PROC(set_task_sizes_tt, set_task_sizes_skas, 0,
+				     &host_task_size, &task_size);
 	CHOOSE_MODE(before_mem_tt(), before_mem_skas());
 
 	uml_physmem = uml_start;
