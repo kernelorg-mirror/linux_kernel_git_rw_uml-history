@@ -18,30 +18,22 @@ int deliver_signals(void *t, int altstack)
 {
   struct task_struct *task;
   unsigned long handler;
-  int i, signal, done;
+  int signal;
 
   task = t;
-  if(task->thread.npending == 0) return(1);
-  done = 1;
-  for(i=task->thread.npending-1;i>=0;i--){
-    signal = task->thread.signals[i].signal;
-    if((altstack != (task->thread.signals[i].sp != 0)) || (signal == 0)){
-      if(signal != 0) done = 0;
-      continue;
-    }
-    task->thread.signals[i].signal = 0;
-    handler = task->thread.signals[i].handler;
-    signal_handler(task, handler, signal);
-  }
-  if(done){
-    task->thread.npending = 0;
-    sigdelsetmask(&task->thread.saved_sigs, ~_BLOCKABLE);
-    spin_lock_irq(&task->sigmask_lock);
-    task->blocked = task->thread.saved_sigs;
-    recalc_sigpending(task);
-    spin_unlock_irq(&task->sigmask_lock);  
-  }
-  return(done);
+  if(task->thread.npending == 0) panic("No signals in deliver_signals");
+  if(altstack != (task->thread.signal.sp != 0)) return(0);
+  signal = task->thread.signal.signal;
+  handler = task->thread.signal.handler;
+  task->thread.npending = 0;
+  if(handler == 0) panic("NULL signal handler");
+  signal_handler(task, handler, signal);
+  sigdelsetmask(&task->thread.saved_sigs, ~_BLOCKABLE);
+  spin_lock_irq(&task->sigmask_lock);
+  task->blocked = task->thread.saved_sigs;
+  recalc_sigpending(task);
+  spin_unlock_irq(&task->sigmask_lock);  
+  return(1);
 }
 
 /*
@@ -87,19 +79,17 @@ static int handle_signal(struct task_struct *task, unsigned long signr,
 		spin_unlock_irq(&task->sigmask_lock);
 	}
 
-	if(task->thread.npending == 
-	   sizeof(task->thread.signals)/sizeof(task->thread.signals[0]))
-	  panic("Too many queued signals");
-	task->thread.signals[task->thread.npending].signal = signr;
-	task->thread.signals[task->thread.npending].sp = 0;
+	if(task->thread.npending == 1) panic("Too many queued signals");
+	task->thread.signal.signal = signr;
+	task->thread.signal.sp = 0;
 	if (ka->sa.sa_flags & SA_ONSTACK) {
 		if (! on_sig_stack(current->thread.process_regs[UESP]))
-			task->thread.signals[task->thread.npending].sp = 
+			task->thread.signal.sp = 
 			  current->sas_ss_sp + current->sas_ss_size;
 	}
 
-	task->thread.signals[task->thread.npending++].handler =
-	  (unsigned long) handler;
+	task->thread.signal.handler = (unsigned long) handler;
+	task->thread.npending = 1;
 	task->thread.saved_sigs = save;
 
 	return(ret);
