@@ -21,7 +21,7 @@ void *_switch_to_skas(void *prev, void *next)
 	to = next;
 
 	/* XXX need to check runqueues[cpu].idle */
-	if(from->pid == 0)
+	if(current->pid == 0)
 		switch_timers(0);
 
 	to->thread.prev_sched = from;
@@ -30,7 +30,7 @@ void *_switch_to_skas(void *prev, void *next)
 	switch_threads(&from->thread.mode.skas.switch_buf, 
 		       to->thread.mode.skas.switch_buf);
 
-	if(to->pid == 0)
+	if(current->pid == 0)
 		switch_timers(1);
 
 	return(current->thread.prev_sched);
@@ -53,7 +53,6 @@ void new_thread_handler(int sig)
 		schedule_tail(current->thread.prev_sched);
 	current->thread.prev_sched = NULL;
 
-	init_new_thread_signals(1);
 	n = run_kernel_thread(fn, arg, &current->thread.exec_buf);
 	if(n == 1)
 		userspace(current->thread.extern_pid, 
@@ -153,6 +152,9 @@ static int start_kernel_proc(void *unused)
 int start_uml_skas(void)
 {
 	capture_signal_stack();
+
+	init_new_thread_signals(1);
+	idle_timer();
 
 	init_task.thread.request.u.thread.proc = start_kernel_proc;
 	init_task.thread.request.u.thread.arg = NULL;
