@@ -17,6 +17,7 @@
 #include "umid.h"
 #include "init.h"
 #include "os.h"
+#include "user_util.h"
 #include "choose-mode.h"
 
 #define UMID_LEN 64
