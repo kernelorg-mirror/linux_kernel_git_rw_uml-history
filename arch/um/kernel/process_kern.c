@@ -232,18 +232,21 @@ int ret_from_sys_call(void *t)
 
 void release_thread(struct task_struct *task)
 {
+}
+
+void exit_thread(void)
+{
   pgd_t *pgd;
   pmd_t *pmd;
   int i;
 
-  pgd = (pgd_t *) task->thread.real_mm->pgd;
+  pgd = (pgd_t *) current->thread.real_mm->pgd;
   for(i=0;i<USER_PGD_PTRS;i++){
     pmd = pmd_offset(&pgd[i], 0);
     if(pmd_present(*pmd)) free_page(pmd_page(*pmd));
   }
-  free_page((unsigned long) task->thread.real_mm->pgd);
-  kfree(task->thread.real_mm);
-  if(task->thread.extern_pid != -1) kill_pid(task->thread.extern_pid);
+  free_page((unsigned long) current->thread.real_mm->pgd);
+  kfree(current->thread.real_mm);
 }
 
 int copy_thread(int nr, unsigned long clone_flags, unsigned long esp,
@@ -289,6 +292,8 @@ int do_proc_op(void *t, int proc_id)
 		     task->thread.request.u.exec.sp, task->thread.extern_pid);
     break;
   case OP_SWITCH:
+    if((task->state == TASK_ZOMBIE) && (task->thread.extern_pid != -1))
+      kill_pid(task->thread.extern_pid);
     to = task->thread.request.u.cswitch.to;
     switch_record[switch_index].from = task;
     switch_record[switch_index].to = to;
@@ -507,6 +512,7 @@ void force_sigbus(void)
 
 void finish_fork(void)
 {
+  init_flush_vm();
   free_page(current->thread.request.u.fork_finish.stack);
   schedule_tail(current->thread.request.u.fork_finish.from);
 }
