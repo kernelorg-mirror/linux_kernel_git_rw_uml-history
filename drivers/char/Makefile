@@ -319,6 +319,8 @@ ifeq ($(CONFIG_IPMI_HANDLER),y)
   obj-y += ipmi/ipmi.o
 endif
 
+obj-$(CONFIG_DEV_ANON) += anon.o
+
 include $(TOPDIR)/Rules.make
 
 fastdep:
