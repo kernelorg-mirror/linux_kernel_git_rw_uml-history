@@ -1,12 +1,16 @@
 #include <unistd.h>
+#include <errno.h>
 #include <sys/stat.h>
 #include <sys/fcntl.h>
 
 extern void panic(char *fmt, ...);
 
-int open_fhd_fs(char *file)
+int open_fhd_fs(char *file, int openflags)
 {
-  return(open(file, O_RDWR, 0));
+  int fd;
+
+  if((fd = open(file, openflags, 0)) < 0) return(-errno);
+  else return(fd);
 }
 
 int lseek_fhd_fs(int fd, int offset)
