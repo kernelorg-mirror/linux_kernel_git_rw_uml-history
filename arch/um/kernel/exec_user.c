@@ -7,6 +7,7 @@
 #include <unistd.h>
 #include <stdlib.h>
 #include <sched.h>
+#include <errno.h>
 #include <sys/wait.h>
 #include <sys/ptrace.h>
 #include <asm/ptrace.h>
