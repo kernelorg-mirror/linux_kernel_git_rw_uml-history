@@ -31,10 +31,10 @@ void stdio_rcv_proc(int fd)
   int n;
   char ch;
 
-  if((n = read(fd, &ch, sizeof(ch))) != sizeof(ch)){
-    if(n == 0) printk("stdio_rcv_proc read EOF\n");
-    else printk("stdio_rcv_proc read failed, errno = %d\n", errno);
-    sleep(1);
+  if((n = read(fd, &ch, sizeof(ch))) < 0){
+    if(errno != EAGAIN)
+      printk("stdio_rcv_proc read failed, errno = %d\n", errno);
+    return;
   }
   stdio_receive_char(fd, ch);
 }
@@ -42,7 +42,17 @@ void stdio_rcv_proc(int fd)
 void setup_fd(int fd)
 {
   struct termios tt;
+  unsigned long flags;
 
+  if(fcntl(fd, F_GETFL, &flags) < 0){
+    perror("fcntl getting flags");
+    return;
+  }
+  flags |= O_NDELAY;
+  if(fcntl(fd, F_SETFL, &flags) < 0){
+    perror("fcntl setting flags");
+    return;
+  }  
   tcgetattr(fd, &tt);
   cfmakeraw(&tt);
   if(tcsetattr(fd, TCSADRAIN, &tt) < 0){
@@ -74,7 +84,7 @@ int open_vt(int n)
     sprintf(title, "Virtual Console %d", n);
     sprintf(flag, "-S%c%c%d", dev[strlen("/dev/pty")], 
 	    dev[strlen("/dev/ptyX")], master);
-    stack = alloc_new_stack();
+    stack = alloc_stack();
     args[0] = &flag[0];
     args[1] = &title[0];
     pid = clone(xterm_tramp, (void *) stack_sp(stack), SIGCHLD, args);
