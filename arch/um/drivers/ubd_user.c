@@ -176,6 +176,7 @@ int open_ubd_file(char *file, int *openflags, char **backing_file_out,
 		       "errno = %d\n", file, err);
 		goto error;
 	}
+	if(err) return(fd);
 	
 	if((*backing_file_out != NULL) &&
 	   strcmp(*backing_file_out, backing_file)){
