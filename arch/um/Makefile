@@ -1,6 +1,8 @@
+ARCH_DIR = arch/um
+
 include arch/$(ARCH)/Makefile-$(SUBARCH)
 
-EXTRAVERSION := $(EXTRAVERSION)-2um
+EXTRAVERSION := $(EXTRAVERSION)-3um
 include/linux/version.h: arch/$(ARCH)/Makefile
 
 # Recalculate MODLIB to reflect the EXTRAVERSION changes (via KERNELRELEASE)
@@ -9,8 +11,6 @@ include/linux/version.h: arch/$(ARCH)/Makefile
 # a sufficient workaround until we no longer need architecture dependent
 # EXTRAVERSION...
 MODLIB := $(INSTALL_MOD_PATH)/lib/modules/$(KERNELRELEASE)
-
-ARCH_DIR = arch/um
 
 MAKEBOOT = $(MAKE) -C $(ARCH_DIR)/boot
 
@@ -28,8 +28,8 @@ PROFILE += -pg -DPROFILING
 LINK_PROFILE = $(PROFILE) -Wl,--wrap,__monstartup
 endif
 
-SUBDIRS += $(ARCH_DIR)/fs $(ARCH_DIR)/drivers $(ARCH_DIR)/kernel \
-	$(ARCH_DIR)/sys-$(SUBARCH)
+SUBDIRS += $(ARCH_DIR)/fs $(ARCH_DIR)/drivers \
+	$(ARCH_DIR)/kernel $(ARCH_DIR)/sys-$(SUBARCH)
 
 LIBS += $(shell [ -e $(ARCH_DIR)/fs/fs.o ] && echo $(ARCH_DIR)/fs/fs.o) \
 	$(ARCH_DIR)/kernel/um.o $(ARCH_DIR)/drivers/um_drivers.o \
@@ -66,7 +66,10 @@ SYMLINK_HEADERS = include/asm-um/archparam.h include/asm-um/system.h \
 
 ARCH_SYMLINKS = include/asm-um/arch arch/um/include/sysdep $(SYMLINK_HEADERS)
 
-linux: $(ARCH_SYMLINKS) $(ARCH_DIR)/main.o vmlinux $(ARCH_DIR)/link.ld
+GEN_HEADERS = $(ARCH_DIR)/include/task.h
+
+linux: $(ARCH_SYMLINKS) $(SYS_HEADERS) $(GEN_HEADERS) $(ARCH_DIR)/main.o \
+	vmlinux $(ARCH_DIR)/link.ld
 	mv vmlinux vmlinux.o
 	$(CC) -Wl,-T,$(ARCH_DIR)/link.ld $(LINK_PROFILE) $(LINK_WRAPS) \
 		-o linux -static $(ARCH_DIR)/main.o vmlinux.o -L/usr/lib
@@ -87,13 +90,14 @@ archmrproper:
 		$(ARCH_DIR)/link.ld \
 		$(addprefix $(ARCH_DIR)/kernel/,$(KERN_SYMLINKS))
 
-archclean:
+archclean: sysclean
+	$(MAKE) $(MFLAGS) -C $(ARCH_DIR)/util clean
 	find . \( -name '*.bb' -o -name '*.bbg' -o -name '*.da' \
 		-o -name '*.gcov' \) -type f -print | xargs rm -f
-	rm -f linux x.i gmon.out $(ARCH_DIR)/link.ld
+	rm -f linux x.i gmon.out $(ARCH_DIR)/link.ld $(GEN_HEADERS)
 	@$(MAKEBOOT) clean
 
-archdep: $(ARCH_SYMLINKS)
+archdep: 
 	@$(MAKEBOOT) dep
 
 $(SYMLINK_HEADERS):
@@ -106,5 +110,12 @@ include/asm-um/arch:
 
 arch/um/include/sysdep:
 	cd $(TOPDIR)/arch/um/include && ln -sf sysdep-$(SUBARCH) sysdep
+
+$(ARCH_DIR)/include/task.h : $(ARCH_DIR)/util/mk_task
+	$< > $@
+
+$(ARCH_DIR)/util/mk_task : $(ARCH_DIR)/util/mk_task_user.c \
+	$(ARCH_DIR)/util/mk_task_kern.c 
+	$(MAKE) $(MFLAGS) -C $(ARCH_DIR)/util all
 
 export SUBARCH USER_CFLAGS
