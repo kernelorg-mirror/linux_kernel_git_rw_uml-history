@@ -332,57 +332,6 @@ void close_fd(int fd)
 	close(fd);
 }
 
-#define UMID_LEN 64
-char umid[UMID_LEN] = { 0 };
-
-void create_pid_file(char *name)
-{
-	char tmp[sizeof("/tmp/uml/") + UMID_LEN + 1];
-	int fd;
-	static int umid_inited = 0;
-
-	if(umid_inited){
-		printk("Unique machine name can't be set twice\n");
-		return;
-	}
-	if((mkdir("/tmp/uml", 0777) < 0) &&
-	   (errno != EEXIST)){
-		printk("Failed to create /tmp/uml - errno = %s\n", errno);
-		return;
-	}
-	umid_inited = 1;
-	if(strlen(name) > UMID_LEN - 1)
-		printk("Unique machine name is being truncated to %s "
-		       "characters\n", UMID_LEN);
-	strncpy(umid, name, UMID_LEN - 1);
-	umid[UMID_LEN - 1] = '\0';
-	sprintf(tmp, "/tmp/uml/%s", umid);
-	if((fd = open(tmp, O_RDWR | O_CREAT | O_EXCL, 0644)) < 0){
-		printk("Open of machine pid file \"%s\" failed - "
-		       "errno = %d\n", umid, errno);
-		return;
-	}
-	sprintf(tmp, "%d\n", getpid());
-	if(write(fd, tmp, strlen(tmp)) != strlen(tmp))
-		printk("Write of pid file failed - errno = %d\n", errno);
-	close(fd);
-}
-
-void remove_pid_file(void)
-{
-	char tmp[sizeof("/tmp/uml/") + UMID_LEN + 1];
-
-	if(umid[0] == '\0') return;
-	sprintf(tmp, "/tmp/uml/%s", umid);
-	unlink(tmp);
-	return;
-}
-
-char *get_umid(void)
-{
-	return(umid);
-}
-
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.
  * Emacs will notice this stuff at the end of the file and automatically

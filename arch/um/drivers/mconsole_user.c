@@ -12,7 +12,9 @@
 #include <sys/uio.h>
 #include <sys/un.h>
 #include <unistd.h>
+#include "user.h"
 #include "mconsole.h"
+#include "umid.h"
 
 static struct mconsole_command commands[] = {
 	{ "version", mconsole_version },
@@ -20,9 +22,10 @@ static struct mconsole_command commands[] = {
 	{ "reboot", mconsole_reboot },
 	{ "config", mconsole_config },
 	{ "remove", mconsole_remove },
+	{ "help", mconsole_help },
 };
 
-char socket_name[128];
+char socket_name[256];
 
 static int has_correct_credentials(struct msghdr *msg)
 {
@@ -103,36 +106,30 @@ int unlink_socket(void)
 int create_listening_socket(void)
 {
 	struct sockaddr_un addr;
-	int sock;
-	int yes = 1;
+	char file[256];
+	int sock, err, yes = 1;
 
 	sock = socket(PF_UNIX, SOCK_DGRAM, 0);
 	if (sock < 0) {
-		perror("socket");
-		return -1;
+		printk("create_listening_socket - socket failed, errno = %d\n",
+		       errno);
+		return(-1);
 	}
 
 	addr.sun_family = AF_UNIX;
 
-	while (1) {
-		int err;
-		char *temp;
+	if(umid_file_name("mconsole", file, sizeof(file))) return(-1);
 
-		temp = tempnam("/tmp", "uml");
-		if (temp == NULL)
-			return -1;
+	strcpy(socket_name, file);
+	strcpy(addr.sun_path, file);
 
-		strcpy(socket_name, temp);
-		strcpy(addr.sun_path, temp);
-
-		err = bind(sock, (struct sockaddr *) &addr, sizeof(addr));
-		if (err < 0) {
-			if (errno != EADDRINUSE) {
-				perror("bind");
-				return -1;
-			}
-		} else
-			break;
+	err = bind(sock, (struct sockaddr *) &addr, sizeof(addr));
+	if (err < 0) {
+		if (errno != EADDRINUSE) {
+			printk("create_listening_socket - bind failed, "
+			       "errno = %d\n", errno);
+			return(-1);
+		}
 	}
 
 	setsockopt(sock, SOL_SOCKET, SO_PASSCRED, &yes, sizeof(yes));

@@ -774,8 +774,8 @@ int get_restore_regs(void *t)
 	return(task->thread.request.u.tracing.restore_regs);
 }
 
-extern void remove_pid_file(void);
-__exitcall(remove_pid_file);
+extern void remove_umid_dir(void);
+__exitcall(remove_umid_dir);
 
 extern exitcall_t __exitcall_begin, __exitcall_end;
 

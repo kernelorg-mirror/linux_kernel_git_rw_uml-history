@@ -4,7 +4,7 @@ OBJS = process.o current.o exec_kern.o exec_user.o init_task.o irq.o \
 	irq_user.o mem.o mem_user.o ptrace.o reboot.o resource.o \
 	setup.o signal_user.o smp.o syscall_kern.o syscall_user.o \
 	sys_call_table.o time.o time_kern.o tlb.o trap_kern.o \
-	trap_user.o um_arch.o user_util.o uaccess_user.o
+	trap_user.o uaccess_user.o um_arch.o umid.o user_util.o
 
 OX_OBJS = ksyms.o process_kern.o signal_kern.o user_syms.o
 
@@ -53,10 +53,13 @@ time.o: time.c
 trap_user.o: trap_user.c
 	$(CC) $(USER_CFLAGS) -c -o $@ $<
 
-user_util.o: user_util.c
+uaccess_user.o: uaccess_user.c
 	$(CC) $(USER_CFLAGS) -c -o $@ $<
 
-uaccess.o: uaccess_user.c
+umid.o: umid.c
+	$(CC) $(USER_CFLAGS) -c -o $@ $<
+
+user_util.o: user_util.c
 	$(CC) $(USER_CFLAGS) -c -o $@ $<
 
 unmap.o: unmap.c
