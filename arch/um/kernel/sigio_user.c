@@ -345,13 +345,13 @@ void write_sigio_workaround(void)
 	if(write_sigio_pid != -1) return;
 
 	/* XXX This needs SMP locking */
-	err = os_pipe(write_sigio_fds, 1);
+	err = os_pipe(write_sigio_fds, 1, 1);
 	if(err){
 		printk("write_sigio_workaround - os_pipe 1 failed, "
 		       "errno = %d\n", -err);
 		return;
 	}
-	err = os_pipe(sigio_private, 1);
+	err = os_pipe(sigio_private, 1, 1);
 	if(err){
 		printk("write_sigio_workaround - os_pipe 2 failed, "
 		       "errno = %d\n", -err);

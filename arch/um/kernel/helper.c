@@ -57,7 +57,7 @@ int run_helper(void (*pre_exec)(void *), void *pre_data, char **argv,
 	else stack = alloc_stack(0, um_in_interrupt());
 	if(stack == 0) return(-ENOMEM);
 
-	err = os_pipe(fds, 1);
+	err = os_pipe(fds, 1, 0);
 	if(err){
 		printk("run_helper : pipe failed, errno = %d\n", -err);
 		return(err);

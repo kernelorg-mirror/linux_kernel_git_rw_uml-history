@@ -41,13 +41,13 @@ int start_watchdog(int *in_fd_ret, int *out_fd_ret, char *sock)
 				  NULL };
 	char **args = NULL;
 
-	err = os_pipe(in_fds, 1);
+	err = os_pipe(in_fds, 1, 0);
 	if(err){
 		printk("harddog_open - os_pipe failed, errno = %d\n", -err);
 		return(err);
 	}
 
-	err = os_pipe(out_fds, 1);
+	err = os_pipe(out_fds, 1, 0);
 	if(err){
 		printk("harddog_open - os_pipe failed, errno = %d\n", -err);
 		return(err);

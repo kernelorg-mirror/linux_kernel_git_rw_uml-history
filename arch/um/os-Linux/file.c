@@ -166,12 +166,15 @@ int os_file_size(char *file, long long *size_out)
 	return(0);
 }
 
-int os_pipe(int *fds, int stream)
+int os_pipe(int *fds, int stream, int close_on_exec)
 {
 	int err, type = stream ? SOCK_STREAM : SOCK_DGRAM;
 
 	err = socketpair(AF_UNIX, type, 0, fds);
 	if(err) return(-errno);
+
+	if(!close_on_exec)
+		return(0);
 
 	if((fcntl(fds[0], F_SETFD, 1) < 0) || (fcntl(fds[1], F_SETFD, 1) < 0))
 		printk("os_pipe : Setting FD_CLOEXEC failed, errno = %d", 

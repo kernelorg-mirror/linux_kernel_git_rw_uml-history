@@ -156,7 +156,7 @@ int port_connection(int fd, int *socket, int *pid_out)
 
 	if((new = accept(fd, NULL, 0)) < 0) return(-errno);
 
-	err = os_pipe(socket, 0);
+	err = os_pipe(socket, 0, 0);
 	if(err) goto out_close;
 
 	data = ((struct port_pre_exec_data)

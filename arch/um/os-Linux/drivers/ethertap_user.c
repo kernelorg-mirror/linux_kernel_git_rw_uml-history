@@ -142,13 +142,13 @@ static int etap_open(void *data)
 	err = tap_open_common(pri->dev, pri->gate_addr);
 	if(err) return(err);
 
-	err = os_pipe(data_fds, 0);
+	err = os_pipe(data_fds, 0, 0);
 	if(err){
 		printk("data os_pipe failed - errno = %d\n", -err);
 		return(err);
 	}
 
-	err = os_pipe(control_fds, 1);
+	err = os_pipe(control_fds, 1, 0);
 	if(err){
 		printk("control os_pipe failed - errno = %d\n", -err);
 		return(err);

@@ -110,7 +110,7 @@ static int idle_proc(void *unused)
 	unhash_process(current);
 
 	cpu = current->processor;
-	err = os_pipe(cpu_data[cpu].ipi_pipe, 1);
+	err = os_pipe(cpu_data[cpu].ipi_pipe, 1, 1);
 	if(err){
 		panic("CPU#%d failed to create IPI pipe, errno = %d", cpu, 
 		      -err);
@@ -163,7 +163,7 @@ void smp_boot_cpus(void)
 	set_bit(0, &cpu_online_map);
 	set_bit(0, &smp_callin_map);
 
-	err = os_pipe(cpu_data[0].ipi_pipe, 1);
+	err = os_pipe(cpu_data[0].ipi_pipe, 1, 1);
 	if(err)	panic("CPU#0 failed to create IPI pipe, errno = %d", -err);
 
 	activate_ipi(cpu_data[0].ipi_pipe[0], current->thread.extern_pid);

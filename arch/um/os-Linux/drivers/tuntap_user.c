@@ -151,7 +151,7 @@ static int tuntap_open(void *data)
 		}
 	}
 	else {
-		err = os_pipe(fds, 0);
+		err = os_pipe(fds, 0, 0);
 		if(err){
 			printk("tuntap_open : os_pipe failed - errno = %d\n",
 			       -err);

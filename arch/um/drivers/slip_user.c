@@ -75,7 +75,7 @@ static int slip_tramp(char **argv, int fd)
 	char *output;
 	int status, pid, fds[2], err, output_len;
 
-	err = os_pipe(fds, 1);
+	err = os_pipe(fds, 1, 0);
 	if(err){
 		printk("slip_tramp : pipe failed, errno = %d\n", -err);
 		return(err);

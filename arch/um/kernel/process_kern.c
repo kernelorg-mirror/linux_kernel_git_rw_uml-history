@@ -101,7 +101,7 @@ void set_init_pid(int pid)
 	int err;
 
 	init_task.thread.extern_pid = pid;
-	err = os_pipe(init_task.thread.switch_pipe, 1);
+	err = os_pipe(init_task.thread.switch_pipe, 1, 1);
 	if(err)	panic("Can't create switch pipe for init_task, errno = %d", 
 		      err);
 }
@@ -358,7 +358,7 @@ int copy_thread(int nr, unsigned long clone_flags, unsigned long sp,
 		p->thread.request.u.thread = current->thread.request.u.thread;
 	}
 
-	err = os_pipe(p->thread.switch_pipe, 1);
+	err = os_pipe(p->thread.switch_pipe, 1, 1);
 	if(err){
 		printk("copy_thread : pipe failed, errno = %d\n", -err);
 		return(err);

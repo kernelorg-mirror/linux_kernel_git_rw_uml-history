@@ -165,7 +165,7 @@ static int change_tramp(char **argv, char *output, int output_len)
 	int pid, fds[2], err;
 	struct change_pre_exec_data pe_data;
 
-	err = os_pipe(fds, 1);
+	err = os_pipe(fds, 1, 0);
 	if(err){
 		printk("change_tramp - pipe failed, errno = %d\n", -err);
 		return(err);

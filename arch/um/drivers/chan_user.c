@@ -159,7 +159,7 @@ void setup_tracer_winch(void)
 {
 	int err;
 
-	err = os_pipe(tracer_winch, 1);
+	err = os_pipe(tracer_winch, 1, 1);
 	if(err){
 		printk("setup_tracer_winch : os_pipe failed, errno = %d\n", 
 		       -err);
@@ -175,7 +175,7 @@ static int winch_tramp(int fd, void *device_data, int *fd_out)
 	int fds[2], pid, n, err;
 	char c;
 
-	err = os_pipe(fds, 1);
+	err = os_pipe(fds, 1, 1);
 	if(err){
 		printk("winch_tramp : os_pipe failed, errno = %d\n", -err);
 		return(err);
