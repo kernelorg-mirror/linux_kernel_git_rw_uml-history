@@ -375,33 +375,33 @@ static struct inode *get_inode(struct super_block *sb, struct dentry *dentry,
 		type = file_type(name, &rdev);
 		kfree(name);
 	}
-	else type = HOSTFS_DIR;
+	else type = OS_TYPE_DIR;
 	inode->i_sb = sb;
 
 	err = 0;
-	if(type == HOSTFS_SYMLINK)
+	if(type == OS_TYPE_SYMLINK)
 		inode->i_op = &page_symlink_inode_operations;
-	else if(type == HOSTFS_DIR)
+	else if(type == OS_TYPE_DIR)
 		inode->i_op = &hostfs_dir_iops;
 	else inode->i_op = &hostfs_iops;
 
-	if(type == HOSTFS_DIR) inode->i_fop = &hostfs_dir_fops;
+	if(type == OS_TYPE_DIR) inode->i_fop = &hostfs_dir_fops;
 	else inode->i_fop = &hostfs_file_fops;
 
-	if(type == HOSTFS_SYMLINK) inode->i_mapping->a_ops = &hostfs_link_aops;
+	if(type == OS_TYPE_SYMLINK) inode->i_mapping->a_ops = &hostfs_link_aops;
 	else inode->i_mapping->a_ops = &hostfs_aops;
 
 	switch (type) {
-	case HOSTFS_CHARDEV:
+	case OS_TYPE_CHARDEV:
 		init_special_inode(inode, S_IFCHR, rdev);
 		break;
-	case HOSTFS_BLOCDEV:
+	case OS_TYPE_BLOCKDEV:
 		init_special_inode(inode, S_IFBLK, rdev);
 		break;
-	case HOSTFS_FIFO:
+	case OS_TYPE_FIFO:
 		init_special_inode(inode, S_IFIFO, 0);
 		break;
-	case HOSTFS_SOCK:
+	case OS_TYPE_SOCK:
 		init_special_inode(inode, S_IFSOCK, 0);
 		break;
 	}
