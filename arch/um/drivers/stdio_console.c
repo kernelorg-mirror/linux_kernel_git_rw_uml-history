@@ -28,18 +28,18 @@ static struct termios *console_termios_locked[MAX_TTYS];
 static int console_refcount;
 
 static struct vt {
-	int fd;
+	int in_fd;
+	int out_fd;
 	int count;
 	int xterm_pid;
-} vts[MAX_TTYS] = { { 0, 0, -1 }, 
-		    [ 1 ... MAX_TTYS - 1 ] = { -1, 0, -1 } };
+} vts[MAX_TTYS] = { { 0, 1, 0, -1 }, 
+		    [ 1 ... MAX_TTYS - 1 ] = { -1, -1, 0, -1 } };
 
 void con_handler(int irq, void *dev, struct pt_regs *unused)
 {
 	struct vt *term = dev;
 
-	stdio_rcv_proc(term->fd);
-	reactivate_fd(term->fd);
+	if(stdio_rcv_proc(term->in_fd))	reactivate_fd(term->in_fd);
 }
 
 DECLARE_MUTEX(stdio_sem);
@@ -50,14 +50,15 @@ static int open_console(int line)
 
 	down(&stdio_sem);
 	if(vts[line].count == 0){
-		vts[line].fd = open_vt(line, &vts[line].xterm_pid);
-		if(vts[line].fd < 0){
+		open_vt(line, &vts[line].xterm_pid, &vts[line].in_fd,
+			&vts[line].out_fd);
+		if(vts[line].in_fd < 0){
 			printk("Failed to open virtual console %d, "
-			       "errno = %d\n", line, -vts[line].fd);
+			       "errno = %d\n", line, -vts[line].in_fd);
 			up(&stdio_sem);
-			return(vts[line].fd);
+			return(vts[line].in_fd);
 		}
-		if((err = um_request_irq(CONSOLE_IRQ, vts[line].fd, 
+		if((err = um_request_irq(CONSOLE_IRQ, vts[line].in_fd, 
 					 con_handler, SA_SHIRQ | SA_INTERRUPT, 
 					 "console", &vts[line])) != 0){
 			printk("stdio_init : request_irq failed - "
@@ -77,7 +78,7 @@ static int con_open(struct tty_struct * tty, struct file * filp)
 
 	line = MINOR(tty->device) - tty->driver.minor_start;
 	ret = open_console(line);
-	update_console_size(vts[line].fd, &tty->winsize.ws_row, 
+	update_console_size(vts[line].in_fd, &tty->winsize.ws_row, 
 			    &tty->winsize.ws_col);	
 	return(ret);
 }
@@ -91,8 +92,11 @@ static void con_close(struct tty_struct * tty, struct file * filp)
 	if(vts[line].count == 0){
 		free_irq(CONSOLE_IRQ, &vts[line]);
 		if(vts[line].xterm_pid != -1) kill_pid(vts[line].xterm_pid);
-		if(line != 0) close(vts[line].fd);
-		vts[line] = ((struct vt) { -1, 0, -1 });
+		if(line != 0){
+			close(vts[line].in_fd);
+			close(vts[line].out_fd);
+		}
+		vts[line] = ((struct vt) { -1, -1, 0, -1 });
 		if(line == 0) printk("Closing the main console\n");
 	}
 }
@@ -103,7 +107,7 @@ static int con_write(struct tty_struct * tty, int from_user,
 	int line;
 
 	line = MINOR(tty->device) - tty->driver.minor_start;
-	stdio_write(vts[line].fd, buf, count);
+	stdio_write(vts[line].out_fd, buf, count);
 	return(count);
 }
 
@@ -179,9 +183,9 @@ __initcall(stdio_init);
 static void console_write(struct console *console, const char *string, 
 			  unsigned len)
 {
-	cooked(vts[console->index].fd);
-	stdio_write(vts[console->index].fd, string, len);
-	raw(vts[console->index].fd, 0);
+	cooked(vts[console->index].out_fd);
+	stdio_write(vts[console->index].out_fd, string, len);
+	raw(vts[console->index].out_fd, 0);
 }
 
 static kdev_t console_device(struct console *c)
@@ -220,7 +224,7 @@ void stdio_receive_char(int fd, char ch)
 	int i;
 
 	for(i=0;i<MAX_TTYS;i++){
-		if(vts[i].fd == fd) break;
+		if(vts[i].in_fd == fd) break;
 	}
 	if(i == MAX_TTYS){
 		printk("Input received on unknown terminal - fd = %d\n", fd);

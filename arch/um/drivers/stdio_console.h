@@ -9,8 +9,8 @@
 extern int stdio_console_thread(unsigned long sp);
 extern void stdio_receive_char(int fd, char ch);
 extern int stdio_start_thread(int pid);
-extern void stdio_rcv_proc(int fd);
-extern int open_vt(int n, int *pid_out);
+extern int stdio_rcv_proc(int fd);
+extern void open_vt(int n, int *pid_out, int *in_fd_out, int *out_fd_out);
 extern void stdio_write(int fd, const char *string, int len);
 extern void update_console_size(int fd, unsigned short *rows_out, 
 				unsigned short *cols_out);

@@ -23,22 +23,27 @@ void stdio_write(int fd, const char *string, int len)
 	write(fd, string, len);
 }
 
-void stdio_rcv_proc(int fd)
+int stdio_rcv_proc(int fd)
 {
-	int n;
+	int n, count = 0;
 	char ch;
 
-	while((n = read(fd, &ch, sizeof(ch))) == sizeof(ch))
+	while((n = read(fd, &ch, sizeof(ch))) == sizeof(ch)){
 		stdio_receive_char(fd, ch);
+		count++;
+	}
 	if((n < 0) && (errno != EAGAIN))
 		printk("stdio_rcv_proc read failed, errno = %d\n", errno);
+	return(count > 0);
 }
 
 struct termios cooked_tt;
 
 void save_console_flags(void)
 {
-	tcgetattr(0, &cooked_tt);
+	if(isatty(0)) tcgetattr(0, &cooked_tt);
+	else if(isatty(1)) tcgetattr(1, &cooked_tt);
+	else tcgetattr(2, &cooked_tt);
 }
 
 void cooked(int fd)
@@ -72,17 +77,23 @@ static void xterm_tramp(void *arg)
 
 extern int stdio_xterm;
 
-int open_vt(int n, int *pid_out)
+void open_vt(int n, int *pid_out, int *in_fd_out, int *out_fd_out)
 {
 	struct xterm_info info;
 	int master, slave;
 	char dev[] = "/dev/ptyXX", c;
 
-	if(n == 0) slave = 0;
+	if(n == 0){
+		*in_fd_out = 0;
+		raw(0, 1);
+		*out_fd_out = 1;
+		raw(1, 1);
+		return;
+	}
 	else {
 		master = getmaster(dev, 1);
-		if(master == -1) return(-1);
-		if(!stdio_xterm){
+		if(master == -1) slave = -1;
+		else if(!stdio_xterm){
 			printk("Virtual console #%d opened on %s\n",
 			       n, dev);
 			slave = master;
@@ -90,7 +101,10 @@ int open_vt(int n, int *pid_out)
 		else {
 			dev[strlen("/dev/")] = 't';
 			slave = open(dev, O_RDWR);
-			if(slave == -1) return(-errno);
+			if(slave == -1){
+				 *in_fd_out = -errno;
+				 return;
+			}
 			info.tty[0] = dev[strlen("/dev/pty")];
 			info.tty[1] = dev[strlen("/dev/ptyX")];
 			info.fd = master;
@@ -102,7 +116,8 @@ int open_vt(int n, int *pid_out)
 		}
 	}
 	raw(slave, 1);
-	return(slave);
+	*in_fd_out = slave;
+	*out_fd_out = slave;
 }
 
 void update_console_size(int fd, unsigned short *rows_out, 
