@@ -61,7 +61,7 @@ if [ "$CONFIG_NET" = "y" ]; then
       bool 'Ethertap transport' CONFIG_NET_ETHERTAP
       bool 'Daemon transport' CONFIG_NET_DAEMON
       bool 'Slip transport' CONFIG_NET_SLIP
-      bool 'Mulitcast transport' CONFIG_NET_MCAST
+      bool 'Multicast transport' CONFIG_NET_MCAST
    fi
    endmenu
 fi
