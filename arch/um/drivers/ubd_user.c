@@ -60,7 +60,6 @@ static int backing_file_mismatch(char *file, __u64 size, time_t mtime)
 	long long actual;
 	int err;
 
-	printk("%ld", htonll(size));
   	if(stat64(file, &buf) < 0){
 		printk("Failed to stat backing file \"%s\", errno = %d\n",
 		       file, errno);
@@ -105,8 +104,9 @@ int open_ubd_file(char *file, struct openflags *openflags,
 {
 	time_t mtime;
 	__u64 size;
+	__u32 version, align;
 	char *backing_file;
-        int fd, err, sectorsize, magic, same, mode = 0644;
+        int fd, err, sectorsize, same, mode = 0644;
 
         if((fd = os_open_file(file, *openflags, mode)) < 0){
 		if((fd == -ENOENT) && (create_cow_out != NULL))
@@ -121,17 +121,17 @@ int open_ubd_file(char *file, struct openflags *openflags,
 	err = os_lock_file(fd, openflags->w);
 	if(err){
 		printk("Failed to lock '%s', errno = %d\n", file, -err);
-		goto error;
+		goto out_close;
 	}
 	
 	if(backing_file_out == NULL) return(fd);
 
-	err = read_cow_header(file_reader, &fd, &magic, &backing_file, &mtime, 
-			      &size, &sectorsize, bitmap_offset_out);
+	err = read_cow_header(file_reader, &fd, &version, &backing_file, &mtime,
+			      &size, &sectorsize, &align, bitmap_offset_out);
 	if(err && (*backing_file_out != NULL)){
 		printk("Failed to read COW header from COW file \"%s\", "
 		       "errno = %d\n", file, err);
-		goto error;
+		goto out_close;
 	}
 	if(err) return(fd);
 
@@ -141,8 +141,8 @@ int open_ubd_file(char *file, struct openflags *openflags,
 
 	if(!same && !backing_file_mismatch(*backing_file_out, size, mtime)){
 		printk("Switching backing file to '%s'\n", *backing_file_out);
-		err = write_cow_header(file, fd, *backing_file_out, 
-				       sectorsize, &size);
+		err = write_cow_header(file, fd, *backing_file_out,
+				       sectorsize, align, &size);
 		if(err){
 			printk("Switch failed, errno = %d\n", err);
 			return(err);
@@ -151,20 +151,20 @@ int open_ubd_file(char *file, struct openflags *openflags,
 	else {
 		*backing_file_out = backing_file;
 		err = backing_file_mismatch(*backing_file_out, size, mtime);
-		if(err) goto error;
+		if(err) goto out_close;
 	}
 
-	cow_sizes(size, sectorsize, *bitmap_offset_out, bitmap_len_out, 
-		  data_offset_out);
+	cow_sizes(version, size, sectorsize, align, *bitmap_offset_out, 
+		  bitmap_len_out, data_offset_out);
 
         return(fd);
- error:
+ out_close:
 	os_close_file(fd);
 	return(err);
 }
 
 int create_cow_file(char *cow_file, char *backing_file, struct openflags flags,
-		    int sectorsize, int *bitmap_offset_out, 
+		    int sectorsize, int alignment, int *bitmap_offset_out, 
 		    unsigned long *bitmap_len_out, int *data_offset_out)
 {
 	int err, fd;
@@ -178,7 +178,7 @@ int create_cow_file(char *cow_file, char *backing_file, struct openflags flags,
 		goto out;
 	}
 
-	err = init_cow_file(fd, cow_file, backing_file, sectorsize, 
+	err = init_cow_file(fd, cow_file, backing_file, sectorsize, alignment,
 			    bitmap_offset_out, bitmap_len_out, 
 			    data_offset_out);
 	if(!err)
@@ -207,12 +207,40 @@ int write_ubd_fs(int fd, char *buffer, int len)
 	else return(n);
 }
 
+static int update_bitmap(struct io_thread_req *req)
+{
+	int n;
+
+	if(req->cow_offset == -1)
+		return(0);
+
+	if(os_seek_file(req->fds[1], req->cow_offset) != 0){
+		printk("do_io - bitmap lseek failed : errno = %d\n", errno);
+		return(1);
+	}
+
+	n = write(req->fds[1], &req->bitmap_words, sizeof(req->bitmap_words));
+	if(n != sizeof(req->bitmap_words)){
+		printk("do_io - bitmap update returned %d : errno = %d "
+		       "fd = %d\n", n, errno, req->fds[1]);
+		return(1);
+	}
+
+	return(0);
+}
+
 void do_io(struct io_thread_req *req)
 {
 	char *buf;
 	unsigned long len;
 	int n, nsectors, start, end, bit;
 	__u64 off;
+
+	if(req->op == UBD_MMAP){
+		n = *((int *) req->buffer);
+		req->error = update_bitmap(req);
+		return;
+	}
 
 	nsectors = req->length / req->sectorsize;
 	start = 0;
@@ -224,8 +252,6 @@ void do_io(struct io_thread_req *req)
 				    &req->sector_mask) == bit))
 			end++;
 
-		if(end != nsectors)
-			printk("end != nsectors\n");
 		off = req->offset + req->offsets[bit] + 
 			start * req->sectorsize;
 		len = (end - start) * req->sectorsize;
@@ -266,24 +292,7 @@ void do_io(struct io_thread_req *req)
 		start = end;
 	} while(start < nsectors);
 
-	if(req->cow_offset != -1){
-		if(os_seek_file(req->fds[1], req->cow_offset) != 0){
-			printk("do_io - bitmap lseek failed : errno = %d\n",
-			       errno);
-			req->error = 1;
-			return;
-		}
-		n = write(req->fds[1], &req->bitmap_words, 
-			  sizeof(req->bitmap_words));
-		if(n != sizeof(req->bitmap_words)){
-			printk("do_io - bitmap update returned %d : "
-			       "errno = %d fd = %d\n", n, errno, req->fds[1]);
-			req->error = 1;
-			return;
-		}
-	}
-	req->error = 0;
-	return;
+	req->error = update_bitmap(req);
 }
 
 /* Changed in start_io_thread, which is serialized by being called only
@@ -337,28 +346,6 @@ int start_io_thread(unsigned long sp, int *fd_out)
 	}
 	return(pid);
 }
-
-#ifdef notdef
-int start_io_thread(unsigned long sp, int *fd_out)
-{
-	int pid;
-
-	if((kernel_fd = get_pty()) < 0) return(-1);
-	raw(kernel_fd, 0);
-	if((*fd_out = open(ptsname(kernel_fd), O_RDWR)) < 0){
-		printk("Couldn't open tty for IO\n");
-		return(-1);
-	}
-
-	pid = clone(io_thread, (void *) sp, CLONE_FILES | CLONE_VM | SIGCHLD,
-		    NULL);
-	if(pid < 0){
-		printk("start_io_thread - clone failed : errno = %d\n", errno);
-		return(-errno);
-	}
-	return(pid);
-}
-#endif
 
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.

@@ -389,7 +389,7 @@ static int cow_open(struct inode *inode, struct file *filp)
 	mm_segment_t fs;
 	struct cow *dev;
 	__u64 size;
-	__u32 magic;
+	__u32 version, align;
 	time_t mtime;
 	char *backing_file;
 	int n, offset, err = 0;
@@ -451,17 +451,19 @@ static int cow_open(struct inode *inode, struct file *filp)
 			goto out;
 		}
 		
-		err = read_cow_header(reader, &dev->cow_dev, &magic, 
+		err = read_cow_header(reader, &dev->cow_dev, &version, 
 				      &backing_file, &mtime, &size,
-				      &dev->sectorsize, &dev->bitmap_offset);
+				      &dev->sectorsize, &align, 
+				      &dev->bitmap_offset);
 		if(err){
 			printk(KERN_ERR "cow_open - read_cow_header failed, "
 			       "err = %d\n", err);
 			goto out;
 		}
 
-		cow_sizes(size, dev->sectorsize, dev->bitmap_offset, 
-			  &dev->bitmap_len, &dev->data_offset);
+		cow_sizes(version, size, dev->sectorsize, align, 
+			  dev->bitmap_offset, &dev->bitmap_len, 
+			  &dev->data_offset);
 		dev->bitmap = (void *) vmalloc(dev->bitmap_len);
 		if(dev->bitmap == NULL){
 			err = -ENOMEM;
