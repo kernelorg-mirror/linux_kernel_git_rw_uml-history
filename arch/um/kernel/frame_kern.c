@@ -5,9 +5,11 @@
 
 #include "asm/ptrace.h"
 #include "asm/uaccess.h"
+#include "asm/signal.h"
 #include "frame.h"
 #include "frame_kern.h"
 #include "sigcontext.h"
+#include "sigcontext_kern.h"
 #include "sysdep/ptrace.h"
 
 int copy_siginfo_to_user(siginfo_t *to, siginfo_t *from)
@@ -62,7 +64,8 @@ static int copy_restorer(void (*restorer)(void), unsigned long start,
 int setup_signal_stack_si(unsigned long stack_top, int sig, 
 			  unsigned long handler, void (*restorer)(void), 
 			  struct pt_regs *regs, void *context_sc, 
-			  siginfo_t *info)
+			  siginfo_t *info, struct arch_signal_context *arch, 
+			  sigset_t *mask)
 {
 	unsigned long start, sc;
 	void *sip;
@@ -77,10 +80,11 @@ int setup_signal_stack_si(unsigned long stack_top, int sig,
 	   copy_to_user((void *) start, signal_frame_si.data,
 			signal_frame_si.len) ||
 	   copy_to_user((void *) (start + signal_frame_si.sig_index), &sig, 
-				 sizeof(sig)) ||
+			sizeof(sig)) ||
 	   copy_siginfo_to_user(sip, info) ||
 	   copy_to_user((void *) (start + signal_frame_si.sip_index), &sip,
 			sizeof(sip)) ||
+	   copy_sigmask_to_user(mask, NULL, arch) ||
 	   copy_restorer(restorer, start, signal_frame_si.sr_index,
 			 signal_frame_si.sr_relative))
 		return(1);
@@ -92,7 +96,8 @@ int setup_signal_stack_si(unsigned long stack_top, int sig,
 
 int setup_signal_stack_sc(unsigned long stack_top, int sig, 
 			  unsigned long handler, void (*restorer)(void), 
-			  struct pt_regs *regs, void *context_sc)
+			  struct pt_regs *regs, void *context_sc,
+			  struct arch_signal_context *arch, sigset_t *mask)
 {
 	unsigned long start = stack_top - signal_frame_sc.len;
 	void *user_sc = (void *) (start + signal_frame_sc.sc_index);
@@ -103,6 +108,7 @@ int setup_signal_stack_sc(unsigned long stack_top, int sig,
 			sizeof(sig)) ||
 	   copy_sc_to_user(user_sc, regs->regs.sc, &signal_frame_sc.arch) ||
 	   copy_to_user(context_sc, &user_sc, sizeof(user_sc)) ||
+	   copy_sigmask_to_user(mask, user_sc, arch) ||
 	   copy_restorer(restorer, start, signal_frame_sc.sr_index,
 			 signal_frame_sc.sr_relative))
 		return(1);

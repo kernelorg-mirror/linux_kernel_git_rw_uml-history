@@ -32,6 +32,8 @@ static inline void sc_to_regs(struct uml_pt_regs *regs, struct sigcontext *sc,
 	regs->args[5] = SC_EBP(sc);
 }
 
+extern unsigned long *sc_sigmask(void *sc_ptr);
+
 #endif
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.

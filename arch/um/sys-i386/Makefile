@@ -1,8 +1,10 @@
 OBJ = sys.o
 
-OBJS = checksum.o ldt.o old-checksum.o ptrace.o ptrace_user.o semaphore.o \
-	sigcontext.o syscalls.o sysrq.o
+OBJS = bugs.o checksum.o ldt.o old-checksum.o ptrace.o ptrace_user.o \
+	semaphore.o sigcontext.o sigcontext_kern.o syscalls.o sysrq.o
 export-objs = ksyms.o
+
+USER_OBJS = bugs.o ldt.o ptrace_user.o sigcontext.o 
 
 SYMLINKS = semaphore.c old-checksum.c checksum.S
 
@@ -12,14 +14,8 @@ $(OBJ): $(OBJS) $(export-objs)
 	rm -f $@
 	$(LD) $(LINKFLAGS) --start-group $^ --end-group -o $@
 
-sigcontext.o: sigcontext.c
-	$(CC) $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
-
-ldt.o: ldt.c
-	$(CC) $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
-
-ptrace_user.o: ptrace_user.c
-	$(CC) $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
+$(USER_OBJS) : %.o: %.c
+	$(CC) $(CFLAGS_$@) $(USER_CFLAGS) -c -o $@ $<
 
 checksum.S old-checksum.c: 
 	-rm -f $@

@@ -22,6 +22,7 @@
 #include "frame_kern.h"
 #include "frame.h"
 #include "sigcontext.h"
+#include "sigcontext_kern.h"
 
 EXPORT_SYMBOL(block_signals);
 EXPORT_SYMBOL(unblock_signals);
@@ -119,12 +120,9 @@ static int handle_signal(struct pt_regs *regs, unsigned long signr,
 
 	if(error != 0) PT_REGS_SET_SYSCALL_RETURN(regs, ret);
 
-	if(copy_to_user(&context->sigs, &save, sizeof(save)) ||
-	   copy_to_user(&context->prev, &current->thread.signal_context,
-			sizeof(current->thread.signal_context))){
-		force_segv(signr);
-		return(1);
-	}
+	if(copy_to_user(&context->prev, &current->thread.signal_context,
+			sizeof(current->thread.signal_context)))
+		goto segv;
 	
 	current->thread.signal_context = context;
 	sp -= 4 * sizeof(void *);
@@ -134,11 +132,12 @@ static int handle_signal(struct pt_regs *regs, unsigned long signr,
 
 	if(ka->sa.sa_flags & SA_SIGINFO)
 		err = setup_signal_stack_si(sp, signr, (unsigned long) handler,
-					    restorer, regs,
-					    &context->sc, info);
-	else 
+					    restorer, regs, &context->sc, info,
+					    &context->arch, &save);
+	else
 		err = setup_signal_stack_sc(sp, signr, (unsigned long) handler,
-					    restorer, regs, &context->sc);
+					    restorer, regs, &context->sc,
+					    &context->arch, &save);
 	if(err) goto segv;
 
 	return(0);
@@ -331,9 +330,9 @@ int sys_sigreturn(struct pt_regs regs)
 {
 	struct signal_context *context = current->thread.signal_context;
 
-	sigdelsetmask(&context->sigs, ~_BLOCKABLE);
 	spin_lock_irq(&current->sigmask_lock);
-	current->blocked = context->sigs;
+	copy_sigmask_from_user(&current->blocked, context->sc, &context->arch);
+	sigdelsetmask(&current->blocked, ~_BLOCKABLE);
 	recalc_sigpending(current);
 	spin_unlock_irq(&current->sigmask_lock);
 	current->thread.signal_context = context->prev;

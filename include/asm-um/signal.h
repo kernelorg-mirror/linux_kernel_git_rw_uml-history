@@ -8,11 +8,12 @@
 
 #include "sysdep/ptrace.h"
 #include "asm/arch/signal.h"
+#include "asm/arch-signal.h"
 
 struct signal_context {
 	void *sc;
-	sigset_t sigs;
 	struct signal_context *prev;
+	struct arch_signal_context arch;
 };
 
 #endif
