@@ -11,6 +11,8 @@
 
 extern void rand_initialize_irq(int irq);
 
+irq_cpustat_t irq_stat [NR_CPUS];
+
 static struct irqaction *irq_action[NR_IRQS];
 
 unsigned int local_irq_count[NR_CPUS];
