@@ -139,9 +139,6 @@ static int handle_signal(struct task_struct *task, unsigned long signr,
 	return(ret);
 }
 
-extern int sys_wait4(pid_t pid,unsigned int * stat_addr, int options, 
-		     struct rusage * ru);
-
 /*
  * Note that 'init' is a special process: it doesn't get signals it doesn't
  * want to handle. Thus you cannot kill init even with a SIGKILL even by
