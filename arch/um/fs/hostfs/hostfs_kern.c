@@ -1,5 +1,5 @@
 /* 
- * Copyright (C) 2000 Jeff Dike (jdike@karaya.com)
+ * Copyright (C) 2000, 2001 Jeff Dike (jdike@karaya.com)
  * Licensed under the GPL
  */
 
@@ -29,36 +29,54 @@ static char *root_ino = "/";
 #define HOSTFS_SUPER_MAGIC 0x00c0ffee
 
 static struct inode_operations hostfs_iops;
-static struct inode_operations hostfs_link_iops;
+static struct address_space_operations hostfs_link_aops;
 
-static char *inode_name(struct inode *ino, int extra)
+static char *dentry_name(struct dentry *dentry, int extra)
 {
-	struct dentry *dentry;
+	struct dentry *parent;
 	char *root, *name;
 	int len;
 
-	dentry = list_entry(ino->i_dentry.next, struct dentry, d_alias);
 	len = 0;
-	while(dentry->d_parent != dentry){
-		len += dentry->d_name.len + 1;
-		dentry = dentry->d_parent;
+	parent = dentry;
+	while(parent->d_parent != parent){
+		len += parent->d_name.len + 1;
+		parent = parent->d_parent;
 	}
-	root = dentry->d_inode->u.generic_ip;
+	root = parent->d_inode->u.generic_ip;
 	len += strlen(root);
 	name = kmalloc(len + extra, GFP_KERNEL);
 	if(name == NULL) return(NULL);
 
-	dentry = list_entry(ino->i_dentry.next, struct dentry, d_alias);
 	name[len] = '\0';
-	while(dentry->d_parent != dentry){
-		len -= dentry->d_name.len + 1;
+	parent = dentry;
+	while(parent->d_parent != parent){
+		len -= parent->d_name.len + 1;
 		name[len] = '/';
-		strncpy(&name[len + 1], dentry->d_name.name, 
-			dentry->d_name.len);
-		dentry = dentry->d_parent;
+		strncpy(&name[len + 1], parent->d_name.name, 
+			parent->d_name.len);
+		parent = parent->d_parent;
 	}
 	strncpy(name, root, strlen(root));
 	return(name);
+}
+
+static char *inode_name(struct inode *ino, int extra)
+{
+	struct dentry *dentry;
+
+	dentry = list_entry(ino->i_dentry.next, struct dentry, d_alias);
+	return(dentry_name(dentry, extra));
+}
+
+static int read_name(struct inode *ino, char *name)
+{
+	return(stat_file(name, (int *) &ino->i_dev, &ino->i_ino, 
+			 (int *) &ino->i_mode, (int *) &ino->i_nlink, 
+			 &ino->i_uid, &ino->i_gid, 
+			 (unsigned long *) &ino->i_size, 
+			 &ino->i_atime, &ino->i_mtime, &ino->i_ctime, 
+			 (int *) &ino->i_blksize, (int *) &ino->i_blocks));
 }
 
 static int read_inode(struct inode *ino)
@@ -68,19 +86,9 @@ static int read_inode(struct inode *ino)
 
 	name = inode_name(ino, 0);
 	if(name == NULL) return(-ENOMEM);
-	err = stat_file(name, (int *) &ino->i_dev, &ino->i_ino, 
-			(int *) &ino->i_mode, (int *) &ino->i_nlink, 
-			&ino->i_uid, &ino->i_gid, 
-			(unsigned long *) &ino->i_size, 
-			&ino->i_atime, &ino->i_mtime, &ino->i_ctime, 
-			(int *) &ino->i_blksize, (int *) &ino->i_blocks);
+	err = read_name(ino, name);
 	kfree(name);
 	return(err);
-}
-
-void hostfs_read_inode(struct inode *ino)
-{
-	read_inode(ino);
 }
 
 void hostfs_delete_inode(struct inode *ino)
@@ -110,7 +118,6 @@ int hostfs_remount_fs(struct super_block *sb, int *flag, char *data)
 }
 
 static struct super_operations hostfs_sbops = { 
-	read_inode:	hostfs_read_inode,
 	put_inode:	force_delete,
 	delete_inode:	hostfs_delete_inode,
 	statfs:		hostfs_statfs,
@@ -124,33 +131,6 @@ loff_t hostfs_llseek(struct file *file, loff_t off, int whence)
 	err = lseek_file((int) file->private_data, off, whence);
 	if(err < 0) return(err);
 	return(default_llseek(file, off, whence));
-}
-
-ssize_t hostfs_read(struct file *file, char *buf, size_t len, loff_t *start)
-{
-	unsigned long page = __get_free_page(GFP_KERNEL);
-	int ret, one_len, n;
-
-	if(page == 0) return(-ENOMEM);
-	ret = 0;
-	while(len > 0){
-		one_len = (len < PAGE_SIZE) ? len : PAGE_SIZE;
-		n = read_file((int) file->private_data, start, (void *) page,
-			      one_len);
-		if(n < 0){
-			ret = n;
-			break;
-		}
-		if(copy_to_user(&buf[ret], (void *) page, n)){
-			ret = -EFAULT;
-			break;
-		}
-		ret += n;
-		len -= n;
-		if(n < one_len) break;
-	}
-	free_page(page);
-	return(ret);
 }
 
 ssize_t hostfs_write(struct file *file, const char *buf, size_t len, 
@@ -188,7 +168,7 @@ int hostfs_readdir(struct file *file, void *ent, filldir_t filldir)
 	unsigned long long next;
 	int error, len;
 
-	name = inode_name(file->f_dentry->d_inode, 0);
+	name = dentry_name(file->f_dentry, 0);
 	if(name == NULL) return(-ENOMEM);
 	dir = open_dir(name, &error);
 	kfree(name);
@@ -196,7 +176,8 @@ int hostfs_readdir(struct file *file, void *ent, filldir_t filldir)
 	next = file->f_pos;
 	while((name = read_dir(dir, &next, &len)) != NULL){
 		error = (*filldir)(ent, name, len, file->f_pos, 
-				   file->f_dentry->d_inode->i_ino, DT_UNKNOWN);
+				   file->f_dentry->d_inode->i_ino,
+				   DT_UNKNOWN);
 		if(error) break;
 		file->f_pos = next;
 	}
@@ -224,7 +205,7 @@ int hostfs_file_open(struct inode *ino, struct file *file)
 
 	if(file->f_mode & FMODE_READ) r = 1;
 	if(file->f_mode & FMODE_WRITE) w = 1;
-	name = inode_name(ino, 0);
+	name = dentry_name(file->f_dentry, 0);
 	if(name == NULL) return(-ENOMEM);
 	fd = open_file(name, r, w);
 	kfree(name);
@@ -284,7 +265,7 @@ ssize_t hostfs_writev(struct file *file, const struct iovec *iov,
 static struct file_operations hostfs_file_fops = {
 	owner:		NULL,
 	llseek:		hostfs_llseek,
-	read:		hostfs_read,
+	read:		generic_file_read,
 	write:		hostfs_write,
 	poll:		hostfs_poll,
 	mmap:		generic_file_mmap,
@@ -302,7 +283,6 @@ static struct file_operations hostfs_dir_fops = {
 	readdir:	hostfs_readdir,
 	poll:		hostfs_poll,
 	ioctl:		hostfs_ioctl,
-	mmap:		generic_file_mmap,
 	open:		hostfs_dir_open,
 	release:	hostfs_dir_release,
 	fsync:		hostfs_fsync,
@@ -322,11 +302,11 @@ int hostfs_readpage(struct file *file, struct page *page)
 {
 	char *buffer;
 	long long start;
-	int err;
+	int err = 0;
 
 	start = page->index << PAGE_CACHE_SHIFT;
 	buffer = kmap(page);
-	err = read_file((int) file->private_data, &start, buffer, 
+	err = read_file((int) file->private_data, &start, buffer,
 			PAGE_CACHE_SIZE);
 	if(err > 0){
 		flush_dcache_page(page);
@@ -374,7 +354,7 @@ static struct inode *get_inode(struct super_block *sb, struct dentry *dentry,
 	insert_inode_hash(inode);
 	if(dentry){
 		d_instantiate(dentry, inode);
-		name = inode_name(inode, 0);
+		name = dentry_name(dentry, 0);
 		if(name == NULL){
 			err = -ENOMEM;
 			goto out;
@@ -384,13 +364,17 @@ static struct inode *get_inode(struct super_block *sb, struct dentry *dentry,
 	}
 	else type = HOSTFS_DIR;
 	inode->i_sb = sb;
-	if(type == HOSTFS_SYMLINK) inode->i_op = &hostfs_link_iops;
+
+	if(type == HOSTFS_SYMLINK)
+		inode->i_op = &page_symlink_inode_operations;
 	else inode->i_op = &hostfs_iops;
+
 	if(type == HOSTFS_DIR) inode->i_fop = &hostfs_dir_fops;
-	else {
-		inode->i_fop = &hostfs_file_fops;
-		inode->i_mapping->a_ops = &hostfs_aops;
-	}
+	else inode->i_fop = &hostfs_file_fops;
+
+	if(type == HOSTFS_SYMLINK) inode->i_mapping->a_ops = &hostfs_link_aops;
+	else inode->i_mapping->a_ops = &hostfs_aops;
+
 	return(inode);
  out:
 	iput(inode);
@@ -406,7 +390,7 @@ int hostfs_create(struct inode *dir, struct dentry *dentry, int mode)
 
 	inode = get_inode(dir->i_sb, dentry, &error);
 	if(error) return(error);
-	name = inode_name(inode, 0);
+	name = dentry_name(dentry, 0);
 	if(name == NULL){
 		iput(inode);
 		return(-ENOMEM);
@@ -415,8 +399,8 @@ int hostfs_create(struct inode *dir, struct dentry *dentry, int mode)
 			    mode | S_IRUSR, mode | S_IWUSR, mode | S_IXUSR, 
 			    mode | S_IRGRP, mode | S_IWGRP, mode | S_IXGRP, 
 			    mode | S_IROTH, mode | S_IWOTH, mode | S_IXOTH);
+	if(!error) error = read_name(inode, name);
 	kfree(name);
-	if(!error) error = read_inode(inode);
 	if(error){
 		iput(inode);
 		return(error);
@@ -461,7 +445,7 @@ int hostfs_link(struct dentry *to, struct inode *ino, struct dentry *from)
 
         if((from_name = inode_dentry_name(ino, from)) == NULL) 
                 return(-ENOMEM);
-	to_name = inode_name(to->d_inode, 0);
+        to_name = dentry_name(to, 0);
 	if(to_name == NULL){
 		kfree(from_name);
 		return(-ENOMEM);
@@ -601,7 +585,7 @@ int hostfs_setattr(struct dentry *dentry, struct iattr *attr)
 	if(attr->ia_valid & ATTR_MTIME_SET){
 		attrs.ia_valid |= HOSTFS_ATTR_MTIME_SET;
 	}
-	name = inode_name(dentry->d_inode, 0);
+	name = dentry_name(dentry, 0);
 	if(name == NULL) return(-ENOMEM);
 	err = set_attr(name, &attrs);
 	kfree(name);
@@ -630,60 +614,30 @@ static struct inode_operations hostfs_iops = {
 	getattr:	hostfs_getattr,
 };
 
-int hostfs_readlink(struct dentry *dentry, char *buf, int size)
+int hostfs_link_readpage(struct file *file, struct page *page)
 {
-	char *name;
-	unsigned long page;
-	int err, ret;
-
-	if(size > PAGE_SIZE) return(-EINVAL);
-	page = __get_free_page(GFP_KERNEL);
-	if(page == 0) return(-ENOMEM);
-	name = inode_name(dentry->d_inode, 0);
-	if(name == NULL){
-		free_page(page);
-		return(-ENOMEM);
-	}
-	err = do_readlink(name, (char *) page, size);
-	kfree(name);
-	if(err){
-		free_page(page);
-		return(err);
-	}
-	ret = strlen((void *) page);
-	if(copy_to_user(buf, (void *) page, strlen((void *) page)))
-		ret = -EFAULT;
-	free_page(page);
-	return(ret);
-}
-
-int hostfs_follow_link(struct dentry *dentry, struct nameidata *nd)
-{
-	void *tmp;
-	char *name;
+	char *buffer, *name;
+	long long start;
 	int err;
 
-	tmp = (void *) __get_free_page(GFP_KERNEL);
-	if(tmp == NULL) return(-ENOMEM);
-	name = inode_name(dentry->d_inode, 0);
-	if(name == NULL){
-		free_page((unsigned long) tmp);
-		return(-ENOMEM);
-	}
-	err = do_readlink(name, tmp, PAGE_SIZE);
+	start = page->index << PAGE_CACHE_SHIFT;
+	buffer = kmap(page);
+	name = inode_name(page->mapping->host, 0);
+	if(name == NULL) return(-ENOMEM);
+	err = do_readlink(name, buffer, PAGE_CACHE_SIZE);
 	kfree(name);
-	if(err < 0){
-		free_page((unsigned long) tmp);
-		return(err);
+	if(err == 0){
+		flush_dcache_page(page);
+		SetPageUptodate(page);
+		if (PageError(page)) ClearPageError(page);
 	}
-	err = vfs_follow_link(nd, tmp);
-	free_page((unsigned long) tmp);
+	kunmap(page);
+	UnlockPage(page);
 	return(err);
 }
 
-static struct inode_operations hostfs_link_iops = {
-	readlink:       hostfs_readlink,
-	follow_link:    hostfs_follow_link,
+static struct address_space_operations hostfs_link_aops = {
+	readpage:	hostfs_link_readpage,
 };
 
 struct super_block *hostfs_read_super(struct super_block *sb, void *data,
