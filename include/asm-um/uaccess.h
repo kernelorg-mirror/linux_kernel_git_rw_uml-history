@@ -65,10 +65,10 @@
 #define strncpy_from_user(dst, src, count) \
      (strncpy(dst, src, count), strlen(dst))
 
-static inline long clear_user(void *mem, unsigned long len)
+static inline unsigned long clear_user(void *mem, unsigned long len)
 {
   memset(mem, 0, len);
-  return(len);
+  return(0);
 }
 
 #define strlen_user(str) (strlen(str) + 1)
