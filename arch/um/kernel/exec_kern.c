@@ -39,7 +39,7 @@ void flush_thread(void)
 	unsigned long stack;
 	int new_pid;
 
-	stack = alloc_stack(0);
+	stack = alloc_stack(0, 0);
 	if(stack == 0){
 		printk(KERN_ERR 
 		       "flush_thread : failed to allocate temporary stack\n");

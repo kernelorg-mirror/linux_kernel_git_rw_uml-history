@@ -340,7 +340,7 @@ void init_irq_signals(int on_sigstack)
 
 	set_handler(SIGVTALRM, h, flags | SA_NODEFER | SA_RESTART, 
 		    SIGUSR1, SIGIO, SIGWINCH, -1);
-	set_handler(SIGIO, (__sighandler_t) irq_handler, flags | SA_RESTART,
+	set_handler(SIGIO, (__sighandler_t) sig_handler, flags | SA_RESTART,
 		    SIGUSR1, SIGIO, SIGWINCH, -1);
 	signal(SIGWINCH, SIG_IGN);
 }

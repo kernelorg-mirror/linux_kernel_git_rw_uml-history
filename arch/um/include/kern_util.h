@@ -24,7 +24,7 @@ extern int kernel_thread_proc(void *data);
 extern void syscall_segv(int sig);
 extern int current_pid(void);
 extern void set_init_pid(int pid);
-extern unsigned long alloc_stack(int order);
+extern unsigned long alloc_stack(int order, int atomic);
 extern int do_signal(int error);
 extern int is_stack_fault(unsigned long sp);
 extern unsigned long segv(unsigned long address, unsigned long ip, 
@@ -34,7 +34,6 @@ extern void syscall_ready(void);
 extern void set_tracing(void *t, int tracing);
 extern int is_tracing(void *task);
 extern int segv_syscall(void);
-extern void ret_from_sys_call(void);
 extern void kern_finish_exec(void *task, int new_pid, unsigned long stack);
 extern int page_size(void);
 extern int page_mask(void);
@@ -121,6 +120,7 @@ extern int is_syscall(unsigned long addr);
 extern void arch_switch(void);
 extern int is_valid_pid(int pid);
 extern void free_irq(unsigned int, void *);
+extern int um_in_interrupt(void);
 
 #endif
 

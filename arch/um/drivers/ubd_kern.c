@@ -524,7 +524,7 @@ int ubd_init(void)
 		printk(KERN_INFO "ubd : Synchronous mode\n");
 		return(0);
 	}
-	stack = alloc_stack(0);
+	stack = alloc_stack(0, 0);
 	io_pid = start_io_thread(stack + PAGE_SIZE - sizeof(void *), 
 				 &thread_fd);
 	if(io_pid < 0){
