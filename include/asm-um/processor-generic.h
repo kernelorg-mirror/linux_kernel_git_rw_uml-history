@@ -81,27 +81,27 @@ struct thread_struct {
 
 #define INIT_THREAD \
 { \
-	extern_pid:	-1, \
-	tracing:	0, \
-	forking:	0, \
-	kernel_stack:	0, \
-	signal: { \
-                state:	SIGNAL_NONE, \
-		signal: 0, \
-		handler:0 \
-	}, \
-	nsyscalls:	0, \
-        process_regs:   EMPTY_REGS, \
-	syscall_regs:	EMPTY_REGS, \
-	altstack_regs:	EMPTY_REGS, \
-	cr2:		0, \
-	err:		0, \
-	repeat_syscall:	0, \
-	fault_addr:	NULL, \
-	vm_seq:		0, \
-	prev_sched:	NULL, \
-	temp_stack:	0, \
-	request:	{ 0 } \
+	extern_pid:		-1, \
+	tracing:		0, \
+	forking:		0, \
+	kernel_stack:		0, \
+	signal: 	{ \
+                		state:	SIGNAL_NONE, \
+				signal: 0, \
+				handler:0 \
+			}, \
+	nsyscalls:		0, \
+        process_regs:   	EMPTY_REGS, \
+	syscall_regs:		EMPTY_REGS, \
+	altstack_regs:		EMPTY_REGS, \
+	cr2:			0, \
+	err:			0, \
+	repeat_syscall:		0, \
+	fault_addr:		NULL, \
+	vm_seq:			0, \
+	prev_sched:		NULL, \
+	temp_stack:		0, \
+	request:		{ 0 } \
 }
 
 #define THREAD_SIZE (2*PAGE_SIZE)

@@ -12,7 +12,7 @@
 #define UM_MAX_REG_OFFSET (UM_MAX_REG * sizeof(long))
 
 struct sys_pt_regs {
-  unsigned long regs[UM_MAX_REG];
+	unsigned long regs[UM_MAX_REG];
 };
 
 #define EMPTY_REGS { { [ 0 ... UM_MAX_REG - 1 ] = 0 } }
