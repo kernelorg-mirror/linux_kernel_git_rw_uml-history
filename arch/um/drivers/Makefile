@@ -44,7 +44,7 @@ obj-$(CONFIG_UML_NET_ETHERTAP) += ethertap_user.o ethertap_kern.o
 obj-$(CONFIG_UML_NET_DAEMON) += daemon_kern.o daemon_user.o
 obj-$(CONFIG_UML_NET_MCAST) += mcast_user.o mcast_kern.o
 obj-$(CONFIG_MCONSOLE) += mconsole_kern.o mconsole_user.o
-obj-$(CONFIG_IOMEM) += mmapper_kern.o
+obj-$(CONFIG_MMAPPER) += mmapper_kern.o
 
 override CFLAGS =
 
