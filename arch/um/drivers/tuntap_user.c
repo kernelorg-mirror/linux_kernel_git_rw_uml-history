@@ -143,13 +143,13 @@ static int tuntap_open(void *data)
 	tap_data.used = 0;
 
 	tracing_cb(tuntap_open_tramp, &tap_data);
-	if(tap_data.buffer != NULL){
+	if(tap_data.err == 0){
 		pri->dev_name = uml_strdup(tap_data.buffer);
-		tap_data.buffer[tap_data.used] = '\0';
-		printk(tap_data.buffer + IFNAMSIZ);
 		free_output_buffer(tap_data.buffer);
 	}
-	if(tap_data.err != 0){
+	else {
+		printk(tap_data.buffer);
+		free_output_buffer(tap_data.buffer);
 		printk("tuntap_open_tramp failed - errno = %d\n", 
 		       tap_data.err);
 		return(-tap_data.err);
