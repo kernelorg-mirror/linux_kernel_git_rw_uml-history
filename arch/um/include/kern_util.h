@@ -27,7 +27,7 @@ extern unsigned long alloc_stack(void);
 extern int do_signal(int error);
 extern int is_stack_fault(unsigned long sp);
 extern unsigned long segv(unsigned long address, unsigned long ip, 
-			  int is_write, int is_user);
+			  int is_write, int is_user, void *sc_ptr);
 extern int set_user_mode(void *task, int protect_mem);
 extern void syscall_ready(void);
 extern void set_tracing(void *t, int tracing);

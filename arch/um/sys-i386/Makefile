@@ -1,12 +1,12 @@
 OBJ = sys.o
 
-OBJS = bugs.o checksum.o ldt.o old-checksum.o ptrace.o ptrace_user.o \
-	semaphore.o sigcontext.o syscalls.o sysrq.o
+OBJS = bugs.o checksum.o extable.o fault.o ldt.o old-checksum.o ptrace.o \
+	ptrace_user.o semaphore.o sigcontext.o syscalls.o sysrq.o
 export-objs = ksyms.o
 
-USER_OBJS = bugs.o ldt.o ptrace_user.o sigcontext.o 
+USER_OBJS = bugs.o ldt.o ptrace_user.o sigcontext.o fault.o
 
-SYMLINKS = semaphore.c old-checksum.c checksum.S
+SYMLINKS = semaphore.c old-checksum.c checksum.S extable.c
 
 all: $(OBJ)
 
@@ -24,6 +24,10 @@ checksum.S old-checksum.c:
 semaphore.c:
 	-rm -f $@
 	-ln -s $(TOPDIR)/arch/i386/kernel/$@ $@
+
+extable.c:
+	-rm -f $@
+	-ln -s $(TOPDIR)/arch/i386/mm/$@ $@
 
 clean:
 	rm -f $(OBJS) $(export-objs)

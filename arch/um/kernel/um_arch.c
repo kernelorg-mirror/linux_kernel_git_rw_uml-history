@@ -273,7 +273,7 @@ static void __init uml_postsetup(void)
 
 extern int debug_trace;
 extern int jail;
-void *brk_start;
+unsigned long brk_start;
 
 static struct vm_reserved kernel_vm_reserved;
 
@@ -295,7 +295,7 @@ int linux_main(int argc, char **argv)
 	if(!jail)
 		remap_data(ROUND_DOWN(&_stext), ROUND_UP(&_etext), 1);
 	remap_data(ROUND_DOWN(&_sdata), ROUND_UP(&_edata), 1);
-	brk_start = sbrk(0);
+	brk_start = (unsigned long) sbrk(0);
 	remap_data(ROUND_DOWN(&__bss_start), ROUND_UP(brk_start), 1);
 
 	uml_physmem = START;

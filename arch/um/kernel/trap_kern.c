@@ -25,7 +25,7 @@
 extern int nsyscalls;
 
 unsigned long segv(unsigned long address, unsigned long ip, int is_write, 
-		   int is_user)
+		   int is_user, void *sc)
 {
 	struct mm_struct *mm = current->mm;
 	struct vm_area_struct *vma;
@@ -94,6 +94,9 @@ unsigned long segv(unsigned long address, unsigned long ip, int is_write,
 	else if(current->thread.fault_addr != NULL){
 		panic("fault_addr set but no fault catcher");
 	}
+	else if(arch_fixup(ip, sc))
+		return(0);
+
 	if(!is_user) 
 		panic("Kernel mode fault at addr 0x%lx, ip 0x%lx", 
 		      address, ip);

@@ -336,6 +336,7 @@ int signals(int (*init_proc)(void *), void *sp)
 					break;
 				case OP_REBOOT:
 				case OP_HALT:
+					unmap_physmem();
 					kmalloc_ok = 0;
 					ptrace(PTRACE_KILL, pid, 0, 0);
 					return(op == OP_REBOOT);
@@ -462,7 +463,7 @@ void segv_handler(int sig, struct uml_pt_regs *regs)
 	segfault_record[index].sp = SC_SP(context);
 	segfault_record[index].is_user = regs->is_user;
 	segv(SC_FAULT_ADDR(context), SC_IP(context), SC_FAULT_WRITE(context),
-	     regs->is_user);
+	     regs->is_user, context);
 }
 
 extern int timer_ready, timer_on;
