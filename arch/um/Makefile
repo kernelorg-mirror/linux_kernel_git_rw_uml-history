@@ -25,7 +25,7 @@ ifneq ($(MAKEFILE-y),)
   include $(addprefix $(ARCH_DIR)/,$(MAKEFILE-y))
 endif
 
-EXTRAVERSION := $(EXTRAVERSION)-2um
+EXTRAVERSION := $(EXTRAVERSION)-3um
 
 include/linux/version.h: arch/$(ARCH)/Makefile
 
@@ -154,7 +154,7 @@ $(ARCH_DIR)/include/task.h : $(ARCH_DIR)/util/mk_task
 $(ARCH_DIR)/include/kern_constants.h : $(ARCH_DIR)/util/mk_constants
 	$< > $@
 
-$(ARCH_DIR)/include/uml-config.h :
+$(ARCH_DIR)/include/uml-config.h : $(TOPDIR)/include/linux/autoconf.h
 	sed 's/ CONFIG/ UML_CONFIG/' $(TOPDIR)/include/linux/autoconf.h > $@
 
 $(ARCH_DIR)/util/mk_task : $(ARCH_DIR)/util/mk_task_user.c \
