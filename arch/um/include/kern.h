@@ -19,6 +19,7 @@ extern int sleep(int);
 extern int printf(char *fmt, ...);
 extern char *strerror(int errnum);
 extern char *ptsname(int __fd);
+extern int munmap(void *, int);
 
 #endif __KERN_H__
 
