@@ -119,7 +119,11 @@
 #define IDE8_MAJOR	90
 #define IDE9_MAJOR	91
 
+#define UBD_MAJOR	98
+
 #define AURORA_MAJOR 79
+
+#define JSFD_MAJOR	99
 
 #define PHONE_MAJOR	100
 
