@@ -196,7 +196,7 @@ static void exit_debugger_cb(void *unused)
 
 static void exit_debugger(void)
 {
-	tracing_cb(exit_debugger_cb, NULL);
+	if(xterm_data != NULL) tracing_cb(exit_debugger_cb, NULL);
 }
 
 __exitcall(exit_debugger);
