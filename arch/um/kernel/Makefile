@@ -8,19 +8,22 @@ OBJS = process.o checksum.o current.o exec_kern.o exec_user.o init_task.o \
 
 CFLAGS += -I../include
 
+PROC_CLAGS = $(shell echo $CFLAGS | sed 's/-I[^ ]*//g')
+PROC_CFLAGS += -I../include
+
 all: $(LIB)
 
 exec_user.o: exec_user.c
-	gcc -D__KERNEL__ $(CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
+	gcc -D__KERNEL__ $(PROC_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
 
 process.o: process.c
-	gcc -D__KERNEL__ $(CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
+	gcc -D__KERNEL__ $(PROC_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
 
 syscall_user.o: syscall_user.c
-	gcc -D__KERNEL__ $(CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
+	gcc -D__KERNEL__ $(PROC_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
 
 trap_user.o: trap_user.c
-	gcc -D__KERNEL__ $(CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
+	gcc -D__KERNEL__ $(PROC_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
 
 checksum.S: $(TOPDIR)/arch/$(SUBARCH)/lib/checksum.S
 	ln -s $< $@
