@@ -145,8 +145,9 @@ int range_flushes = 0;
 void flush_tlb_range(struct mm_struct *mm, unsigned long start, 
 		     unsigned long end)
 {
-	if((mm != current->mm) || (atomic_read(&mm->mm_count) > 1)){
-		struct mm_changes *changes = mm->segments;
+	if((mm != NULL) && ((mm != current->mm) ||
+			    (atomic_read(&mm->mm_count) > 1))){
+		struct mm_changes *changes = mm->context.segments;
 		if(changes != NULL){
 			changes->barrier = changes->count;
 			barriers++;
@@ -163,7 +164,7 @@ void flush_tlb_mm(struct mm_struct *mm)
 void flush_tlb_kernel_vm(void)
 {
 	if(current->mm != NULL){
-		struct mm_changes *changes = current->mm->segments;
+		struct mm_changes *changes = current->mm->context.segments;
 		if((changes == NULL) || 
 		   (current->thread.mm_changes < changes->barrier) ||
 		   (changes->count - current->thread.mm_changes > 
