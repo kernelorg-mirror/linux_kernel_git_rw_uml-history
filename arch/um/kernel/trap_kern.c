@@ -101,10 +101,6 @@ unsigned long segv(unsigned long address, unsigned long ip, int is_write,
 		if(is_write) pte_mkdirty(*pte);
 	} while(is_write && !pte_write(*pte));
 	if(is_write && !pte_write(*pte)) panic("page not writeable");
-	if(!is_write && !pte_present(*pte)){
-		printk(KERN_ERR "Page disappeared while handling fault");
-		force_sigbus();
-	}
 	flush_tlb_page(vma, page);
 	up_read(&mm->mmap_sem);
 	return(0);
