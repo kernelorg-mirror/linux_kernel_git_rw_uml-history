@@ -20,10 +20,14 @@ void flush_tlb_all(void)
 	flush_tlb_mm(current->mm);
 }
 
-
 void flush_tlb_kernel_vm(void)
 {
 	CHOOSE_MODE(flush_tlb_kernel_vm_tt(), flush_tlb_kernel_vm_skas());
+}
+
+void __flush_tlb_one(unsigned long addr)
+{
+	CHOOSE_MODE_PROC(__flush_tlb_one_tt, __flush_tlb_one_skas, addr);
 }
 
 void flush_tlb_range(struct mm_struct *mm, unsigned long start, 

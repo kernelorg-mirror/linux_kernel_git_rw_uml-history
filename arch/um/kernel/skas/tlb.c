@@ -116,6 +116,11 @@ void flush_tlb_kernel_vm_skas(void)
 	flush_kernel_vm_range(start_vm, end_vm);
 }
 
+void __flush_tlb_one_skas(unsigned long addr)
+{
+	flush_kernel_vm_range(addr, addr + PAGE_SIZE);
+}
+
 void flush_tlb_range_skas(struct mm_struct *mm, unsigned long start, 
 		     unsigned long end)
 {
