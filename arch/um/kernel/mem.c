@@ -15,6 +15,7 @@
 #include "asm/pgalloc.h"
 #include "asm/bitops.h"
 #include "asm/uaccess.h"
+#include "asm/tlb.h"
 #include "user_util.h"
 #include "kern_util.h"
 #include "mem_user.h"
@@ -41,6 +42,8 @@ static unsigned long totalram_pages = 0;
 
 extern char __init_begin, __init_end;
 extern long physmem_size;
+
+mmu_gather_t mmu_gathers[NR_CPUS];
 
 int kmalloc_ok = 0;
 
@@ -211,6 +214,23 @@ __uml_setup("mem=",uml_mem_setup,
 "    machine. It can be more, and the excess, if it's ever used, will\n"
 "    just be swapped out.\n        Example: mem=64M\n\n"
 );
+
+struct page *arch_validate(struct page *page, int order)
+{
+	unsigned long addr, zero = 0;
+	int i;
+
+	addr = (unsigned long) page_address(page);
+	for(i = 0; i < (1 << order); i++){
+		current->thread.fault_addr = (void *) addr;
+		if(__do_copy_to_user((void *) addr, &zero, sizeof(zero),
+				     &current->thread.fault_addr,
+				     &current->thread.fault_catcher))
+			return(NULL);
+		addr += PAGE_SIZE;
+	}
+	return(page);
+}
 
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.
