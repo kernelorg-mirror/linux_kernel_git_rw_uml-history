@@ -178,25 +178,22 @@ int set_attr(const char *file, struct hostfs_iattr *attrs)
 		if(chmod(file, attrs->ia_mode) != 0) return(-errno);
 	}
 	if(attrs->ia_valid & HOSTFS_ATTR_UID){
-		not_implemented();
 		if(chown(file, attrs->ia_uid, -1)) return(-errno);
 	}
 	if(attrs->ia_valid & HOSTFS_ATTR_GID){
-		not_implemented();
 		if(chown(file, -1, attrs->ia_gid)) return(-errno);
 	}
 	if(attrs->ia_valid & HOSTFS_ATTR_SIZE){
 		if(truncate(file, attrs->ia_size)) return(-errno);
 	}
-	ma = HOSTFS_ATTR_ATIME | HOSTFS_ATTR_MTIME;
+	ma = HOSTFS_ATTR_ATIME_SET | HOSTFS_ATTR_MTIME_SET;
 	if((attrs->ia_valid & ma) == ma){
 		buf.actime = attrs->ia_atime;
 		buf.modtime = attrs->ia_mtime;
 		if(utime(file, &buf) != 0) return(-errno);
 	}
 	else {
-		if(attrs->ia_valid & HOSTFS_ATTR_ATIME){
-			not_implemented();
+		if(attrs->ia_valid & HOSTFS_ATTR_ATIME_SET){
 			err = stat_file(file, NULL, NULL, NULL, NULL, NULL, 
 					NULL, NULL, NULL, &buf.modtime, NULL,
 					NULL, NULL);
@@ -204,8 +201,7 @@ int set_attr(const char *file, struct hostfs_iattr *attrs)
 			buf.actime = attrs->ia_atime;
 			if(utime(file, &buf) != 0) return(-errno);
 		}
-		if(attrs->ia_valid & HOSTFS_ATTR_MTIME){
-			not_implemented();
+		if(attrs->ia_valid & HOSTFS_ATTR_MTIME_SET){
 			err = stat_file(file, NULL, NULL, NULL, NULL, NULL, 
 					NULL, NULL, &buf.actime, NULL, NULL, 
 					NULL, NULL);
@@ -215,11 +211,11 @@ int set_attr(const char *file, struct hostfs_iattr *attrs)
 		}
 	}
 	if(attrs->ia_valid & HOSTFS_ATTR_CTIME) ;
-	if(attrs->ia_valid & HOSTFS_ATTR_ATIME_SET){
-		not_implemented();
-	}
-	if(attrs->ia_valid & HOSTFS_ATTR_MTIME_SET){
-		not_implemented();
+	if(attrs->ia_valid & (HOSTFS_ATTR_ATIME | HOSTFS_ATTR_MTIME)){
+		err = stat_file(file, NULL, NULL, NULL, NULL, NULL, 
+				NULL, NULL, &attrs->ia_atime, &attrs->ia_mtime,
+				NULL, NULL, NULL);
+		if(err != 0) return(err);
 	}
 	return(0);
 }
