@@ -38,6 +38,7 @@ struct pt_regs {
 #define PT_REGS_ESI(r) UPT_ESI(&(r)->regs)
 #define PT_REGS_EDI(r) UPT_EDI(&(r)->regs)
 #define PT_REGS_EBP(r) UPT_EBP(&(r)->regs)
+#define PT_REGS_ORIG_EAX(r) UPT_ORIG_EAX(&(r)->regs)
 #define PT_REGS_CS(r) UPT_CS(&(r)->regs)
 #define PT_REGS_SS(r) UPT_SS(&(r)->regs)
 #define PT_REGS_DS(r) UPT_DS(&(r)->regs)

@@ -31,6 +31,7 @@ struct uml_pt_regs {
 #define UPT_ESI(regs) SC_ESI((regs)->sc)
 #define UPT_EDI(regs) SC_EDI((regs)->sc)
 #define UPT_EBP(regs) SC_EBP((regs)->sc)
+#define UPT_ORIG_EAX(regs) ((regs)->syscall)
 #define UPT_CS(regs) SC_CS((regs)->sc)
 #define UPT_SS(regs) SC_SS((regs)->sc)
 #define UPT_DS(regs) SC_DS((regs)->sc)
@@ -50,12 +51,14 @@ struct uml_pt_regs {
 		case ESI: val = UPT_ESI(regs); break; \
 		case EDI: val = UPT_EDI(regs); break; \
 		case EBP: val = UPT_EBP(regs); break; \
+		case ORIG_EAX: val = UPT_ORIG_EAX(regs); break; \
 		case CS: val = UPT_CS(regs); break; \
 		case SS: val = UPT_SS(regs); break; \
 		case DS: val = UPT_DS(regs); break; \
 		case ES: val = UPT_ES(regs); break; \
 		case FS: val = UPT_FS(regs); break; \
 		case GS: val = UPT_GS(regs); break; \
+		case EFL: val = UPT_EFLAGS(regs); break; \
 		default :  \
 			panic("Bad register in UPT_REG : %d\n", reg);  \
 			val = -1; \
@@ -76,12 +79,14 @@ struct uml_pt_regs {
 		case ESI: UPT_ESI(regs) = val; break; \
 		case EDI: UPT_EDI(regs) = val; break; \
 		case EBP: UPT_EBP(regs) = val; break; \
+		case ORIG_EAX: UPT_ORIG_EAX(regs) = val; break; \
 		case CS: UPT_CS(regs) = val; break; \
 		case SS: UPT_SS(regs) = val; break; \
 		case DS: UPT_DS(regs) = val; break; \
 		case ES: UPT_ES(regs) = val; break; \
 		case FS: UPT_FS(regs) = val; break; \
 		case GS: UPT_GS(regs) = val; break; \
+		case EFL: UPT_EFLAGS(regs) = val; break; \
 		default :  \
 			panic("Bad register in UPT_SET : %d\n", reg);  \
 			break; \
