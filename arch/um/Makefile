@@ -1,6 +1,6 @@
 include arch/$(ARCH)/Makefile-$(SUBARCH)
 
-EXTRAVERSION := $(EXTRAVERSION)-5um
+EXTRAVERSION := $(EXTRAVERSION)-1um
 include/linux/version.h: arch/$(ARCH)/Makefile
 
 # Recalculate MODLIB to reflect the EXTRAVERSION changes (via KERNELRELEASE)
@@ -28,6 +28,8 @@ PROFILE += -pg -DPROFILING
 LINK_PROFILE = $(PROFILE) -Wl,--wrap,__monstartup
 endif
 
+CFLAGS := $(subst -fno-common,,$(CFLAGS))
+
 SUBDIRS += $(ARCH_DIR)/fs $(ARCH_DIR)/drivers $(ARCH_DIR)/kernel \
 	$(ARCH_DIR)/sys-$(SUBARCH)
 
@@ -52,8 +54,11 @@ $(ARCH_DIR)/link.ld:
 	   -DSUBARCH=$(SUBARCH)	-DELF_SUBARCH=$(ELF_SUBARCH) \
 	   $(ARCH_DIR)/link.ld.in > $(ARCH_DIR)/link.ld
 
-ARCH_SYMLINKS = include/asm-um/arch arch/um/include/sysdep \
-	include/asm-um/archparam.h
+SYMLINK_HEADERS = include/asm-um/archparam.h include/asm-um/system.h \
+	include/asm-um/sigcontext.h include/asm-um/processor.h
+
+ARCH_SYMLINKS = include/asm-um/arch arch/um/include/sysdep $(SYMLINK_HEADERS)
+
 
 linux: $(ARCH_SYMLINKS) $(ARCH_DIR)/main.o vmlinux $(ARCH_DIR)/link.ld
 	mv vmlinux vmlinux.o
@@ -82,12 +87,13 @@ archclean:
 archdep: $(ARCH_SYMLINKS)
 	@$(MAKEBOOT) dep
 
+$(SYMLINK_HEADERS):
+	echo $@
+	cd $(TOPDIR)/$(dir $@) ; \
+	ln -sf $(basename $(notdir $@))-$(SUBARCH)$(suffix $@) $(notdir $@)
+
 include/asm-um/arch:
 	cd $(TOPDIR)/include/asm-um && ln -sf ../asm-$(SUBARCH) arch
-
-include/asm-um/archparam.h:
-	cd $(TOPDIR)/include/asm-um && \
-	ln -sf archparam-$(SUBARCH).h archparam.h
 
 arch/um/include/sysdep:
 	cd $(TOPDIR)/arch/um/include && ln -sf sysdep-$(SUBARCH) sysdep
