@@ -78,17 +78,11 @@ static int slirp_setup(char *str, char **mac_out, void *data)
 	*init = ((struct slirp_init)
 		{ argw :		{ { "slirp", NULL  } } });
 
-	if(str[0] == '\0') {
+	str = split_if_spec(str,mac_out);
+
+	if(str == NULL) { /* no command line given after MAC addr */
 		return(1);
 	}
-
-	*mac_out=str;
-
-	str = strchr(str, ',');
-	if(str==NULL) {
-		return(1);
-	}
-	*str++='\0';
 
 	do {
 		if(i>=SLIRP_MAX_ARGS-1) {

@@ -198,26 +198,14 @@ static int slirp_set_mtu(int mtu, void *data)
 	return(mtu);
 }
 
-static void slirp_add_addr(unsigned char *addr, unsigned char *netmask,
-			  void *data)
-{
-	/* don't care */
-}
-
-static void slirp_del_addr(unsigned char *addr, unsigned char *netmask,
-			    void *data)
-{
-	/* don't care */
-}
-
 struct net_user_info slirp_user_info = {
 	init:		slirp_user_init,
 	open:		slirp_open,
 	close:	 	slirp_close,
 	remove:	 	NULL,
 	set_mtu:	slirp_set_mtu,
-	add_address:	slirp_add_addr,
-	delete_address: slirp_del_addr,
+	add_address:	NULL,
+	delete_address: NULL,
 	max_packet:	BUF_SIZE
 };
 
