@@ -24,7 +24,8 @@ int stat_file(const char *path, int *dev_out, unsigned long *inode_out,
 {
 	struct stat buf;
 
-	if(lstat(path, &buf) < 0) return(-errno);
+	if(lstat(path, &buf) < 0) 
+		return(-errno);
 	if(dev_out != NULL) *dev_out = buf.st_dev;
 	if(inode_out != NULL) *inode_out = buf.st_ino;
 	if(mode_out != NULL) *mode_out = buf.st_mode;

@@ -77,6 +77,7 @@ void hostfs_write_inode(struct inode *ino, int wait)
 void hostfs_delete_inode(struct inode *ino)
 {
 	kfree(ino->u.generic_ip);
+	ino->u.generic_ip = NULL;
 	clear_inode(ino);
 }
 
@@ -328,12 +329,12 @@ static struct inode *get_inode(struct super_block *sb, const char *path,
 	struct inode *inode;
 	enum hostfs_file_type type;
 	char *new_path;
-	int err = 0;
+	int err = 0, total = len;
 
 	inode = get_empty_inode();
 	if(inode == NULL) return(NULL);
-	if(path != NULL) len += strlen(path) + 1;
-	new_path = kmalloc(len + 1, GFP_KERNEL);
+	if(path != NULL) total += strlen(path) + 1;
+	new_path = kmalloc(total + 1, GFP_KERNEL);
 	if(new_path == NULL){
 		iput(inode);
 		return(NULL);
@@ -344,7 +345,7 @@ static struct inode *get_inode(struct super_block *sb, const char *path,
 		strcat(new_path, "/");
 	}
 	strncat(new_path, file, len);
-	new_path[len] = '\0';
+	new_path[total] = '\0';
 	inode->u.generic_ip = new_path;
 	type = file_type(new_path);
 	inode->i_sb = sb;
@@ -405,8 +406,8 @@ static char *inode_dentry_name(struct inode *ino, struct dentry *dentry)
 	char *file;
 	int len;
 
-	len = strlen(ino->u.generic_ip) + dentry->d_name.len + 2;
-	if((file = kmalloc(len, GFP_KERNEL)) == NULL) return(NULL);
+	len = strlen(ino->u.generic_ip) + dentry->d_name.len + 1;
+	if((file = kmalloc(len + 1, GFP_KERNEL)) == NULL) return(NULL);
 	strcpy(file, ino->u.generic_ip);
 	strcat(file, "/");
 	strncat(file, dentry->d_name.name, dentry->d_name.len);
