@@ -310,13 +310,12 @@ int get_main_pid(void)
   return(main_pid);
 }
 
-int kill_aux_pids(void)
+void kill_aux_pids(void)
 {
   int i;
 
   for(i=0;i<aux_pid_index;i++) kill_pid(aux_pids[i]);
   aux_pid_index = 0;
-  return(main_pid);
 }
 
 static int mem_blocked = 0;
