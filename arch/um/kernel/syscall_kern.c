@@ -121,6 +121,7 @@ extern long sys_swapon(const char * specialfile, int swap_flags);
 extern long sys_swapoff(const char * specialfile);
 extern long sys_symlink(const char *oldname, const char *newname);
 extern long sys_oldumount(char * name);
+extern long sys_fchown(unsigned int fd, uid_t user, gid_t group);
 
 static int sys_fork(void)
 {
@@ -437,6 +438,9 @@ int execute_syscall(int syscall, unsigned long *args)
     break;
   case __NR_fchmod:				/* 94 */
     res = sys_fchmod(arg1, arg2);
+    break;
+  case __NR_fchown:
+    res = sys_fchown(arg1, arg2, arg3);
     break;
   case __NR_getpriority:			/* 96 */
     res = sys_getpriority(arg1, arg2);
