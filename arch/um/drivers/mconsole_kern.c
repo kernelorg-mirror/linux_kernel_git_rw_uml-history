@@ -232,7 +232,8 @@ int mconsole_init(void)
 			    "string\n");
 	}
 
-	printk("mconsole initialized on %s\n", mconsole_socket_name);
+	printk("mconsole (version %d) initialized on %s\n", 
+	       MCONSOLE_VERSION, mconsole_socket_name);
 	return 0;
 }
 
