@@ -28,7 +28,7 @@ extern int write(int, const char *, int);
 enum { OP_NONE, OP_EXEC, OP_SWITCH, OP_THREAD, OP_INPUT, OP_FORK, 
        OP_FORK_FINISH };
 
-enum { INPUT_NONE, INPUT_HALT, INPUT_REBOOT, INPUT_NEW_FD };
+enum { INPUT_NONE, INPUT_HALT, INPUT_REBOOT, INPUT_NEW_FD, INPUT_CB };
 
 struct init_thread {
   int (*proc)(void *);
@@ -123,5 +123,6 @@ extern void remap_data(char *perms);
 extern int getmaster(char *line);
 extern void set_cmdline(char *cmd);
 extern void continue_fork(int pid, unsigned long *regs);
+extern void enable_fd(int fd);
 
 #endif
