@@ -15,8 +15,6 @@
 #include "kern_util.h"
 #include "user.h"
 
-extern char *ptsname(int);
-
 char in_buff[3000];
 char out_buff[3000];
 
@@ -149,20 +147,11 @@ static int run_ifconfig(int (*proc)(void *), void *arg)
 
 int open_umn_tty(int *orig_disc_out, int *slave_out, int *slipno_out)
 {
-  struct statfs buf;
   int sfd, mfd, disc, sencap, n;
   char slip_name[sizeof("slxxxx")];
 
-  if((mfd = open("/dev/ptmx", O_RDWR)) < 0){
-    printk("Couldn't open tty for slip line\n");
-    return(-1);
-  }
-  if(statfs(ptsname(mfd), &buf) < 0){
-    printk("statfs failed\n");
-    return(-1);
-  }
-  if(unlockpt(mfd) < 0){
-    printk("Couldn't open tty for slip line\n");
+  if((mfd = get_pty()) < 0){
+    printk("umn : Failed to open pty\n");
     return(-1);
   }
   if((sfd = open(ptsname(mfd), O_RDWR)) < 0){
@@ -193,13 +182,14 @@ int open_umn_tty(int *orig_disc_out, int *slave_out, int *slipno_out)
 
 static int ifconfig_addr_tramp(void *arg)
 {
-  char *args[] = { "um_ifconfig", "-n", NULL, "192.168.0.254",
+  char *args[] = { "um_ifconfig", "-n", NULL, NULL,
 		   "pointopoint", NULL, "up", NULL };
   char **more_args;
 
   more_args = arg;
   args[2] = more_args[0];
-  args[5] = more_args[1];
+  args[3] = more_args[1];
+  args[5] = more_args[2];
   execvp(args[0], args);
   if(getuid() == 0){
     args[0] = "ifconfig";
@@ -208,13 +198,14 @@ static int ifconfig_addr_tramp(void *arg)
   return(-1);
 }
 
-int set_umn_addr(int slipno, char *addr)
+int set_umn_addr(int slipno, char *addr, char *ptp_addr)
 {
-  char slip_name[sizeof("slxxxx")], *args[2];
+  char slip_name[sizeof("slxxxx")], *args[3];
 
   sprintf(slip_name, "sl%d", slipno);
   args[0] = slip_name;
-  args[1] = addr;
+  args[1] = ptp_addr;
+  args[2] = addr;
   return(run_ifconfig(ifconfig_addr_tramp, args));
 }
 
