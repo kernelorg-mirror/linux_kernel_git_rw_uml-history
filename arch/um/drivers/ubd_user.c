@@ -71,6 +71,8 @@ int do_io(struct io_thread_req *req)
 
 int kernel_fds[2] = { -1, -1 };
 
+int io_count = 0;
+
 int io_thread(void *arg)
 {
 	struct io_thread_req req;
@@ -84,6 +86,7 @@ int io_thread(void *arg)
 			printk("io_thread - short read : length = %d\n", n);
 			continue;
 		}
+		io_count++;
 		do_io(&req);
 		if(write(kernel_fds[1], &req, sizeof(req)) != sizeof(req))
 			printk("io_thread - write failed, errno = %d\n",
