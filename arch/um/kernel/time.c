@@ -35,7 +35,6 @@ void timer_handler(int sig)
 	sc = (struct sigcontext_struct *) (&sig + 1);
 	user_mode = user_context(sc->esp_at_signal);
 	change_sig(SIGUSR1, 1);
-	unblock_signals();
 	timer_irq(user_mode, sc);
 	if(user_mode){
 		interrupt_end();
