@@ -2,8 +2,9 @@ define_bool CONFIG_USERMODE y
 
 mainmenu_name "Linux/Usermode Kernel Configuration"
 
-define_bool CONFIG_ISA y
+define_bool CONFIG_ISA n
 define_bool CONFIG_SBUS n
+define_bool CONFIG_PCI n
 
 define_bool CONFIG_UID16 y
 
@@ -13,9 +14,8 @@ bool 'Prompt for development and/or incomplete code/drivers' CONFIG_EXPERIMENTAL
 endmenu
 
 mainmenu_option next_comment
-comment 'Processor features'
-bool 'Symmetric multi-processing support' CONFIG_SMP
 comment 'General Setup'
+bool 'Symmetric multi-processing support' CONFIG_SMP
 define_bool CONFIG_STDIO_CONSOLE y
 bool 'Enable loadable module support' CONFIG_MODULES
 bool 'Networking support' CONFIG_NET
