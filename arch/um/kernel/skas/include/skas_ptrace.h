@@ -6,13 +6,7 @@
 #ifndef __SKAS_PTRACE_H
 #define __SKAS_PTRACE_H
 
-#define PTRACE_FAULTINFO 32
-#define PTRACE_SIGPENDING 33
-#define PTRACE_MMAP 34
-#define PTRACE_MUNMAP 35
-#define PTRACE_MPROTECT 36
-
-struct faultinfo {
+struct ptrace_faultinfo {
 	int is_write;
 	unsigned long addr;
 };
@@ -36,6 +30,20 @@ struct ptrace_mprotect {
 	unsigned long len;	
 	unsigned long prot;	
 };
+
+struct ptrace_ldt {
+	int func;
+  	void *ptr;
+	unsigned long bytecount;
+};
+
+#define PTRACE_FAULTINFO 42
+#define PTRACE_SIGPENDING 43
+#define PTRACE_MMAP 44
+#define PTRACE_MUNMAP 45
+#define PTRACE_MPROTECT 46
+#define PTRACE_LDT 47
+#define PTRACE_JOIN_MM 48
 
 #endif
 
