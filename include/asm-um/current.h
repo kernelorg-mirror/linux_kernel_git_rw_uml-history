@@ -1,6 +1,8 @@
 #ifndef __UM_CURRENT_H
 #define __UM_CURRENT_H
 
+#ifndef __ASSEMBLY__
+
 #include "linux/config.h"
 
 struct task_struct;
@@ -18,5 +20,7 @@ extern struct task_struct *current_task;
 #define current current_task
 
 #endif
+
+#endif /* __ASSEMBLY__ */
 
 #endif

@@ -15,11 +15,15 @@ typedef long syscall_handler_t(unsigned long arg1, unsigned long arg2,
 				   UM_SYSCALL_ARG5(&regs), \
 				   UM_SYSCALL_ARG6(&regs))
 
-extern syscall_handler_t old_mmap;
-extern syscall_handler_t sys_fcntl64;
-extern syscall_handler_t sys_getdents64;
 extern syscall_handler_t sys_mincore;
 extern syscall_handler_t sys_madvise;
+
+/* old_mmap needs the correct prototype since syscall_kern.c includes
+ * this file.
+ */
+int old_mmap(unsigned long addr, unsigned long len,
+	     unsigned long prot, unsigned long flags,
+	     unsigned long fd, unsigned long offset);
 
 #define ARCH_SYSCALLS \
 	[ __NR_modify_ldt ] = sys_ni_syscall, \
@@ -29,8 +33,6 @@ extern syscall_handler_t sys_madvise;
 	[ __NR_pivot_root ] = sys_ni_syscall, \
 	[ __NR_multiplexer ] = sys_ni_syscall, \
 	[ __NR_mmap ] = old_mmap, \
-	[ __NR_fcntl64 ] = sys_fcntl64, \
-	[ __NR_getdents64 ] = sys_getdents64, \
 	[ __NR_madvise ] = sys_madvise, \
 	[ __NR_mincore ] = sys_mincore, \
 
