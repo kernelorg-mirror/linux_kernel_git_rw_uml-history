@@ -90,7 +90,7 @@ extern int io_nsignals, io_count, intr_count;
 
 extern void signal_usr1(int sig);
 
-int tracing_pid;
+int tracing_pid = -1;
 
 int signals(int (*init_proc)(void *), void *sp)
 {

@@ -32,6 +32,8 @@ int umid_file_name(char *name, char *buf, int len)
 	return(0);
 }
 
+extern int tracing_pid;
+
 static void create_pid_file(void)
 {
 	char file[sizeof("/tmp/uml/") + UMID_LEN + sizeof("/pid\0")];
@@ -46,7 +48,7 @@ static void create_pid_file(void)
 		return;
 	}
 
-	sprintf(pid, "%d\n", getpid());
+	sprintf(pid, "%d\n", (tracing_pid == -1) ?  getpid() : tracing_pid);
 	if(write(fd, pid, strlen(pid)) != strlen(pid))
 		printk("Write of pid file failed - errno = %d\n", errno);
 	close(fd);
