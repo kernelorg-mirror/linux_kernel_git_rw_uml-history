@@ -18,7 +18,6 @@
 #include "asm/user.h"
 #include "ubd_user.h"
 #include "asm/current.h"
-#include "proc_arch.h"
 #include "user_util.h"
 #include "kern_util.h"
 #include "kern.h"

@@ -11,7 +11,6 @@
 #include <errno.h>
 #include "user_util.h"
 #include "kern_util.h"
-#include "proc_arch.h"
 #include "user.h"
 
 extern void timer_handler(int signal);

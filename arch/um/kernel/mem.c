@@ -13,7 +13,6 @@
 #include "asm/pgtable.h"
 #include "asm/pgalloc.h"
 #include "asm/bitops.h"
-#include "proc_arch.h"
 #include "user_util.h"
 #include "kern_util.h"
 #include "kern.h"

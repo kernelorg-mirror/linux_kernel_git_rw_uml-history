@@ -18,7 +18,6 @@
 #include <sched.h>
 #include <termios.h>
 #include <string.h>
-#include "proc_arch.h"
 #include "user_util.h"
 #include "kern_util.h"
 #include "user.h"
