@@ -20,7 +20,7 @@ void segv(unsigned long address, unsigned long ip, int is_write, int is_user)
   pmd_t *pmd;
   pte_t *pte;
   unsigned long page;
-  int n, ok;
+  int ok;
   static unsigned long last_address = 0;
   static int last_is_write = 0, last_nsyscalls;
   static struct task_struct *last_task = NULL;
@@ -65,12 +65,24 @@ void segv(unsigned long address, unsigned long ip, int is_write, int is_user)
     return;
   }
   do {
-    if((n = handle_mm_fault(mm, vma, address, is_write)) <= 0){
-      printk("handle_mm_fault returned %d\n", n);
-      force_sigbus();
-    }
-    pte = pte_offset(pmd, page);
-  } while(is_write && (n > 0) && !pte_write(*pte));
+	switch (handle_mm_fault(mm, vma, address, is_write)) {
+	case 1:
+		current->min_flt++;
+		break;
+	case 2:
+		current->maj_flt++;
+		break;
+	case 0:
+		up(&mm->mmap_sem);
+                force_sigbus();
+		return;
+	default:
+        	up(&mm->mmap_sem);
+	        force_sig(SIGBUS, current);
+		return;
+ 	}
+        pte = pte_offset(pmd, page);
+  } while(is_write && !pte_write(*pte));
   if(is_write && !pte_write(*pte)) panic("page not writeable");
   if(!is_write && !pte_present(*pte)){
     printk("Page disappeared while handling fault");
