@@ -113,7 +113,7 @@ typedef struct {
 extern struct task_struct *alloc_task_struct(void);
 
 #define free_task_struct(task) free_pages((unsigned long) task, 1)
-#define get_task_struct(tsk)	atomic_inc(&mem_map[MAP_NR(tsk)].count)
+#define get_task_struct(tsk)      atomic_inc(&virt_to_page(tsk)->count)
 
 extern void release_thread(struct task_struct *);
 extern int kernel_thread(int (*fn)(void *), void * arg, unsigned long flags);

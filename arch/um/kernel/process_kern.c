@@ -218,7 +218,7 @@ void *_switch_to(void *prev, void *next)
 void do_bh(void)
 {
 #ifndef __SMP__
-	if (softirq_state[0].active&softirq_state[0].mask)
+	if (softirq_active(0) & softirq_mask(0))
 		do_softirq();
 #else
 #error Need to update do_bh

@@ -8,7 +8,6 @@ struct page;
 #undef BUG
 #undef PAGE_BUG
 #undef PAGE_OFFSET
-#undef MAP_NR
 #undef __pa
 #undef __va
 
@@ -30,11 +29,13 @@ extern void stop(void);
 extern unsigned long physmem;
 
 #define PAGE_OFFSET     (physmem)
-#define MAP_NR(addr)    ((((unsigned long)(addr)) - physmem) >> PAGE_SHIFT)
 
 #define __va_space (8*1024*1024)
 
 #define __pa(x)	((unsigned long) ((x) - (physmem)))
 #define __va(x)	((void *) ((x) + (physmem)))
+
+#define virt_to_page(kaddr)	(mem_map + (__pa(kaddr) >> PAGE_SHIFT))
+#define VALID_PAGE(page)	((page - mem_map) < max_mapnr)
 
 #endif

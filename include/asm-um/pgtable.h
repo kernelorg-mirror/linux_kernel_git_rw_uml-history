@@ -12,6 +12,7 @@ extern pgd_t swapper_pg_dir[1024];
 #define flush_cache_range(mm, start, end) do ; while (0)
 #define flush_cache_page(vma, vmaddr) do ; while (0)
 #define flush_page_to_ram(page) do ; while (0)
+#define flush_dcache_page(page)	do ; while (0)
 #define flush_icache_range(from, to) do ; while (0)
 #define flush_icache_page(vma,pg) do ; while (0)
 
@@ -150,7 +151,7 @@ extern pte_t * __bad_pagetable(void);
 
 #define BAD_PAGETABLE __bad_pagetable()
 #define BAD_PAGE __bad_page()
-#define ZERO_PAGE(vaddr) (mem_map + MAP_NR(empty_zero_page))
+#define ZERO_PAGE(vaddr) (virt_to_page(((unsigned long) empty_zero_page)))
 
 /* number of bits that fit into a memory pointer */
 #define BITS_PER_PTR			(8*sizeof(unsigned long))
@@ -169,7 +170,6 @@ extern pte_t * __bad_pagetable(void);
 #define pte_none(x)	(!pte_val(x))
 #define pte_present(x)	(pte_val(x) & (_PAGE_PRESENT | _PAGE_PROTNONE))
 #define pte_clear(xp)	do { pte_val(*(xp)) = 0; } while (0)
-#define pte_pagenr(x)	((unsigned long)((__pa(pte_val(x)) >> PAGE_SHIFT)))
 
 #define pmd_none(x)	(!pmd_val(x))
 #define	pmd_bad(x)	((pmd_val(x) & (~PAGE_MASK & ~_PAGE_USER)) != _KERNPG_TABLE)
@@ -194,7 +194,8 @@ extern inline void pgd_clear(pgd_t * pgdp)	{ }
 #define page_address(page) ({ if (!(page)->virtual) BUG(); (page)->virtual; })
 #define __page_address(page) ({ PAGE_OFFSET + (((page) - mem_map) << PAGE_SHIFT); })
 #define pages_to_mb(x) ((x) >> (20-PAGE_SHIFT))
-#define pte_page(x) (mem_map+pte_pagenr(x))
+#define pte_page(x) \
+    (mem_map+((unsigned long)((__pa(pte_val(x)) >> PAGE_SHIFT))))
 
 /*
  * The following only work if pte_present() is true.
