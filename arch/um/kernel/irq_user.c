@@ -34,7 +34,10 @@ void sigio_handler(int sig)
 	int i, n, user_mode;
 
 	user_mode = set_user_thread(NULL, 0, 0);
-	if(user_mode) change_sig(SIGUSR1, 1);
+	if(user_mode){
+		fill_in_regs(process_state(NULL, NULL, NULL), &sig + 1);
+		change_sig(SIGUSR1, 1);
+	}
 	fds = active_fd_mask;
 	tv.tv_sec = 0;
 	tv.tv_usec = 0;
@@ -43,7 +46,7 @@ void sigio_handler(int sig)
 		       "errno = %d\n", n, errno);
 		return;
 	}
-	for(i=0;i<max_fd;i++){
+	for(i=0;i<=max_fd;i++){
 		if(FD_ISSET(i, &fds)) FD_CLR(i, &active_fd_mask);
 	}
 	for(irq_fd=active_fds;irq_fd != NULL;irq_fd = irq_fd->next){

@@ -197,6 +197,7 @@ void segv_handler(int sig)
 
 	sc = (struct sigcontext_struct *) (&sig + 1);
 	is_user = set_user_thread(NULL, 0, 0);
+	if(is_user) fill_in_regs(process_state(NULL, NULL, NULL), sc);
 	change_sig(SIGUSR1, 1);
 	lock_trap();
 	index = segfault_index++;
