@@ -2,8 +2,9 @@
 # Automatically generated make config: don't edit
 #
 CONFIG_USERMODE=y
-CONFIG_ISA=y
+# CONFIG_ISA is not set
 # CONFIG_SBUS is not set
+# CONFIG_PCI is not set
 CONFIG_UID16=y
 
 #
@@ -12,13 +13,9 @@ CONFIG_UID16=y
 CONFIG_EXPERIMENTAL=y
 
 #
-# Processor features
-#
-# CONFIG_SMP is not set
-
-#
 # General Setup
 #
+# CONFIG_SMP is not set
 CONFIG_STDIO_CONSOLE=y
 CONFIG_MODULES=y
 CONFIG_NET=y
@@ -42,7 +39,7 @@ CONFIG_BLK_DEV_LOOP=y
 CONFIG_BLK_DEV_NBD=y
 CONFIG_BLK_DEV_RAM=y
 CONFIG_BLK_DEV_RAM_SIZE=4096
-# CONFIG_BLK_DEV_INITRD is not set
+CONFIG_BLK_DEV_INITRD=y
 
 #
 # Networking options
