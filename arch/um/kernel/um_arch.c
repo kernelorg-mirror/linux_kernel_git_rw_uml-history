@@ -196,13 +196,11 @@ int linux_main(int argc, char **argv)
 	return(signals(start_kernel_proc, sp));
 }
 
-static struct mm_struct init_real_mm = EMPTY_MM;
-
 void setup_arch(char **cmdline_p)
 {
 	paging_init();
-	*cmdline_p = saved_command_line;
-	current->thread.real_mm = &init_real_mm;
+ 	strcpy(command_line, saved_command_line);
+ 	*cmdline_p = command_line;
 	setup_hostinfo();
 }
 

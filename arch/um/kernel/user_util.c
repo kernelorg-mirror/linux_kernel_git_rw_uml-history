@@ -27,7 +27,8 @@
 
 #define COMMAND_LINE_SIZE _POSIX_ARG_MAX
 
-char saved_command_line[COMMAND_LINE_SIZE];
+char saved_command_line[COMMAND_LINE_SIZE] = { 0 };
+char command_line[COMMAND_LINE_SIZE] = { 0 };
 
 void add_arg(char *cmd_line, char *arg)
 {
@@ -269,7 +270,8 @@ int wait_for_stop(int pid, int sig, int cont_type)
 				       WTERMSIG(status));
 			else if((WSTOPSIG(status) == SIGVTALRM) ||
 				(WSTOPSIG(status) == SIGALRM) ||
-				(WSTOPSIG(status) == SIGIO)){
+				(WSTOPSIG(status) == SIGIO) ||
+				(WSTOPSIG(status) == SIGCHLD)){
 				ptrace(cont_type, pid, 0, WSTOPSIG(status));
 				continue;
 			}
@@ -404,6 +406,11 @@ void setup_hostinfo(void)
 	uname(&host);
 	sprintf(host_info, "%s %s %s %s %s", host.sysname, host.nodename,
 		host.release, host.version, host.machine);
+}
+
+void close_fd(int fd)
+{
+	close(fd);
 }
 
 /*

@@ -49,6 +49,7 @@ extern int tracing_pid;
 extern char host_info[];
 
 extern char saved_command_line[];
+extern char command_line[];
 
 extern void *open_maps(void);
 extern int read_map(void *fd, unsigned long *start_out, 
@@ -142,6 +143,7 @@ extern void calc_sigframe_size(void);
 extern int fork_tramp(void *sig_stack);
 extern void do_exec(int old_pid, int new_pid);
 extern void tracer_panic(char *msg, ...);
+extern void close_fd(int);
 #endif
 
 /*
