@@ -173,9 +173,6 @@ int signals(int (*init_proc)(void *), void *sp)
 					continue;
 				}
 				break;
-			case SIGUSR2:
-			case SIGVTALRM:
-				break;
 			default:
 				break;
 			}

@@ -249,7 +249,8 @@ void map(unsigned long virt, unsigned long phys, unsigned long len, int r,
 {
 	int prot;
 
-	prot = (r ? PROT_READ : 0) | (w ? PROT_WRITE : 0) | (x ? PROT_EXEC : 0);
+	prot = (r ? PROT_READ : 0) | (w ? PROT_WRITE : 0) | 
+		(x ? PROT_EXEC : 0);
 	if((phys < physmem) || (phys > high_physmem))
 		panic("map : physmem out of range");
 	phys -= physmem;
@@ -263,7 +264,8 @@ void map(unsigned long virt, unsigned long phys, unsigned long len, int r,
 void unmap(unsigned long address, unsigned long len)
 {
 	if(munmap((void *) address, len) < 0){
-		printk("munmap of 0x%x(%d) failed - errno = %d\n", address, len, errno);
+		printk("munmap of 0x%x(%d) failed - errno = %d\n", address,
+		       len, errno);
 	}
 }
 
@@ -271,7 +273,8 @@ void protect(unsigned long addr, unsigned long len, int r, int w, int x)
 {
 	int prot;
 
-	prot = (r ? PROT_READ : 0) | (w ? PROT_WRITE : 0) | (x ? PROT_EXEC : 0);
+	prot = (r ? PROT_READ : 0) | (w ? PROT_WRITE : 0) | 
+		(x ? PROT_EXEC : 0);
 	if(mprotect((void *) addr, len, prot) == -1){
 		perror("Protecting a page");
 		panic("protect failed");
