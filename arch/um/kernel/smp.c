@@ -24,7 +24,7 @@
 int smp_num_cpus = 1;
 
 /* The 'big kernel lock' */
-spinlock_t kernel_flag __cacheline_aligned_in_smp = SPIN_LOCK_UNLOCKED;
+spinlock_cacheline_t kernel_flag_cacheline = {SPIN_LOCK_UNLOCKED};
 
 /* Per CPU bogomips and other parameters */
 struct cpuinfo_um cpu_data[NR_CPUS];
@@ -111,7 +111,7 @@ static int idle_proc(void *unused)
 
 	cpu = current->processor;
 	err = os_pipe(cpu_data[cpu].ipi_pipe, 1, 1);
-	if(err){
+	if(err)
 		panic("CPU#%d failed to create IPI pipe, errno = %d", cpu, 
 		      -err);
 
