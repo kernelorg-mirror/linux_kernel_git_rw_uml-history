@@ -19,17 +19,21 @@ struct mm_struct;
 
 #define current_text_addr() ((void *) 0)
 
+#define SIGNAL_NONE 0
+#define SIGNAL_PENDING 1
+#define SIGNAL_HANDLING 2
+
 struct thread_struct {
 	int extern_pid;
 	int tracing;
 	int forking;
 	unsigned long kernel_stack;
 	struct {
+		int state;
 		int signal;
 		unsigned long sp;
 		unsigned long handler;
 	} signal;
-	int npending;
 	sigset_t saved_sigs;
 	int nsyscalls;
 	struct sys_pt_regs process_regs;
@@ -40,7 +44,6 @@ struct thread_struct {
 	unsigned long cr2;
 	int err;
 	int repeat_syscall;
-	int mm_changes;
 	void *fault_addr;
 	void *fault_catcher;
 	void *brk;
@@ -137,11 +140,11 @@ struct thread_struct {
 	forking:	0, \
 	kernel_stack:	0, \
 	signal: { \
+                state:	SIGNAL_NONE, \
 		signal: 0, \
 		sp:	0, \
 		handler:0 \
 	}, \
-	npending:	0, \
         saved_sigs:     { { 0 } }, \
 	nsyscalls:	0, \
         process_regs:   EMPTY_REGS, \
@@ -152,7 +155,6 @@ struct thread_struct {
 	cr2:		0, \
 	err:		0, \
 	repeat_syscall:	0, \
-        mm_changes:     0, \
 	fault_addr:	NULL, \
 	brk:		NULL, \
 	sigreturn_syscall: 0, \

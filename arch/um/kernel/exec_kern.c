@@ -81,7 +81,6 @@ void flush_thread(void)
 	stack_protections(stack + 2 * PAGE_SIZE, 2 * PAGE_SIZE);
 	force_flush_all();
 	check_brk(brk_start);
-	current->thread.mm_changes = 0;
 	unblock_signals();
 }
 
