@@ -157,7 +157,7 @@ int activate_fd(int irq, int fd, int type, void *dev_id)
 			printk("Registering fd %d twice\n", fd);
 			printk("Irqs : %d, %d\n", irq_fd->irq, irq);
 			printk("Ids : 0x%x, 0x%x\n", irq_fd->id, dev_id);
-			goto out_free;
+			goto out_unlock;
 		}
 	}
 
@@ -209,7 +209,6 @@ int activate_fd(int irq, int fd, int type, void *dev_id)
 
  out_unlock:
 	irq_unlock(flags);
- out_free:
 	kfree(new_fd);
  out:
 	return(err);
@@ -334,8 +333,11 @@ void reactivate_fd(int fd, int irqnum)
 
 	flags = irq_lock();
 	irq = find_irq_by_fd(fd, irqnum, &i);
-	if(irq == NULL) 
-		goto out;
+	if(irq == NULL){
+		irq_unlock(flags);
+		return;
+	}
+		
 	pollfds[i].fd = irq->fd;
 
 	irq_unlock(flags);
@@ -344,8 +346,6 @@ void reactivate_fd(int fd, int irqnum)
 	 * section.
 	 */
 	maybe_sigio_broken(fd, irq->type);
- out:
-	irq_unlock(flags);
 }
 
 void deactivate_fd(int fd, int irqnum)
@@ -407,10 +407,10 @@ void init_irq_signals(int on_sigstack)
 	if(timer_irq_inited) h = (__sighandler_t) alarm_handler;
 	else h = boot_timer_handler;
 
-	set_handler(SIGVTALRM, h, flags | SA_NODEFER | SA_RESTART, 
-		    SIGUSR1, SIGIO, SIGWINCH, -1);
+	set_handler(SIGVTALRM, h, flags | SA_RESTART, 
+		    SIGUSR1, SIGIO, SIGWINCH, SIGALRM, -1);
 	set_handler(SIGIO, (__sighandler_t) sig_handler, flags | SA_RESTART,
-		    SIGUSR1, SIGIO, SIGWINCH, -1);
+		    SIGUSR1, SIGIO, SIGWINCH, SIGALRM, SIGVTALRM, -1);
 	signal(SIGWINCH, SIG_IGN);
 }
 
