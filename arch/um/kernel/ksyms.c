@@ -25,6 +25,9 @@ EXPORT_SYMBOL(honeypot);
 EXPORT_SYMBOL(host_task_size);
 EXPORT_SYMBOL(arch_validate);
 
+EXPORT_SYMBOL(region_pa);
+EXPORT_SYMBOL(phys_mem_map);
+
 /* This is here because UML expands open to sys_open, not to a system
  * call instruction.
  */
