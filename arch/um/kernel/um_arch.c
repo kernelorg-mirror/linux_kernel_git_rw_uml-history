@@ -273,7 +273,6 @@ static void __init uml_postsetup(void)
 }
 
 extern int debug_trace;
-extern int jail;
 unsigned long brk_start;
 
 static struct vm_reserved kernel_vm_reserved;

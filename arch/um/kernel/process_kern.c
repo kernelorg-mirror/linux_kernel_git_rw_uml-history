@@ -202,6 +202,7 @@ void *_switch_to(void *prev, void *next)
 	unsigned long flags;
 	int vtalrm, alrm, prof, err;
 	char c;
+	static int reading;
 
 	from = prev;
 	to = next;
@@ -218,15 +219,36 @@ void *_switch_to(void *prev, void *next)
 
 	c = 0;
 	set_current(to);
+
+	reading = 0;
 	err = user_write(to->thread.switch_pipe[1], &c, sizeof(c));
 	if(err != sizeof(c))
 		panic("write of switch_pipe failed, errno = %d", -err);
 
+	reading = 1;
 	if(from->state == TASK_ZOMBIE) os_kill_process(os_getpid());
 
 	err = user_read(from->thread.switch_pipe[0], &c, sizeof(c));
 	if(err != sizeof(c))
 		panic("read of switch_pipe failed, errno = %d", -err);
+
+	/* This works around a nasty race with 'jail'.  If we are switching
+	 * between two threads of a threaded app and the incoming process 
+	 * runs before the outgoing process reaches the read, and it makes
+	 * it all the way out to userspace, then it will have write-protected 
+	 * the outgoing process stack.  Then, when the outgoing process 
+	 * returns from the write, it will segfault because it can no longer
+	 * write its own stack.  So, in order to avoid that, the incoming 
+	 * thread sits in a loop yielding until 'reading' is set.  This 
+	 * isn't entirely safe, since there may be a reschedule from a timer
+	 * happening between setting 'reading' and sleeping in read.  But,
+	 * it should get a whole quantum in which to reach the read and sleep,
+	 * which should be enough.
+	 */
+
+	if(jail){
+		while(!reading) sched_yield();
+	}
 
 	change_sig(SIGVTALRM, vtalrm);
 	change_sig(SIGALRM, alrm);
