@@ -28,6 +28,7 @@
 #include "mconsole_kern.h"
 #include "init.h"
 #include "irq_user.h"
+#include "2_5compat.h"
 
 extern __u64 file_size(char *file);
 
@@ -35,6 +36,7 @@ static int ubd_open(struct inode * inode, struct file * filp);
 static int ubd_release(struct inode * inode, struct file * file);
 static int ubd_ioctl(struct inode * inode, struct file * file,
 		     unsigned int cmd, unsigned long arg);
+static request_queue_t *ubd_get_queue(kdev_t device);
 
 #define MAX_DEV (8)
 
@@ -52,6 +54,8 @@ static struct block_device_operations ubd_blops = {
 
 static struct hd_struct	ubd_part[MAX_DEV] = 
 { [ 0 ... MAX_DEV - 1 ] = { 0, 0, 0 } };
+
+static request_queue_t *ubd_queue;
 
 static int fake_major = 0;
 
@@ -356,7 +360,7 @@ static void ubd_handler(void)
 	
 	ubd_finish(req.error);
 	reactivate_fd(thread_fds[0]);	
-	if (!QUEUE_EMPTY) do_ubd_request(NULL);
+	do_ubd_request(ubd_queue);
 }
 
 static void ubd_intr(int irq, void *dev, struct pt_regs *unused)
@@ -376,6 +380,7 @@ __uml_exitcall(kill_io_thread);
 int sync = 0;
 
 devfs_handle_t ubd_dir_handle;
+devfs_handle_t ubd_fake_dir_handle;
 
 static int ubd_add(int n)
 {
@@ -383,17 +388,17 @@ static int ubd_add(int n)
 
 	if(ubd_dev[n].file == NULL) return(-1);
 	sprintf(name, "%d", n);
-	ubd_dev[n].real = devfs_register (ubd_dir_handle, name, 
-					  DEVFS_FL_DEFAULT, MAJOR_NR, n,
-					  S_IFBLK | S_IRUSR | S_IWUSR | 
-					  S_IRGRP |S_IWGRP,
-					  &ubd_blops, NULL);
+	ubd_dev[n].real = devfs_register(ubd_dir_handle, name, 
+					 DEVFS_FL_DEFAULT, MAJOR_NR, n,
+					 S_IFBLK | S_IRUSR | S_IWUSR | 
+					 S_IRGRP |S_IWGRP,
+					 &ubd_blops, NULL);
 	if(fake_major != 0){
-		ubd_dev[n].fake = devfs_register (ubd_dir_handle, name, 
-						  DEVFS_FL_DEFAULT, fake_major,
-						  n, S_IFBLK | S_IRUSR | 
-						  S_IWUSR | S_IRGRP | S_IWGRP,
-						  &ubd_blops, NULL);
+		ubd_dev[n].fake = devfs_register(ubd_fake_dir_handle, name, 
+						 DEVFS_FL_DEFAULT, fake_major,
+						 n, S_IFBLK | S_IRUSR | 
+						 S_IWUSR | S_IRGRP | S_IWGRP,
+						 &ubd_blops, NULL);
 	}
 	if(!strcmp(ubd_gendisk.major_name, "ubd")){
 		sprintf(dev_name, "%s%d", ubd_gendisk.major_name, n);
@@ -454,16 +459,15 @@ int ubd_init(void)
 {
 	unsigned long stack;
         int i, err;
-	request_queue_t *q;
 
 	ubd_dir_handle = devfs_mk_dir (NULL, "ubd", NULL);
 	if (devfs_register_blkdev(MAJOR_NR, "ubd", &ubd_blops)) {
 		printk(KERN_ERR "ubd: unable to get major %d\n", MAJOR_NR);
 		return -1;
 	}
-	q = BLK_DEFAULT_QUEUE(MAJOR_NR);
-	blk_init_queue(q, DEVICE_REQUEST);
-	elevator_init(&q->elevator, ELEVATOR_NOOP);
+	ubd_queue = BLK_DEFAULT_QUEUE(MAJOR_NR);
+	blk_init_queue(ubd_queue, DEVICE_REQUEST);
+	elevator_init(&ubd_queue->elevator, ELEVATOR_NOOP);
 	read_ahead[MAJOR_NR] = 8;		/* 8 sector (4kB) read-ahead */
 	blksize_size[MAJOR_NR] = blk_sizes;
 	blk_size[MAJOR_NR] = sizes;
@@ -471,12 +475,16 @@ int ubd_init(void)
 	ubd_gendisk.next = gendisk_head;
 	gendisk_head = &ubd_gendisk;	
 	if (fake_major != 0){
+		char name[sizeof("ubd_nnn\0")];
+
+		snprintf(name, sizeof(name), "ubd_%d", fake_major);
+		ubd_fake_dir_handle = devfs_mk_dir(NULL, name, NULL);
 		if(devfs_register_blkdev(fake_major, "ubd", &ubd_blops)) {
 			printk(KERN_ERR "ubd: unable to get major %d\n",
 			       fake_major);
 			return -1;
 		}
-		blk_init_queue(BLK_DEFAULT_QUEUE(fake_major), DEVICE_REQUEST);
+		blk_dev[fake_major].queue = ubd_get_queue;
 		read_ahead[fake_major] = 8;	/* 8 sector (4kB) read-ahead */
 		blksize_size[fake_major] = blk_sizes;
 		hardsect_size[fake_major] = hardsect_sizes;
@@ -663,24 +671,29 @@ void cowify_req(struct io_thread_req *req, struct ubd *dev)
 	}
 }
 
-static void do_one_request(void)
+static void do_one_request(request_queue_t *q)
 {
-	struct io_thread_req req;
+	struct request *req;
+	struct io_thread_req io_req;
 	int block, nsect, dev, n, err;
 
-	if(CURRENT->rq_status == RQ_INACTIVE) return;
-	if (DEVICE_INTR) return;
-	INIT_REQUEST;
-	block = CURRENT->sector;
-	nsect = CURRENT->current_nr_sectors;
-	dev = MINOR(CURRENT->rq_dev);
+	if(DEVICE_INTR) return;
+	if(list_empty(&q->queue_head)) return;
+	req = blkdev_entry_next_request(&q->queue_head);
+	if(req->rq_status == RQ_INACTIVE) return;
+	if((req->bh) && !buffer_locked(req->bh))
+		panic(DEVICE_NAME ": block not locked");
+
+	block = req->sector;
+	nsect = req->current_nr_sectors;
+	dev = minor(req->rq_dev);
 	if(ubd_dev[dev].is_dir){
-		strcpy(CURRENT->buffer, "HOSTFS:");
-		strcat(CURRENT->buffer, ubd_dev[dev].file);
+		strcpy(req->buffer, "HOSTFS:");
+		strcat(req->buffer, ubd_dev[dev].file);
 		end_request(1);
 		return;
 	}
-	if((CURRENT->cmd == WRITE) && 
+	if((req->cmd == WRITE) && 
 	   ((ubd_dev[dev].openflags & O_ACCMODE) == O_RDONLY)){
 		printk("Write attempted on readonly ubd device %d\n", 
 		       dev);
@@ -688,41 +701,47 @@ static void do_one_request(void)
 		return;
 	}
 
-	req.op = (CURRENT->cmd == READ) ? UBD_READ : UBD_WRITE;
-	req.fds[0] = (ubd_dev[dev].cow.file != NULL) ? 
+	io_req.op = (req->cmd == READ) ? UBD_READ : UBD_WRITE;
+	io_req.fds[0] = (ubd_dev[dev].cow.file != NULL) ? 
 		ubd_dev[dev].cow.fd : ubd_dev[dev].fd;
-	req.fds[1] = ubd_dev[dev].fd;
-	req.offsets[0] = 0;
-	req.offsets[1] = ubd_dev[dev].cow.data_offset;
-	req.offset = ((__u64) block) << 9;
-	req.length = nsect << 9;
-	req.buffer = CURRENT->buffer;
-	req.sectorsize = 1 << 9;
-	req.sector_mask = 0;
-	req.cow_offset = -1;
-	req.error = 0;
+	io_req.fds[1] = ubd_dev[dev].fd;
+	io_req.offsets[0] = 0;
+	io_req.offsets[1] = ubd_dev[dev].cow.data_offset;
+	io_req.offset = ((__u64) block) << 9;
+	io_req.length = nsect << 9;
+	io_req.buffer = req->buffer;
+	io_req.sectorsize = 1 << 9;
+	io_req.sector_mask = 0;
+	io_req.cow_offset = -1;
+	io_req.error = 0;
 
-        if(ubd_dev[dev].cow.file != NULL) cowify_req(&req, &ubd_dev[dev]);
+        if(ubd_dev[dev].cow.file != NULL) cowify_req(&io_req, &ubd_dev[dev]);
 
 	if(thread_fds[0] == -1){
-		err = do_io(&req);
+		err = do_io(&io_req);
 		ubd_finish(err);
 	}
 	else {
 		SET_INTR(ubd_handler);
-		n = write_ubd_fs(thread_fds[1], (char *) &req, sizeof(req));
-		if(n != sizeof(req))
+		n = write_ubd_fs(thread_fds[1], (char *) &io_req, 
+				 sizeof(io_req));
+		if(n != sizeof(io_req))
 			printk("write to io thread failed - returned %d, "
 			       "errno %d\n", n, errno);
 	}
 }
 
-static void do_ubd_request(request_queue_t * q)
+static request_queue_t *ubd_get_queue(kdev_t device)
+{
+	return(ubd_queue);
+}
+
+static void do_ubd_request(request_queue_t *q)
 {
 	if(thread_fds[0] == -1){
-		while(!QUEUE_EMPTY) do_one_request();
+		while(!QUEUE_EMPTY) do_one_request(q);
 	}
-	else do_one_request();
+	else do_one_request(q);
 }
 
 static int ubd_ioctl(struct inode * inode, struct file * file,
@@ -731,8 +750,7 @@ static int ubd_ioctl(struct inode * inode, struct file * file,
 	struct hd_geometry *loc = (struct hd_geometry *) arg;
 	int dev, err;
 
-	if ((!inode) || !(inode->i_rdev))
-		return -EINVAL;
+        if(!inode) return -EINVAL;
 	dev = DEVICE_NR(inode->i_rdev);
 	if (dev > MAX_DEV)
 		return -EINVAL;
@@ -749,7 +767,7 @@ static int ubd_ioctl(struct inode * inode, struct file * file,
 	case BLKRASET:
 		if(!capable(CAP_SYS_ADMIN))  return -EACCES;
 		if(arg > 0xff) return -EINVAL;
-		read_ahead[MAJOR(inode->i_rdev)] = arg;
+		read_ahead[major(inode->i_rdev)] = arg;
 		return 0;
 	case BLKRAGET:
 		if (!arg)  return -EINVAL;
@@ -773,7 +791,7 @@ static int ubd_ioctl(struct inode * inode, struct file * file,
 
 	case HDIO_SET_UNMASKINTR:
 		if (!capable(CAP_SYS_ADMIN)) return -EACCES;
-		if ((arg > 1) || (MINOR(inode->i_rdev) & 0x3F))
+		if ((arg > 1) || (minor(inode->i_rdev) & 0x3F))
 			return -EINVAL;
 		return 0;
 
@@ -793,7 +811,7 @@ static int ubd_ioctl(struct inode * inode, struct file * file,
 
 	case HDIO_SET_MULTCOUNT:
 		if (!capable(CAP_SYS_ADMIN)) return -EACCES;
-		if (MINOR(inode->i_rdev) & 0x3F) return -EINVAL;
+		if (minor(inode->i_rdev) & 0x3F) return -EINVAL;
 		return 0;
 
 	case HDIO_GET_IDENTITY:
