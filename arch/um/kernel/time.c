@@ -5,7 +5,20 @@
 
 #include <stdio.h>
 #include <unistd.h>
-#include <time.h>
+
+/* This mess is because timeradd and timersub are protected by __USE_GNU
+ * on Debian systems
+ */
+#ifndef __USE_GNU
+#define __REM_GNU
+#define __USE_GNU
+#include <sys/time.h>
+#endif
+#ifdef __REM_GNU
+#undef __USE_GNU
+#undef __REM_GNU
+#endif
+
 #include <sys/time.h>
 #include <signal.h>
 #include <errno.h>
