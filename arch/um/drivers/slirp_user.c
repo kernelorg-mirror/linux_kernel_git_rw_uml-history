@@ -6,9 +6,7 @@
 #include <string.h>
 #include <sys/fcntl.h>
 #include <sys/errno.h>
-#include <sys/termios.h>
 #include <sys/wait.h>
-#include <sys/ioctl.h>
 #include <sys/signal.h>
 #include "user_util.h"
 #include "kern_util.h"
@@ -24,34 +22,6 @@ void slirp_user_init(void *data, void *dev)
 	struct slirp_data *pri = data;
 
 	pri->dev = dev;
-}
-
-static int set_up_tty(int fd)
-{
-	struct termios tios;
-	int oflags;
-
-	if((oflags = fcntl(fd,F_GETFL,0))==-1) {
-		printk("umn : fcntl getflags failed\n");
-		return(-1);
-	}
-	if(fcntl(fd,F_SETFL,fd|O_NONBLOCK)==-1) {
-		printk("umn : fcntl setflags failed\n");
-		return(-1);
-	}
-
-	if (tcgetattr(fd, &tios) < 0) {
-		printk("could not get initial terminal attributes\n");
-		return(-1);
-	}
-
-	cfmakeraw(&tios);
-
-	if (tcsetattr(fd, TCSAFLUSH, &tios) < 0) {
-		printk("failed to set terminal attributes\n");
-		return(-1);
-	}
-	return(0);
 }
 
 struct slirp_pre_exec_data {
@@ -78,33 +48,44 @@ static int slirp_tramp(char **argv, int fd)
 
 	return(pid);
 }
+ 
+static int slirp_datachan(int *mfd, int *sfd)
+{
+	int fds[2], err;
+
+	err = os_pipe(fds, 1, 1);
+	if(err){
+		printk("slirp_datachan: Failed to open pipe, errno = %d\n",
+		       -err);
+		return(err);
+	}
+
+	*mfd = fds[0];
+	*sfd = fds[1];
+	return(0);
+}
 
 static int slirp_open(void *data)
 {
 	struct slirp_data *pri = data;
-	int sfd, mfd, pid;
+	int sfd, mfd, pid, err;
 
-	if((mfd = get_pty()) < 0){
-		printk("slirp_open: Failed to open pty\n");
-		return(-1);
-	}
-	if((sfd = os_open_file(ptsname(mfd), of_rdwr(OPENFLAGS()), 0)) < 0){
-		printk("Couldn't open tty for slirp io\n");
-		return(-1);
-	}
-
-	if(set_up_tty(sfd)) return(-1);
-
-	pri->slave = sfd;
-	pri->pos = 0;
-	pri->esc = 0;
+	err = slirp_datachan(&mfd, &sfd);
+	if(err)
+		return(err);
 
 	pid = slirp_tramp(pri->argw.argv, sfd);
 
 	if(pid < 0){
 		printk("slirp_tramp failed - errno = %d\n", pid);
+		os_close_file(sfd);	
+		os_close_file(mfd);	
 		return(pid);
 	}
+
+	pri->slave = sfd;
+	pri->pos = 0;
+	pri->esc = 0;
 
 	pri->pid = pid;
 
