@@ -20,8 +20,13 @@ static struct tty_driver console_driver;
 static struct tty_struct *console_table[MAX_TTYS];
 static struct termios *console_termios[MAX_TTYS];
 static struct termios *console_termios_locked[MAX_TTYS];
-static int vt_fds[MAX_TTYS];
 static int console_refcount;
+
+static struct vt {
+  int fd;
+  int count;
+  int xterm_pid;
+} vts[MAX_TTYS] = { { 0, 0, -1 }, [ 1 ... MAX_TTYS - 1 ] = { -1, 0, -1 } };
 
 DECLARE_MUTEX(stdio_sem);
 
@@ -30,15 +35,29 @@ static int con_open(struct tty_struct * tty, struct file * filp)
   int line;
 
   line = MINOR(tty->device) - tty->driver.minor_start;
+  vts[line].count++;
   if(line != 0){
     down(&stdio_sem);
-    if(vt_fds[line] == 0){
-      vt_fds[line] = open_vt(line);
-      add_input_request(INPUT_NEW_FD, vt_fds[line], stdio_rcv_proc);
+    if(vts[line].fd == -1){
+      vts[line].fd = open_vt(line, &vts[line].xterm_pid);
+      input_new_fd(stdio_rcv_proc, vts[line].fd);
     }
     up(&stdio_sem);
   }
   return(0);
+}
+
+static void con_close(struct tty_struct * tty, struct file * filp)
+{
+  int line;
+
+  line = MINOR(tty->device) - tty->driver.minor_start;
+  vts[line].count--;
+  if(vts[line].count == 0){
+    if(vts[line].xterm_pid != -1) kill_pid(vts[line].xterm_pid);
+    if(line == 0) vts[line] = ((struct vt) { 0, 0, -1});
+    else vts[line] = ((struct vt) { -1, 0, -1});
+  }
 }
 
 static int con_write(struct tty_struct * tty, int from_user, 
@@ -47,7 +66,7 @@ static int con_write(struct tty_struct * tty, int from_user,
   int line;
 
   line = MINOR(tty->device) - tty->driver.minor_start;
-  stdio_write(vt_fds[line], buf, count);
+  stdio_write(vts[line].fd, buf, count);
   return(count);
 }
 
@@ -67,13 +86,19 @@ static int chars_in_buffer(struct tty_struct *tty)
 
 DECLARE_TASKLET_DISABLED(input_tasklet, input_handler, 0);
 
+extern void tty_register_devfs  (struct tty_driver *driver, unsigned int flags,
+				 unsigned int minor);
+extern void tty_unregister_devfs (struct tty_driver *driver, unsigned minor);
+
 int stdio_init(void)
 {
+  int i;
+
   printk("Initializing stdio console driver\n");
   memset(&console_driver, 0, sizeof(struct tty_driver));
   console_driver.magic = TTY_DRIVER_MAGIC;
   console_driver.driver_name = "stdio console";
-  console_driver.name = "tty";
+  console_driver.name = "ttys/%d";
   console_driver.major = TTY_MAJOR;
   console_driver.minor_start = 0;
   console_driver.num = 8;
@@ -81,14 +106,14 @@ int stdio_init(void)
   console_driver.subtype = SYSTEM_TYPE_CONSOLE;
   console_driver.init_termios = tty_std_termios;
   console_driver.init_termios.c_oflag |= OCRNL;
-  console_driver.flags = TTY_DRIVER_REAL_RAW;
+  console_driver.flags = TTY_DRIVER_REAL_RAW | TTY_DRIVER_NO_DEVFS;
   console_driver.refcount = &console_refcount;
   console_driver.table = console_table;
   console_driver.termios = console_termios;
   console_driver.termios_locked = console_termios_locked;
 
   console_driver.open = con_open;
-  console_driver.close = NULL;
+  console_driver.close = con_close;
   console_driver.write = con_write;
   console_driver.put_char = NULL;
   console_driver.flush_chars = NULL;
@@ -108,9 +133,12 @@ int stdio_init(void)
   console_driver.read_proc = NULL;
   if (tty_register_driver(&console_driver))
     panic("Couldn't register console driver\n");
+  for(i=0;i<MAX_TTYS;i++){
+    tty_register_devfs(&console_driver, 0, i);
+  }
   setup_fd(0);
   tasklet_enable(&input_tasklet);
-  add_input_request(INPUT_NEW_FD, 0, stdio_rcv_proc);
+  input_new_fd(stdio_rcv_proc, 0);
   return(0);
 }
 
@@ -157,7 +185,7 @@ void stdio_receive_char(int fd, char ch)
   int i;
 
   for(i=0;i<MAX_TTYS;i++){
-    if(vt_fds[i] == fd) break;
+    if(vts[i].fd == fd) break;
   }
   if(i == MAX_TTYS){
     printk("Input received on unknown terminal - fd = %d\n", fd);
