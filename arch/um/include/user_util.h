@@ -6,7 +6,6 @@
 #ifndef __USER_UTIL_H__
 #define __USER_UTIL_H__
 
-#include "asm/types.h"
 #include "sysdep/ptrace.h"
 
 extern int grantpt(int __fd);
@@ -51,7 +50,6 @@ extern int read_map(void *fd, unsigned long *start_out,
 		    char *x_out, char *p_out);
 extern void close_maps(void *fd);
 extern unsigned long get_brk(void);
-extern __u64 file_size(char *file);
 extern void stop(void);
 extern int proc_start_thread(unsigned long ip, unsigned long sp);
 extern void stack_protections(unsigned long address);

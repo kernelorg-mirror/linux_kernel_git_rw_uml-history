@@ -20,11 +20,14 @@
 #include "asm/segment.h"
 #include "asm/uaccess.h"
 #include "asm/irq.h"
+#include "asm/types.h"
 #include "user_util.h"
 #include "kern_util.h"
 #include "kern.h"
 #include "mconsole_kern.h"
 #include "init.h"
+
+extern __u64 file_size(char *file);
 
 static int ubd_open(struct inode * inode, struct file * filp);
 static int ubd_release(struct inode * inode, struct file * file);

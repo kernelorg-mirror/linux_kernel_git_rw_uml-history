@@ -6,9 +6,12 @@
 #include "linux/init.h"
 #include "linux/bootmem.h"
 #include "linux/blk.h"
+#include "asm/types.h"
 #include "user_util.h"
 #include "initrd.h"
 #include "init.h"
+
+extern __u64 file_size(char *file);
 
 static char *initrd __initdata = NULL;
 
