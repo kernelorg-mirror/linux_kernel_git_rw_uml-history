@@ -149,8 +149,8 @@ void init_irq_signals(int on_sigstack)
 	set_handler(SIGVTALRM, (__sighandler_t) alarm_handler, 
 		    flags | SA_NODEFER | SA_RESTART, SIGUSR1, SIGIO, 
 		    SIGUSR2, -1);
-	set_handler(SIGIO, (__sighandler_t) irq_handler, flags, SIGUSR1, 
-		    SIGIO, SIGUSR2, -1);
+	set_handler(SIGIO, (__sighandler_t) irq_handler, flags | SA_RESTART,
+		    SIGUSR1, SIGIO, SIGUSR2, -1);
 }
 
 /*
