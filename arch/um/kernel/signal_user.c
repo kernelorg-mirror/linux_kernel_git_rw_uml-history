@@ -5,6 +5,7 @@
 
 #include <stdlib.h>
 #include <signal.h>
+#include <errno.h>
 #include "user_util.h"
 #include "user.h"
 
@@ -24,7 +25,7 @@ static void change_signals(int type)
 	}
 	sigaddset(&mask, SIGIO);
 	if(sigprocmask(type, &mask, NULL) < 0)
-		panic("Failed to change signal mask");
+		panic("Failed to change signal mask - errno = %d", errno);
 }
 
 void block_signals(void)
