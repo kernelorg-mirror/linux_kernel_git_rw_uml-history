@@ -9,6 +9,7 @@
 #include "asm/uaccess.h"
 #include "asm/pgtable.h"
 #include "user_util.h"
+#include "mem_user.h"
 
 static struct fs_struct init_fs = INIT_FS;
 #if LINUX_VERSION_CODE < KERNEL_VERSION(2, 5, 0)

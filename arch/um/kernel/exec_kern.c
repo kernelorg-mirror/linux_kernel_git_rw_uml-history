@@ -11,6 +11,7 @@
 #include "asm/uaccess.h"
 #include "user_util.h"
 #include "kern_util.h"
+#include "mem_user.h"
 #include "kern.h"
 #include "irq_user.h"
 #include "tlb.h"
@@ -49,7 +50,7 @@ void flush_thread(void)
 	if(new_pid < 0){
 		printk(KERN_ERR 
 		       "flush_thread : new thread failed, errno = %d\n",
-		       errno);
+		       -new_pid);
 		do_exit(SIGKILL);
 	}
 

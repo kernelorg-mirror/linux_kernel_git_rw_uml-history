@@ -213,6 +213,30 @@ void map(unsigned long virt, void *p, unsigned long len,
 	panic("No physical or IO memory region for address 0x%x\n", phys);
 }
 
+int unmap(void *addr, int len)
+{
+	int err;
+
+	err = munmap(addr, len);
+	if(err < 0) return(-errno);
+	else return(err);
+}
+
+int protect(unsigned long addr, unsigned long len, int r, int w, int x,
+	     int must_succeed)
+{
+	int prot;
+
+	prot = (r ? PROT_READ : 0) | (w ? PROT_WRITE : 0) | 
+		(x ? PROT_EXEC : 0);
+	if(mprotect((void *) addr, len, prot) == -1){
+		if(must_succeed)
+			panic("protect failed, errno = %d", errno);
+		else return(-errno);
+	}
+	return(0);
+}
+
 unsigned long find_iomem(char *driver, unsigned long *len_out)
 {
 	struct mem_region *region;

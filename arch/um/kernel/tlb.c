@@ -26,7 +26,7 @@ static void fix_range(struct mm_struct *mm, unsigned long start_addr,
 	pmd_t *npmd;
 	pte_t *npte;
 	unsigned long addr;
-	int r, w, x;
+	int r, w, x, err;
 
 	if((current->thread.extern_pid != -1) && 
 	   (current->thread.extern_pid != getpid()))
@@ -58,9 +58,10 @@ static void fix_range(struct mm_struct *mm, unsigned long start_addr,
 				w = 0;
 			}
 			if(force || pte_newpage(*npte)){
-				if(munmap((void *) addr, PAGE_SIZE) < 0)
+				err = unmap((void *) addr, PAGE_SIZE);
+				if(err < 0)
 					panic("munmap failed, errno = %d\n",
-					      errno);
+					      -err);
 				if(pte_present(*npte))
 					map(addr, pte_address(*npte),
 					    PAGE_SIZE, r, w, x);
@@ -72,9 +73,10 @@ static void fix_range(struct mm_struct *mm, unsigned long start_addr,
 		}
 		else {
 			if(force || pmd_newpage(*npmd)){
-				if(munmap((void *) addr, PMD_SIZE) < 0)
+				err = unmap((void *) addr, PMD_SIZE);
+				if(err < 0)
 					panic("munmap failed, errno = %d\n",
-					      errno);
+					      -err);
 			}
 			addr += PMD_SIZE;
 		}
@@ -91,7 +93,7 @@ static void flush_kernel_vm_range(unsigned long start, unsigned long end,
 	pmd_t *pmd;
 	pte_t *pte;
 	unsigned long addr;
-	int updated = 0;
+	int updated = 0, err;
 
 	mm = &init_mm;
 	for(addr = start_vm; addr < end_vm;){
@@ -101,9 +103,10 @@ static void flush_kernel_vm_range(unsigned long start, unsigned long end,
 			pte = pte_offset(pmd, addr);
 			if(!pte_present(*pte) || pte_newpage(*pte)){
 				updated = 1;
-				if(munmap((void *) addr, PAGE_SIZE) < 0)
+				err = unmap((void *) addr, PAGE_SIZE);
+				if(err < 0)
 					panic("munmap failed, errno = %d\n",
-					      errno);
+					      -err);
 				if(pte_present(*pte))
 					map(addr, pte_address(*pte),
 					    PAGE_SIZE, 1, 1, 1);
@@ -118,9 +121,10 @@ static void flush_kernel_vm_range(unsigned long start, unsigned long end,
 		else {
 			if(pmd_newpage(*pmd)){
 				updated = 1;
-				if(munmap((void *) addr, PMD_SIZE) < 0)
+				err = unmap((void *) addr, PMD_SIZE);
+				if(err < 0)
 					panic("munmap failed, errno = %d\n",
-					      errno);
+					      -err);
 			}
 			addr += PMD_SIZE;
 		}

@@ -52,9 +52,6 @@ extern void stack_protections(unsigned long address);
 extern void task_protections(unsigned long address);
 extern void abandon_proc_space(int (*proc)(void *), unsigned long sp);
 extern int signals(int (*init_proc)(void *), void *sp);
-extern int unmap(unsigned long address, unsigned long len);
-extern int protect(unsigned long addr, unsigned long len, int r, int w, 
-		    int x, int must_succeed);
 extern void stop_pid(int pid);
 extern void kill_pid(int pid);
 extern void usr1_pid(int pid);
@@ -104,6 +101,8 @@ extern void kill_child_dead(int pid);
 extern int cont(int pid);
 extern void check_ptrace(void);
 extern int run_kernel_thread(int (*fn)(void *), void *arg, void **jmp_ptr);
+extern int user_read(int fd, char *buf, int len);
+extern int user_write(int fd, char *buf, int len);
 
 #endif
 

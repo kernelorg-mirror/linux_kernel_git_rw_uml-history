@@ -49,7 +49,11 @@ int detach(int pid, int sig)
 
 int attach(int pid)
 {
-	return(ptrace(PTRACE_ATTACH, pid, 0, 0));
+	int err;
+
+	err = ptrace(PTRACE_ATTACH, pid, 0, 0);
+	if(err < 0) return(-errno);
+	else return(err);
 }
 
 int cont(int pid)

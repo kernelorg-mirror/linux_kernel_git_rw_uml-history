@@ -125,21 +125,6 @@ void task_protections(unsigned long address)
 		panic("protecting stack failed, errno = %d", errno);
 }
 
-int protect(unsigned long addr, unsigned long len, int r, int w, int x,
-	     int must_succeed)
-{
-	int prot;
-
-	prot = (r ? PROT_READ : 0) | (w ? PROT_WRITE : 0) | 
-		(x ? PROT_EXEC : 0);
-	if(mprotect((void *) addr, len, prot) == -1){
-		if(must_succeed)
-			panic("protect failed, errno = %d", errno);
-		else return(-errno);
-	}
-	return(0);
-}
-
 int wait_for_stop(int pid, int sig, int cont_type)
 {
 	int status, ret;
@@ -319,6 +304,24 @@ int make_tempfile(const char *template, char **out_tempname, int do_unlink)
 		}
 	}
 	return(fd);
+}
+
+int user_read(int fd, char *buf, int len)
+{
+	int err;
+
+	err = read(fd, buf, len);
+	if(err < 0) return(-errno);
+	else return(err);
+}
+
+int user_write(int fd, char *buf, int len)
+{
+	int err;
+
+	err = write(fd, buf, len);
+	if(err < 0) return(-errno);
+	else return(err);
 }
 
 /*

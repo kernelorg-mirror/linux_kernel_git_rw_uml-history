@@ -304,10 +304,11 @@ int init_ptrace_proxy(int idle_pid, int startup, int stop)
 
 int attach_debugger(int idle_pid, int pid, int stop)
 {
-	int status = 0;
+	int status = 0, err;
 
-	if(attach(pid) < 0){
-		printf("Failed to attach pid %d, errno = %d\n", pid, errno);
+	err = attach(pid);
+	if(err < 0){
+		printf("Failed to attach pid %d, errno = %d\n", pid, -err);
 		return(-1);
 	}
 	if(stop) status = wait_for_stop(idle_pid, SIGSTOP, PTRACE_CONT);
