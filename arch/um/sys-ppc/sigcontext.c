@@ -3,9 +3,10 @@
 #include "sysdep/ptrace.h"
 #include "user_util.h"
 
-void fill_in_sigcontext(struct sigcontext *sc, struct sys_pt_regs *regs,
+void fill_in_sigcontext(void *scontext, struct sys_pt_regs *regs,
 			unsigned long cr2, int err)
 {
+	struct sigcontext_struct *sc = scontext;
 #if 0
 	int i;
 	// general purpose regs
@@ -29,10 +30,11 @@ void fill_in_sigcontext(struct sigcontext *sc, struct sys_pt_regs *regs,
 
 void fill_in_regs(struct sys_pt_regs *regs, void *sc_ptr)
 {
-	struct sigcontext *sc;
+	struct sigcontext_struct *sc;
 
 	sc = sc_ptr;
 
+	// FIXME: need to investigate what's going on with struct pt_regs etc.
 	*(sc->regs) = *regs;
 }
 

@@ -5,6 +5,8 @@
 #ifndef __SYS_PTRACE_PPC_H
 #define __SYS_PTRACE_PPC_H
 
+#include "linux/types.h"
+
 /* the following taken from <asm-ppc/ptrace.h> */
 
 #ifdef CONFIG_PPC64
@@ -29,29 +31,37 @@ struct sys_pt_regs_s {
 	PPC_REG result; 	/* Result of a system call */
 };
 
+#define NUM_REGS (sizeof(struct sys_pt_regs_s) / sizeof(PPC_REG))
+
 struct sys_pt_regs {
-	union {
-		struct sys_pt_regs_s s;
-		PPC_REG regs[sizeof(struct sys_pt_regs_s) / sizeof(PPC_REG)];
-	} u;
+    PPC_REG regs[sizeof(struct sys_pt_regs_s) / sizeof(PPC_REG)];
 };
 
-#define EMPTY_REGS { { { { [ 0 ... 31 ] = 0 }, \
-                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 } } }
+#define EMPTY_REGS { { [ 0 ... NUM_REGS ] = 0 } }
 
-#define UM_SYSCALL_RET(r) ((r)->u.s.gpr[3])
-#define UM_SP(r) ((r)->u.s.gpr[1])
-#define UM_SYSCALL_NR(r) ((r)->u.s.gpr[3])
-#define UM_SYSCALL_ARG1(r) ((r)->u.s.gpr[4])
-#define UM_SYSCALL_ARG2(r) ((r)->u.s.gpr[5])
-#define UM_SYSCALL_ARG3(r) ((r)->u.s.gpr[7])
-#define UM_SYSCALL_ARG4(r) ((r)->u.s.gpr[8])
-#define UM_SYSCALL_ARG5(r) ((r)->u.s.gpr[9])
-#define UM_SYSCALL_ARG6(r) ((r)->u.s.gpr[10])
+#define UM_REG(r, n) ((r)->regs[n])
 
-#define UM_SYSCALL_NR_OFFSET (PT_R3 * sizeof(PPC_REG))
+#define UM_SYSCALL_RET(r) UM_REG(r, PT_R3)
+#define UM_SP(r) UM_REG(r, PT_R1)
+#define UM_IP(r) UM_REG(r, PT_NIP)
+#define UM_ELF_ZERO(r) UM_REG(r, PT_R3)
+#define UM_SYSCALL_NR(r) UM_REG(r, PT_R0)
+#define UM_SYSCALL_ARG1(r) UM_REG(r, PT_R3)
+#define UM_SYSCALL_ARG2(r) UM_REG(r, PT_R4)
+#define UM_SYSCALL_ARG3(r) UM_REG(r, PT_R5)
+#define UM_SYSCALL_ARG4(r) UM_REG(r, PT_R6)
+#define UM_SYSCALL_ARG5(r) UM_REG(r, PT_R7)
+
+#define UM_SYSCALL_NR_OFFSET (PT_R0 * sizeof(PPC_REG))
+#define UM_SYSCALL_RET_OFFSET (PT_R3 * sizeof(PPC_REG))
+#define UM_SYSCALL_ARG1_OFFSET (PT_R3 * sizeof(PPC_REG))
+#define UM_SYSCALL_ARG2_OFFSET (PT_R4 * sizeof(PPC_REG))
+#define UM_SYSCALL_ARG3_OFFSET (PT_R5 * sizeof(PPC_REG))
+#define UM_SYSCALL_ARG4_OFFSET (PT_R6 * sizeof(PPC_REG))
+#define UM_SYSCALL_ARG5_OFFSET (PT_R7 * sizeof(PPC_REG))
 #define UM_SP_OFFSET (PT_R1 * sizeof(PPC_REG))
 #define UM_IP_OFFSET (PT_NIP * sizeof(PPC_REG))
+#define UM_ELF_ZERO_OFFSET (PT_R3 * sizeof(PPC_REG))
 
 #endif
 

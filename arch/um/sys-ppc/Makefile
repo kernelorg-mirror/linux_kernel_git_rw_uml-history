@@ -1,6 +1,11 @@
 OBJ = sys.o
 
-OBJS = ptrace.o sigcontext.o checksum.o miscthings.o bitops.o
+.S.o:
+	$(CC) $(AFLAGS) -D__ASSEMBLY__ -D__UM_PPC__ -c $< -o $*.o
+
+OBJS = ptrace.o sigcontext.o semaphore.o checksum.o miscthings.o misc.o \
+	segment.o ptrace_user.o
+#bitops.o
 
 USER_CFLAGS = $(patsubst -I%,,$(CFLAGS))
 USER_CFLAGS += -I../include -I$(TOPDIR)/include
@@ -14,7 +19,65 @@ $(OBJ): $(OBJS)
 ptrace.o: ptrace.c
 	$(CC) -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
 
+semaphore.c:
+	rm -f $@
+	ln -s $(TOPDIR)/arch/ppc/kernel/$@ $@
+
+checksum.S:
+	rm -f $@
+	ln -s $(TOPDIR)/arch/ppc/lib/$@ $@
+
+#misc.S:
+#	rm -f $@
+#	ln -s $(TOPDIR)/arch/ppc/kernel/$@ $@
+
+../kernel/ppc_asm.tmpl:
+	rm -f $@
+	ln -s $(TOPDIR)/arch/ppc/lib/$@ $@
+	ln -s $(TOPDIR)/arch/ppc/lib/$@ ./
+
+ppc_asm.h:
+	rm -f $@
+	ln -s $(TOPDIR)/arch/ppc/kernel/$@ $@
+
+mk_defs.c:
+	rm -f $@
+	ln -s $(TOPDIR)/arch/ppc/kernel/$@ $@
+
+ppc_defs.head:
+	rm -f $@
+	ln -s $(TOPDIR)/arch/ppc/kernel/$@ $@
+
+ppc_defs.h: mk_defs.c ppc_defs.head \
+		$(TOPDIR)/include/asm-ppc/mmu.h \
+		$(TOPDIR)/include/asm-ppc/processor.h \
+		$(TOPDIR)/include/asm-ppc/pgtable.h \
+		$(TOPDIR)/include/asm-ppc/ptrace.h
+#	$(CC) $(CFLAGS) -S mk_defs.c
+	cp ppc_defs.head ppc_defs.h
+# for bk, this way we can write to the file even if it's not checked out
+	echo '#define THREAD 608' >> ppc_defs.h
+	echo '#define PT_REGS 8' >> ppc_defs.h
+	echo '#define CLONE_VM 256' >> ppc_defs.h
+#	chmod u+w ppc_defs.h
+#	grep '^#define' mk_defs.s >> ppc_defs.h
+#	rm mk_defs.s
+
+asm:
+	rm -f $@
+	ln -s $(TOPDIR)/include/asm-ppc $@
+
+checksum.o: checksum.S asm ../kernel/ppc_asm.tmpl
+	$(CC) -I. $(AFLAGS) -D__ASSEMBLY__ -D__UM_PPC__ -c $< -o $*.o
+
+misc.o: misc.S asm ../kernel/ppc_asm.tmpl ppc_asm.h ppc_defs.h
+	$(CC) -I. $(AFLAGS) -D__ASSEMBLY__ -D__UM_PPC__ -c $< -o $*.o
+
 sigcontext.o: sigcontext.c
+	$(CC) -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
+
+segment.o: segment.c
+	rm -f asm
 	$(CC) -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
 
 clean:
