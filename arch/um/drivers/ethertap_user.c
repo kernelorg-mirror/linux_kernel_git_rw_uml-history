@@ -98,8 +98,7 @@ static int etap_read(int fd, void *buf, int len, void *data)
 {
 	int n;
 
-	while(((n = read(fd, buf, len)) < 0) && 
-	      ((errno == EINTR) || (errno == EAGAIN))) ;
+	while(((n = read(fd, buf, len)) < 0) && (errno == EINTR)) ;
 	if(n < 0) return(-errno);
 	return(n);
 }
@@ -108,8 +107,8 @@ static int etap_write(int fd, void *buf, int len, void *data)
 {
 	int n;
 
-	while(((n = write(fd, buf, len)) < 0) && 
-	      ((errno == EINTR) || (errno == EAGAIN))) ;
+	while(((n = write(fd, buf, len)) < 0) && (errno == EINTR)) ;
+	if(errno == EAGAIN) n = 0;
 	if(n < 0) return(-errno);
 	return(n);
 }
