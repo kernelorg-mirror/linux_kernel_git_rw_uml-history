@@ -57,7 +57,6 @@ static int start_kernel_proc(void *unused)
 	block_signals();
 	pid = getpid();
 	set_extern_pid(0, pid);
-	printk("idle thread pid = %d\n", pid);
 	block_signals();
 #ifdef __SMP__
 	cpu_tasks[0].pid = pid;
