@@ -12,6 +12,7 @@ struct chan_opts {
 	void (*announce)(char *dev_name, int dev);
 	char *xterm_title;
 	int raw;
+	unsigned long tramp_stack;
 };
 
 enum chan_init_pri { INIT_STATIC, INIT_ALL, INIT_ONE };

@@ -28,6 +28,7 @@
 #include "user.h"
 #include "mem_user.h"
 #include "init.h"
+#include "helper.h"
 
 #define COMMAND_LINE_SIZE _POSIX_ARG_MAX
 
@@ -185,26 +186,35 @@ struct grantpt_info {
 	int err;
 };
 
-static void grantpt_cb(void *arg)
+static int grantpt_cb(void *arg)
 {
 	struct grantpt_info *info = arg;
 
 	info->res = grantpt(info->fd);
 	info->err = errno;
+	return(0);
 }
 
 int get_pty(void)
 {
 	struct grantpt_info info;
-	int fd;
+	int fd, err;
 
 	if((fd = open("/dev/ptmx", O_RDWR)) < 0){
 		printk("get_pty : Couldn't open /dev/ptmx - errno = %d\n",
 		       errno);
 		return(-1);
 	}
+
 	info.fd = fd;
-	tracing_cb(grantpt_cb, &info);
+	err = run_helper_thread(grantpt_cb, &info, CLONE_VM | CLONE_FILES, 
+				NULL);
+
+	if(err < 0){
+		printk("get_pty : run_helper_thread failed - errno = %d\n", 
+		       -err);
+		return(-1);
+	}
 	if(info.res < 0){
 		printk("get_pty : Couldn't grant pty - errno = %d\n", 
 		       info.err);

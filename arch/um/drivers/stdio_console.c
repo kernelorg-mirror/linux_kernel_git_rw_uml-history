@@ -18,9 +18,11 @@
 #include "linux/interrupt.h"
 #include "linux/devfs_fs_kernel.h"
 #include "linux/slab.h"
+#include "linux/slab.h"
 #include "asm/current.h"
 #include "asm/softirq.h"
 #include "asm/hardirq.h"
+#include "asm/irq.h"
 #include "stdio_console.h"
 #include "line.h"
 #include "chan_kern.h"
@@ -72,6 +74,7 @@ static struct chan_opts opts = {
 	announce: 	stdio_announce,
 	xterm_title:	"Virtual Console #%d",
 	raw:		1,
+	tramp_stack :	0,
 };
 
 static struct line_driver driver = {

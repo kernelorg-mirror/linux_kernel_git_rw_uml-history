@@ -17,6 +17,7 @@
 #include "user_util.h"
 #include "chan_user.h"
 #include "user.h"
+#include "helper.h"
 
 void generic_close(int fd, void *unused)
 {
@@ -116,14 +117,25 @@ static void winch_handler(int sig)
 {
 }
 
-static int winch_thread(int pty_fd, int pipe_fd)
+struct winch_data {
+	int pty_fd;
+	int pipe_fd;
+	int close_me;
+};
+
+static int winch_thread(void *arg)
 {
+	struct winch_data *data = arg;
 	sigset_t sigs;
+	int pty_fd, pipe_fd;
 	char c = 1;
 
+	close(data->close_me);
+	pty_fd = data->pty_fd;
+	pipe_fd = data->pipe_fd;
 	if(write(pipe_fd, &c, sizeof(c)) != sizeof(c))
 		printk("winch_thread : failed to write synchronization "
-		       "byte\n");
+		       "byte, errno = %d\n", errno);
 
 	signal(SIGWINCH, winch_handler);
 	sigfillset(&sigs);
@@ -149,7 +161,8 @@ static int winch_thread(int pty_fd, int pipe_fd)
 	}
 
 	if(read(pipe_fd, &c, sizeof(c)) != sizeof(c))
-		printk("winch_thread : failed to read synchronization byte\n");
+		printk("winch_thread : failed to read synchronization byte, "
+		       "errno = %d\n", errno);
 
 	while(1){
 		pause();
@@ -182,66 +195,55 @@ void setup_tracer_winch(void)
 	signal(SIGWINCH, tracer_winch_handler);
 }
 
-struct winch_data {
-	int fd;
-	void *device_data;
-	int fd_out;
-	int pid_out;
-};
-
-static void winch_tramp(void *arg)
+static int winch_tramp(int fd, void *device_data, int *fd_out)
 {
-	struct winch_data *data = arg;
+	struct winch_data data;
+	unsigned long stack;
 	int fds[2], pid, n;
 	char c;
 
 	if(socketpair(AF_UNIX, SOCK_STREAM, 0, fds) < 0){
 		printk("winch_tramp : socketpair failed, errno = %d\n", errno);
-		return;
+		return(-errno);
 	}
-	pid = fork();
-	if(pid == 0){
-		close(fds[0]);
-		winch_thread(data->fd, fds[1]);
-	}
-	else if(pid < 0){
+
+	data = ((struct winch_data) { pty_fd :		fd,
+				      pipe_fd :		fds[1],
+				      close_me :	fds[0] } );
+	pid = run_helper_thread(winch_thread, &data, 0, &stack);
+	if(pid < 0){
 		printk("fork of winch_thread failed - errno = %d\n", errno);
-		return;
+		return(pid);
 	}
+
 	close(fds[1]);
-	data->fd_out = fds[0];
-	data->pid_out = pid;
+	*fd_out = fds[0];
 	n = read(fds[0], &c, sizeof(c));
 	if(n != sizeof(c)){
 		printk("winch_tramp : failed to read synchronization byte\n");
 		printk("read returned %d, errno = %d\n", n, errno);
-		printk("fd %d will not support SIGWINCH\n", data->fd);
-		data->fd_out = -1;
+		printk("fd %d will not support SIGWINCH\n", fd);
+		*fd_out = -1;
 	}
+	return(pid);
 }
 
 void register_winch(int fd, void *device_data)
 {
-	struct winch_data data;
-	int pid;
+	int pid, thread, thread_fd;
 	char c = 1;
 
 	if(!isatty(fd)) return;
-	data = ((struct winch_data) { fd :		fd,
-				      device_data : 	device_data,
-				      fd_out :		-1,
-				      pid_out :		-1 });
 
 	pid = tcgetpgrp(fd);
 	if(pid == tracing_pid)
 		register_winch_irq(tracer_winch[0], fd, -1, device_data);
 	else if(pid == -1){
-		tracing_cb(winch_tramp, &data);
-		if(data.fd_out != -1){
-			register_winch_irq(data.fd_out, fd, data.pid_out, 
-					   data.device_data);
+		thread = winch_tramp(fd, device_data, &thread_fd);
+		if(fd != -1){
+			register_winch_irq(thread_fd, fd, thread, device_data);
 
-			if(write(data.fd_out, &c, sizeof(c)) != sizeof(c))
+			if(write(thread_fd, &c, sizeof(c)) != sizeof(c))
 				printk("register_winch : failed to write "
 				       "synchronization byte\n");
 		}

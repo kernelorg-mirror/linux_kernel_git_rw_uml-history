@@ -13,8 +13,9 @@
 #include <signal.h>
 #include <sched.h>
 #include "kern_util.h"
-#include "user_util.h"
 #include "chan_user.h"
+#include "helper.h"
+#include "user_util.h"
 #include "user.h"
 
 struct xterm_chan {
@@ -24,6 +25,7 @@ struct xterm_chan {
 	int device;
 	int raw;
 	struct termios tt;
+	unsigned long stack;
 };
 
 void *xterm_init(char *str, int device, struct chan_opts *opts)
@@ -34,47 +36,18 @@ void *xterm_init(char *str, int device, struct chan_opts *opts)
 	*data = ((struct xterm_chan) { pid :		-1, 
 				       device :		device, 
 				       title :		opts->xterm_title,
-				       raw : 		opts->raw });
+				       raw : 		opts->raw,
+				       stack :		opts->tramp_stack } );
 	return(data);
-}
-
-struct xterm_info {
-	char tty[2];
-	int fd;
-	int slave;
-	int console_num;
-	int *pid_out;
-	char *title;
-	int winch;
-};
-
-static void xterm_tramp(void *arg)
-{
-	struct xterm_info *info;
-	int pid;
-	char title[256], flag[sizeof("Sxxnn\0")], c;
-
-	info = arg;
-	sprintf(flag, "-S%c%c%d", info->tty[0], info->tty[1], info->fd);
-	sprintf(title, info->title, info->console_num);
-	if((pid = fork()) != 0) *info->pid_out = pid;
-	else {
-		execlp("xterm", "xterm", flag, "-T", title, NULL);
-		printk("%s : execlp of xterm failed - errno = %d\n", title,
-		       errno);
-		close(info->fd);
-		exit(1);
-	}
-	close(info->fd);
-	while((read(info->slave, &c, sizeof(c)) == sizeof(c)) && (c != '\n')) ;
 }
 
 int xterm_open(int input, int output, int primary, void *d)
 {
 	struct xterm_chan *data = d;
-	struct xterm_info info;
-	int master, slave;
-	char dev[] = "/dev/ptyXX";
+	unsigned long stack;
+	int master, slave, pid;
+	char dev[] = "/dev/ptyXX", title[256], flag[sizeof("Sxxnn\0")], c;
+	char *argv[] = { "xterm", flag, "-T", title, NULL };
 
 	master = getmaster(dev);
 	if(master == -1){
@@ -86,17 +59,26 @@ int xterm_open(int input, int output, int primary, void *d)
 	if(slave == -1) return(-errno);
 	tcgetattr(slave, &data->tt);
 	raw(slave, 0);
-	info.tty[0] = dev[strlen("/dev/pty")];
-	info.tty[1] = dev[strlen("/dev/ptyX")];
-	info.fd = master;
-	info.slave = slave;
-	info.console_num = data->device;
-	info.pid_out = &data->pid;
-	info.title = data->title;
-	tracing_cb(xterm_tramp, &info);
+
+	sprintf(flag, "-S%c%c%d", dev[strlen("/dev/pty")], 
+		dev[strlen("/dev/ptyX")], master);
+	sprintf(title, data->title, data->device);
+	stack = data->stack;
+	pid = run_helper(NULL, NULL, argv, &stack);
+	if(pid < 0){
+		printk("xterm_open : run_helper failed\n");
+		return(-1);
+	}
+
+	if(data->stack == 0) free_stack(stack);
+	close(master);
+	while((read(slave, &c, sizeof(c)) == sizeof(c)) && (c != '\n')) ;
+
+	if(data->stack == 0) free_stack(stack);
 	tcsetattr(slave, TCSADRAIN, &data->tt);
 	if(data->raw) raw(slave, 0);
 	data->fd = slave;
+	data->pid = pid;
 
 	return(slave);
 }

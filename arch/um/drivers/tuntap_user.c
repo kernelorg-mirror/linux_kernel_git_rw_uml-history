@@ -20,6 +20,7 @@
 #include "tuntap.h"
 #include "kern_util.h"
 #include "user.h"
+#include "helper.h"
 
 #define MAX_PACKET ETH_MAX_PACKET
 
@@ -28,81 +29,6 @@ void tuntap_user_init(void *data, void *dev)
 	struct tuntap_data *pri = data;
 
 	pri->dev = dev;
-}
-
-struct tuntap_open_data {
-	char *name;
-	char *gate;
-	int data_fd;
-	int remote;
-	int me;
-	int err;
-	char *buffer;
-	int len;
-	int used;
-};
-
-static void tuntap_open_tramp(void *arg)
-{
-	struct tuntap_open_data *data = arg;
-	char version_buf[sizeof("nnnnn\0")];
-	char *args[] = { "uml_net", version_buf, "tuntap", "up", data->gate,
-			 NULL };
-	char buf[CMSG_SPACE(sizeof(data->data_fd))];
-	struct msghdr msg;
-	struct cmsghdr *cmsg;
-	struct iovec iov;
-	int pid, n;
-
-	sprintf(version_buf, "%d", UML_NET_VERSION);
-	data->err = 0;
-	if((pid = fork()) == 0){
-		dup2(data->remote, 1);
-		close(data->me);
-		execvp(args[0], args);
-		printk("Exec of '%s' failed - errno = %d\n", args[0], errno);
-		exit(1);		
-	}	
-	else if(pid < 0) data->err = errno;
-	close(data->remote);
-
-	msg.msg_name = NULL;
-	msg.msg_namelen = 0;
-	if(data->buffer != NULL){
-		iov = ((struct iovec) { data->buffer, data->len });
-		msg.msg_iov = &iov;
-		msg.msg_iovlen = 1;
-	}
-	else {
-		msg.msg_iov = NULL;
-		msg.msg_iovlen = 0;
-	}
-	msg.msg_control = buf;
-	msg.msg_controllen = sizeof(buf);
-	msg.msg_flags = 0;
-	n = recvmsg(data->me, &msg, 0);
-	data->used = n;
-	if(n < 0){
-		printk("tuntap_open_tramp : recvmsg failed - errno = %d\n", 
-		       errno);
-		data->err = errno;
-		return;
-	}
-	waitpid(pid, NULL, 0);
-
-	cmsg = CMSG_FIRSTHDR(&msg);
-	if(cmsg == NULL){
-		printk("tuntap_open_tramp : didn't receive a message\n");
-		data->err = EINVAL;
-		return;
-	}
-	if((cmsg->cmsg_level != SOL_SOCKET) || 
-	   (cmsg->cmsg_type != SCM_RIGHTS)){
-		printk("tuntap_open_tramp : didn't receive a descriptor\n");
-		data->err = EINVAL;
-		return;
-	}
-	data->data_fd = ((int *) CMSG_DATA(cmsg))[0];
 }
 
 static void tuntap_add_addr(unsigned char *addr, unsigned char *netmask,
@@ -124,13 +50,86 @@ static void tuntap_del_addr(unsigned char *addr, unsigned char *netmask,
 	close_addr(addr, netmask, pri->dev_name);
 }
 
+struct tuntap_pre_exec_data {
+	int stdout;
+	int close_me;
+};
+
+static void tuntap_pre_exec(void *arg)
+{
+	struct tuntap_pre_exec_data *data = arg;
+	
+	dup2(data->stdout, 1);
+	close(data->close_me);
+}
+
+static int tuntap_open_tramp(char *gate, int *fd_out, int me, int remote,
+			     char *buffer, int buffer_len, int *used_out)
+{
+	struct tuntap_pre_exec_data data;
+	char version_buf[sizeof("nnnnn\0")];
+	char *argv[] = { "uml_net", version_buf, "tuntap", "up", gate,
+			 NULL };
+	char buf[CMSG_SPACE(sizeof(*fd_out))];
+	struct msghdr msg;
+	struct cmsghdr *cmsg;
+	struct iovec iov;
+	int pid, n;
+
+	sprintf(version_buf, "%d", UML_NET_VERSION);
+
+	data.stdout = remote;
+	data.close_me = me;
+
+	pid = run_helper(tuntap_pre_exec, &data, argv, NULL);
+
+	if(pid < 0) return(-pid);
+
+	close(remote);
+
+	msg.msg_name = NULL;
+	msg.msg_namelen = 0;
+	if(buffer != NULL){
+		iov = ((struct iovec) { buffer, buffer_len });
+		msg.msg_iov = &iov;
+		msg.msg_iovlen = 1;
+	}
+	else {
+		msg.msg_iov = NULL;
+		msg.msg_iovlen = 0;
+	}
+	msg.msg_control = buf;
+	msg.msg_controllen = sizeof(buf);
+	msg.msg_flags = 0;
+	n = recvmsg(me, &msg, 0);
+	*used_out = n;
+	if(n < 0){
+		printk("tuntap_open_tramp : recvmsg failed - errno = %d\n", 
+		       errno);
+		return(errno);
+	}
+	waitpid(pid, NULL, 0);
+
+	cmsg = CMSG_FIRSTHDR(&msg);
+	if(cmsg == NULL){
+		printk("tuntap_open_tramp : didn't receive a message\n");
+		return(EINVAL);
+	}
+	if((cmsg->cmsg_level != SOL_SOCKET) || 
+	   (cmsg->cmsg_type != SCM_RIGHTS)){
+		printk("tuntap_open_tramp : didn't receive a descriptor\n");
+		return(EINVAL);
+	}
+	*fd_out = ((int *) CMSG_DATA(cmsg))[0];
+	return(0);
+}
+
 static int tuntap_open(void *data)
 {
 	struct ifreq ifr;
 	struct tuntap_data *pri = data;
-	struct tuntap_open_data tap_data;
-	char *output;
-	int err, fds[2];
+	char *output, *buffer;
+	int err, fds[2], len, used;
 
 	err = tap_open_common(pri->dev, pri->gate_addr);
 	if(err) return(err);
@@ -156,31 +155,27 @@ static int tuntap_open(void *data)
 			return(-errno);
 		}
 
-		tap_data.me = fds[0];
-		tap_data.remote = fds[1];
-		tap_data.data_fd = -1;
-		tap_data.gate = pri->gate_addr;
-		tap_data.buffer = get_output_buffer(&tap_data.len);
-		if(tap_data.buffer != NULL) tap_data.len--;
-		tap_data.used = 0;
+		buffer = get_output_buffer(&len);
+		if(buffer != NULL) len--;
+		used = 0;
 
-		tracing_cb(tuntap_open_tramp, &tap_data);
-		output = tap_data.buffer;
-		if(tap_data.err == 0){
-			pri->dev_name = uml_strdup(tap_data.buffer);
+		err = tuntap_open_tramp(pri->gate_addr, &pri->fd, fds[0],
+					fds[1], buffer, len, &used);
+
+		output = buffer;
+		if(err == 0){
+			pri->dev_name = uml_strdup(buffer);
 			output += IFNAMSIZ;
 			printk(output);
-			free_output_buffer(tap_data.buffer);
+			free_output_buffer(buffer);
 		}
 		else {
 			printk(output);
-			free_output_buffer(tap_data.buffer);
-			printk("tuntap_open_tramp failed - errno = %d\n", 
-			       tap_data.err);
-			return(-tap_data.err);
+			free_output_buffer(buffer);
+			printk("tuntap_open_tramp failed - errno = %d\n", err);
+			return(-err);
 		}
 		close(fds[0]);
-		pri->fd = tap_data.data_fd;
 		iter_addresses(pri->dev, open_addr, pri->dev_name);
 	}
 

@@ -15,6 +15,7 @@
 #include "user.h"
 #include "net_user.h"
 #include "slip.h"
+#include "helper.h"
 
 void slip_user_init(void *data, void *dev)
 {
@@ -52,55 +53,69 @@ static int set_up_tty(int fd)
 	return(0);
 }
 
-struct slip_tramp_data {
-	int fd;
-	char **args;
-	int err;
-	int output_len;
-	char *output;
+struct slip_pre_exec_data {
+	int stdin;
+	int stdout;
+	int close_me;
 };
 
-void slip_tramp(void *arg)
+static void slip_pre_exec(void *arg)
 {
-	struct slip_tramp_data *data = arg;
-	char **argv = data->args;
-	int status, pid, fds[2];
+	struct slip_pre_exec_data *data = arg;
 
-	data->err = 0;
-	data->output = NULL;
+	if(data->stdin != -1) dup2(data->stdin, 0);
+	dup2(data->stdout, 1);
+	close(data->close_me);
+}
+
+static int slip_tramp(char **argv, int fd)
+{
+	struct slip_pre_exec_data pe_data;
+	char *output;
+	int status, pid, fds[2], err, output_len;
+
 	if(pipe(fds) != 0){
-		perror("slip_tramp : pipe failed");
-		data->err = EINVAL;
-		return;
+		printk("slip_tramp : pipe failed, errno = %d\n", errno);
+		return(-errno);
 	}
-	if((pid = fork()) == 0){
-		if(data->fd != -1) dup2(data->fd, 0);
-		dup2(fds[1], 1);
-		close(fds[0]);
-		execvp(argv[0], argv);
-		exit(errno);
-	}
-	else if(pid < 0) data->err = errno;
+
+	err = 0;
+	pe_data.stdin = fd;
+	pe_data.stdout = fds[1];
+	pe_data.close_me = fds[0];
+	pid = run_helper(slip_pre_exec, &pe_data, argv, NULL);
+
+	if(pid < 0) err = pid;
 	else {
+		output_len = page_size();
+		output = um_kmalloc(output_len);
+		if(output == NULL)
+			printk("slip_tramp : failed to allocate output "
+			       "buffer\n");
+
 		close(fds[1]);
-		read_output(fds[0], data->output, data->output_len);
-		if(waitpid(pid, &status, 0) < 0) data->err = errno;
+		read_output(fds[0], output, output_len);
+		if(output != NULL){
+			printk("%s", output);
+			kfree(output);
+		}
+		if(waitpid(pid, &status, 0) < 0) err = errno;
 		else if(!WIFEXITED(status) || (WEXITSTATUS(status) != 0)){
 			printk("'%s' didn't exit with status 0\n", argv[0]);
-			data->err = EINVAL;
+			err = EINVAL;
 		}
 	}
+	return(err);
 }
 
 static int slip_open(void *data)
 {
 	struct slip_data *pri = data;
-	struct slip_tramp_data slip_data;
 	char version_buf[sizeof("nnnnn\0")];
 	char gate_buf[sizeof("nnn.nnn.nnn.nnn\0")];
 	char *argv[] = { "uml_net", version_buf, "slip", "up", gate_buf, 
 			 NULL };
-	int sfd, mfd, disc, sencap;
+	int sfd, mfd, disc, sencap, err;
 
 	if((mfd = get_pty()) < 0){
 		printk("umn : Failed to open pty\n");
@@ -116,23 +131,13 @@ static int slip_open(void *data)
 	pri->esc = 0;
 	if(pri->gate_addr != NULL){
 		sprintf(version_buf, "%d", UML_NET_VERSION);
-		slip_data.fd = sfd;
 		strcpy(gate_buf, pri->gate_addr);
-		slip_data.args = argv;
-		slip_data.output_len = page_size();
-		slip_data.output = um_kmalloc(slip_data.output_len);
-		if(slip_data.output == NULL)
-			printk("slip_open : failed to allocate output "
-			       "buffer\n");
-		tracing_cb(slip_tramp, &slip_data);
-		if(slip_data.output != NULL){
-			printk("%s", slip_data.output);
-			kfree(slip_data.output);
-		}
-		if(slip_data.err != 0){
-			printk("slip_tramp failed - errno = %d\n", 
-			       slip_data.err);
-			return(-slip_data.err);
+
+		err = slip_tramp(argv, sfd);
+
+		if(err != 0){
+			printk("slip_tramp failed - errno = %d\n", err);
+			return(-err);
 		}
 		if(ioctl(pri->slave, SIOCGIFNAME, pri->name) < 0){
 			printk("SIOCGIFNAME failed, errno = %d\n", errno);
@@ -160,24 +165,20 @@ static int slip_open(void *data)
 static void slip_close(int fd, void *data)
 {
 	struct slip_data *pri = data;
-	struct slip_tramp_data slip_data;
 	char version_buf[sizeof("nnnnn\0")];
 	char *argv[] = { "uml_net", version_buf, "slip", "down", pri->name, 
 			 NULL };
+	int err;
 
 	if(pri->gate_addr != NULL)
 		iter_addresses(pri->dev, close_addr, pri->name);
 
 	sprintf(version_buf, "%d", UML_NET_VERSION);
-	slip_data.fd = -1;
-	slip_data.args = argv;
-	tracing_cb(slip_tramp, &slip_data);
-	if(slip_data.output != NULL){
-		printk("%s", slip_data.output);
-		kfree(slip_data.output);
-	}
-	if(slip_data.err != 0)
-		printk("slip_tramp failed - errno = %d\n", slip_data.err);
+
+	err = slip_tramp(argv, -1);
+
+	if(err != 0)
+		printk("slip_tramp failed - errno = %d\n", err);
 	close(fd);
 	close(pri->slave);
 	pri->slave = -1;

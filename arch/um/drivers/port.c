@@ -17,6 +17,7 @@
 #include "user.h"
 #include "chan_user.h"
 #include "port.h"
+#include "helper.h"
 
 struct port_chan {
 	int fd;
@@ -125,34 +126,7 @@ int port_listen_fd(int port)
 	return(fd);
 }
 
-struct port_connect_data {
-	int sock_fd;
-	int pipe_fds[2];
-	int err;
-};
-
-void port_connect_tramp(void *d)
-{
-	struct port_connect_data *data = d;
-
-	data->err = 0;
-	if(fork() == 0){
-		dup2(data->sock_fd, 0);
-		dup2(data->sock_fd, 1);
-		dup2(data->sock_fd, 2);
-		close(data->sock_fd);
-		dup2(data->pipe_fds[1], 3);
-		close(data->pipe_fds[1]);
-		execlp("/usr/sbin/in.telnetd", "in.telnetd", "-L", 
-		       "/usr/lib/uml/port-helper", NULL);
-		shutdown(3, SHUT_RDWR);
-		shutdown(data->pipe_fds[0], SHUT_RDWR);
-		data->err = errno;
-		exit(1);
-	}
-}
-
-static int rcv_fd(int fd, struct port_connect_data *data)
+static int rcv_fd(int fd)
 {
 	int new, n;
 	char buf[CMSG_SPACE(sizeof(new))];
@@ -175,8 +149,7 @@ static int rcv_fd(int fd, struct port_connect_data *data)
   
 	cmsg = CMSG_FIRSTHDR(&msg);
 	if(cmsg == NULL){
-		printk("rcv_fd didn't receive anything, error = %d\n", 
-		       data->err);
+		printk("rcv_fd didn't receive anything, error = %d\n", errno);
 		return(-1);
 	}
 	if((cmsg->cmsg_level != SOL_SOCKET) || 
@@ -189,21 +162,47 @@ static int rcv_fd(int fd, struct port_connect_data *data)
 	return(new);
 }
 
+struct port_pre_exec_data {
+	int sock_fd;
+	int pipe_fds[2];
+};
+
+void port_pre_exec(void *arg)
+{
+	struct port_pre_exec_data *data = arg;
+
+	dup2(data->sock_fd, 0);
+	dup2(data->sock_fd, 1);
+	dup2(data->sock_fd, 2);
+	close(data->sock_fd);
+	dup2(data->pipe_fds[1], 3);
+	close(data->pipe_fds[1]);
+}
+
 int port_connection(int fd, int *socket)
 {
-	int new;
-	struct port_connect_data data;
+	int new, err;
+	char *argv[] = { "/usr/sbin/in.telnetd", "-L", 
+			 "/usr/lib/uml/port-helper", NULL };
+	struct port_pre_exec_data data;
 
 	if((new = accept(fd, NULL, 0)) < 0) return(-errno);
 
 	if(socketpair(PF_UNIX, SOCK_DGRAM, 0, socket) < 0) return(-errno);
 
-	data = ((struct port_connect_data)
+	data = ((struct port_pre_exec_data)
 		{ sock_fd : 		new,
 		  pipe_fds :		{ socket[0], socket[1] } });
 
-	tracing_cb(port_connect_tramp, &data);
-	return(rcv_fd(socket[0], &data));
+	err = run_helper(port_pre_exec, &data, argv, NULL);
+
+	if(err < 0){
+		shutdown(socket[0], SHUT_RDWR);
+		shutdown(socket[1], SHUT_RDWR);
+		return(err);
+	}
+
+	return(rcv_fd(socket[0]));
 }
 
 /*

@@ -45,6 +45,7 @@ static struct chan_opts opts = {
 	announce: 	ssl_announce,
 	xterm_title:	"Serial Line #%d",
 	raw:		1,
+	tramp_stack :	0,
 };
 
 static struct line_driver driver = {

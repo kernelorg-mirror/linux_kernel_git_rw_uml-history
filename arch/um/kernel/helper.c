@@ -1,0 +1,112 @@
+/* 
+ * Copyright (C) 2002 Jeff Dike (jdike@karaya.com)
+ * Licensed under the GPL
+ */
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <sched.h>
+#include <sys/signal.h>
+#include "user.h"
+#include "kern_util.h"
+
+struct helper_data {
+	void (*pre_exec)(void*);
+	void *pre_data;
+	char **argv;
+	int fd;
+};
+
+static int helper_child(void *arg)
+{
+	struct helper_data *data = arg;
+	char **argv = data->argv;
+
+	if(data->pre_exec != NULL)
+		(*data->pre_exec)(data->pre_data);
+	execvp(argv[0], argv);
+	printk("execvp of '%s' failed - errno = %d\n", argv[0], errno);
+	write(data->fd, &errno, sizeof(errno));
+	exit(1);
+}
+
+int run_helper(void (*pre_exec)(void *), void *pre_data, char **argv,
+	       unsigned long *stack_out)
+{
+	struct helper_data data;
+	unsigned long stack, sp;
+	int pid, fds[2], err, n;
+
+	if((stack_out != NULL) && (*stack_out != 0))
+		stack = *stack_out;
+	else stack = alloc_stack();
+	if(stack == 0) return(-ENOMEM);
+
+	if(pipe(fds) < 0){
+		printk("run_helper : pipe failed, errno = %d\n", errno);
+		return(-errno);
+	}
+	if(fcntl(fds[1], F_SETFD, 1) != 0){
+		printk("run_helper : setting FD_CLOEXEC failed, errno = %d\n",
+		       errno);
+		return(-errno);
+	}
+
+	sp = stack + page_size() - sizeof(void *);
+	data.pre_exec = pre_exec;
+	data.pre_data = pre_data;
+	data.argv = argv;
+	data.fd = fds[1];
+	pid = clone(helper_child, (void *) sp, CLONE_VM | SIGCHLD, &data);
+	if(pid < 0){
+		printk("run_helper : clone failed, errno = %d\n", errno);
+		return(-errno);
+	}
+	close(fds[1]);
+	n = read(fds[0], &err, sizeof(err));
+	if(n < 0){
+		printk("run_helper : read on pipe failed, errno = %d\n", 
+		       errno);
+		return(-errno);
+	}
+	else if(n != 0)	pid = -err;
+
+	if(stack_out == NULL) free_stack(stack);
+        else *stack_out = stack;
+	return(pid);
+}
+
+int run_helper_thread(int (*proc)(void *), void *arg, unsigned int flags, 
+		      unsigned long *stack_out)
+{
+	unsigned long stack, sp;
+	int pid;
+
+	stack = alloc_stack();
+	if(stack == 0) return(-ENOMEM);
+
+	sp = stack + page_size() - sizeof(void *);
+	pid = clone(proc, (void *) sp, flags | SIGCHLD, arg);
+	if(pid < 0){
+		printk("run_helper_thread : clone failed, errno = %d\n", 
+		       errno);
+		return(-errno);
+	}
+	if(stack_out == NULL) free_stack(stack);
+        else *stack_out = stack;
+	return(pid);
+}
+
+/*
+ * Overrides for Emacs so that we follow Linus's tabbing style.
+ * Emacs will notice this stuff at the end of the file and automatically
+ * adjust the settings for this buffer only.  This must remain at the end
+ * of the file.
+ * ---------------------------------------------------------------------------
+ * Local variables:
+ * c-file-style: "linux"
+ * End:
+ */

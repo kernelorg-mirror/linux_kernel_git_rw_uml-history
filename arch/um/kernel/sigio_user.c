@@ -18,6 +18,7 @@
 #include "user.h"
 #include "kern_util.h"
 #include "sigio.h"
+#include "helper.h"
 
 int pty_sigio_works = 0;
 
@@ -155,22 +156,6 @@ static int write_sigio_thread(void *unused)
 	}
 }
 
-struct sigio_tramp_info {
-	int err;
-	void *stack;
-};
-
-static void sigio_tramp(void *arg)
-{
-	struct sigio_tramp_info *info = arg;
-	int pid;
-
-	pid = clone(write_sigio_thread, info->stack, CLONE_FILES | SIGCHLD, 
-		    NULL);
-        if(pid > 0) write_sigio_pid = pid;
-	else info->err = errno;
-}
-
 /* XXX SMP locking needed here too */
 
 static int need_poll(int n)
@@ -290,7 +275,6 @@ static int setup_initial_poll(int fd)
 
 void write_sigio_workaround(int fd)
 {
-	struct sigio_tramp_info info;
 	unsigned long stack;
 
 	if((write_sigio_pid != -1) || pty_sigio_works || !isatty(fd)) return;
@@ -309,21 +293,10 @@ void write_sigio_workaround(int fd)
 	if(setup_initial_poll(sigio_private[1]))
 		goto out_close2;
 
-	stack = alloc_stack();
-	if(stack == 0){
-		printk("write_sigio_workaround - failed to allocate stack\n");
-		goto out_close2;
-	}
-	stack += page_size() - sizeof(void *);
+	write_sigio_pid = run_helper_thread(write_sigio_thread, NULL, 
+					    CLONE_FILES, &stack);
 
-	info = ((struct sigio_tramp_info) { err : 	0,
-					    stack :	(void *) stack });
-	tracing_cb(sigio_tramp, &info);
-	if(info.err != 0){
-		printk("write_sigio_workaround - failed to start "
-		       "sigio thread, errno = %d\n", errno);
-		goto out_close2;
-	}
+	if(write_sigio_pid < 0) goto out_close2;
 
 	if(write_sigio_irq(write_sigio_fds[0])) 
 		goto out_kill;

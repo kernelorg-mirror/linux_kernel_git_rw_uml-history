@@ -15,6 +15,7 @@
 #include "user_util.h"
 #include "kern_util.h"
 #include "net_user.h"
+#include "helper.h"
 
 int tap_open_common(void *dev, char *gate_addr)
 {
@@ -145,39 +146,37 @@ int net_sendto(int fd, void *buf, int len, void *to, int sock_len)
 	return(n);	
 }
 
-struct change_data {
-	char *dev;
-	char *what;
-	char *address;
-	char *netmask;
-	int output_len;
-	char *output;
+struct change_pre_exec_data {
+	int close_me;
+	int stdout;
 };
 
-static void change_tramp(void *arg)
+static void change_pre_exec(void *arg)
+{
+	struct change_pre_exec_data *data = arg;
+
+	close(data->close_me);
+	dup2(data->stdout, 1);
+}
+
+static int change_tramp(char **argv, char *output, int output_len)
 {
 	int pid, fds[2];
-	struct change_data *data = arg;
-	char version[sizeof("nnnnn\0")];
-	char *argv[] = { "uml_net", version, data->what, data->dev, 
-			 data->address, data->netmask, NULL };
+	struct change_pre_exec_data pe_data;
 
-	sprintf(version, "%d", UML_NET_VERSION);
 	if(pipe(fds) < 0){
 		printk("change_tramp - pipe failed, errno = %d\n",
 		       errno);
-		return;
+		return(-errno);
 	}
-	if((pid = fork()) == 0){
-		dup2(fds[1], 1);
-		close(fds[0]);
-		execvp(argv[0], argv);
-		printk("Exec of '%s' failed - errno = %d\n", argv[0], errno);
-		exit(1);		
-	}
+	pe_data.close_me = fds[0];
+	pe_data.stdout = fds[1];
+	pid = run_helper(change_pre_exec, &pe_data, argv, NULL);
+
 	close(fds[1]);
-	read_output(fds[0], data->output, data->output_len);
-	waitpid(pid, NULL, 0);
+	read_output(fds[0], output, output_len);
+	waitpid(pid, NULL, 0);	
+	return(pid);
 }
 
 static void change(char *dev, char *what, unsigned char *addr,
@@ -185,23 +184,28 @@ static void change(char *dev, char *what, unsigned char *addr,
 {
 	char addr_buf[sizeof("255.255.255.255\0")];
 	char netmask_buf[sizeof("255.255.255.255\0")];
-	struct change_data data;
+	char version[sizeof("nnnnn\0")];
+	char *argv[] = { "uml_net", version, what, dev, addr_buf, 
+			 netmask_buf, NULL };
+	char *output;
+	int output_len, pid;
 
-	data.dev = dev;
-	data.what = what;
+	sprintf(version, "%d", UML_NET_VERSION);
 	sprintf(addr_buf, "%d.%d.%d.%d", addr[0], addr[1], addr[2], addr[3]);
 	sprintf(netmask_buf, "%d.%d.%d.%d", netmask[0], netmask[1], 
 		netmask[2], netmask[3]);
-	data.address = addr_buf;
-	data.netmask = netmask_buf;
-	data.output_len = page_size();
-	data.output = um_kmalloc(data.output_len);
-	if(data.output == NULL)
+
+	output_len = page_size();
+	output = um_kmalloc(output_len);
+	if(output == NULL)
 		printk("change : failed to allocate output buffer\n");
-	tracing_cb(change_tramp, &data);
-	if(data.output != NULL){
-		printk("%s", data.output);
-		kfree(data.output);
+
+	pid = change_tramp(argv, output, output_len);
+	if(pid < 0) return;
+
+	if(output != NULL){
+		printk("%s", output);
+		kfree(output);
 	}
 }
 
