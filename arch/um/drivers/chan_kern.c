@@ -109,7 +109,7 @@ static int open_one_chan(struct chan *chan, int input, int output, int primary)
 {
 	int fd;
 
-	if(chan->opened) return(0);
+	if(chan->opened || (chan->ops->open == NULL)) return(0);
 	fd = (*chan->ops->open)(input, output, primary, chan->data);
 	if(fd < 0) return(fd);
 	chan->fd = fd;
@@ -171,7 +171,7 @@ void disable_chan(struct list_head *chans, int irq, void *dev)
 		chan = list_entry(ele, struct chan, list);
 		if(!chan->opened) continue;
 
-		free_irq(irq, dev);
+		if(chan->input) free_irq(irq, dev);
 	}
 }
 
@@ -203,7 +203,7 @@ int write_chan(struct list_head *chans, const char *buf, int len,
 
 	list_for_each(ele, chans){
 		chan = list_entry(ele, struct chan, list);
-		if(!chan->output) continue;
+		if(!chan->output || (chan->ops->write == NULL)) continue;
 		n = chan->ops->write(chan->fd, buf, len, chan->data);
 		if(chan->primary){
 			ret = n;
@@ -224,7 +224,8 @@ int console_write_chan(struct list_head *chans, const char *buf, int len)
 
 	list_for_each(ele, chans){
 		chan = list_entry(ele, struct chan, list);
-		if(!chan->output) continue;
+		if(!chan->output || (chan->ops->console_write == NULL))
+			continue;
 		n = chan->ops->console_write(chan->fd, buf, len, chan->data);
 		if(chan->primary) ret = n;
 	}
@@ -251,7 +252,8 @@ int chan_window_size(struct list_head *chans, unsigned short *rows_out,
 void free_one_chan(struct chan *chan)
 {
 	list_del(&chan->list);
-	(*chan->ops->free)(chan->data);
+	if(chan->ops->free != NULL)
+		(*chan->ops->free)(chan->data);
 	free_irq_by_fd(chan->fd);
 	if(chan->primary && chan->output) ignore_sigio_fd(chan->fd);
 	kfree(chan);
@@ -337,6 +339,7 @@ static struct chan *parse_chan(char *str, int pri, int device,
 		       str);
 		return(NULL);
 	}
+	if(ops->init == NULL) return(NULL); 
 	data = (*ops->init)(str, device, opts);
 	if(data == NULL) return(NULL);
 
@@ -412,7 +415,7 @@ void chan_interrupt(struct list_head *chans, struct tty_struct *tty, int irq)
 
 	list_for_each_safe(ele, next, chans){
 		chan = list_entry(ele, struct chan, list);
-		if(!chan->input) continue;
+		if(!chan->input || (chan->ops->read == NULL)) continue;
 		do {
 			c = chan->ops->read(chan->fd, chan->data);
 			if(c > 0) tty_receive_char(tty, c);
@@ -426,7 +429,8 @@ void chan_interrupt(struct list_head *chans, struct tty_struct *tty, int irq)
 				return;
 			}
 			else {
-				chan->ops->close(chan->fd, chan->data);
+				if(chan->ops->close != NULL)
+					chan->ops->close(chan->fd, chan->data);
 				free_one_chan(chan);
 			}
 		}
