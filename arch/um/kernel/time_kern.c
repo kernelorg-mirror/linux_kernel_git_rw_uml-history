@@ -35,13 +35,47 @@ int timer_irq_inited = 0;
  */
 int __attribute__ ((__section__ (".unprotected"))) missed_ticks[NR_CPUS];
 
+static int first_tick;
+static unsigned long long prev_tsc;
+static long long delta;   		/* Deviation per interval */
+
+extern int host_hz;
+
 void timer_irq(union uml_pt_regs *regs)
 {
-	int cpu = current->processor, ticks = missed_ticks[cpu];
+	unsigned long long ticks = 0;
 
-        if(!timer_irq_inited) return;
-	missed_ticks[cpu] = 0;
-	while(ticks--) do_IRQ(TIMER_IRQ, regs);
+        if(!timer_irq_inited){
+		/* This is to ensure that ticks don't pile up when
+		 * the timer handler is suspended */
+		first_tick = 0;
+		return;
+	}
+	
+	if(first_tick){
+#if defined(CONFIG_UML_REAL_TIME_CLOCK)
+		unsigned long long tsc;
+		 /* We've had 1 tick */
+		tsc = time_stamp();
+
+		delta += tsc - prev_tsc;
+		prev_tsc = tsc;
+
+		ticks += (delta * HZ) / host_hz;
+		delta -= (ticks * host_hz) / HZ;
+#else
+		ticks = 1;
+#endif
+	}
+	else {
+		prev_tsc = time_stamp();
+		first_tick = 1;
+	}
+
+	while(ticks > 0){
+		do_IRQ(TIMER_IRQ, regs);
+		ticks--;
+	}
 }
 
 void boot_timer_handler(int sig)
@@ -158,7 +192,6 @@ int __init timer_init(void)
 }
 
 __initcall(timer_init);
-
 
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.

@@ -49,6 +49,7 @@ int 'Kernel address space size (in .5G units)' CONFIG_KERNEL_HALF_GIGS 1
 bool 'Highmem support' CONFIG_HIGHMEM
 bool '/proc/mm' CONFIG_PROC_MM
 int 'Kernel stack size order' CONFIG_KERNEL_STACK_ORDER 2
+bool 'Real-time Clock' CONFIG_UML_REAL_TIME_CLOCK
 endmenu
 
 mainmenu_option next_comment

@@ -15699,6 +15699,15 @@ CONFIG_TTY_LOG
   Say 'N' unless you are setting up a UML honeypot or otherwise know that
   you want this option.
 
+UML real-time clock support
+CONFIG_UML_REAL_TIME_CLOCK
+  This option ties the UML clock to the host clock, so that time passes at
+  the same rate as on the host, regardless of how much CPU time the UML is
+  getting.  This should normally be enabled.  The exception would be if you're
+  debugging UML.  In this case, time spent staring at the debugger with UML
+  stopped will cause lots of timer ticks to be backed up, and UML will spent
+  lots of time calling the timer when it is finally continued.
+
 Microtek USB scanner support
 CONFIG_USB_MICROTEK
   Say Y here if you want support for the Microtek X6USB and
