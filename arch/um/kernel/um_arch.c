@@ -251,8 +251,7 @@ static int __init uml_checksetup(char *line, int *add)
 
 		n = strlen(p->str);
 		if(!strncmp(line, p->str, n)){
-			if (p->setup_func(line + n, add))
-				return 1;
+			if (p->setup_func(line + n, add)) return 1;
 		}
 		p++;
 	}
