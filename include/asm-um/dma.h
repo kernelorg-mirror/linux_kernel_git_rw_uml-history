@@ -1,9 +1,9 @@
 #ifndef __UM_DMA_H
 #define __UM_DMA_H
 
-#include "asm/arch/dma.h"
+#include "asm/io.h"
 
-#undef MAX_DMA_ADDRESS
+extern unsigned long uml_physmem;
 
 #define MAX_DMA_ADDRESS (uml_physmem)
 
