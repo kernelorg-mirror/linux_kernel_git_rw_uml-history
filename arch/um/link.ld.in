@@ -7,13 +7,15 @@ SECTIONS
   . = START() + SIZEOF_HEADERS;
 
   . = ALIGN(4096);
+  _bar = .;
   .thread_private : {
     __start_thread_private = .;
     errno = .;
+    . += 4;
     arch/um/kernel/unmap_fin.o (.data)
     __end_thread_private = .;
   }
-
+  _foo = .;
   . = ALIGN(4096);
   .remap : { arch/um/kernel/unmap_fin.o (.text) }
 
