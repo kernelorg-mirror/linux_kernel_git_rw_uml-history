@@ -19,6 +19,7 @@
 #include "asm/pgtable.h"
 #include "asm/pgalloc.h"
 #include "asm/spinlock.h"
+#include "asm/uaccess.h"
 #include "asm/user.h"
 #include "user_util.h"
 #include "kern_util.h"
@@ -628,10 +629,10 @@ void probe_stack(unsigned long sp)
 	int n, delta;
 
 	delta = current->thread.syscall_stack_size;
-	n = *((int *) sp);
-	set_address(sp, n);
-	n = *((int *) (sp - delta));
-	set_address(sp - delta, n);
+	get_user(n, (int *) sp);
+	put_user(n, (int *) sp);
+	get_user(n, (int *) (sp - delta));
+	put_user(n, (int *) (sp - delta));
 }
 
 void dump_thread(struct pt_regs *regs, struct user *u)
