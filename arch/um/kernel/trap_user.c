@@ -17,7 +17,7 @@
 static void signal_segv(int sig)
 {
   printk("Seg fault in signals\n");
-  PROC_UNTESTED();
+  stop();
 }
 
 int detach(int pid)
@@ -66,7 +66,6 @@ int signals(void *arg)
   int status, pid, sig, cont_type, tracing, want_tracing, op, init_pid;
   int last_index, execing_pid;
 
-  set_timers();
   signal(SIGSEGV, signal_segv);
   signal(SIGUSR1, signal_usr1);
   register_pid(getpid(), 0);
@@ -147,6 +146,18 @@ int signals(void *arg)
 	break;
       case SIGUSR2:
 	if(is_tracing()) panic("tracing in a system call");
+	break;
+      case SIGVTALRM:
+	/* XXX this causes interrupts to be lost */
+	if(sigs_blocked()){
+	  if(tracing != 0) cont_type = PTRACE_SYSCALL;
+	  else cont_type = PTRACE_CONT;
+	  if(ptrace(cont_type, pid, 0, 0) < 0){
+	    panic("ptrace after alarm failed");
+	  }
+	  continue;
+	}
+	break;
       default:
 	break;
       }
@@ -196,8 +207,10 @@ void user_segv_handler(int sig)
     kill(getpid(), SIGSTOP);
   }
   else {
+    block_signals();
     is_user = set_user_thread(0);
     segv_handler(sc);
     set_user_thread(is_user);
+    unblock_signals();
   }
 }

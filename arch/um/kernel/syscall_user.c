@@ -53,7 +53,8 @@ static void really_do_vfork(int sig)
   syscall_record[index].result = 0xdeadbeef;
   gettimeofday(&syscall_record[index].start, NULL);
   result = execute_syscall(syscall, args);
-  set_sigstack((void *) current_sigstack(), SIGUSR2, syscall_handler, 0, 1);
+  set_sigstack((void *) current_sigstack(), SIGUSR2, syscall_handler, 0, 1, 
+	       -1);
   syscall_record[index].result = result;
   gettimeofday(&syscall_record[index].end, NULL);
   set_syscall_result(result, 1);
@@ -71,7 +72,8 @@ void syscall_handler(int sig)
   set_user_thread(0);
   syscall = current_syscall(args);
   if(syscall == __NR_vfork){
-    set_sigstack((void *) current_sigstack(), SIGUSR2, really_do_vfork, 1, 1);
+    set_sigstack((void *) current_sigstack(), SIGUSR2, really_do_vfork, 1, 1,
+		 -1);
     set_user_thread(1);
     return;
   }
@@ -84,7 +86,8 @@ void syscall_handler(int sig)
   syscall_record[index].result = 0xdeadbeef;
   gettimeofday(&syscall_record[index].start, NULL);
   sigaction(SIGUSR2, NULL, &action);
-  set_sigstack((void *) current_sigstack(), SIGUSR2, really_do_syscall, 1, 1);
+  set_sigstack((void *) current_sigstack(), SIGUSR2, really_do_syscall, 1, 1,
+	       -1);
   do {
     again = 0;
     store_syscall(syscall, args[0], args[1], args[2], args[3], args[4]);
@@ -97,7 +100,7 @@ void syscall_handler(int sig)
 	sigaction(SIGUSR2, &action, NULL);  
 	do_signal(&result, &signalled);
 	set_sigstack((void *) current_sigstack(), SIGUSR2, 
-		     really_do_syscall, 1, 1);
+		     really_do_syscall, 1, 1, -1);
       } while(signalled == 0);
       result = -EINTR;
     }
@@ -108,7 +111,7 @@ void syscall_handler(int sig)
 	sigaction(SIGUSR2, &action, NULL);  
 	again = do_signal(&result, NULL);
 	set_sigstack((void *) current_sigstack(), SIGUSR2, 
-		     really_do_syscall, 1, 1);
+		     really_do_syscall, 1, 1, -1);
       }
     }
   } while(again);

@@ -31,21 +31,19 @@ static void add_kernel_vma(struct task_struct *task)
   }
 }
 
-int starting_exec = 0;
-
 void start_thread(struct pt_regs * regs, unsigned long eip, unsigned long esp)
 {
   current->addr_limit.seg = STACK_TOP;
-  starting_exec = 0;
+  current->thread.starting_exec = 0;
   add_kernel_vma(current);
   flush_tlb_mm(current->mm);
   if(current->thread.signal_stack == 0){
     current->thread.signal_stack = alloc_new_stack();
     set_sigstack((void *) current->thread.signal_stack, SIGSEGV, 
-		 user_segv_handler, 1, 0);
+		 user_segv_handler, 1, 0, SIGVTALRM);
   }
   else set_signal_handler(SIGSEGV, user_segv_handler);
-  set_sigstack(NULL, SIGUSR2, syscall_handler, 0, 1);
+  set_sigstack(NULL, SIGUSR2, syscall_handler, 0, 1, -1);
   memset((void *) (esp & PAGE_MASK), 0, (esp & ~PAGE_MASK) - sizeof(void *));
   current->thread.request.op = OP_EXEC;
   current->thread.request.u.exec.ip = eip;
@@ -55,7 +53,6 @@ void start_thread(struct pt_regs * regs, unsigned long eip, unsigned long esp)
 
 void kern_finish_exec(unsigned long ip, unsigned long sp, int pid)
 {
-  continue_execing_proc(pid);
   set_tracing(1);
   finish_exec(pid, ip, sp);
 }
@@ -75,11 +72,8 @@ static int execve1(char *file, char **argv, char **env)
 
 int um_execve(char *file, char **argv, char **env)
 {
-  if(execve1(file, argv, env) == 0){
-    stop_pid(getpid());
-    return(0);
-  }
-  else return(-1);
+  execve1(file, argv, env);
+  return(-1);
 }
 
 int sys_execve(char *file, char **argv, char **env)

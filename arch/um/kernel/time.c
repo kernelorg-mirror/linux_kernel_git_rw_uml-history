@@ -17,23 +17,7 @@ void get_profile_timer(void)
   getitimer(ITIMER_PROF, &profile_interval);
 }
 
-void set_timers(void)
-{
-  __sighandler_t handler;
-  struct sigaction action;
-
-  handler = signal(SIGPROF, SIG_DFL);
-  action.sa_handler = handler;
-  sigemptyset(&action.sa_mask);
-  action.sa_flags = SA_RESTART;
-  action.sa_restorer = NULL;
-  if(sigaction(SIGPROF, &action, NULL) < 0)
-    panic("sigaction failed");
-  if(setitimer(ITIMER_PROF, &profile_interval, NULL) == -1)
-    panic("setitimer ITIMER_PROF failed - errno = %d\n", errno);
-}
-
-void time_init(void)
+static void set_interval(void)
 {
   struct itimerval interval;
 
@@ -43,8 +27,30 @@ void time_init(void)
   interval.it_value.tv_usec = 100000;
   if(setitimer(ITIMER_VIRTUAL, &interval, NULL) == -1)
     panic("setitimer ITIMER_VIRTUAL failed - errno = %d\n", errno);
+}
+
+void time_init(void)
+{
   if(signal(SIGVTALRM, timer_handler) == SIG_ERR)
     panic("Couldn't set SIGVTALRM handler");
+  set_interval();
+}
+
+void set_timers(void)
+{
+  __sighandler_t handler;
+  struct sigaction action;
+
+  set_interval();
+  handler = signal(SIGPROF, SIG_DFL);
+  action.sa_handler = handler;
+  sigemptyset(&action.sa_mask);
+  action.sa_flags = SA_RESTART;
+  action.sa_restorer = NULL;
+  if(sigaction(SIGPROF, &action, NULL) < 0)
+    panic("sigaction failed");
+  if(setitimer(ITIMER_PROF, &profile_interval, NULL) == -1)
+    panic("setitimer ITIMER_PROF failed - errno = %d\n", errno);
 }
 
 extern unsigned long loops_per_sec;
@@ -80,4 +86,30 @@ void do_gettimeofday(struct timeval *tv)
 void do_settimeofday(struct timeval *tv)
 {
    UNDEFINED_BODY("do_settimeofday");
+}
+
+static int block_sigs = 0;
+
+void block_signals(void)
+{
+  block_sigs = 1;
+}
+
+void unblock_signals(void)
+{
+  block_sigs = 0;
+}
+
+int sigs_blocked(void)
+{
+  return(block_sigs);
+}
+
+int set_signals(int block)
+{
+  int ret;
+
+  ret = block_sigs;
+  block_sigs = block;
+  return(ret);
 }

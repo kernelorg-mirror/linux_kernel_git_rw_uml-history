@@ -56,21 +56,29 @@ void set_extern_pid(int task_pid, int pid)
 {
   struct task_struct *task;
 
-  if(task_pid == -1) task = current;
-  else if(task_pid == 0) task = &init_task;
-  else task = get_task(task_pid, 1);
+  if(task_pid == 0) task = &init_task;
+  else task = get_task(task_pid, task_pid);
   task->thread.extern_pid = pid;
 }
 
+int setting_mode = 0;
+
 int set_user_thread(int on)
 {
-  int ret;
+  int ret, sigs;
 
   if(on == current->thread.tracing) return(on);
+  sigs = set_signals(1);
+  if(setting_mode){
+    *((int *) 0) = 0;
+  }
+  setting_mode = 1;
   ret = current->thread.tracing;
   current->thread.want_tracing = on;
   if(on) trap_pid(getpid());
   else getpid();
+  setting_mode = 0;
+  set_signals(sigs);
   return(ret);
 }
 
@@ -97,7 +105,6 @@ static int new_thread_proc(void *unused)
 
   trace_myself();
   set_signal_handler(SIGSEGV, kern_segv_handler);
-  set_timers();
   pid = getpid();
   fn = current->thread.request.u.thread.proc;
   arg = current->thread.request.u.thread.arg;
@@ -216,8 +223,11 @@ int do_proc_op(int pid)
 		     current->thread.request.u.exec.sp, pid);
     break;
   case OP_SWITCH:
-    if(current_task->pid == 0)
+    if(current_task->pid == 0){
       protect(current_task->thread.kernel_stack_page, PAGE_SIZE, 0, 0, 0);
+      if(current->thread.block_sigs) 
+	panic("swapper switching with sigs blocked");
+    }
     current_task = current_task->thread.request.u.switch_to;
     if(current_task->pid == 0)
       protect(current_task->thread.kernel_stack_page, PAGE_SIZE, 1, 1, 1);
@@ -249,7 +259,8 @@ unsigned long stack_sp(unsigned long page)
 
 int current_pid(void)
 {
-  return(current->pid);
+  if(current != NULL) return(current->pid);
+  else return(-1);
 }
 
 int cpu_idle(void)

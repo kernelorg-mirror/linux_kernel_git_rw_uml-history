@@ -21,6 +21,8 @@ struct thread_struct {
   unsigned long signal_stack;
   struct mm_struct *real_mm;
   unsigned long forced_fault;
+  int block_sigs;
+  int starting_exec;
   struct {
     int id;
     unsigned long args[5];
@@ -65,7 +67,7 @@ struct thread_struct {
 { &init_mm, 0, 0, NULL, PAGE_SHARED, VM_READ | VM_WRITE | VM_EXEC, 1, NULL, \
     NULL }
 
-#define INIT_THREAD { -1, 0, 0, 0, 0, 0, NULL, 0, \
+#define INIT_THREAD { -1, 0, 0, 0, 0, 0, NULL, 0, 0, 0, \
                       { -1, { -1, -1, -1, -1, -1 }, 0, -1 }, { 0 } }
 
 #define THREAD_SIZE (2*PAGE_SIZE)

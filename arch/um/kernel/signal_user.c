@@ -44,13 +44,3 @@ void *add_signal_handler(int sig, void (*handler)(int))
   if(old < 0) return(old);
   else return(0);
 }
-
-void block_signals(void)
-{
-  sigprocmask(SIG_BLOCK, &handled_mask, NULL);
-}
-
-void unblock_signals(void)
-{
-  sigprocmask(SIG_UNBLOCK, &handled_mask, NULL);
-}

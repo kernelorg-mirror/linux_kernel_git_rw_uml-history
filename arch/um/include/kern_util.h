@@ -12,7 +12,7 @@ extern int write(int, const char *, int);
   do { char buf[100]; \
        static int stop_here = 1; \
        if(stop_here){ \
-         sprintf(buf, "Untested (%d) [%p]: " __FILE__ " line " xx(__LINE__) \
+         sprintf(buf, "Untested (%d) [0x%p]: " __FILE__ " line " xx(__LINE__) \
                  "\n", linux_getpid(), &stop_here); \
          write(1, buf, strlen(buf)); \
          stop(); \
@@ -66,4 +66,9 @@ extern int temp_syscall_result(void);
 extern void set_forced_fault(unsigned long addr);
 extern unsigned long forced_fault(void);
 extern char *current_cmd(void);
+extern void timer_handler(int signal);
+extern int sigs_blocked(void);
+extern int set_signals(int on);
+void block_signals(void);
+void unblock_signals(void);
 #endif

@@ -42,7 +42,7 @@ void segv(unsigned long address, int is_write)
   page = address & PAGE_MASK;
   pgd = pgd_offset(mm, page);
   pmd = pmd_offset(pgd, page);
-  if(starting_exec && pmd_present(*pmd) && 
+  if(current->thread.starting_exec && pmd_present(*pmd) && 
      pte_present(*pte_offset(pmd, page))){
     up(&mm->mmap_sem);
     flush_tlb_range(mm, page, page + PAGE_SIZE);
@@ -61,10 +61,6 @@ void trap_init(void)
 
 void flush_thread(void)
 {
-#ifdef notdef
-  usr1_pid(getpid());
-  KERN_UNTESTED();
-#endif
   flush_tlb_all();
-  starting_exec = 1;
+  current->thread.starting_exec = 1;
 }

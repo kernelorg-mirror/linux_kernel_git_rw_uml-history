@@ -55,6 +55,7 @@ static int start_kernel_proc(void *unused)
   add_signal_handler(SIGSEGV, kern_segv_handler);
   signal_init();
   printk("idle thread pid = %d\n", pid);
+  block_signals();
   start_kernel();
   return(0);
 }

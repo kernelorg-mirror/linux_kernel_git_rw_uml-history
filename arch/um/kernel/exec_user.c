@@ -18,10 +18,3 @@ void finish_exec(int pid, unsigned long ip, unsigned long sp)
      (ptrace(PTRACE_SYSCALL, pid, 0, 0) < 0))
     panic("Couldn't start execed proc");
 }
-
-void continue_execing_proc(int pid)
-{
-  if(ptrace(PTRACE_CONT, pid, 0, 0) < 0)
-    panic("Couldn't continue execing proc");
-  wait_for_stop(pid, SIGSTOP);
-}

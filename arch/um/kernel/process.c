@@ -67,13 +67,14 @@ void signal_handler(unsigned long h, int sig)
 }
 
 void set_sigstack(void *sig_stack, int sig, void (*handler)(int), 
-		  int alt_stack, int nodefer)
+		  int alt_stack, int nodefer, int mask_sig)
 {
   struct sigaction action;
   stack_t stack;
 
   action.sa_handler = handler;
   sigemptyset(&action.sa_mask);
+  if(mask_sig != -1) sigaddset(&action.sa_mask, mask_sig);
   if(nodefer) action.sa_flags = SA_NODEFER;
   else action.sa_flags = 0;
   action.sa_restorer = NULL;
@@ -91,8 +92,10 @@ void set_sigstack(void *sig_stack, int sig, void (*handler)(int),
 
 int trampoline(void *sig_stack)
 {
-  set_sigstack(sig_stack, SIGSEGV, user_segv_handler, 1, 0);
-  set_sigstack(NULL, SIGUSR2, syscall_handler, 0, 1);
+  set_sigstack(sig_stack, SIGSEGV, user_segv_handler, 1, 0, SIGVTALRM);
+  set_sigstack(NULL, SIGUSR2, syscall_handler, 0, 1, -1);
+  set_sigstack(sig_stack, SIGVTALRM, timer_handler, 1, 0, -1);
+  set_timers();
   if(ptrace(PTRACE_TRACEME, 0, 0, 0) < 0)
     panic("ptrace PTRACE_TRACEME failed");
   set_cmdline(current_cmd());

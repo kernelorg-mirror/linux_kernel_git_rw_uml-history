@@ -20,14 +20,13 @@
 
 void switch_to(void *prev, void *next, void *last);
 
-extern int save_sigmask(void);
-extern void restore_sigmask(int n);
+extern int set_signals(int block);
 extern void block_signals(void);
 extern void unblock_signals(void);
 
-#define local_irq_save(flags) do { (flags) = save_sigmask(); } while(0)
+#define local_irq_save(flags) do { (flags) = set_signals(1); } while(0)
 
-#define local_irq_restore(flags) do { restore_sigmask(flags); } while(0)
+#define local_irq_restore(flags) do { set_signals(flags); } while(0)
 
 #define local_irq_enable() unblock_signals()
 #define local_irq_disable() block_signals()

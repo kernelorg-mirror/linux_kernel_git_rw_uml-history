@@ -18,7 +18,7 @@ extern int write(int, const char *, int);
   do { char buf[100]; \
        static int stop_here = 1; \
        if(stop_here){ \
-         sprintf(buf, "Untested (%d) [%p]: " __FILE__ " line " yy(__LINE__) \
+         sprintf(buf, "Untested (%d) [0x%p]: " __FILE__ " line " yy(__LINE__) \
 		 "\n", getpid(), &stop_here); \
          write(1, buf, strlen(buf)); \
          stop(); \
@@ -103,7 +103,7 @@ extern int get_main_pid(void);
 extern int input_loop(void);
 extern void usr1_and_wait(int pid);
 extern void set_sigstack(void *sig_stack, int sig, void (*handler)(int),
-			 int alt_stack, int nodefer);
+			 int alt_stack, int nodefer, int mask_sig);
 extern void (*set_signal_handler(int sig, void (*new_handler)(int)))(int);
 extern void continue_execing_proc(int pid);
 extern int linux_main(int argc, char **argv);
