@@ -13,7 +13,25 @@
 #include "kern_util.h"
 #include "user.h"
 
-extern void timer_handler(int signal);
+void timer_handler(int sig)
+{
+	struct sigcontext_struct *sc;
+	int user_mode, save_errno;
+
+	save_errno = errno;
+	sc = (struct sigcontext_struct *) (&sig + 1);
+	user_mode = user_context(sc->esp_at_signal);
+	change_sig(SIGUSR1, 1);
+	unblock_signals();
+	timer_irq(user_mode, sc);
+	if(user_mode){
+		interrupt_end();
+		block_signals();
+	}
+	change_sig(SIGUSR1, 0);
+	set_user_thread(NULL, user_mode, 0, 0);
+	errno = save_errno;
+}
 
 static struct itimerval profile_interval;
 

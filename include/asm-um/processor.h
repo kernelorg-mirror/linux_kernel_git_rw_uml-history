@@ -45,6 +45,7 @@ struct thread_struct {
 	int mm_changes;
 	void *fault_addr;
 	void *brk;
+	int delivering_sig;
 	struct {
 		int id;
 		unsigned long args[6];
@@ -86,6 +87,9 @@ struct thread_struct {
 				void (*proc)(void *);
 				void *arg;
 			} cb;
+			struct {
+				int invert_sig_flag;
+			} tracing;
 		} u;
 	} request;
 };
@@ -101,7 +105,7 @@ struct thread_struct {
 #define INIT_THREAD { -1, 0, 0, 0, NULL, 0, \
                       { 0, 0, 0 }, 0, { { 0 } }, 0, \
                       EMPTY_REGS, EMPTY_REGS, EMPTY_REGS, NULL, 0, 0, 0, 0, \
-                      0, 0, NULL, NULL, \
+                      0, 0, NULL, NULL, 0, \
                       { -1, { [ 0 ... 5 ] = -1 }, 0, -1, 0 }, { 0 } }
 
 #define THREAD_SIZE (2*PAGE_SIZE)

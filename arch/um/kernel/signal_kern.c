@@ -71,7 +71,9 @@ int deliver_signals(void *t, int altstack)
 	handler = task->thread.signal.handler;
 	task->thread.npending = 0;
 	if(handler == 0) panic("NULL signal handler");
+	change_sig(SIGUSR1, 1);
 	signal_handler(task, handler, signal);
+	change_sig(SIGUSR1, 0);
 	sigdelsetmask(&task->thread.saved_sigs, ~_BLOCKABLE);
 	spin_lock_irq(&task->sigmask_lock);
 	task->blocked = task->thread.saved_sigs;

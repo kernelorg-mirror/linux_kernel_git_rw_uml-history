@@ -24,23 +24,10 @@ int hz(void)
 	return(HZ);
 }
 
-void timer_handler(int sig)
+void timer_irq(int user_mode, void *sc)
 {
-	int user_mode, save_errno;
-
-	save_errno = errno;
-	user_mode = set_user_thread(NULL, 0, 0);
-	change_sig(SIGUSR1, 1);
-	unblock_signals();
-	if(user_mode) fill_in_regs(&current->thread.process_regs, &sig + 1);
+	if(user_mode) fill_in_regs(&current->thread.process_regs, sc);
 	do_IRQ(TIMER_IRQ, user_mode);
-	if(user_mode){
-		interrupt_end();
-		block_signals();
-	}
-	change_sig(SIGUSR1, 0);
-	set_user_thread(NULL, user_mode, 0);
-	errno = save_errno;
 }
 
 void boot_timer_handler(int sig)

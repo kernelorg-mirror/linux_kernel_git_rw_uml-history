@@ -57,9 +57,9 @@ void signal_handler(void *task, unsigned long h, int sig)
 	regs = process_state(task, &cr2, &err);
 	fill_in_sigcontext(&sc, regs, cr2, err);
 	handler = (void (*)(int, struct sigcontext)) h;
-	set_user_thread(task, 1, 0);
+	set_user_thread(task, 1, 0, 1);
 	(*handler)(sig, sc);
-	set_user_thread(task, 0, 0);
+	set_user_thread(task, 0, 0, 1);
 }
 
 void set_sigstack(void *sig_stack)
@@ -99,16 +99,14 @@ static int trampoline(void *sig_stack)
 		    SIGALRM, SIGIO, -1);
 	set_handler(SIGTRAP, trap_handler, SA_ONSTACK, SIGVTALRM, SIGUSR1, 
 		    SIGALRM, SIGIO, -1);
-	set_handler(SIGUSR2, process_stack_handler, SA_NODEFER, -1);
+	set_handler(SIGUSR2, process_stack_handler, SA_NODEFER, SIGUSR1, -1);
+	set_handler(SIGUSR1, finish_fork_handler, SA_ONSTACK, -1);
 	set_timers(1);
 	init_irq_signals(1);
 	if(ptrace(PTRACE_TRACEME, 0, 0, 0) < 0)
 		panic("ptrace PTRACE_TRACEME failed");
 	set_cmdline(current_cmd());
   
-	kill(getpid(), SIGSTOP);
-	finish_fork();
-	unblock_signals();
 	kill(getpid(), SIGSTOP);
 	return(0);
 }
@@ -166,7 +164,7 @@ void (*set_signal_handler(int sig, void (*new_handler)(int)))(int)
 
 void continue_fork(void *task, int pid, struct sys_pt_regs *regs)
 {
-	if(ptrace(PTRACE_CONT, pid, 0, 0) < 0)
+	if(ptrace(PTRACE_CONT, pid, 0, SIGUSR1) < 0)
 		panic("Couldn't continue forked process");
 	wait_for_stop(pid, SIGSTOP, PTRACE_CONT);
 	if(ptrace(PTRACE_SETREGS, pid, 0, regs) < 0)

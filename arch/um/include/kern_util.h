@@ -39,7 +39,8 @@ extern int current_syscall(void *t, unsigned long *args_out, int *again_out,
 extern int is_stack_fault(unsigned long sp);
 extern unsigned long segv(unsigned long address, unsigned long ip, 
 			  int is_write, int is_user);
-extern int set_user_thread(void *task, int on, int restore_state);
+extern int set_user_thread(void *task, int on, int restore_state, 
+			   int invert_sig_flag);
 extern void syscall_ready(void);
 extern void set_syscall_result(void *t, int result, int again);
 extern void set_tracing(void *t, int tracing);
@@ -110,11 +111,16 @@ extern int init_ptrace_proxy(int idle_pid, int *xterm_pid_out, int startup,
 			     int stop);
 extern void add_process_vmas(void);
 extern void check_stack_overflow(void *ptr);
-extern void trap_handler(int sig);
+extern void deliver_trap(void);
 extern int singlestepping(void *t);
 extern void not_implemented(void);
 extern void setup_kernel_stack(void);
 extern void set_syscall_regs(void *t);
+extern void calc_sigframe_size(void);
+extern void finish_fork_handler(int sig);
+extern int user_context(unsigned long sp);
+extern void set_signal_flag(int flag);
+extern void timer_irq(int user_mode, void *sc);
 #endif
 
 /*

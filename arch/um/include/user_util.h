@@ -44,8 +44,9 @@ extern void *brk_start;
 extern int physmem_inode;
 
 extern void *open_maps(void);
-extern int read_map(void *fd, unsigned long *start_out, unsigned long *end_out,
-		    char *r_out, char *w_out, char *x_out, char *p_out);
+extern int read_map(void *fd, unsigned long *start_out, 
+		    unsigned long *end_out, char *r_out, char *w_out, 
+		    char *x_out, char *p_out);
 extern void close_maps(void *fd);
 extern unsigned long get_brk(void);
 extern int file_size(char *file);
@@ -125,6 +126,7 @@ extern void *update_brk(void);
 extern void check_brk(void *process_brk);
 extern void idle_sleep(int secs);
 extern int get_one_stack(char **stack_out, struct sys_pt_regs *regs_out);
+extern void trap_handler(int sig);
 #endif
 
 /*

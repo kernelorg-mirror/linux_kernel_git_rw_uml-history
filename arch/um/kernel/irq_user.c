@@ -31,14 +31,16 @@ static fd_set fds;
 
 void sigio_handler(int sig)
 {
+	struct sigcontext_struct *sc;
 	struct irq_fd *irq_fd;
 	struct timeval tv;
 	int i, n, user_mode, save_errno;
 
+	sc = (struct sigcontext_struct *) (&sig + 1);
+	user_mode = user_context(sc->esp_at_signal);
 	save_errno = errno;
-	user_mode = set_user_thread(NULL, 0, 0);
 	change_sig(SIGUSR1, 1);
-	if(user_mode) fill_in_regs(process_state(NULL, NULL, NULL), &sig + 1);
+	if(user_mode) fill_in_regs(process_state(NULL, NULL, NULL), sc);
 	fds = active_fd_mask;
 	tv.tv_sec = 0;
 	tv.tv_usec = 0;
@@ -64,7 +66,7 @@ void sigio_handler(int sig)
 		block_signals();
 	}
 	change_sig(SIGUSR1, 0);
-	set_user_thread(NULL, user_mode, 0);
+	set_user_thread(NULL, user_mode, 0, 0);
 	errno = save_errno;
 }
 

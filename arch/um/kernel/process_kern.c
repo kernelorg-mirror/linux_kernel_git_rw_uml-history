@@ -70,7 +70,7 @@ void set_extern_pid(int task_pid, int pid)
 	task->thread.extern_pid = pid;
 }
 
-int set_user_thread(void *t, int on, int restore_state)
+int set_user_thread(void *t, int on, int restore_state, int invert_sig_flag)
 {
 	struct task_struct *task;
 	int ret;
@@ -80,6 +80,7 @@ int set_user_thread(void *t, int on, int restore_state)
 	if(on == task->thread.tracing) return(on);
 	ret = task->thread.tracing;
 	task->thread.request.op = on ? OP_TRACE_ON : OP_TRACE_OFF;
+	task->thread.request.u.tracing.invert_sig_flag = invert_sig_flag;
 	task->thread.restore_state = restore_state;
 	usr1_pid(getpid());
 	return(ret);
@@ -364,6 +365,11 @@ int do_proc_op(void *t, int proc_id)
 	switch(op){
 	case OP_NONE:
 		break;
+	case OP_TRACE_ON:
+	case OP_TRACE_OFF:
+		if(thread->request.u.tracing.invert_sig_flag)
+			thread->delivering_sig = !thread->delivering_sig;
+		break;
 	case OP_EXEC:
 		kern_finish_exec(task, thread->request.u.exec.ip,
 				 thread->request.u.exec.sp, 
@@ -423,8 +429,6 @@ int do_proc_op(void *t, int proc_id)
 	case OP_CB:
 		(*thread->request.u.cb.proc)(thread->request.u.cb.arg);
 		break;
-	case OP_TRACE_ON:
-	case OP_TRACE_OFF:
 	case OP_REBOOT:
 	case OP_HALT:
 		break;
@@ -562,15 +566,18 @@ void force_sigbus(void)
 	do_exit(SIGBUS | 0x80);
 }
 
-void finish_fork(void)
+void finish_fork_handler(int sig)
 {
 	init_flush_vm();
 	check_brk(brk_start);
 	protect(((unsigned long) current) + PAGE_SIZE, PAGE_SIZE, 0, 0, 0);
 	stack_protections((unsigned long) current + 2 * PAGE_SIZE, 
 			  2 * PAGE_SIZE);
-	free_page(current->thread.request.u.fork_finish.stack);
 	schedule_tail(current->thread.request.u.fork_finish.from);
+	free_page(current->thread.request.u.fork_finish.stack);
+	change_sig(SIGUSR1, 1);
+	unblock_signals();
+	kill(getpid(), SIGSTOP);
 }
 
 void *get_current_task(void)
@@ -831,6 +838,17 @@ void calc_sigframe_size(void)
 	signal(SIGUSR1, frame_size);
 	local_addr = &n;
 	usr1_pid(getpid());
+}
+
+int user_context(unsigned long sp)
+{
+	return(((sp & (PAGE_MASK << 1)) != current->thread.kernel_stack) &&
+	       !current->thread.delivering_sig);
+}
+
+void set_signal_flag(int flag)
+{
+	current->thread.delivering_sig = flag;
 }
 
 /*

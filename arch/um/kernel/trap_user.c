@@ -62,6 +62,8 @@ struct {
 	unsigned long address;
 	int is_write;
 	int pid;
+	unsigned long sp;
+	int is_user;
 } segfault_record[1024];
 
 int segfault_index = 0;
@@ -227,6 +229,7 @@ int signals(int (*init_proc)(void *), void *sp)
 							child_signal(pid, 
 								     status);
 						else {
+							tracing = 0;
 							sig = SIGTRAP;
 							break;
 						}
@@ -239,7 +242,12 @@ int signals(int (*init_proc)(void *), void *sp)
 				}
 				break;
 			case SIGCONT:
+				break;
 			case SIGSEGV:
+			case SIGIO:
+			case SIGALRM:
+			case SIGVTALRM:
+				tracing = 0;
 				break;
 			case SIGPROF:
 				if(tracing) sig = 0;
@@ -287,7 +295,7 @@ void segv_handler(int sig)
 	int is_user, index;
 
 	sc = (struct sigcontext_struct *) (&sig + 1);
-	is_user = set_user_thread(NULL, 0, 0);
+	is_user = user_context(sc->esp_at_signal);
 	change_sig(SIGUSR1, 1);
 	unblock_signals();
 	if(is_user) fill_in_regs(process_state(NULL, NULL, NULL), sc);
@@ -299,12 +307,37 @@ void segv_handler(int sig)
 	segfault_record[index].address = SC_FAULT_ADDR(sc);
 	segfault_record[index].pid = getpid();
 	segfault_record[index].is_write = SC_FAULT_WRITE(sc);
-	new_ip = segv(SC_FAULT_ADDR(sc), sc->eip, SC_FAULT_WRITE(sc), is_user);
+	segfault_record[index].sp = sc->esp_at_signal;
+	segfault_record[index].is_user = is_user;
+	new_ip = segv(SC_FAULT_ADDR(sc), sc->eip, SC_FAULT_WRITE(sc), 
+		      is_user);
 	if(new_ip != 0)	sc->eip = new_ip;
 	if(is_user) interrupt_end();
 	block_signals();
 	change_sig(SIGUSR1, 0);
-	set_user_thread(NULL, is_user, 0);
+	set_user_thread(NULL, is_user, 0, 0);
+}
+
+void trap_handler(int sig)
+{
+	struct sigcontext_struct *sc;
+	int user_mode, restore = 0;
+
+	sc = (struct sigcontext_struct *) (&sig + 1);
+	user_mode = user_context(sc->esp_at_signal);
+	change_sig(SIGUSR1, 1);
+	unblock_signals();
+	if(user_mode){
+		restore = 1;
+		fill_in_regs(process_state(NULL, NULL, NULL), &sig + 1);
+	}
+	deliver_trap();
+	if(user_mode){
+		interrupt_end();
+		block_signals();
+	}
+	change_sig(SIGUSR1, 0);
+	set_user_thread(NULL, user_mode, restore, 0);
 }
 
 /*

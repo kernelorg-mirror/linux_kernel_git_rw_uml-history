@@ -53,14 +53,12 @@ static void signal_deliverer(int altstack)
 	have_result = have_syscall_result(task, NULL, NULL);
 	syscall = current_syscall(task, args, &again, &result);
 	memcpy(regs, process_state(task, NULL, NULL), sizeof(regs));
-	change_sig(SIGUSR1, 1);
 	if(deliver_signals(task, altstack)) set_checking_sigs(task, 1);
-	change_sig(SIGUSR1, 0);
 	store_syscall(task, syscall, args[0], args[1], args[2], 
 		      args[3], args[4], args[5]);
 	if(have_result) set_syscall_result(task, result, again);
 	memcpy(process_state(task, NULL, NULL), regs, sizeof(regs));
-	set_user_thread(task, 1, 0);
+	set_user_thread(task, 1, 0, 0);
 }
 
 void process_stack_handler(int sig)
@@ -87,7 +85,7 @@ void syscall_handler(int unused)
 	if(checking_sigs()){
 		set_checking_sigs(NULL, 0);
 		do_signal(NULL, NULL, NULL);
-		set_user_thread(NULL, 1, 1);
+		set_user_thread(NULL, 1, 1, 0);
 		printk("pid = %d\n", getpid());
 		panic("Aggghhh!!!");
 	}
@@ -115,7 +113,7 @@ void syscall_handler(int unused)
 	ret_from_sys_call(NULL);
 	set_syscall_result(NULL, UM_SYSCALL_RET(regs), again);
 	if(have_signals(NULL, 0)) probe_stack(UM_SP(regs));
-	set_user_thread(NULL, 1, 1);
+	set_user_thread(NULL, 1, 1, 0);
 }
 
 int exit_kernel(int pid, void *task, int *signal_out)
@@ -129,6 +127,7 @@ int exit_kernel(int pid, void *task, int *signal_out)
 	tracing = 1;
 	*signal_out = 0;
 	again = 0;
+	set_signal_flag(0);
 	regs = process_state(task, NULL, NULL);
 	finishing_syscall = have_syscall_result(task, &result, &again);
 	if(finishing_syscall != 0)
@@ -138,6 +137,7 @@ int exit_kernel(int pid, void *task, int *signal_out)
 			panic("Couldn't restore registers");
 	}
 	if(have_signals(task, 0)){
+		set_signal_flag(1);
 		*signal_out = SIGUSR2;
 		tracing = 0;
 	}
@@ -147,6 +147,7 @@ int exit_kernel(int pid, void *task, int *signal_out)
 			panic("Couldn't set alternate stack state");
 		sp = um_virt_to_phys(task, UM_SP(regs));
 		memcpy((void *) sp, stack, n);
+		set_signal_flag(1);
 		tracing = 0;
 	}
 	else if(checking_sigs() || again){
