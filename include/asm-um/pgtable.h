@@ -163,9 +163,9 @@ extern pte_t * __bad_pagetable(void);
 #define PAGE_PTR(address) \
 ((unsigned long)(address)>>(PAGE_SHIFT-SIZEOF_PTR_LOG2)&PTR_MASK&~PAGE_MASK)
 
-#define pte_none(x)	(!(pte_val(x) & ~(_PAGE_NEWPAGE | _PAGE_NEWPROT)))
+#define pte_none(x)	!(pte_val(x))
 #define pte_present(x)	(pte_val(x) & (_PAGE_PRESENT | _PAGE_PROTNONE))
-#define pte_clear(xp)	do { pte_val(*(xp)) = _PAGE_NEWPAGE; } while (0)
+#define pte_clear(xp)	do { pte_val(*(xp)) = 0; } while (0)
 
 #define pmd_none(x)	(!(pmd_val(x) & ~_PAGE_NEWPAGE))
 #define	pmd_bad(x)	((pmd_val(x) & (~PAGE_MASK & ~_PAGE_USER)) != _KERNPG_TABLE)
@@ -210,7 +210,9 @@ extern inline pte_t pte_mknewpage(pte_t pte)
 
 extern inline void set_pte(pte_t *pteptr, pte_t pteval)
 {
-	*pteptr = pte_mknewpage(pte_mknewprot(pteval));
+	*pteptr = pteval;
+	if(pte_present(*pteptr))
+		*pteptr = pte_mknewpage(pte_mknewprot(*pteptr));
 }
 
 /*
@@ -308,6 +310,7 @@ extern inline pte_t pte_mkuptodate(pte_t pte)
 	pte_t __pte;                    \
                                         \
 	pte_val(__pte) = ((unsigned long) __va((page-mem_map)*(unsigned long)PAGE_SIZE + pgprot_val(pgprot)));         \
+	pte_mknewprot(pte_mknewpage(__pte)); \
 	__pte;                          \
 })
 
@@ -316,9 +319,9 @@ extern inline pte_t pte_mkuptodate(pte_t pte)
 ({ pte_t __pte; pte_val(__pte) = physpage + pgprot_val(pgprot); __pte; })
 
 extern inline pte_t pte_modify(pte_t pte, pgprot_t newprot)
-{ 
-	pte_val(pte) = (pte_val(pte) & _PAGE_CHG_MASK) | _PAGE_NEWPROT | 
-		pgprot_val(newprot);
+{
+	pte_val(pte) = (pte_val(pte) & _PAGE_CHG_MASK) | pgprot_val(newprot);
+	if(pte_present(pte)) pte = pte_mknewpage(pte_mknewprot(pte));
 	return pte; 
 }
 

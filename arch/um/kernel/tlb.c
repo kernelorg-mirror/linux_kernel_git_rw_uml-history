@@ -77,7 +77,7 @@ static void fix_range(struct mm_struct *proc_mm, unsigned long start_addr,
 					x = 1;
 				}
 			}
-			if(force || pte_newpage(*npte)){
+			if(force || !pte_present(*npte) || pte_newpage(*npte)){
 				munmap((void *) addr, PAGE_SIZE);
 				if(pte_present(*npte))
 					map(addr, 
@@ -86,7 +86,8 @@ static void fix_range(struct mm_struct *proc_mm, unsigned long start_addr,
 			}
 			else if(pte_newprot(*npte))
 				protect(addr, PAGE_SIZE, r, w, x);
-			if(mm == proc_mm) *npte = pte_mkuptodate(*npte);
+			if((mm == proc_mm) && pte_present(*npte))
+				*npte = pte_mkuptodate(*npte);
 			addr += PAGE_SIZE;
 		}
 		else {
