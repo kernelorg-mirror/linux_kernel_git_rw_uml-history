@@ -5,6 +5,7 @@
 
 #include "linux/config.h"
 #include "linux/sched.h"
+#include "linux/notifier.h"
 #include "linux/mm.h"
 #include "linux/types.h"
 #include "linux/tty.h"
@@ -339,8 +340,25 @@ int linux_main(int argc, char **argv)
 	return(signals(start_kernel_proc, sp));
 }
 
+#ifndef CONFIG_PTPROXY
+static int panic_exit(struct notifier_block *self, unsigned long unused1,
+		      void *unused2)
+{
+	machine_halt();
+}
+
+static struct notifier_block panic_exit_notifier = {
+	notifier_call :		panic_exit,
+	next :			NULL,
+	priority :		0
+};
+#endif
+
 void __init setup_arch(char **cmdline_p)
 {
+#ifndef CONFIG_PTPROXY
+	notifier_chain_register(&panic_notifier_list, &panic_exit_notifier);
+#endif
 	paging_init();
  	strcpy(command_line, saved_command_line);
  	*cmdline_p = command_line;
