@@ -4,7 +4,7 @@
 #include "linux/blkdev.h"
 #include "linux/hdreg.h"
 #include "linux/init.h"
-#include <linux/devfs_fs_kernel.h>
+#include "linux/devfs_fs_kernel.h"
 #include "asm/segment.h"
 #include "asm/uaccess.h"
 #include "user_util.h"
