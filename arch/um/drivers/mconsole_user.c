@@ -186,16 +186,21 @@ int mconsole_create_listening_socket(void)
 	return sock;
 }
 
+static int notify_sock = -1;
+
 int mconsole_notify(char *sock_name, int type, const void *data, int len)
 {
 	struct sockaddr_un target;
 	struct mconsole_notify packet;
-	int sock, n, err;
+	int n, err;
 
-	sock = socket(PF_UNIX, SOCK_DGRAM, 0);
-	if(sock < 0){
-		printk("mconsole_notify - socket failed, errno = %d\n", errno);
-		return(-errno);
+	if(notify_sock < 0){
+		notify_sock = socket(PF_UNIX, SOCK_DGRAM, 0);
+		if(notify_sock < 0){
+			printk("mconsole_notify - socket failed, errno = %d\n",
+			       errno);
+			return(-errno);
+		}
 	}
 
 	target.sun_family = AF_UNIX;
@@ -210,13 +215,12 @@ int mconsole_notify(char *sock_name, int type, const void *data, int len)
 
 	err = 0;
 	len = sizeof(packet) + packet.len - sizeof(packet.data);
-	n = sendto(sock, &packet, len, 0, (struct sockaddr *) &target, 
+	n = sendto(notify_sock, &packet, len, 0, (struct sockaddr *) &target, 
 		   sizeof(target));
 	if(n < 0){
 		printk("mconsole_notify - sendto failed, errno = %d\n", errno);
 		err = -errno;
 	}
-	close(sock);
 	return(err);
 }
 
