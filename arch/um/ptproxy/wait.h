@@ -15,4 +15,4 @@ enum wait_type
 
 extern void proxy_wait (struct debugger *debugger, enum wait_type type,
 			pid_t arg1, int *arg2, int arg3, void *arg4);
-extern int proxy_wait_return (struct debugger *debugger, pid_t unused);
+extern void proxy_wait_return (struct debugger *debugger, pid_t unused);

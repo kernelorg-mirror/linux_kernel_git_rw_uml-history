@@ -4,7 +4,6 @@ wait.c
 Copyright (C) 1999 Lars Brinkhoff.  See the file COPYING for licensing
 terms and conditions.
 
-Jeff Dike (jdike@karaya.com) : Modified for integration into uml
 **********************************************************************/
 
 #include <errno.h>
@@ -23,7 +22,7 @@ proxy_wait (struct debugger *debugger, enum wait_type type, pid_t pid,
   debugger->wait_options = options;
 }
 
-int
+void
 proxy_wait_return (struct debugger *debugger, pid_t unused)
 {
   debugger->stopped = 0;
@@ -32,14 +31,14 @@ proxy_wait_return (struct debugger *debugger, pid_t unused)
     {
       debugger->result = -ECHILD;
       debugger_cancelled_return (debugger, -1);
-      return 0;
+      return;
     }
 
   if (debugger->wait_options & __WCLONE)
     {
       debugger->result = -ECHILD;
       debugger_cancelled_return (debugger, -1);
-      return 0;
+      return;
     }
 
   if (debugger->debugee->zombie && debugger->debugee->event)
@@ -61,7 +60,7 @@ proxy_wait_return (struct debugger *debugger, pid_t unused)
 	  debugger->result = 0;
 	}
       debugger_cancelled_return (debugger, -1);
-      return 0;
+      return;
     }
 
   if (debugger->debugee->event)
@@ -73,9 +72,8 @@ proxy_wait_return (struct debugger *debugger, pid_t unused)
 	   ptrace (PTRACE_POKEDATA, pid, rusage_ptr, ...); */
       debugger->result = debugger->debugee->pid;
       debugger_cancelled_return (debugger, -1);
-      return 0;
+      return;
     }
 
   debugger->stopped = 1;
-  return 0;
 }

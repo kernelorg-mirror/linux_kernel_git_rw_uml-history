@@ -23,16 +23,16 @@ Jeff Dike (jdike@karaya.com) : Modified for integration into uml
 
 #include "user.h"
 
-static int debugger_normal_return (debugger_state *, pid_t);
+static void debugger_normal_return (debugger_state *, pid_t);
 
 /*
  * Handle debugger trap, i.e. syscall.
  */
 
-extern int
+void
 debugger_syscall (debugger_state *debugger, pid_t child)
 {
-	int cancel = 0, stepping = 0;
+	int cancel = 0;
 	long arg1, arg2, arg3, arg4, arg5;
 	int syscall;
 
@@ -46,8 +46,7 @@ debugger_syscall (debugger_state *debugger, pid_t child)
 		break;
 	case __NR_ptrace:
 		if(debugger->debugee->pid != 0) arg2 = debugger->debugee->pid;
-		stepping = proxy_ptrace (debugger, arg1, arg2, arg3, arg4, 
-					 child);
+		proxy_ptrace (debugger, arg1, arg2, arg3, arg4, child);
 		cancel = 1;
 		debugger->handle_trace = debugger_cancelled_return;
 		break;
@@ -79,24 +78,21 @@ debugger_syscall (debugger_state *debugger, pid_t child)
 		syscall_cancel (debugger->pid);
 
 	syscall_continue (debugger->pid);
-	return(stepping);
 }
 
-int
+void
 debugger_normal_return (debugger_state *debugger, pid_t unused)
 {
 	debugger->handle_trace = debugger_syscall;
 	syscall_continue (debugger->pid);
-	return 0;
 }
 
-int
+void
 debugger_cancelled_return (debugger_state *debugger, pid_t unused)
 {
 	syscall_set_result (debugger->pid, debugger->result);
 	debugger->handle_trace = debugger_syscall;
 	syscall_continue (debugger->pid);
-	return 0;
 }
 
 #ifdef __SMP__
@@ -107,7 +103,7 @@ static debugger_state debugger;
 static debugee_state debugee;
 
 void
-init_proxy (pid_t debugger_pid)
+init_proxy (pid_t debugger_pid, int stopped, int status)
 {
 	debugger.pid = debugger_pid;
 	debugger.handle_trace = debugger_syscall;
@@ -116,24 +112,23 @@ init_proxy (pid_t debugger_pid)
 
 	debugee.pid = 0;
 	debugee.traced = 0;
-	debugee.stopped = 0;
+	debugee.stopped = stopped;
 	debugee.event = 0;
 	debugee.zombie = 0;
 	debugee.died = 0;
 	debugee.debugger = &debugger;
+	debugee.wait_status = status;
 }
 
-int debugger_proxy(int status, int pid)
+void debugger_proxy(int status, int pid)
 {
-	int stepping = 0;
-
 	if (WIFSTOPPED (status))
 	{
 				/* debugger got a signal */
 
 		if (WSTOPSIG (status) == SIGTRAP)
 		{
-			stepping = debugger.handle_trace (&debugger, pid);
+			debugger.handle_trace (&debugger, pid);
 		}
 		else
 		{
@@ -159,7 +154,6 @@ int debugger_proxy(int status, int pid)
 		      "(pid %d)", status, debugger.pid);
 		exit (1);
 	}
-	return(stepping);
 }
 
 void child_proxy(pid_t pid, int status)
