@@ -474,7 +474,8 @@ void do_io(struct io_thread_req *req)
 
 		if(end != nsectors)
 			printk("end != nsectors\n");
-		off = req->offset + req->offsets[bit];
+		off = req->offset + req->offsets[bit] + 
+			start * req->sectorsize;;
 		len = (end - start) * req->sectorsize;
 		buf = &req->buffer[start * req->sectorsize];
 
