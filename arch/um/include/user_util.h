@@ -44,6 +44,14 @@ struct cpu_task {
 	void *task;
 };
 
+struct io_thread_req {
+	int read;
+	int fd;
+	unsigned long offset;
+	unsigned long length;
+	char *buffer;
+};
+
 extern struct cpu_task cpu_tasks[];
 
 extern int physmem_fd;
@@ -89,7 +97,7 @@ extern void signal_handler(void *task, unsigned long handler, int sig);
 extern void syscall_handler(int unused);
 extern int have_syscall_result(void *t, long *result_out, int *again_out);
 extern void do_syscall(void *task, int pid);
-extern void wait_for_stop(int pid, int sig, int tracing);
+extern void wait_for_stop(int pid, int sig);
 extern void *add_signal_handler(int sig, void (*handler)(int));
 extern void signal_init(void);
 extern void start_syscall_thread(void);
@@ -135,6 +143,8 @@ extern void free_irq_fd(void *dev_id);
 extern void forward_interrupts(int pid);
 extern void init_irq_signals(int on_sigstack);
 extern void *um_kmalloc(int size);
+extern void raw(int fd);
+extern void cooked(int fd);
 #endif
 
 /*

@@ -3,7 +3,7 @@
  * Licensed under the GPL
  */
 
-#include "asm/fhd_user.h"
+#include "ubd_user.h"
 #define MAJOR_NR UBD_MAJOR
 #include "linux/blk.h"
 #include "linux/blkdev.h"
@@ -13,6 +13,7 @@
 #include "linux/cdrom.h"
 #include "asm/segment.h"
 #include "asm/uaccess.h"
+#include "asm/irq.h"
 #include "user_util.h"
 #include "kern_util.h"
 #include "kern.h"
@@ -64,8 +65,6 @@ static struct gendisk fake_gendisk = {
 	NULL,			/* next */
 	&ubd_blops,		/* file operations */
 };
-
-extern struct gendisk fhd_gendisk;
 
 struct {
 	char *file;
@@ -128,15 +127,44 @@ static int fakehd(char *str)
 {
 	printk("fakehd : Changing ubd_gendisk.major_name to \"hd\".\n");
 	ubd_gendisk.major_name = "hd";
-	fhd_gendisk.major_name = "hd";
 	return(1);
 }
 
 __setup("fakehd", fakehd);
 
+static void do_ubd_request(request_queue_t * q);
+
+int thread_fds[2] = { -1, -1 };
+
+int intr_count = 0;
+
+static void ubd_handler(void)
+{
+	char c, nsect;
+
+	DEVICE_INTR = NULL;
+	intr_count++;
+	read_ubd_fs(thread_fds[0], &c, sizeof(c));
+	nsect = CURRENT->current_nr_sectors;
+	CURRENT->sector += nsect;
+	CURRENT->buffer += nsect << 9;
+	CURRENT->errors = 0;
+	CURRENT->nr_sectors -= nsect;
+	CURRENT->current_nr_sectors = 0;
+	end_request(1);
+	reactivate_fd(thread_fds[0]);	
+	if (!QUEUE_EMPTY) do_ubd_request(NULL);
+}
+
+static void ubd_intr(int irq, void *dev, struct pt_regs *unused)
+{
+	ubd_handler();
+}
+
 int ubd_init(void)
 {
-        int i;
+	unsigned long stack;
+        int i, err;
 	char name[6];
 	devfs_handle_t devfs_handle;
 
@@ -179,7 +207,14 @@ int ubd_init(void)
 					S_IWGRP, 0, 0, &ubd_blops, NULL);
 		}
 	}
-	return 0;
+	stack = alloc_stack();
+	if(start_io_thread(stack + PAGE_SIZE - sizeof(void *), 
+			   thread_fds) != 0)
+		return(-1);
+	err = um_request_irq(UBD_IRQ, thread_fds[0], ubd_intr, 0, "ubd",
+			     ubd_dev);
+	if(err != 0) printk("um_request_irq failed - errno = %d\n", -err);
+	return(err);
 }
 
 __initcall(ubd_init);
@@ -192,7 +227,7 @@ static int ubd_open(struct inode * inode, struct file * filp)
 	if(n > MAX_DEV)
 		return -ENODEV;
 	if(ubd_dev[n].count == 0){
-		if((ubd_dev[n].fd = open_fhd_fs(ubd_dev[n].file,
+		if((ubd_dev[n].fd = open_ubd_fs(ubd_dev[n].file,
 						&ubd_dev[n].openflags)) < 0){
 			printk("ubd%d: Can't open \"%s\":\n", n, 
 			       ubd_dev[n].file);
@@ -221,60 +256,24 @@ static int ubd_release(struct inode * inode, struct file * file)
 	return(0);
 }
 
-DECLARE_MUTEX(ubd_sem);
-
 static void do_ubd_request(request_queue_t * q)
 {
+	struct io_thread_req req;
 	int block, nsect, dev;
 
-	if (!QUEUE_EMPTY && CURRENT->rq_status == RQ_INACTIVE) return;
+	if(CURRENT->rq_status == RQ_INACTIVE) return;
+	if (DEVICE_INTR) return;	
 	INIT_REQUEST;
-	while(!QUEUE_EMPTY){
-		block = CURRENT->sector;
-		nsect = CURRENT->current_nr_sectors;
-		dev = MINOR(CURRENT->rq_dev);
-		if (CURRENT->cmd == READ) {
-			down(&ubd_sem);
-			if(lseek_fhd_fs(ubd_dev[dev].fd, block << 9) == -1){
-				printk("Error seeking in do_ubd_request\n");
-				end_request(0);
-			}
-			else if(read_fhd_fs(ubd_dev[dev].fd, CURRENT->buffer, nsect << 9) == -1){
-				printk("Error reading in do_fhd_request\n");
-				end_request(0);
-			}
-			else {
-				CURRENT->sector += nsect;
-				CURRENT->buffer += nsect << 9;
-				CURRENT->errors = 0;
-				CURRENT->nr_sectors -= nsect;
-				CURRENT->current_nr_sectors = 0;
-				end_request(1);
-			}
-			up(&ubd_sem);
-		}
-		else if (CURRENT->cmd == WRITE) {
-			down(&ubd_sem);
-			if(lseek_fhd_fs(ubd_dev[dev].fd, block << 9) == -1){
-				printk("Error seeking in do_fhd_request\n");
-				end_request(0);
-			}
-			else if(write_fhd_fs(ubd_dev[dev].fd, CURRENT->buffer, 
-					     nsect << 9) == -1){
-				printk("Error writing in do_ubd_request\n");
-				end_request(0);
-			}
-			else {
-				CURRENT->sector += nsect;
-				CURRENT->buffer += nsect << 9;
-				CURRENT->errors = 0;
-				CURRENT->nr_sectors -= nsect;
-				CURRENT->current_nr_sectors = 0;
-				end_request(1);
-			}
-			up(&ubd_sem);
-		}
-	}
+	block = CURRENT->sector;
+	nsect = CURRENT->current_nr_sectors;
+	dev = MINOR(CURRENT->rq_dev);
+	req.read = (CURRENT->cmd == READ);
+	req.fd = ubd_dev[dev].fd;
+	req.offset = block << 9;
+	req.length = nsect << 9;
+	req.buffer = CURRENT->buffer;
+	SET_INTR(ubd_handler);
+	write_ubd_fs(thread_fds[1], (char *) &req, sizeof(req));
 }
 
 static int ubd_ioctl(struct inode * inode, struct file * file,
