@@ -17,6 +17,8 @@ typedef int elf_fpregset_t;
 
 typedef unsigned long um_udelay_t;
 
+/********* Nothing for asm-um/hardirq.h **********/
+
 /********* Nothing for asm-um/hw_irq.h **********/
 
 /********* Nothing for asm-um/string.h **********/

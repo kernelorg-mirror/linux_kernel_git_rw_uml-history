@@ -34,7 +34,7 @@ int old_mmap(unsigned long addr, unsigned long len,
 	[ __NR_multiplexer ] = sys_ni_syscall, \
 	[ __NR_mmap ] = old_mmap, \
 	[ __NR_madvise ] = sys_madvise, \
-	[ __NR_mincore ] = sys_mincore, \
+	[ __NR_mincore ] = sys_mincore, 
 
 #define LAST_SYSCALL __NR_mincore
 

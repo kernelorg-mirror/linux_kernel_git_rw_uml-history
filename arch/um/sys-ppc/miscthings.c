@@ -1,4 +1,3 @@
-#include "asm/uaccess.h"
 #include "linux/threads.h"
 #include "linux/stddef.h"  // for NULL
 #include "linux/elf.h"  // for AT_NULL

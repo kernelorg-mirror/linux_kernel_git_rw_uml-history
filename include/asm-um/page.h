@@ -10,6 +10,8 @@ struct page;
 #undef PAGE_OFFSET
 #undef __pa
 #undef __va
+#undef virt_to_page
+#undef VALID_PAGE
 
 #ifndef __ASSEMBLY__
 
