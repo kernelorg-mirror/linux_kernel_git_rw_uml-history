@@ -44,7 +44,7 @@ static char token(int fd, char *buf, int len, char stop)
 	return(c);
 }
 
-static void check_cpu_feature(char *feature, int *have_it)
+static int check_cpu_feature(char *feature, int *have_it)
 {
 	char buf[MAXTOKEN], c;
 	int fd, len = sizeof(buf)/sizeof(buf[0]), n;
@@ -53,9 +53,10 @@ static void check_cpu_feature(char *feature, int *have_it)
 	fd = open("/proc/cpuinfo", O_RDONLY);
 	if(fd < 0){
 		printk("Couldn't open /proc/cpuinfo, errno = %d\n", errno);
-		return;
+		return(0);
 	}
 
+	*have_it = 0;
 	buf[len - 1] = '\0';
 	while(1){
 		c = token(fd, buf, len - 1, ':');
@@ -95,23 +96,24 @@ static void check_cpu_feature(char *feature, int *have_it)
 			goto out;
 		}
 	}
-	*have_it = 0;
  out:
 	if(*have_it == 0) printk("No\n");
 	else if(*have_it == 1) printk("Yes\n");
 	close(fd);
-	return;
+	return(1);
 }
 
 void arch_check_bugs(void)
 {
+	int have_it;
+
 	if(access("/proc/cpuinfo", R_OK)){
 		printk("/proc/cpuinfo not available - skipping CPU capability "
 		       "checks\n");
 		return;
 	}
-	check_cpu_feature("cmov", &cpu_has_cmov);
-	check_cpu_feature("xmm", &cpu_has_xmm);
+	if(check_cpu_feature("cmov", &have_it)) cpu_has_cmov = have_it;
+	if(check_cpu_feature("xmm", &have_it)) cpu_has_xmm = have_it;
 }
 
 int arch_handle_signal(int sig, struct uml_pt_regs *regs)
