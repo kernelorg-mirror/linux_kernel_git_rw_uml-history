@@ -220,7 +220,7 @@ static int setup_one_range(int fd, char *driver, unsigned long start,
 		if(regions[i] == NULL) break;		
 	}
 	if(i == NREGIONS){
-		printk("setup_range : no free regions\n");
+		printk("setup_one_range : no free regions\n");
 		i = -1;
 		goto out;
 	}
