@@ -182,6 +182,7 @@ int linux_main(int argc, char **argv)
   init_info.proc = start_kernel_proc;
   init_info.sp = (void *) init_task.thread.kernel_stack +  2 * PAGE_SIZE -
     sizeof(unsigned long);
+  setup_input();
   clone(signals, (void *) signal_stack + PAGE_SIZE - sizeof(unsigned long), 
 	CLONE_FILES | SIGCHLD, &init_info);
   set_cmdline("(input thread)");
