@@ -124,13 +124,18 @@ void __flush_tlb_one_skas(unsigned long addr)
 void flush_tlb_range_skas(struct mm_struct *mm, unsigned long start, 
 		     unsigned long end)
 {
-	fix_range(mm->context.skas.task->thread.extern_pid, mm, start, end, 0);
+	if(mm == NULL)
+		flush_kernel_vm_range(start, end);
+	else fix_range(mm->context.skas.task->thread.extern_pid, mm, start, 
+		       end, 0);
 }
 
 void flush_tlb_mm_skas(struct mm_struct *mm)
 {
-	fix_range(mm->context.skas.task->thread.extern_pid, mm, 0, 
-		  host_task_size, 0);
+	if(mm == NULL)
+		flush_tlb_kernel_vm_skas();
+	else fix_range(mm->context.skas.task->thread.extern_pid, mm, 0, 
+		       host_task_size, 0);
 }
 
 void force_flush_all_skas(void)
