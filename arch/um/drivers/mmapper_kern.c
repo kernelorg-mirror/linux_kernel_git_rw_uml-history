@@ -19,10 +19,10 @@
 #include <asm/irq.h>
 #include <asm/smplock.h>
 #include <asm/pgtable.h>
-
+#include "mem_user.h"
 #include "user_util.h"
  
-int mmapper_size = 100 *1024;
+unsigned long mmapper_size = 0;
 char *mmapper_buffer = NULL;
 
 static ssize_t
@@ -55,7 +55,6 @@ mmapper_ioctl(struct inode *inode, struct file *file, unsigned int cmd,
 static int 
 mmapper_mmap(struct file *file, struct vm_area_struct * vma)
 {
-	unsigned long mystart = (unsigned long)mmapper_buffer;
 	int ret = -EINVAL;
 	int size;
 
@@ -64,8 +63,11 @@ mmapper_mmap(struct file *file, struct vm_area_struct * vma)
 		goto out;
 	
 	size = vma->vm_end - vma->vm_start;
-	
-	if (remap_page_range(vma->vm_start,mmapper_buffer, 
+
+	/* XXX A comment above remap_page_range says it should only be
+	 * called when the mm semaphore is held
+	 */
+	if (remap_page_range(vma->vm_start, (unsigned long) mmapper_buffer, 
 			     size, vma->vm_page_prot))
 		goto out;
 	ret = 0;
@@ -101,7 +103,6 @@ static int mmapper_installed = 0;
 
 static int __init mmapper_init(void)
 {
-	int link;
 	printk(KERN_INFO "Mapper v0.1\n");
 	
 	if(mmapper_installed++)
@@ -109,11 +110,12 @@ static int __init mmapper_init(void)
 
 	mmapper_buffer = find_iomem("mmapper", &mmapper_size);
 
-	link = devfs_register (NULL, "mmapper", DEVFS_FL_DEFAULT, 
-			       30, 0, S_IFCHR | S_IRUGO | S_IWUGO, 
-			       &mmapper_fops, NULL); 
-	devfs_mk_symlink(NULL, "mmapper" , DEVFS_FL_DEFAULT, "mmaper0",
+	devfs_register (NULL, "mmapper", DEVFS_FL_DEFAULT, 
+			30, 0, S_IFCHR | S_IRUGO | S_IWUGO, 
+			&mmapper_fops, NULL); 
+	devfs_mk_symlink(NULL, "mmapper", DEVFS_FL_DEFAULT, "mmapper0",
 			 NULL, NULL);
+	return(0);
 }
 
 static void mmapper_exit(void)
@@ -124,7 +126,7 @@ static void mmapper_exit(void)
 module_init(mmapper_init);
 module_exit(mmapper_exit);
 
-MODULE_AUTHOR("Greg Lonnon <glonnon@rigderun.com>");
+MODULE_AUTHOR("Greg Lonnon <glonnon@ridgerun.com>");
 MODULE_DESCRIPTION("DSPLinux simulator mmapper driver");
 /*
  * ---------------------------------------------------------------------------
