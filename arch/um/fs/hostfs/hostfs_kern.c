@@ -207,6 +207,7 @@ int hostfs_file_open(struct inode *ino, struct file *file)
 	ino->u.hostfs_i.mode |= mode;
 	if(ino->u.hostfs_i.mode & FMODE_READ) r = 1;
 	if(ino->u.hostfs_i.mode & FMODE_WRITE) w = 1;
+	if(w) r = 1;
 	name = dentry_name(file->f_dentry, 0);
 	if(name == NULL) return(-ENOMEM);
 	fd = open_file(name, r, w);
@@ -237,6 +238,7 @@ int hostfs_fasync(int fd, struct file *file, int on)
 	return(-EINVAL);
 }
 
+#ifdef notdef
 ssize_t hostfs_write(struct file *file, const char *buf, size_t len, 
                    loff_t *start)
 {
@@ -264,11 +266,12 @@ ssize_t hostfs_write(struct file *file, const char *buf, size_t len,
 	free_page(page);
 	return(ret);
 }
+#endif
 
 static struct file_operations hostfs_file_fops = {
 	owner:		NULL,
 	read:		generic_file_read,
-	write:		hostfs_write,
+	write:		generic_file_write,
 	poll:		hostfs_poll,
 	mmap:		generic_file_mmap,
 	open:		hostfs_file_open,
@@ -346,17 +349,50 @@ int hostfs_readpage(struct file *file, struct page *page)
 }
 
 int hostfs_prepare_write(struct file *file, struct page *page, unsigned from, 
-		  unsigned to)
+			 unsigned to)
 {
-	not_implemented();
-	return(-EINVAL);
+	char *buffer;
+	long long start;
+	int err;
+
+	start = (long long) page->index << PAGE_CACHE_SHIFT;
+	buffer = kmap(page);
+	if(from != 0){
+		err = read_file(file_hostfs_i(file)->fd, &start, buffer,
+				from);
+		if(err < 0) goto out;
+	}
+	if(to != PAGE_CACHE_SIZE){
+		start += to;
+		err = read_file(file_hostfs_i(file)->fd, &start, buffer + to,
+				PAGE_CACHE_SIZE - to);
+		if(err < 0) goto out;		
+	}
+	err = 0;
+ out:
+	kunmap(page);
+	return(err);
 }
 
 int hostfs_commit_write(struct file *file, struct page *page, unsigned from,
 		 unsigned to)
 {
-	not_implemented();
-	return(-EINVAL);
+	struct address_space *mapping = page->mapping;
+	struct inode *inode = mapping->host;
+	char *buffer;
+	long long start;
+	int err = 0;
+
+	start = (long long) (page->index << PAGE_CACHE_SHIFT) + from;
+	buffer = kmap(page);
+	err = write_file(file_hostfs_i(file)->fd, &start, buffer + from, 
+			 to - from, 0);
+	if(err > 0) err = 0;
+	if(!err && (start > inode->i_size))
+		inode->i_size = start;
+
+	kunmap(page);
+	return(err);
 }
 
 static struct address_space_operations hostfs_aops = {
