@@ -33,13 +33,28 @@
 #define FP_FRAME_SIZE (27)
 #define FPX_FRAME_SIZE (128)
 
+#ifdef PTRACE_GETREGS
 #define UM_HAVE_GETREGS
+#endif
+
+#ifdef PTRACE_SETREGS
 #define UM_HAVE_SETREGS
+#endif
 
+#ifdef PTRACE_GETFPREGS
 #define UM_HAVE_GETFPREGS
-#define UM_HAVE_SETFPREGS
+#endif
 
+#ifdef PTRACE_SETFPREGS
+#define UM_HAVE_SETFPREGS
+#endif
+
+#ifdef PTRACE_GETFPXREGS
 #define UM_HAVE_GETFPXREGS
+#endif
+
+#ifdef PTRACE_SETFPXREGS
 #define UM_HAVE_SETFPXREGS
+#endif
 
 #endif
