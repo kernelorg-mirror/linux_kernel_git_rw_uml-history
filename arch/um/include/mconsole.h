@@ -23,18 +23,6 @@ struct mconsole_command
 	void (*handler)(struct mconsole_request *req);
 };
 
-struct config_command
-{
-	char *command;
-	int (*handler)(char *args);
-};
-
-struct remove_command
-{
-	char *command;
-	int (*handler)(void);
-};
-
 extern char socket_name[];
 
 extern int unlink_socket(void);
