@@ -172,8 +172,8 @@ static int handle_signal(unsigned long signr, struct k_sigaction *ka,
 	copy_to_user(&context->repeat, &current->thread.repeat_syscall,
 		     sizeof(current->thread.repeat_syscall));
 	copy_to_user(&context->sigs, &save, sizeof(save));
-	copy_to_user(&current->thread.signal_context, &context, 
-		     sizeof(context));
+	
+	current->thread.signal_context = context;
 
 	sp -= 4 * sizeof(void *);
 	setup_stack(sp, &current->thread.altstack_regs);
