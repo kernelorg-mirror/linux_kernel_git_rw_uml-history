@@ -43,7 +43,7 @@ int read_map(void *maps, unsigned long *start_out, unsigned long *end_out,
 	int ret;
 	char r, w, x, p;
 
-	ret = fscanf(maps, "%lx-%lx %c%c%c%c %Lx %lx:%lx %d %*[^\n]", &start,
+	ret = fscanf(maps, "%lx-%lx %c%c%c%c %Lx %lx:%lx %d%*[^\n]", &start,
 		     &end, &r, &w, &x, &p, &offset, &major, &minor,
 		     &inode);
 	if (ret == EOF)	return 0;
@@ -129,7 +129,7 @@ void remap_data(void *segment_start, void *segment_end)
 			return;
 		}
 	}
-	fprintf(stderr, "remap_data couldn't find data segment 0x%lx - 0x%lx"
+	fprintf(stderr, "remap_data couldn't find data segment 0x%lx - 0x%lx "
 		"in /proc/self/maps\n", (unsigned long) segment_start, 
 		(unsigned long) segment_end);
 	exit(1);
@@ -388,6 +388,11 @@ int raw(int fd, int complain)
 		return(-errno);
 	}
 	return(0);
+}
+
+int identity(int n)
+{
+	return(n);
 }
 
 /*
