@@ -41,7 +41,7 @@
 #include "2_5compat.h"
 #include "os.h"
 
-struct cpu_task cpu_tasks[NR_CPUS] = { [0 ... NR_CPUS - 1] = { -1, NULL } };
+struct cpu_task cpu_tasks[NR_CPUS] = { [0 ... NR_CPUS - 1] = { -1, NULL } }; /* XXX SMP */
 
 struct task_struct *get_task(int pid, int require)
 {
@@ -213,7 +213,9 @@ void *_switch_to(void *prev, void *next)
 	to->thread.prev_sched = from;
 
 	if(CPU(from) == 0) forward_interrupts(to->thread.extern_pid);
+#ifdef CONFIG_SMP
 	forward_ipi(cpu_data[CPU(from)].ipi_pipe[0], to->thread.extern_pid);
+#endif
 	local_irq_save(flags);
 
 	vtalrm = change_sig(SIGVTALRM, 0);
@@ -633,6 +635,7 @@ char *uml_strdup(char *string)
 	return(new);
 }
 
+/* Changed by jail_setup, which is a setup */
 int jail = 0;
 
 int __init jail_setup(char *line, int *add)
@@ -697,7 +700,7 @@ static void mprotect_kernel_mem(int w)
 	mprotect_kernel_vm(w);
 }
 
-int jail_timer_off = 0;
+int jail_timer_off = 0; /* XXX SMP */
 
 void unprotect_kernel_mem(void)
 {
