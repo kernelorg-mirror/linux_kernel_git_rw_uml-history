@@ -66,6 +66,7 @@ static void xterm_tramp(void *arg)
 	if((pid = fork()) != 0) *info->pid_out = pid;
 	else {
 		execlp("xterm", "xterm", flag, "-T", title, NULL);
+		printk("execlp of xterm failed - errno = %d\n");
 		exit(1);
 	}
 }
