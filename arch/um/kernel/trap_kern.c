@@ -10,24 +10,21 @@
 
 extern int nsyscalls;
 
-extern int nsegfaults;
-
 void segv(unsigned long address, int is_write)
 {
   struct mm_struct *mm = current->mm;
   struct vm_area_struct *vma;
   pgd_t *pgd;
   pmd_t *pmd;
+  pte_t *pte;
   unsigned long page;
+  int n;
   static unsigned long last_address = 0;
   static int last_is_write = 0, last_nsyscalls;
   static struct task_struct *last_task = NULL;
 
   if((address == last_address) && (last_is_write == is_write) && 
      (last_task == current) && (last_nsyscalls == nsyscalls)){
-    KERN_UNTESTED();
-  }
-  if((address & PAGE_MASK) == init_task.thread.kernel_stack_page){
     KERN_UNTESTED();
   }
   last_address = address;
@@ -48,9 +45,21 @@ void segv(unsigned long address, int is_write)
     flush_tlb_range(mm, page, page + PAGE_SIZE);
     return;
   }
-  if((vma->vm_flags == VM_STACK_FLAGS) && (vma->vm_start > page))
-    vma->vm_start = page;
-  handle_mm_fault(current, vma, address, is_write);
+  if(((vma->vm_flags & VM_GROWSDOWN) != 0) && (vma->vm_start > page)){
+    if(expand_stack(vma, address)) panic("expand_stack failed");
+  }
+  do {
+    if((n = handle_mm_fault(current, vma, address, is_write)) <= 0){
+      printk("handle_mm_fault returned %d\n", n);
+      force_sigbus();
+    }
+    pte = pte_offset(pmd, page);
+  } while(is_write && (n > 0) && !pte_write(*pte));
+  if(is_write && !pte_write(*pte)) panic("page not writeable");
+  if(!is_write && !pte_present(*pte)){
+    printk("Page disappeared while handling fault");
+    force_sigbus();
+  }
   flush_tlb_range(mm, page, page + PAGE_SIZE);
   up(&mm->mmap_sem);
 }
