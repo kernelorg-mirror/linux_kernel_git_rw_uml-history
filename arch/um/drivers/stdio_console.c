@@ -65,8 +65,8 @@ static int open_console_nocount(int line)
 		printk(KERN_ERR 
 		       "Failed to open virtual console %d, errno = %d\n",
 		       line, err);
-		return(err);
 	}
+	return(err);
 }
 
 static int open_console(int line, struct tty_struct *tty)
