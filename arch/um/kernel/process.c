@@ -36,10 +36,6 @@ void cont_pid(int pid)
   kill(pid, SIGCONT);
 }
 
-void exit_thread(void)
-{
-}
-
 void signal_handler(void *task, unsigned long h, int sig)
 {
   __sighandler_t handler, segv_handler;
@@ -97,6 +93,7 @@ int trampoline(void *sig_stack)
   if(ptrace(PTRACE_TRACEME, 0, 0, 0) < 0)
     panic("ptrace PTRACE_TRACEME failed");
   set_cmdline(current_cmd());
+  
   kill(getpid(), SIGSTOP);
   kill(getpid(), SIGSTOP);
   return(0);
