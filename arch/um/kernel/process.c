@@ -103,21 +103,19 @@ int trampoline(void *sig_stack)
   return(0);
 }
 
-int start_fork_tramp(unsigned long *saved_regs, unsigned long sig_stack)
+int start_fork_tramp(unsigned long *saved_regs, unsigned long sig_stack,
+		     unsigned long temp_stack)
 {
-  unsigned long sp, stack;
+  unsigned long sp;
   int new_pid;
 
-  /* The trampoline will run on a temporary stack */
-  stack = alloc_new_stack();
-  sp = stack_sp(stack);
+  /* The trampoline will run on the temporary stack */
+  sp = stack_sp(temp_stack);
 
   /* Start the process and wait for it to stop itself */
   new_pid = clone(trampoline, (void *) sp, CLONE_FILES | SIGCHLD, 
 		  (void *) sig_stack);
   wait_for_stop(new_pid, SIGSTOP);
-
-  free_stack(stack);
 
   /* Set the child return value to 0 and restore the registers */
   saved_regs[EAX] = 0;

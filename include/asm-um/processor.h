@@ -39,6 +39,7 @@ struct thread_struct {
       struct {
 	unsigned long regs[17];
 	unsigned long sigstack;
+	unsigned long tramp_stack;
 	int pid;
       } fork;
       void *switch_to;

@@ -90,7 +90,7 @@ extern void start_syscall_thread(void);
 extern void finish_exec(int pid, unsigned long ip, unsigned long sp);
 extern int trampoline(void *unused);
 extern int start_fork_tramp(unsigned long *saved_regs, 
-			    unsigned long sig_stack);
+			    unsigned long sig_stack, unsigned long temp_stack);
 extern void register_pid(int pid, int is_main);
 extern int kill_aux_pids(void);
 extern void trace_myself(void);
