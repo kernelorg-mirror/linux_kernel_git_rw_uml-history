@@ -58,3 +58,5 @@ EXPORT_SYMBOL(close);
 EXPORT_SYMBOL(opendir);
 EXPORT_SYMBOL(readdir);
 EXPORT_SYMBOL(closedir);
+EXPORT_SYMBOL(seekdir);
+EXPORT_SYMBOL(telldir);
