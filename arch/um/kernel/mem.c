@@ -492,7 +492,6 @@ void setup_physmem(unsigned long start, unsigned long reserve_end,
 			int delta = (len - reserve) >> PAGE_SHIFT;
 
 			bootmap_size = init_bootmem(pfn, pfn + delta);
-			reserve_bootmem(__pa(start), reserve >> PAGE_SHIFT);
 			free_bootmem(__pa(reserve_end) + bootmap_size,
 				     cur - bootmap_size - reserve);
 			do_free = 0;
