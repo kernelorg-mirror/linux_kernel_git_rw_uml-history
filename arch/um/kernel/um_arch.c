@@ -41,20 +41,6 @@ unsigned long thread_saved_pc(struct thread_struct *thread)
 	return(os_process_pc(thread->extern_pid));
 }
 
-/*
- * get_cpuinfo - Get information on one CPU for use by procfs.
- *
- *	Prints info on the next CPU into buffer.  Beware, doesn't check for
- *	buffer overflow.  Current implementation of procfs assumes that the
- *	resulting data is <= 1K.
- *
- * Args:
- *	buffer	-- you guessed it, the data buffer
- *	cpu_np	-- Input: next cpu to get (start at 0).  Output: Updated.
- *
- *	Returns number of bytes written to buffer.
- */
-
 static int show_cpuinfo(struct seq_file *m, void *v)
 {
 	int index;
