@@ -35,9 +35,26 @@ static void signal_segv(int sig)
 	for(;;) ;
 }
 
-int detach(int pid)
+int detach(int pid, int sig)
 {
-	return(ptrace(PTRACE_DETACH, pid, 0, SIGSTOP));
+	return(ptrace(PTRACE_DETACH, pid, 0, sig));
+}
+
+int attach(int pid)
+{
+	return(ptrace(PTRACE_ATTACH, pid, 0, 0));
+}
+
+int cont(int pid)
+{
+	return(ptrace(PTRACE_CONT, pid, 0, 0));
+}
+
+void kill_child_dead(int pid)
+{
+	kill(pid, SIGKILL);
+	kill(pid, SIGCONT);
+	while(waitpid(pid, NULL, 0) > 0) ;
 }
 
 int debug = 0;
@@ -197,7 +214,7 @@ int signals(int (*init_proc)(void *), void *sp)
 					return(op == OP_REBOOT);
 				case OP_NONE:
 					printk("Detaching pid %d\n", pid);
-					detach(pid);
+					detach(pid, SIGSTOP);
 					continue;
 				default:
 					break;

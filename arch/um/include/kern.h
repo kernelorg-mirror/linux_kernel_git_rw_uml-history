@@ -28,6 +28,8 @@ extern void perror(char *err);
 extern int kill(int pid, int sig);
 extern int getuid(void);
 extern int pause(void);
+extern int write(int, const void *, int);
+extern int exit(int);
 
 #endif
 

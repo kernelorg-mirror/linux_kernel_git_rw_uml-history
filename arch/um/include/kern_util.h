@@ -8,10 +8,6 @@
 
 #include "sysdep/ptrace.h"
 
-#ifndef	_UNISTD_H
-extern int write(int, const char *, int);
-#endif
-
 extern int ncpus;
 extern char *linux_prog;
 extern char *gdb_init;

@@ -306,6 +306,7 @@ void thread_suspend(void)
 
 	fork_suspend();
 }
+
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.
  * Emacs will notice this stuff at the end of the file and automatically

@@ -161,16 +161,12 @@ static void exit_debugger_cb(void *unused)
 {
 	if(debugger_pid != -1){
 		if(gdb_pid != -1){
-			if(ptrace(PTRACE_DETACH, debugger_pid, 0, 0) < 0)
+			if(detach(debugger_pid, 0) < 0)
 				printk("Detaching debugger failed - "
 				       "errno = %d\n", errno);
 			gdb_pid = -1;
 		}
-		else {
-			kill(debugger_pid, SIGKILL);
-			kill(debugger_pid, SIGCONT);
-			while(waitpid(debugger_pid, NULL, WNOHANG) > 0) ;
-		}
+		else kill_child_dead(debugger_pid);
 		debugger_pid = -1;
 	}
 	close_chan_pair(&gdb_chan);
@@ -278,13 +274,13 @@ int init_ptrace_proxy(int idle_pid, int startup, int stop)
 	int pid, status;
 
 	if(parse_chan_pair(gdb_init, 0, &gdb_chan, INIT_ONE, &opts)){
-		ptrace(PTRACE_CONT, idle_pid, 0, 0);
+		cont(idle_pid);
 		return(-1);
 	}
 	pid = start_debugger(linux_prog, startup, stop, &debugger_fd);
 	status = wait_for_stop(idle_pid, SIGSTOP, PTRACE_CONT);
  	if(pid < 0){
-		ptrace(PTRACE_CONT, idle_pid, 0, 0);
+		cont(idle_pid);
 		return(-1);
 	}
 	init_proxy(pid, 1, status);
@@ -295,7 +291,7 @@ int attach_debugger(int idle_pid, int pid, int stop)
 {
 	int status = 0;
 
-	if(ptrace(PTRACE_ATTACH, pid, 0, 0) < 0){
+	if(attach(pid) < 0){
 		printf("Failed to attach pid %d, errno = %d\n", pid, errno);
 		return(-1);
 	}
@@ -336,7 +332,7 @@ int init_ptrace_proxy(int idle_pid, int startup, int stop)
 {
 	printk(KERN_ERR "debug requested when CONFIG_PT_PROXY is off\n");
 	wait_for_stop(idle_pid, SIGSTOP, PTRACE_CONT);
-	ptrace(PTRACE_CONT, idle_pid, 0, 0);
+	cont(idle_pid);
 	return(-1);
 }
 
