@@ -179,19 +179,6 @@ int hostfs_readdir(struct file *file, void *ent, filldir_t filldir)
 	return(0);
 }
 
-unsigned int hostfs_poll(struct file *file, struct poll_table_struct *table)
-{
-	not_implemented();
-	return(-EINVAL);
-}
-
-int hostfs_ioctl(struct inode *ino, struct file *file, unsigned int code,
-		 unsigned long data)
-{
-	not_implemented();
-	return(-EINVAL);
-}
-
 int hostfs_file_open(struct inode *ino, struct file *file)
 {
 	char *name;
@@ -232,33 +219,22 @@ int hostfs_fsync(struct file *file, struct dentry *dentry, int datasync)
 	return(0);
 }
 
-int hostfs_fasync(int fd, struct file *file, int on)
-{
-	not_implemented();
-	return(-EINVAL);
-}
-
 static struct file_operations hostfs_file_fops = {
 	owner:		NULL,
 	read:		generic_file_read,
 	write:		generic_file_write,
-	poll:		hostfs_poll,
 	mmap:		generic_file_mmap,
 	open:		hostfs_file_open,
 	release:	NULL,
 	fsync:		hostfs_fsync,
-	fasync:		hostfs_fasync
 };
 
 static struct file_operations hostfs_dir_fops = {
 	owner:		NULL,
 	readdir:	hostfs_readdir,
-	poll:		hostfs_poll,
-	ioctl:		hostfs_ioctl,
 	open:		hostfs_dir_open,
 	release:	hostfs_dir_release,
 	fsync:		hostfs_fsync,
-	fasync:		hostfs_fasync
 };
 
 int hostfs_writepage(struct page *page)
