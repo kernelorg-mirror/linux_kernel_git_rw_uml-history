@@ -68,6 +68,7 @@ static void xterm_tramp(void *arg)
 	else {
 		execlp("xterm", "xterm", flag, "-T", title, NULL);
 		printk("execlp of xterm failed - errno = %d\n", errno);
+		close(info->fd);
 		exit(1);
 	}
 }
@@ -119,7 +120,10 @@ int open_xterm(struct chan *chan)
 	char dev[] = "/dev/ptyXX", c;
 
 	master = getmaster(dev, chan->data.xterm.raw);
-	if(master == -1) return(-ENODEV);
+	if(master == -1){
+		printk("No unused host ptys found\n");
+		return(-ENODEV);
+	}
 	dev[strlen("/dev/")] = 't';
 	slave = open(dev, O_RDWR);
 	if(slave == -1) return(-errno);
@@ -130,6 +134,7 @@ int open_xterm(struct chan *chan)
 	info.pid_out = &chan->data.xterm.pid;
 	info.title = chan->data.xterm.title;
 	tracing_cb(xterm_tramp, &info);
+	close(master);
 	while((read(slave, &c, sizeof(c)) == sizeof(c)) && (c != '\n')) ;
 	if(chan->data.xterm.raw) raw(slave, 1);
 	chan->fd = slave;
