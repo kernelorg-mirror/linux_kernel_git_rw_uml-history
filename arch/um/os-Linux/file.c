@@ -12,6 +12,7 @@
 #include <sys/un.h>
 #include <sys/ioctl.h>
 #include <sys/mount.h>
+#include <sys/uio.h>
 #include "os.h"
 #include "user.h"
 
