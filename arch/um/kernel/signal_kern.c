@@ -97,8 +97,8 @@ int copy_siginfo_to_user(siginfo_t *to, siginfo_t *from)
  * OK, we're invoking a handler
  */	
 static int handle_signal(unsigned long signr, struct k_sigaction *ka, 
-			 sigset_t *oldset, unsigned long *error, 
-			 int *again_out)
+			 siginfo_t *info, sigset_t *oldset, 
+			 unsigned long *error, int *again_out)
 {
 	struct signal_context *context;
         __sighandler_t handler;
@@ -160,6 +160,9 @@ static int handle_signal(unsigned long signr, struct k_sigaction *ka,
 	current->thread.signal.signal = signr;
 	current->thread.signal.handler = (unsigned long) handler;
 	current->thread.signal.state = SIGNAL_PENDING;
+	if (ka->sa.sa_flags & SA_SIGINFO)
+		current->thread.signal.info = *info;
+	else current->thread.signal.info.si_signo = 0;
 
 	sp -= 4 * sizeof(void *) + sizeof(*context);
 	context = (struct signal_context *) sp;
@@ -289,7 +292,8 @@ static int kern_do_signal(sigset_t *oldset, unsigned long *error,
 		}
 
 		/* Whee!  Actually deliver the signal.  */
-		err = handle_signal(signr, ka, oldset, error, again_out);
+		err = handle_signal(signr, ka, &info, oldset, error, 
+				    again_out);
 		if(!err) return(1);
 	}
 	return(0);
@@ -318,8 +322,15 @@ sys_sigsuspend(int history0, int history1, old_sigset_t mask)
 	while (1) {
 		current->state = TASK_INTERRUPTIBLE;
 		schedule();
+		/* This is required because handle_signal expects
+		 * the return value to be already set.  *sigsuspend are
+		 * different from everything else because they call
+		 * kern_do_signal directly, rather than letting it be
+		 * called from ret_from_syscall
+		 */
+		UM_SYSCALL_RET(&current->thread.process_regs) = -EINTR;
 		if (kern_do_signal(&saveset, NULL, NULL))
-			return -EINTR;
+			return(-EINTR);
 	}
 }
 
@@ -345,8 +356,9 @@ sys_rt_sigsuspend(sigset_t *unewset, size_t sigsetsize)
 	while (1) {
 		current->state = TASK_INTERRUPTIBLE;
 		schedule();
+		UM_SYSCALL_RET(&current->thread.process_regs) = -EINTR;
 		if (kern_do_signal(&saveset, NULL, NULL))
-			return -EINTR;
+			return(-EINTR);
 	}
 }
 
@@ -354,11 +366,18 @@ void signal_deliverer(int sig)
 {
 	unsigned long handler;
 	int signal;
+	siginfo_t info, *pinfo;
 
 	stop_pid(getpid());
 	signal = current->thread.signal.signal;
 	handler = current->thread.signal.handler;
-	signal_handler(current, handler, signal);
+	if(current->thread.signal.info.si_signo == 0)
+		pinfo = NULL;
+	else {
+		info = current->thread.signal.info;
+		pinfo = &info;
+	}
+	signal_handler(current, handler, signal, pinfo);
 }
 
 int sys_sigreturn(struct sys_pt_regs regs)

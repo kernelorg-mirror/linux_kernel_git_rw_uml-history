@@ -14,6 +14,7 @@ struct task_struct;
 #include "linux/signal.h"
 #include "asm/segment.h"
 #include "asm/ptrace.h"
+#include "asm/siginfo.h"
 
 struct mm_struct;
 
@@ -33,6 +34,7 @@ struct thread_struct {
 		int state;
 		int signal;
 		unsigned long handler;
+		struct siginfo info;
 	} signal;
 	struct signal_context *signal_context;
 	int nsyscalls;

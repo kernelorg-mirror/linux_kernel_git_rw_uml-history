@@ -9,7 +9,8 @@
 extern int signal_stack_size;
 
 extern void change_sig(int signal, int on);
-extern void signal_handler(void *task, unsigned long handler, int sig);
+extern void signal_handler(void *task, unsigned long handler, int sig, 
+			   void *pinfo);
 extern void set_sigstack(void *stack, int size);
 extern void set_handler(int sig, void (*handler)(int), int flags, ...);
 extern void setup_stack(unsigned long stack_top, struct sys_pt_regs *regs_out);
