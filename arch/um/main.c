@@ -107,7 +107,7 @@ int main(int argc, char **argv, char **envp)
 	/* Reboot */
 	if(ret){
 		printf("\n");
-		execve(new_argv[0], new_argv, envp);
+		execvp(new_argv[0], new_argv);
 		perror("Failed to exec kernel");
 		ret = 1;
 	}
