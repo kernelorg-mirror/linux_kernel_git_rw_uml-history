@@ -39,14 +39,7 @@ unsigned long segv(unsigned long address, unsigned long ip, int is_write,
 	if(!vma) ok = 0;
 	else if(vma->vm_start > address){
 		if((vma->vm_flags & VM_STACK_FLAGS) != VM_STACK_FLAGS) ok = 0;
-		else if(expand_stack(vma, address)){
-			if(is_user){
-				do_exit(SIGKILL);
-				up(&mm->mmap_sem);
-				return(0);
-			}
-			else ok = 0;
-		}
+		else if(expand_stack(vma, address)) ok = 0;
 	}
 	if(!ok){
 		if(current->thread.fault_addr != NULL){
