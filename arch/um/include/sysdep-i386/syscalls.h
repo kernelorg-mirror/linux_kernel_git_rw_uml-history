@@ -4,9 +4,9 @@
  */
 
 #include "asm/unistd.h"
-#include "sysdep/syscalls.h"
+#include "kern_util.h"
 
-extern long sys_modify_ldt;
+extern syscall_handler_t sys_modify_ldt;
 
 #define ARCH_SYSCALLS \
 	[ __NR_vm86old ] = sys_ni_syscall, \
