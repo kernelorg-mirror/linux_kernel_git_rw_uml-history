@@ -100,9 +100,9 @@ static int trampoline(void *sig_stack)
 {
 	set_sigstack(sig_stack);
 	set_handler(SIGSEGV, segv_handler, SA_ONSTACK, SIGVTALRM, SIGUSR1, 
-		    SIGIO, -1);
+		    SIGALRM, SIGIO, -1);
 	set_handler(SIGUSR1, fork_handler, SA_ONSTACK | SA_NODEFER, SIGVTALRM,
-		    -1);
+		    SIGALRM, -1);
 	set_handler(SIGUSR2, process_stack_handler, SA_NODEFER, -1);
 	set_timers(1);
 	init_irq_signals(1);

@@ -113,9 +113,11 @@ static int new_thread_proc(void *t)
 
 	task = t;
 	trace_myself();
-	set_handler(SIGUSR1, syscall_handler, SA_NODEFER, SIGVTALRM, -1);
+	set_handler(SIGUSR1, syscall_handler, SA_NODEFER, SIGVTALRM, 
+		    SIGALRM, -1);
 	set_handler(SIGUSR2, process_stack_handler, SA_NODEFER, -1);
-	set_handler(SIGSEGV, segv_handler, 0, SIGVTALRM, SIGUSR1, SIGIO, -1);
+	set_handler(SIGSEGV, segv_handler, 0, SIGVTALRM, SIGALRM, SIGUSR1, 
+		    SIGIO, -1);
 	set_timers(1);
 	init_irq_signals(0);
 	pid = getpid();
@@ -237,12 +239,12 @@ void ret_from_sys_call(void *t)
 	task = t;
 	if(task == NULL) task = current;
 	do_bh();
+	if(task->need_resched) schedule();
 	if((task->sigpending != 0) && (task->thread.npending == 0)){
 		block_signals();
 		do_signal(task, NULL, NULL, NULL);
 		unblock_signals();
 	}
-	if(task->need_resched) schedule();
 }
 
 void release_thread(struct task_struct *task)
@@ -483,6 +485,7 @@ unsigned long um_virt_to_phys(void *t, unsigned long addr)
 	pte_t *pte;
 
 	task = t;
+	if(task->mm == NULL) return(0xffffffff);
 	pgd = pgd_offset(task->mm, addr);
 	pmd = pmd_offset(pgd, addr);
 	if(!pmd_present(*pmd)) return(0xffffffff);
@@ -598,9 +601,9 @@ struct sys_pt_regs *altstack_state(void *t, void **stack_out, int *size_out)
 	return(&task->thread.altstack_regs);
 }
 
-void zero_address(unsigned long sp)
+void set_address(unsigned long sp, int n)
 {
-	*((int *) sp) = 0;
+	*((int *) sp) = n;
 }
 
 void dump_thread(struct pt_regs *regs, struct user *u)
