@@ -10,6 +10,7 @@
 
 #include "linux/sched.h"
 #include "linux/threads.h"
+#include "linux/interrupt.h"
 #include "asm/smp.h"
 #include "asm/processor.h"
 #include "asm/spinlock.h"
@@ -44,6 +45,7 @@ int num_reschedules_sent = 0;
 
 void smp_send_reschedule(int cpu)
 {
+	write(cpu_data[cpu].ipi_pipe[1], "R", 1);
 	num_reschedules_sent++;
 }
 
@@ -101,15 +103,24 @@ void smp_commence(void)
 
 static int idle_proc(void *unused)
 {
+	int cpu;
+
 	set_current(current);
 	del_from_runqueue(current);
+	unhash_process(current);
 
+	cpu = current->processor;
+	if (socketpair(AF_UNIX, SOCK_STREAM, 0, cpu_data[cpu].ipi_pipe) < 0)
+		panic("CPU#%d failed to create IPI pipe", cpu);
+
+	activate_ipi(cpu_data[cpu].ipi_pipe[0], current->thread.extern_pid);
+ 
+	wmb();
 	if (test_and_set_bit(current->processor, &smp_callin_map)) {
 		printk("huh, CPU#%d already present??\n", current->processor);
 		BUG();
 	}
 
-	printk("CPU#%d booting..\n", current->processor);
 	while (!atomic_read(&smp_commenced))
 		cpu_relax();
 
@@ -122,6 +133,10 @@ void smp_boot_cpus(void)
 {
 	set_bit(0, &cpu_online_map);
 	set_bit(0, &smp_callin_map);
+
+	if (socketpair(AF_UNIX, SOCK_STREAM, 0, cpu_data[0].ipi_pipe) < 0)
+		panic("CPU#0 failed to create IPI pipe");
+	activate_ipi(cpu_data[0].ipi_pipe[0], current->thread.extern_pid);
 
 	if(ncpus < 1){
 		printk(KERN_INFO "ncpus set to 1\n");
@@ -170,13 +185,81 @@ int setup_profiling_timer(unsigned int multiplier)
 	return(0);
 }
 
-int inited_cpus = 1;
+void smp_call_function_slave(int cpu);
 
+void IPI_handler(int cpu)
+{
+	unsigned char c;
+	int fd;
+
+	fd = cpu_data[cpu].ipi_pipe[0];
+	while (read(fd, &c, 1) == 1) {
+		switch (c) {
+		case 'C':
+			smp_call_function_slave(cpu);
+			break;
+
+		case 'R':
+			current->need_resched = 1;
+			break;
+
+		default:
+			printk("CPU#%d received unknown IPI [%c]!\n", cpu, c);
+			break;
+		}
+	}
+}
+
+int inited_cpus = 1;
 
 int hard_smp_processor_id(void)
 {
 	return(pid_to_processor_id(getpid()));
 }
+
+static spinlock_t call_lock = SPIN_LOCK_UNLOCKED;
+static atomic_t scf_started;
+static atomic_t scf_finished;
+static void (*func)(void *info);
+static void *info;
+
+void smp_call_function_slave(int cpu)
+{
+	atomic_inc(&scf_started);
+	(*func)(info);
+	atomic_inc(&scf_finished);
+}
+
+int smp_call_function(void (*_func)(void *info), void *_info, int nonatomic, 
+		      int wait)
+{
+	int cpus = smp_num_cpus - 1;
+	int i;
+
+	if (!cpus)
+		return 0;
+
+	spin_lock_bh(&call_lock);
+	atomic_set(&scf_started, 0);
+	atomic_set(&scf_finished, 0);
+	func = _func;
+	info = _info;
+
+	for (i=0;i<NR_CPUS;i++)
+		if (i != current->processor && test_bit(i, &cpu_online_map))
+			write(cpu_data[i].ipi_pipe[1], "C", 1);
+
+	while (atomic_read(&scf_started) != cpus)
+		barrier();
+
+	if (wait)
+		while (atomic_read(&scf_finished) != cpus)
+			barrier();
+
+	spin_unlock_bh(&call_lock);
+	return 0;
+}
+
 #endif
 
 /*

@@ -57,7 +57,7 @@ extern void lock_trap(void);
 extern void unlock_trap(void);
 extern void lock_pid(void);
 extern void unlock_pid(void);
-extern int cpu_idle(void);
+extern void cpu_idle(void);
 extern void finish_fork(void);
 extern void paging_init(void);
 extern unsigned long um_virt_to_phys(void *t, unsigned long addr);
@@ -117,6 +117,7 @@ extern void uml_cleanup(void);
 extern int pid_to_processor_id(int pid);
 extern void set_current(void *t);
 extern void lock_signalled_task(void *t);
+extern void IPI_handler(int cpu);
 
 #endif
 

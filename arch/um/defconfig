@@ -31,6 +31,7 @@ CONFIG_HOSTFS=m
 CONFIG_MCONSOLE=y
 CONFIG_MAGIC_SYSRQ=y
 # CONFIG_HOST_2G_2G is not set
+# CONFIG_SMP is not set
 
 #
 # Loadable module support

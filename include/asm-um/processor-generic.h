@@ -162,6 +162,7 @@ struct cpuinfo_um {
 	unsigned long *pmd_quick;
 	unsigned long *pte_quick;
 	unsigned long pgtable_cache_sz;  
+	int ipi_pipe[2];
 };
 
 extern struct cpuinfo_um boot_cpu_data;

@@ -41,6 +41,10 @@ void sigio_handler(int sig, void *sc, int usermode)
 	struct irq_fd *irq_fd, *next;
 	int i, n;
 
+#ifdef CONFIG_SMP
+	IPI_handler(hard_smp_processor_id());
+#endif
+
 	while(1){
 		if((n = poll(pollfds, pollfds_num, 0)) < 0){
 			if(errno == EINTR) continue;
@@ -65,6 +69,31 @@ void sigio_handler(int sig, void *sc, int usermode)
 	}
 }
 
+static int prepare_fd_async(int fd, int pid)
+{
+	int retval;
+
+	if((retval = fcntl(fd, F_SETFL, O_ASYNC | O_NONBLOCK)) < 0){
+		printk("Failed to set O_ASYNC and O_NONBLOCK on fd # %d, "
+		       "errno = %d\n", fd, errno);
+		return(-retval);
+	}
+
+	if(((retval = fcntl(fd, F_SETSIG, SIGIO)) < 0) ||
+	   ((retval = fcntl(fd, F_SETOWN, pid)) < 0)){
+		printk("Failed to fcntl F_SETOWN (or F_SETSIG) "
+		       "fd %d to pid %d, errno = %d\n", fd, pid, errno);
+		return(-retval);
+	}
+
+	return(0);
+}
+
+int activate_ipi(int fd, int pid)
+{
+	return prepare_fd_async(fd, pid);
+}
+
 int activate_fd(int irq, int fd, void *dev_id)
 {
 	struct irq_fd *new_fd;
@@ -78,18 +107,9 @@ int activate_fd(int irq, int fd, void *dev_id)
 			return(-EIO);
 		}
 	}
-	if((retval = fcntl(fd, F_SETFL, O_ASYNC | O_NONBLOCK)) < 0){
-		printk("Failed to set O_ASYNC and O_NONBLOCK on fd # %d, "
-		       "errno = %d\n", fd, errno);
-		return(-retval);
-	}
 	pid = cpu_tasks[0].pid;
-	if(((retval = fcntl(fd, F_SETSIG, 0)) < 0) ||
-	   ((retval = fcntl(fd, F_SETOWN, pid)) < 0)){
-		printk("Failed to fcntl F_SETOWN (or F_SETSIG) "
-		       "fd %d to pid %d, errno = %d\n", fd, pid, errno);
-		return(-retval);
-	}
+	if ((retval = prepare_fd_async(fd, pid)) != 0)
+		return(retval);
 	new_fd = um_kmalloc(sizeof(*new_fd));
 	if(new_fd == NULL) return(-ENOMEM);
 	pollfds_num++;
@@ -204,6 +224,12 @@ void reactivate_fd(int fd)
 	irq = find_irq_by_fd(fd, &i);
 	if(irq == NULL) return;
 	pollfds[i].events = irq->events;
+}
+
+void forward_ipi(int fd, int pid)
+{
+	if(fcntl(fd, F_SETOWN, pid) < 0)
+		printk("forward_ipi: F_SETOWN failed, errno = %d\n", errno);
 }
 
 void forward_interrupts(int pid)

@@ -13,6 +13,7 @@ extern void free_irq_by_fd(int fd);
 extern void reactivate_fd(int fd);
 extern void forward_interrupts(int pid);
 extern void init_irq_signals(int on_sigstack);
+extern void forward_ipi(int fd, int pid);
 
 #endif
 

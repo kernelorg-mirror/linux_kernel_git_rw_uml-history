@@ -165,24 +165,22 @@ static int start_kernel_thread(struct task_struct *task, int (*fn)(void *),
 	task->mm = &init_mm;
 	task->active_mm = &init_mm;
 #ifdef CONFIG_SMP
-	if(cpu != -1){
+	if(cpu !=  NO_PROC_ID){
+		unsigned char c;
+
 		cpu_tasks[cpu].pid = extern_pid;
 		cpu_tasks[cpu].task = task;
 		inited_cpus++;
 		init_tasks[cpu] = task;
-		if (test_and_set_bit(cpu, &cpu_online_map)) {
-			printk("huh, CPU#%d already present??\n", cpu);
-			BUG();
-		}
 		task->processor = cpu;
-		cont_pid(extern_pid);
+		write(task->thread.switch_pipe[1], &c, sizeof(c));
 	}
 #endif
 	return(extern_pid);
 }
 
-static int kernel_thread1(int (*fn)(void *), void * arg, unsigned long flags, 
-			  int cpu, int *extern_pid_out)
+int kernel_thread1(int (*fn)(void *), void * arg, unsigned long flags, 
+		   int cpu, int *extern_pid_out)
 {
 	struct task_struct *new_task;
 	int pid, extern_pid;
@@ -240,7 +238,9 @@ void *_switch_to(void *prev, void *next)
 
 	to->thread.prev_sched = from;
 
-	if (from->processor == 0) forward_interrupts(to->thread.extern_pid);
+	if(from->processor == 0) forward_interrupts(to->thread.extern_pid);
+	forward_ipi(cpu_data[from->processor].ipi_pipe[0], 
+		    to->thread.extern_pid);
 	block_signals();
 
 	vtalrm = change_sig(SIGVTALRM, 0);
@@ -249,11 +249,11 @@ void *_switch_to(void *prev, void *next)
 	c = 0;
 	set_current(to);
 	if(write(to->thread.switch_pipe[1], &c, sizeof(c)) != sizeof(c))
-		panic("write of switch_pipe failed");
+		panic("write of switch_pipe failed, errno = %d", errno);
 
 	if(from->state == TASK_ZOMBIE) kill_pid(getpid());
 	if(read(from->thread.switch_pipe[0], &c, sizeof(c)) != sizeof(c))
-		panic("read of switch_pipe failed");
+		panic("read of switch_pipe failed, errno = %d", errno);
 
 	change_sig(SIGVTALRM, vtalrm);
 	change_sig(SIGALRM, alrm);
@@ -441,7 +441,7 @@ int current_pid(void)
 	return(current->pid);
 }
 
-static void do_idle(void)
+void cpu_idle(void)
 {
  	if (current->processor == 0) idle_timer();
 
@@ -464,34 +464,6 @@ static void do_idle(void)
 		}
 		idle_sleep(10);
 	}
-}
-
-static int idle_proc(void *unused)
-{
-	set_current(current);
-	del_from_runqueue(current);
-	init_idle();
-#ifdef CONFIG_SMP
-	smp_num_cpus++;
-#endif
-	do_idle();
-	return(0);
-}
-
-int cpu_idle(void)
-{
-	int i, pid;
-
-	if(ncpus > 1){
-		printk(KERN_INFO "Starting up other processors:\n");
-		for(i=1;i<ncpus;i++){
-			kernel_thread1(idle_proc, NULL, 0, i, &pid);
-			printk(KERN_INFO "\t#%d - idle thread pid = %d\n", 
-			       i, pid);
-		}
-	}
-	do_idle();
-	return(0);
 }
 
 int page_size(void)
