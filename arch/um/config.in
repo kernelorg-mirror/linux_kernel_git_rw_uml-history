@@ -58,16 +58,10 @@ if [ "$CONFIG_NET" = "y" ]; then
 
    bool 'Network device support' CONFIG_NETDEVICES
    if [ "$CONFIG_NETDEVICES" = "y" ]; then
-      bool 'Virtual ethernet device' CONFIG_NET_UM_ETH
-      if [ "$CONFIG_NET_UM_ETH" = "y" ]; then
-	if [ "$CONFIG_EXPERIMENTAL" = "y" ]; then
-	  if [ "$CONFIG_NETLINK" = "y" ]; then
-	    tristate 'Ethertap network tap (EXPERIMENTAL)' CONFIG_ETHERTAP
-	  fi
-	fi
-      fi
+      bool 'Ethertap transport' CONFIG_NET_ETHERTAP
+      bool 'Daemon transport' CONFIG_NET_DAEMON
+      bool 'Slip transport' CONFIG_NET_SLIP
    fi
-   bool 'Old slip-based network device' CONFIG_NET_UMN
    endmenu
 fi
 
