@@ -67,14 +67,20 @@ void close_maps(void *maps)
 
 int create_vm_file(unsigned long len)
 {
+	char tempname[32];
 	int fd;
 	char zero;
 
-	if((fd = open("vm_file", O_RDWR | O_CREAT | O_EXCL, 0777)) < 0){
-		perror("open - cannot create ./vm_file");
+	strcpy(tempname, "/tmp/vm_file-XXXXXX");
+	if ((fd = mkstemp(tempname)) < 0) {
+		perror("open - cannot create /tmp/vm_file-XXXXXX");
 		exit(1);
 	}
-	if(unlink("vm_file") < 0){
+	if (fchmod(fd, 0777) < 0){
+		perror("fchmod");
+		exit(1);
+	}
+	if(unlink(tempname) < 0){
 		perror("unlink");
 		exit(1);
 	}
