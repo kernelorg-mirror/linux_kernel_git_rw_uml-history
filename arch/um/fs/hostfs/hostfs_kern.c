@@ -533,15 +533,29 @@ int hostfs_rmdir(struct inode *ino, struct dentry *dentry)
 	return(err);
 }
 
-int hostfs_mknod(struct inode *ino, struct dentry *dentry, int mode, int dev)
+int hostfs_mknod(struct inode *dir, struct dentry *dentry, int mode, int dev)
 {
-	char *file;
-	int err;
-
-	if((file = inode_dentry_name(ino, dentry)) == NULL) return(-ENOMEM);
-	err = do_mknod(file, mode, dev);
-	kfree(file);
-	return(err);
+	struct inode *inode;
+	char *name;
+	int error;
+ 
+	inode = get_inode(dir->i_sb, dentry, &error);
+	if(error) return(error);
+	name = dentry_name(dentry, 0);
+	if(name == NULL){
+		iput(inode);
+		return(-ENOMEM);
+	}
+	init_special_inode(inode, mode, dev);
+	error = do_mknod(name, mode, dev);
+	if(!error) error = read_name(inode, name);
+	kfree(name);
+	if(error){
+		iput(inode);
+		return(error);
+	}
+	d_instantiate(dentry, inode);
+	return(0);
 }
 
 int hostfs_rename(struct inode *from_ino, struct dentry *from,
