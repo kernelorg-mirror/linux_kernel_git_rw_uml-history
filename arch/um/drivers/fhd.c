@@ -16,23 +16,48 @@ static int fhd_release(struct inode * inode, struct file * file);
 static int fhd_ioctl(struct inode * inode, struct file * file,
 		      unsigned int cmd, unsigned long arg);
 
+#define MAX_DEV (8)
+
+static int blk_sizes[MAX_DEV] = { [ 0 ... MAX_DEV - 1 ] = 512 };
+
+static int sizes[MAX_DEV] = { [ 0 ... MAX_DEV - 1 ] = 0 };
+
 static struct block_device_operations fhd_blops = {
         open:		fhd_open,
         release:	fhd_release,
         ioctl:		fhd_ioctl,
 };
 
-#define MAX_DEV (8)
+static struct hd_struct	fhd_part[MAX_DEV] = 
+        { [ 0 ... MAX_DEV - 1 ] = { 0, 0, 0, 0 } };
+
+static struct gendisk fhd_gendisk = {
+	MAJOR_NR,		/* Major number */	
+	"fhd",			/* Major name */
+	0,			/* Bits to shift to get real from partition */
+	1,			/* Number of partitions per real */
+	fhd_part,		/* hd struct */
+	sizes,   		/* block sizes */
+	MAX_DEV,		/* number */
+	NULL,           	/* internal */
+	NULL,			/* next */
+	&fhd_blops,		/* file operations */
+};
 
 static struct {
   char *file;
+  int count;
   int fd;
   int size;
   int openflags;
-} fhd_dev[MAX_DEV] = { { "root_fs", -1, 0, O_RDWR }, 
-		       [ 1 ... MAX_DEV - 1 ] = { NULL, -1, -1, O_RDWR } };
+} fhd_dev[MAX_DEV] = { { "root_fs", 0, -1, 0, O_RDWR }, 
+		       [ 1 ... MAX_DEV - 1 ] = { NULL, 0, -1, -1, O_RDWR } };
 
-static int blk_sizes[MAX_DEV] = { [ 0 ... MAX_DEV - 1 ] = 512 };
+static struct hd_driveid fhd_id = {
+        cyls:		0,
+	heads:		128,
+	sectors:	32,
+};
 
 static devfs_handle_t devfs_handle = NULL;
 
@@ -66,6 +91,15 @@ static int fhd_setup(char *str)
 
 __setup("fhd", fhd_setup);
 
+static int fhd_fakehd(char *str)
+{
+  printk("fakehd : Changing fhd_gendisk.major_name to \"hd\".\n");
+  fhd_gendisk.major_name = "hd";
+  return(1);
+}
+
+__setup("fakehd", fhd_fakehd);
+
 int fhd_init(void)
 {
         int i;
@@ -81,20 +115,18 @@ int fhd_init(void)
 	blksize_size[MAJOR_NR] = blk_sizes;
 	for(i=0;i<MAX_DEV;i++){
   	        if(fhd_dev[i].file == NULL) continue;
-		if((fhd_dev[i].fd = open_fhd_fs(fhd_dev[i].file,
-						&fhd_dev[i].openflags)) < 0){
-			  printk("fhd%d: Can't open \"%s\":\n", i, 
-				 fhd_dev[i].file);
-			  printk("%s\n", strerror(-fhd_dev[i].fd));
-			  continue;
-		}
 		fhd_dev[i].size = file_size(fhd_dev[i].file);
+		fhd_part[i].start_sect = 0;
+		fhd_part[i].nr_sects = fhd_dev[i].size / blk_sizes[i];
+		sizes[i] = fhd_part[i].nr_sects;
 		sprintf(name, "%d", i);
 		devfs_register (devfs_handle, name, 0, DEVFS_FL_DEFAULT, 
 				MAJOR_NR, i,
 				S_IFBLK | S_IRUSR | S_IWUSR | S_IRGRP |S_IWGRP,
 				0, 0, &fhd_blops, NULL);
 	}
+	fhd_gendisk.next = gendisk_head;
+	gendisk_head = &fhd_gendisk;	
 	return 0;
 }
 
@@ -102,22 +134,39 @@ __initcall(fhd_init);
 
 static int fhd_open(struct inode * inode, struct file * filp)
 {
-	int target;
+	int n;
 
-	target =  DEVICE_NR(inode->i_rdev);
-	if(target > MAX_DEV)
+	n =  DEVICE_NR(inode->i_rdev);
+	if(n > MAX_DEV)
 		return -ENODEV;
-	if(fhd_dev[target].fd < 0)
+	if(fhd_dev[n].count == 0){
+		if((fhd_dev[n].fd = open_fhd_fs(fhd_dev[n].file,
+						&fhd_dev[n].openflags)) < 0){
+			  printk("fhd%d: Can't open \"%s\":\n", n, 
+				 fhd_dev[n].file);
+			  printk("%s\n", strerror(-fhd_dev[n].fd));
+		}
+	}
+	if(fhd_dev[n].fd < 0)
 	        return -ENODEV;
+	fhd_dev[n].count++;
 	if ((filp->f_mode & FMODE_WRITE) && 
-	    (fhd_dev[target].openflags == O_RDONLY))
+	    (fhd_dev[n].openflags == O_RDONLY)){
+	        if(--fhd_dev[n].count == 0) close(fhd_dev[n].fd);
 	        return -EROFS;
+	}
 	return(0);
 }
 
 static int fhd_release(struct inode * inode, struct file * file)
 {
-  return(0);
+        int n;
+
+	n =  DEVICE_NR(inode->i_rdev);
+	if(n > MAX_DEV)
+		return -ENODEV;
+	if(--fhd_dev[n].count == 0) close(fhd_dev[n].fd);
+	return(0);
 }
 
 DECLARE_MUTEX(fhd_sem);
@@ -253,9 +302,11 @@ static int fhd_ioctl(struct inode * inode, struct file * file,
 			if (MINOR(inode->i_rdev) & 0x3F) return -EINVAL;
 			return 0;
 
-		case HDIO_GET_IDENTITY:
-			KERN_UNTESTED();
-			if (!arg)  return -EINVAL;
+        	case HDIO_GET_IDENTITY:
+			fhd_id.cyls = fhd_dev[dev].size / (128 * 32);
+		        if (copy_to_user((char *) arg, (char *) &fhd_id, 
+					 sizeof(fhd_id)))
+				return -EFAULT;
 			return 0;
 
 		default:
