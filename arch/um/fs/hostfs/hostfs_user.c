@@ -55,10 +55,9 @@ int file_type(const char *path, int *rdev)
 	if(S_ISDIR(buf.st_mode)) return(HOSTFS_DIR);
 	else if(S_ISLNK(buf.st_mode)) return(HOSTFS_SYMLINK);
 	else if(S_ISCHR(buf.st_mode)) return(HOSTFS_CHARDEV);
-	else if(S_ISBLK(buf.st_mode)) return(HOSTFS_BLOCDEV);
+	else if(S_ISBLK(buf.st_mode)) return(HOSTFS_BLOCKDEV);
 	else if(S_ISFIFO(buf.st_mode))return(HOSTFS_FIFO);
 	else if(S_ISSOCK(buf.st_mode))return(HOSTFS_SOCK);
-
 	else return(HOSTFS_FILE);
 }
 

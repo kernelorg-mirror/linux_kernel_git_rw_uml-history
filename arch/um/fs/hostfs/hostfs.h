@@ -1,6 +1,8 @@
 #ifndef __UM_FS_HOSTFS
 #define __UM_FS_HOSTFS
 
+#include "os.h"
+
 #define HOSTFS_FILE 1 
 #define HOSTFS_DIR 2 
 #define HOSTFS_SYMLINK 3 
@@ -10,7 +12,7 @@
 #define HOSTFS_SOCK 7
 
 /* These are exactly the same definitions as in fs.h, but the names are 
- *  changed so that this file can be included in both kernel and user files.
+ * changed so that this file can be included in both kernel and user files.
  */
 
 #define HOSTFS_ATTR_MODE	1
@@ -37,12 +39,12 @@ struct hostfs_iattr {
 	unsigned int	ia_attr_flags;
 };
 
-extern int stat_file(const char *path, int *dev_out, unsigned long long *inode_out,
-		     int *mode_out, int *nlink_out, int *uid_out, 
-		     int *gid_out, unsigned long long *size_out, 
-		     unsigned long *atime_out, unsigned long *mtime_out, 
-		     unsigned long *ctime_out, int *blksize_out, 
-		     unsigned long long *blocks_out);
+extern int stat_file(const char *path, int *dev_out, 
+		     unsigned long long *inode_out, int *mode_out, 
+		     int *nlink_out, int *uid_out, int *gid_out, 
+		     unsigned long long *size_out, unsigned long *atime_out, 
+		     unsigned long *mtime_out, unsigned long *ctime_out, 
+		     int *blksize_out, unsigned long long *blocks_out);
 extern int access_file(char *path, int r, int w, int x);
 extern int open_file(char *path, int r, int w);
 extern int file_type(const char *path, int *rdev);
@@ -67,8 +69,9 @@ extern int link_file(const char *from, const char *to);
 extern int do_readlink(char *file, char *buf, int size);
 extern int rename_file(char *from, char *to);
 extern int do_statfs(char *root, long *bsize_out, long long *blocks_out, 
-		     long long *bfree_out, long long *bavail_out, long long *files_out, 
-		     long long *ffree_out, void *fsid_out, int fsid_size, 
-		     long *namelen_out, long *spare_out);
+		     long long *bfree_out, long long *bavail_out, 
+		     long long *files_out, long long *ffree_out, 
+		     void *fsid_out, int fsid_size, long *namelen_out, 
+		     long *spare_out);
 
 #endif
