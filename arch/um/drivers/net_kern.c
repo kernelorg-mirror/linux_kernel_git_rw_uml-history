@@ -5,6 +5,7 @@
  * Licensed under the GPL.
  */
 
+#include "linux/config.h"
 #include "linux/netdevice.h"
 #include "linux/skbuff.h"
 #include "linux/socket.h"
@@ -53,13 +54,15 @@ static int eth_setup(char *str)
 		return(1);
 	}
 	str++;
-#ifdef CONFIG_NET_UM_ETH
+#ifdef CONFIG_NET_ETHERTAP
 	if(!strncmp(str, "ethertap", strlen("ethertap")))
 		ethertap_setup(&str[strlen("ethertap")], &devices[n]);
+#endif
+#ifdef CONFIG_NET_DAEMON
 	if(!strncmp(str, "daemon", strlen("daemon")))
 		daemon_setup(&str[strlen("daemon")], &devices[n]);
 #endif
-#ifdef CONFIG_NET_UMN
+#ifdef CONFIG_NET_SLIP
 	if(!strncmp(str, "slip", strlen("slip")))
 		slip_setup(&str[strlen("slip")], &devices[n]);
 #endif
