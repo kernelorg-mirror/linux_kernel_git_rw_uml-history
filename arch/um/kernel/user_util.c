@@ -69,7 +69,7 @@ void remap_data(void *segment_start, void *segment_end, int w)
 	}
 }
 
-__u64 file_size(char *file)
+__s64 file_size(char *file)
 {
 	struct stat64 buf;
 

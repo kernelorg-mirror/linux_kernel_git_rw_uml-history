@@ -12,7 +12,7 @@
 #include "initrd.h"
 #include "init.h"
 
-extern __u64 file_size(char *file);
+extern __s64 file_size(char *file);
 
 static char *initrd __initdata = NULL;
 

@@ -36,6 +36,8 @@
 #error "__BYTE_ORDER not defined"
 #endif
 
+extern __s64 file_size(char *file);
+
 #define PATH_LEN_V1 256
 
 struct cow_header_v1 {
@@ -153,6 +155,7 @@ int open_ubd_file(char *file, int *openflags, char **backing_file_out,
 	struct stat64 buf;
 	time_t mtime;
 	__u64 size;
+	__s64 actual;
 	char *backing_file;
         int fd, err, sectorsize, magic, mode = 0644;
 
@@ -196,8 +199,16 @@ int open_ubd_file(char *file, int *openflags, char **backing_file_out,
 		goto error;
 	}
 
+	actual = file_size(*backing_file_out);
+	if(actual < 0){
+		err = actual;
+		printk("Failed to get size of backing file \"%s\", "
+		       "errno = %d\n", *backing_file_out, -err);
+		goto error;
+	}
+
   	err = -EINVAL;
-  	if(buf.st_size != size){
+  	if(actual != size){
 		printk("Size mismatch (%ld vs %ld) of COW header vs backing "
 		       "file\n", buf.st_size, size);
 		goto error;
@@ -283,7 +294,7 @@ int create_cow_file(char *cow_file, char *backing_file, int sectorsize,
 	__u64 blocks;
 	long zero;
 	int err, fd, i, flags;
-	__u64 size;
+	__s64 size;
 
 	err = -ENOMEM;
 	header = um_kmalloc(sizeof(*header));
@@ -317,7 +328,14 @@ int create_cow_file(char *cow_file, char *backing_file, int sectorsize,
 	header->mtime = htonl(buf.st_mtime);
 	header->size = htonll(buf.st_size);
 	header->sectorsize = htonl(sectorsize);
-	size = buf.st_size;
+
+	size = file_size(header->backing_file);
+	if(size < 0){
+		printk("Couldn't get size of backing file '%s', errno = %d\n",
+		       -size);
+		err = size;
+		goto out_free;
+	}
 
 	flags = O_RDWR | O_CREAT;
 	fd = open_ubd_file(cow_file, &flags, NULL, NULL, NULL, NULL, NULL);
