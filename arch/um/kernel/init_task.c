@@ -27,8 +27,6 @@ struct task_struct *alloc_task_struct(void){
 
   task = (struct task_struct *) __get_free_pages(GFP_KERNEL,1);
   if(task == NULL) return(NULL);
-  task->thread = (struct thread_struct) INIT_THREAD;
-  task->thread.kernel_stack = (unsigned long) task;
   stack_protections((unsigned long) task, 2 * PAGE_SIZE);
   return(task);
 }
