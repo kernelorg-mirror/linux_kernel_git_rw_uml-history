@@ -14,6 +14,7 @@
 #include "linux/cdrom.h"
 #include "linux/proc_fs.h"
 #include "linux/ctype.h"
+#include "linux/capability.h"
 #include "asm/segment.h"
 #include "asm/uaccess.h"
 #include "asm/irq.h"
@@ -549,7 +550,7 @@ static int ubd_ioctl(struct inode * inode, struct file * file,
 		g.start = 2;
 		return copy_to_user(loc, &g, sizeof g) ? -EFAULT : 0; 
 	case BLKRASET:
-		if(!suser())  return -EACCES;
+		if(!capable(CAP_SYS_ADMIN))  return -EACCES;
 		if(arg > 0xff) return -EINVAL;
 		read_ahead[MAJOR(inode->i_rdev)] = arg;
 		return 0;
@@ -567,14 +568,14 @@ static int ubd_ioctl(struct inode * inode, struct file * file,
 		put_user(ubd_dev[dev].size >> 9, (long *) arg);
 		return 0;
 	case BLKFLSBUF:
-		if(!suser())  return -EACCES;
+		if(!capable(CAP_SYS_ADMIN))  return -EACCES;
 		return 0;
 
 	case BLKRRPART: /* Re-read partition tables */
 		return 0; /* revalidate_hddisk(inode->i_rdev, 1); */
 
 	case HDIO_SET_UNMASKINTR:
-		if (!suser()) return -EACCES;
+		if (!capable(CAP_SYS_ADMIN)) return -EACCES;
 		if ((arg > 1) || (MINOR(inode->i_rdev) & 0x3F))
 			return -EINVAL;
 		return 0;
@@ -594,7 +595,7 @@ static int ubd_ioctl(struct inode * inode, struct file * file,
 		return 0;
 
 	case HDIO_SET_MULTCOUNT:
-		if (!suser()) return -EACCES;
+		if (!capable(CAP_SYS_ADMIN)) return -EACCES;
 		if (MINOR(inode->i_rdev) & 0x3F) return -EINVAL;
 		return 0;
 
