@@ -68,6 +68,7 @@ void __init check_one_sigio(void (*proc)(int, int))
 		return;
 	}
 
+	/* XXX These can fail with EINTR */
 	if(tcgetattr(master, &tt) < 0)
 		panic("check_sigio : tcgetattr failed, errno = %d\n", errno);
 	cfmakeraw(&tt);
