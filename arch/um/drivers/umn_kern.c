@@ -24,7 +24,11 @@ struct umn umn = { 0, -1, -1, -1 };
 
 static int xmit(struct sk_buff *skb, struct net_device *dev)
 {
-  return(umn_send_packet(umn.tty_fd, skb->data, skb->len));
+  int ret;
+
+  ret = umn_send_packet(umn.tty_fd, skb->data, skb->len);
+  dev_kfree_skb(skb);
+  return(ret);
 }
 
 void umn_rcv(char *data, int len)
