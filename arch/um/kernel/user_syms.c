@@ -7,6 +7,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/vfs.h>
+#include <sys/ioctl.h>
 #include "user_util.h"
 #include "mem_user.h"
 
@@ -92,6 +93,8 @@ EXPORT_SYMBOL(readdir);
 EXPORT_SYMBOL(closedir);
 EXPORT_SYMBOL(seekdir);
 EXPORT_SYMBOL(telldir);
+
+EXPORT_SYMBOL(ioctl);
 
 extern ssize_t pread64 (int __fd, void *__buf, size_t __nbytes,
 			__off64_t __offset);
