@@ -119,6 +119,7 @@ extern void bad_segv(unsigned long address, unsigned long ip, int is_write);
 extern void handling_signal(void *t);
 extern int config_gdb(char *str);
 extern int remove_gdb(void);
+extern char *uml_strdup(char *string);
 #endif
 
 /*

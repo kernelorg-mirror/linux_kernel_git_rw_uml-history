@@ -198,17 +198,7 @@ static int fake_ide_setup(char *str)
 
 __setup("fake_ide", fake_ide_setup);
 
-static char *ubd_strdup(char *string)
-{
-	char *new;
-
-	new = kmalloc(strlen(string) + 1, GFP_KERNEL);
-	if(new == NULL) return(NULL);
-	strcpy(new, string);
-	return(new);
-}
-
-static int ubd_setup_common(char *str, int *index_out, int copy_name)
+static int ubd_setup_common(char *str, int *index_out)
 {
 	char *backing_file;
 	int n, sync, perm = O_RDWR;
@@ -221,7 +211,7 @@ static int ubd_setup_common(char *str, int *index_out, int copy_name)
 
 		if(!strcmp(str, "sync")){
 			sync = 1;
-			return(1);
+			return(0);
 		}
 		major = simple_strtoul(str, &end, 0);
 		if(*end != '\0'){
@@ -233,7 +223,7 @@ static int ubd_setup_common(char *str, int *index_out, int copy_name)
 		fake_major = major;
 		printk(KERN_INFO "Setting extra ubd major number to %d\n",
 		       major);
-		return(1);
+		return(0);
 	}
 	if(n < '0'){
 		printk(KERN_ERR "ubd_setup : index out of range\n");
@@ -263,25 +253,16 @@ static int ubd_setup_common(char *str, int *index_out, int copy_name)
 		*backing_file = '\0';
 		backing_file++;
 	}
-	if(copy_name){
-		ubd_dev[n].file = ubd_strdup(str);
-		if(ubd_dev[n].file == NULL) return(0);
-		if(backing_file != NULL){
-			ubd_dev[n].cow.file = ubd_strdup(backing_file);
-			if(ubd_dev[n].cow.file == NULL) return(0);
-		}
-	}
-        else {
-		ubd_dev[n].file = str;
-		ubd_dev[n].cow.file = backing_file;
-	}
+	ubd_dev[n].file = str;
+	ubd_dev[n].cow.file = backing_file;
 	ubd_dev[n].boot_openflags = perm | sync;
-	return(1);
+	return(0);
 }
 
 static int ubd_setup(char *str)
 {
-	return(ubd_setup_common(str, NULL, 0));
+	ubd_setup_common(str, NULL);
+	return(1);
 }
 
 __setup("ubd", ubd_setup);
@@ -391,8 +372,16 @@ static int ubd_config(char *str)
 {
 	int n, err;
 
-	err = ubd_setup_common(str, &n, 1);
-	if(err != 1) return(-1);
+	str = uml_strdup(str);
+	if(str == NULL){
+		printk(KERN_ERR "ubd_config failed to strdup string\n");
+		return(1);
+	}
+	err = ubd_setup_common(str, &n);
+	if(err){
+		kfree(str);
+		return(-1);
+	}
 	if(n != -1) ubd_add(n);
 	return(0);
 }
@@ -557,19 +546,23 @@ static int ubd_open(struct inode * inode, struct file * filp)
 		ubd_dev[n].is_dir = 1;
 		return(0);
 	}
-	ubd_dev[n].openflags = ubd_dev[n].boot_openflags;
-	if((ubd_dev[n].count == 0) && (ubd_open_dev(&ubd_dev[n]) < 0)){
-		printk(KERN_ERR "ubd%d: Can't open \"%s\": errno = %d\n", n, 
-		       ubd_dev[n].file, -ubd_dev[n].fd);
+	if(ubd_dev[n].count == 0){
+		ubd_dev[n].openflags = ubd_dev[n].boot_openflags;
+		if(ubd_open_dev(&ubd_dev[n]) < 0){
+			printk(KERN_ERR "ubd%d: Can't open \"%s\": "
+			       "errno = %d\n", n, ubd_dev[n].file, 
+			       -ubd_dev[n].fd);
+		}
+		if(ubd_dev[n].fd < 0)
+			return -ENODEV;
+		file = ubd_dev[n].cow.file ? ubd_dev[n].cow.file : 
+			ubd_dev[n].file;
+		ubd_dev[n].size = file_size(file);
+		if(ubd_dev[n].size < 0) return(ubd_dev[n].size);
+		ubd_part[n].start_sect = 0;
+		ubd_part[n].nr_sects = ubd_dev[n].size / blk_sizes[n];
+		sizes[n] = ubd_dev[n].size / BLOCK_SIZE;
 	}
-	if(ubd_dev[n].fd < 0)
-	        return -ENODEV;
-	file = ubd_dev[n].cow.file ? ubd_dev[n].cow.file : ubd_dev[n].file;
-	ubd_dev[n].size = file_size(file);
-	if(ubd_dev[n].size < 0) return(ubd_dev[n].size);
-	ubd_part[n].start_sect = 0;
-	ubd_part[n].nr_sects = ubd_dev[n].size / blk_sizes[n];
-	sizes[n] = ubd_dev[n].size / BLOCK_SIZE;
 	ubd_dev[n].count++;
 	if ((filp->f_mode & FMODE_WRITE) && 
 	    ((ubd_dev[n].openflags & ~O_SYNC) == O_RDONLY)){
@@ -639,6 +632,13 @@ static void do_one_request(void)
 		strcpy(CURRENT->buffer, "HOSTFS:");
 		strcat(CURRENT->buffer, ubd_dev[dev].file);
 		end_request(1);
+		return;
+	}
+	if((CURRENT->cmd == WRITE) && 
+	   ((ubd_dev[dev].openflags & O_ACCMODE) == O_RDONLY)){
+		printk("Write attempted on readonly ubd device %d\n", 
+		       dev);
+		end_request(0);
 		return;
 	}
 
