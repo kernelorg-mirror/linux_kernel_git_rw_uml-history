@@ -43,7 +43,7 @@ static void fix_range(struct mm_struct *proc_mm, unsigned long start_addr,
 			addr = start_vm;
 			continue;
 		}
-		if(addr == end_vm){
+		if((addr == end_vm) && (addr < STACK_TOP - ABOVE_KMEM)){
 			/* Skip over gprof buffer, if any, because it doesn't
 			 * have ptes either
 			 */

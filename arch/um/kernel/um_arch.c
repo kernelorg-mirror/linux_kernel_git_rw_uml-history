@@ -40,8 +40,35 @@ unsigned long thread_saved_pc(struct thread_struct *thread)
 	return(0);
 }
 
-int get_cpuinfo(char * buffer){
+/*
+ * get_cpuinfo - Get information on one CPU for use by procfs.
+ *
+ *	Prints info on the next CPU into buffer.  Beware, doesn't check for
+ *	buffer overflow.  Current implementation of procfs assumes that the
+ *	resulting data is <= 1K.
+ *
+ * Args:
+ *	buffer	-- you guessed it, the data buffer
+ *	cpu_np	-- Input: next cpu to get (start at 0).  Output: Updated.
+ *
+ *	Returns number of bytes written to buffer.
+ */
+
+/* Copied from the -ac tree prematurely:
+   unsigned *cpu_np
+	unsigned n;
+	/ * No SMP at the moment, so just toggle 0/1 * /
+	n = *cpu_np;
+	*cpu_np = 1;
+	if (n != 0) {
+		return (0);
+	}
+*/
+
+int get_cpuinfo(char *buffer)
+{
 	char *p = buffer;
+
 	p += sprintf(p, "processor\t: user-mode\n");
 	p += sprintf(p, "bogomips\t: %lu.%02lu\n",
 			loops_per_jiffy/(500000/HZ),
@@ -82,7 +109,13 @@ static int start_kernel_proc(void *unused)
 
 extern unsigned long high_physmem;
 
-unsigned long physmem = 0xa8000000 + NESTING * 0x10000000;
+#ifdef CONFIG_HOST_2G_2G
+#define START 0x60000000
+#else
+#define START 0xa0000000
+#endif
+
+unsigned long physmem;
 
 unsigned long start_vm;
 unsigned long end_vm;
@@ -183,9 +216,6 @@ static void read_initrd(char *initrd)
 extern unsigned long _stext, _etext, _sdata, _edata, __bss_start, _end;
 extern int debug_trace;
 
-unsigned long host_task_size;
-unsigned long task_size;
-
 int linux_main(int argc, char **argv)
 {
 	unsigned long start_pfn, end_pfn, bootmap_size;
@@ -203,15 +233,12 @@ int linux_main(int argc, char **argv)
 	brk_start = sbrk(0);
 	remap_data(ROUND_DOWN(&__bss_start), ROUND_UP(brk_start));
 
-	/* Round up to the nearest 4M */
-	host_task_size = 
-		((((unsigned long) &argc) + (1 << 22)) & ~((1 << 22) - 1));
-	task_size = host_task_size - 0x20000000;
+	/* Start physical memory at least 4M after the current brk */
+	physmem = ROUND_4M(brk_start) + (1 << 22);
 
 	/* Create fake command line from argv[]. */
 	have_root = 0;
-	physmem_size = 16 * 1024 * 1024;
-	virtmem_size = physmem_size;
+	physmem_size = 32 * 1024 * 1024;
 	for (i = 1; i < argc; i++){
 		if((i == 1) && (argv[i][0] == ' ')) continue;
 		add = 1;
@@ -268,12 +295,28 @@ int linux_main(int argc, char **argv)
 	argv1_begin = argv[1];
 	argv1_end = &argv[1][strlen(argv[1])];
   
+	/* Kernel vm starts after physical memory and is either the size
+	 * of physical memory or the remaining space left in the kernel
+	 * area of the address space, whichever is smaller.
+	 */
+	start_vm = physmem + physmem_size + VMALLOC_OFFSET;
+	if(start_vm >= get_kmem_end())
+		panic("Physical memory too large to allow any kernel "
+		      "virtual memory");
+
+	virtmem_size = physmem_size;
+	if(physmem_size > get_kmem_end() - start_vm)
+		virtmem_size = get_kmem_end() - start_vm;
+	end_vm = start_vm + virtmem_size;
+
+	if(virtmem_size < physmem_size)
+		printk(KERN_INFO "Kernel virtual memory size shrunk to %ld "
+		       "bytes\n", virtmem_size);
+
 	setup_range(-1, NULL, physmem, physmem_size, 
 		    physmem_size + VMALLOC_OFFSET + virtmem_size);
 	setup_memory();
 	high_physmem = physmem + physmem_size;
-	start_vm = physmem + physmem_size + VMALLOC_OFFSET;
-	end_vm = start_vm + virtmem_size;
 
 	start_pfn = PFN_UP(__pa(physmem));
 	end_pfn = PFN_DOWN(__pa(high_physmem));

@@ -11,8 +11,8 @@ extern unsigned long host_task_size;
 
 extern int honeypot;
 
-#define STACK_ROOM (honeypot ? (0) : (stacksizelim * (NESTING + 1)))
+#define STACK_ROOM (stacksizelim)
 
-#define STACK_TOP (host_task_size - STACK_ROOM)
+#define STACK_TOP (honeypot ? host_task_size : task_size)
 
 #endif

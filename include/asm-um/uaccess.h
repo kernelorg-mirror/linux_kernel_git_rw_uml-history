@@ -37,10 +37,6 @@
 extern unsigned long end_vm;
 extern unsigned long physmem;
 
-#define overlaps_kernel(addr, size) \
-        ((((addr) <= physmem) && ((addr) + (size) > physmem)) || \
-	 ((physmem <= (addr)) && (end_vm > (addr))))
-
 #define under_task_size(addr, size) \
 	(((unsigned long) (addr) < TASK_SIZE) && \
          (((unsigned long) (addr) + (size)) < TASK_SIZE))

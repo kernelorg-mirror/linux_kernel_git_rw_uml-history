@@ -17,6 +17,7 @@
 #include "asm/uaccess.h"
 #include "user_util.h"
 #include "kern_util.h"
+#include "mem_user.h"
 #include "kern.h"
 
 unsigned long high_physmem;
@@ -180,9 +181,17 @@ void show_mem(void)
         show_buffers();
 }
 
-unsigned long kmem_end(void)
+unsigned long kmem_top = 0;
+
+unsigned long get_kmem_end(void)
 {
-	return(STACK_TOP - ABOVE_KMEM);
+	if(kmem_top == 0) kmem_top = host_task_size - ABOVE_KMEM;
+	return(kmem_top);
+}
+
+void set_kmem_end(unsigned long new)
+{
+	kmem_top = new;
 }
 
 /*

@@ -121,7 +121,8 @@ extern int remove_gdb(void);
 extern char *uml_strdup(char *string);
 extern void unprotect_kernel_mem(void);
 extern void protect_kernel_mem(void);
-extern unsigned long kmem_end(void);
+extern unsigned long get_kmem_end(void);
+extern void set_kmem_end(unsigned long);
 #endif
 
 /*

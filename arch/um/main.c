@@ -1,5 +1,5 @@
 /* 
- * Copyright (C) 2000 Jeff Dike (jdike@karaya.com)
+ * Copyright (C) 2000, 2001 Jeff Dike (jdike@karaya.com)
  * Licensed under the GPL
  */
 
@@ -45,6 +45,16 @@ static void set_stklim(void)
 	stacksizelim = (lim.rlim_cur + PGD_BOUND - 1) & ~(PGD_BOUND - 1);
 }
 
+unsigned long host_task_size;
+unsigned long task_size;
+
+static void set_task_sizes(int arg)
+{
+	/* Round up to the nearest 4M */
+	host_task_size = ROUND_4M((unsigned long) &arg);
+	task_size = host_task_size - 0x20000000;
+}
+
 int main(int argc, char **argv, char **envp)
 {
 	struct termios tt;
@@ -77,6 +87,7 @@ int main(int argc, char **argv, char **envp)
 	linux_prog = argv[0];
 
 	set_stklim();
+	set_task_sizes(0);
 
 	if(isatty(0)) tcgetattr(0, &tt);
 	else if(isatty(1)) tcgetattr(1, &tt);
@@ -140,13 +151,12 @@ void *__wrap_malloc(int size)
 		 * and host_task_size figures in STACK_TOP, which figures
 		 * in kmem_end.
 		 */
-		host_task_size = ((unsigned long) &size) + (1 << 22);
-		host_task_size &= ~((1 << 22) - 1);
+		set_task_sizes(0);
 
 		/* Same with stacksizelim */
 		set_stklim();
 
-		end = kmem_end();
+		end = get_kmem_end();
 		start = (end - size) & PAGE_MASK;
 		gmon_buf = mmap((void *) start, size, PROT_READ | PROT_WRITE,
 			    MAP_SHARED | MAP_FIXED, fd, 0);
@@ -154,6 +164,7 @@ void *__wrap_malloc(int size)
 			perror("Creating gprof buffer");
 			exit(1);
 		}
+		set_kmem_end(start);
 		return(gmon_buf);
 	}
 	if(kmalloc_ok) return(um_kmalloc(size));

@@ -32,6 +32,11 @@
 #ifndef _MEM_USER_H
 #define _MEM_USER_H
 
+#define ROUND_4M(n) ((((unsigned long) (n)) + (1 << 22)) & ~((1 << 22) - 1))
+
+extern unsigned long host_task_size;
+extern unsigned long task_size;
+
 extern int create_mem_file(unsigned long len);
 extern void setup_range(int fd, char *driver, unsigned long start,
 			unsigned long usable, unsigned long total);

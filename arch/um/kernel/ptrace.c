@@ -61,7 +61,6 @@ int sys_ptrace(long request, long pid, long addr, long data)
 		int copied;
 
 		ret = -EIO;
-		if(overlaps_kernel(addr, sizeof(tmp))) break;
 		copied = access_process_vm(child, addr, &tmp, sizeof(tmp), 0);
 		if (copied != sizeof(tmp))
 			break;
