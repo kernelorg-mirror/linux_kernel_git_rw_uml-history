@@ -82,21 +82,36 @@ int os_pipe(int *fds, int stream)
 
 int os_set_fd_async(int fd, int owner)
 {
-	int err;
-
-	if((err = fcntl(fd, F_SETFL, O_ASYNC | O_NONBLOCK)) < 0){
+	if(fcntl(fd, F_SETFL, O_ASYNC | O_NONBLOCK) < 0){
 		printk("Failed to set O_ASYNC and O_NONBLOCK on fd # %d, "
 		       "errno = %d\n", fd, errno);
 		return(-errno);
 	}
 
-	if(((err = fcntl(fd, F_SETSIG, SIGIO)) < 0) ||
-	   ((err = fcntl(fd, F_SETOWN, owner)) < 0)){
+	if((fcntl(fd, F_SETSIG, SIGIO) < 0) ||
+	   (fcntl(fd, F_SETOWN, owner) < 0)){
 		printk("Failed to fcntl F_SETOWN (or F_SETSIG) "
 		       "fd %d to pid %d, errno = %d\n", fd, owner, errno);
 		return(-errno);
 	}
 
+	return(0);
+}
+
+int os_set_fd_block(int fd, int blocking)
+{
+	int flags;
+
+	flags = fcntl(fd, F_GETFL);
+
+	if(blocking) flags &= ~O_NONBLOCK;
+	else flags |= O_NONBLOCK;
+
+	if(fcntl(fd, F_SETFL, flags) < 0){
+		printk("Failed to change blocking on fd # %d, errno = %d\n",
+		       fd, errno);
+		return(-errno);
+	}
 	return(0);
 }
 
