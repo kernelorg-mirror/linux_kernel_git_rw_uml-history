@@ -7,7 +7,6 @@ struct page;
 
 #undef BUG
 #undef PAGE_BUG
-#undef PAGE_OFFSET
 #undef __pa
 #undef __va
 #undef virt_to_page
@@ -29,8 +28,6 @@ extern void stop(void);
 #endif /* __ASSEMBLY__ */
 
 extern unsigned long physmem;
-
-#define PAGE_OFFSET     (physmem)
 
 #define __va_space (8*1024*1024)
 

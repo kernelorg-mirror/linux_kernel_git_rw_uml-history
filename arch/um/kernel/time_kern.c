@@ -16,8 +16,6 @@
 #include "kern_util.h"
 #include "user_util.h"
 
-extern rwlock_t xtime_lock;
-
 int hz(void)
 {
 	return(HZ);
