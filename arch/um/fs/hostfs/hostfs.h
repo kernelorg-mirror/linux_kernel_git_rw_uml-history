@@ -47,7 +47,8 @@ extern int access_file(char *path, int r, int w, int x);
 extern int open_file(char *path, int r, int w);
 extern int file_type(const char *path, int *rdev);
 extern void *open_dir(char *path, int *err_out);
-extern char *read_dir(void *stream, unsigned long long *pos, int *len_out);
+extern char *read_dir(void *stream, unsigned long long *pos, 
+		      unsigned long long *ino_out, int *len_out);
 extern void close_file(void *stream);
 extern void close_dir(void *stream);
 extern int read_file(int fd, unsigned long long *offset, char *buf, int len);
