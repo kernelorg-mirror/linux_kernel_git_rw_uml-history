@@ -17,13 +17,14 @@
 #include "umid.h"
 
 static struct mconsole_command commands[] = {
-	{ "version", mconsole_version },
-	{ "halt", mconsole_halt },
-	{ "reboot", mconsole_reboot },
-	{ "config", mconsole_config },
-	{ "remove", mconsole_remove },
-	{ "sysrq", mconsole_sysrq },
-	{ "help", mconsole_help },
+	{ "version", mconsole_version, 1 },
+	{ "halt", mconsole_halt, 1 },
+	{ "reboot", mconsole_reboot, 1 },
+	{ "config", mconsole_config, 0 },
+	{ "remove", mconsole_remove, 0 },
+	{ "sysrq", mconsole_sysrq, 1 },
+	{ "help", mconsole_help, 1 },
+	{ "cad", mconsole_cad, 1 },
 };
 
 char mconsole_socket_name[256];
@@ -67,6 +68,21 @@ int mconsole_reply_v0(struct mc_request *req, char *reply)
         return sendmsg(req->originating_fd, &msg, 0);
 }
 
+static struct mconsole_command *mconsole_parse(struct mc_request *req)
+{
+	struct mconsole_command *cmd;
+	int i;
+
+	for(i=0;i<sizeof(commands)/sizeof(commands[0]);i++){
+		cmd = &commands[i];
+		if(!strncmp(req->request.data, cmd->command, 
+			    strlen(cmd->command))){
+			return(cmd);
+		}
+	}
+	return(NULL);
+}
+
 #define MIN(a,b) ((a)<(b) ? (a):(b))
 
 int mconsole_get_request(int fd, struct mc_request *req)
@@ -91,9 +107,13 @@ int mconsole_get_request(int fd, struct mc_request *req)
 	if (req->len < 0)
 		return 0;
 
+	if(!has_correct_credentials(&msg)){
+		mconsole_reply(req, "Permission denied", 1, 0);
+		return(0);
+	}
+
 	req->originlen = msg.msg_namelen;
 	req->originating_fd = fd;
-	req->has_correct_credentials = has_correct_credentials(&msg);
 
 	if(req->request.magic != MCONSOLE_MAGIC){
 		/* Unversioned request */
@@ -108,6 +128,12 @@ int mconsole_get_request(int fd, struct mc_request *req)
 
 		mconsole_reply_v0(req, "ERR Version 0 mconsole clients are "
 				  "not supported by this driver");
+		return(0);
+	}
+
+	req->cmd = mconsole_parse(req);
+	if(req->cmd == NULL){
+		mconsole_reply(req, "Unknown command", 1, 0);
 		return(0);
 	}
 
@@ -192,25 +218,6 @@ int mconsole_create_listening_socket(void)
 	setsockopt(sock, SOL_SOCKET, SO_PASSCRED, &yes, sizeof(yes));
 
 	return sock;
-}
-
-void mconsole_handle_request(struct mc_request *req)
-{
-	struct mconsole_command *cmd;
-	int i;
-
-	if (!req->has_correct_credentials)
-		return;
-
-	for(i=0;i<sizeof(commands)/sizeof(commands[0]);i++){
-		cmd = &commands[i];
-		if(!strncmp(req->request.data, cmd->command, 
-			    strlen(cmd->command))){
-			cmd->handler(req);
-			return;
-		}
-	}
-	mconsole_reply(req, "Unknown command", 1, 0);
 }
 
 /*

@@ -24,22 +24,26 @@ struct mconsole_reply {
 	char data[MCONSOLE_MAX_DATA];
 };
 
+struct mc_request;
+
+struct mconsole_command
+{
+	char *command;
+	void (*handler)(struct mc_request *req);
+	int as_interrupt;
+};
+
 struct mc_request
 {
-	int has_correct_credentials;
 	int len;
+	int as_interrupt;
 
 	int originating_fd;
 	int originlen;
 	unsigned char origin[128];			/* sockaddr_un */
 
 	struct mconsole_request request;
-};
-
-struct mconsole_command
-{
-	char *command;
-	void (*handler)(struct mc_request *req);
+	struct mconsole_command *cmd;
 };
 
 extern char mconsole_socket_name[];
@@ -54,7 +58,7 @@ extern void mconsole_reboot(struct mc_request *req);
 extern void mconsole_config(struct mc_request *req);
 extern void mconsole_remove(struct mc_request *req);
 extern void mconsole_sysrq(struct mc_request *req);
-extern void mconsole_handle_request(struct mc_request *req);
+extern void mconsole_cad(struct mc_request *req);
 extern int mconsole_create_listening_socket(void);
 extern int mconsole_get_request(int fd, struct mc_request *req);
 

@@ -18,10 +18,7 @@
 #include "kern.h"
 #include "mconsole.h"
 #include "mconsole_kern.h"
-
-extern int create_listening_socket(void);
-extern int get_request(int fd, struct mc_request *req);
-extern void handle_request(struct mc_request *req);
+#include "irq_user.h"
 
 static int do_unlink_socket(struct notifier_block *notifier, 
 			    unsigned long what, void *data)
@@ -50,7 +47,7 @@ void mc_task_proc(void *unused)
 		list_del(&req->list);
 		done = list_empty(&mc_requests);
 		restore_flags(flags);
-		mconsole_handle_request(&req->request);
+		req->request.cmd->handler(&req->request);
 		kfree(req);
 	} while(!done);
 }
@@ -67,13 +64,16 @@ void mconsole_interrupt(int irq, void *dev_id, struct pt_regs *regs)
 	struct mc_request req;
 
 	fd = (int) dev_id;
-	while (mconsole_get_request(fd, &req)) {
-		new = kmalloc(sizeof(req), GFP_ATOMIC);
-		if(new == NULL)
-			mconsole_reply(&req, "Out of memory", 1, 0);
+	while (mconsole_get_request(fd, &req)){
+		if(req.cmd->as_interrupt) (*req.cmd->handler)(&req);
 		else {
-			new->request = req;
-			list_add(&new->list, &mc_requests);
+			new = kmalloc(sizeof(req), GFP_ATOMIC);
+			if(new == NULL)
+				mconsole_reply(&req, "Out of memory", 1, 0);
+			else {
+				new->request = req;
+				list_add(&new->list, &mc_requests);
+			}
 		}
 	}
 	if(!list_empty(&mc_requests)) schedule_task(&mconsole_task);
@@ -116,6 +116,14 @@ void mconsole_reboot(struct mc_request *req)
 {
 	mconsole_reply(req, "", 0, 0);
 	machine_restart(NULL);
+}
+
+extern void ctrl_alt_del(void);
+
+void mconsole_cad(struct mc_request *req)
+{
+	mconsole_reply(req, "", 0, 0);
+	ctrl_alt_del();
 }
 
 LIST_HEAD(mconsole_devices);
