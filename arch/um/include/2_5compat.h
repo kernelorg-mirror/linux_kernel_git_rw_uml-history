@@ -10,6 +10,7 @@
 
 #define major(dev) MAJOR(dev)
 #define minor(dev) MINOR(dev)
+#define kdev_same(dev1, dev2) ((dev1) == (dev2))
 
 #endif
 
