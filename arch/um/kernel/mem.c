@@ -319,12 +319,12 @@ unsigned long get_vm(unsigned long len)
 		this = list_entry(ele, struct vm_reserved, list);
 		next = list_entry(ele->next, struct vm_reserved, list);
 		if((this->start < next->start) && 
-		   (this->end + len <= next->start))
+		   (this->end + len + PAGE_SIZE <= next->start))
 			goto found;
 	}
 	return(0);
  found:
-	start = (unsigned long) ROUND_UP(this->end);
+	start = (unsigned long) ROUND_UP(this->end) + PAGE_SIZE;
 	err = reserve_vm(start, start + len, NULL);
 	if(err) return(0);
 	return(start);
@@ -521,7 +521,7 @@ extern unsigned long region_pa(void *virt)
 		region = regions[i];
 		if(region == NULL) continue;
 		if((region->start <= addr) && 
-		   (addr < region->start + region->len))
+		   (addr <= region->start + region->len))
 			return(mk_phys(addr - region->start, i));
 	}
 	panic("region_pa : no region for virtual address");
