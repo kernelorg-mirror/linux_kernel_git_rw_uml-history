@@ -33,7 +33,7 @@ bool 'Virtual serial line' CONFIG_SSL
 tristate 'Host filesystem' CONFIG_HOSTFS
 bool 'Management console' CONFIG_MCONSOLE
 dep_bool 'Magic SysRq key' CONFIG_MAGIC_SYSRQ $CONFIG_MCONSOLE
-bool '2G/2G host address space split' CONFIG_2G_2G
+bool '2G/2G host address space split' CONFIG_HOST_2G_2G
 endmenu
 
 mainmenu_option next_comment
