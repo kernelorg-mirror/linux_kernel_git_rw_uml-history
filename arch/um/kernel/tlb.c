@@ -62,8 +62,13 @@ static void fix_range(struct mm_struct *proc_mm, unsigned long start_addr,
 				r = pte_read(*npte);
 				w = pte_write(*npte);
 				x = pte_exec(*npte);
+				if(!pte_dirty(*npte))
+					w = 0;
+				if(!pte_young(*npte))
+					r = 0;
 				if(mm == &init_mm){
-					if((pte_val(*npte) & ~PAGE_MASK) == pgprot_val(PAGE_KERNEL)){
+					if((pte_val(*npte) & ~PAGE_MASK) ==
+					   pgprot_val(PAGE_KERNEL)){
 						r = 1;
 						w = 1;
 						x = 1;
@@ -76,24 +81,32 @@ static void fix_range(struct mm_struct *proc_mm, unsigned long start_addr,
 				}
 				if(pte_val(*opte) != pte_val(*npte)){
 					if(!pte_present(*opte))
-						map(addr, page_address(pte_page(*npte)), PAGE_SIZE, r, w, x);
-					else if(pte_page(*opte) != pte_page(*npte)){
-						munmap(addr, PAGE_SIZE);
-						map(addr, page_address(pte_page(*npte)), PAGE_SIZE, r, w, x);
+						map(addr, page_address(pte_page(*npte)), 
+						    PAGE_SIZE, r, w, x);
+					else if(pte_page(*opte) != 
+						pte_page(*npte)){
+						munmap((void *) addr,
+						       PAGE_SIZE);
+						map(addr, page_address(pte_page(*npte)), 
+						    PAGE_SIZE, r, w, x);
 					}
 					else if(pte_val(*opte) != pte_val(*npte)){
-						protect(addr, PAGE_SIZE, r, w, x);
+						protect(addr, PAGE_SIZE, r, 
+							w, x);
 					}
-					else panic("Don't know why ptes are different");
+					else panic("Don't know why ptes are "
+						   "different");
 				}
 			}
-			else if(pte_present(*opte)) munmap(addr, PAGE_SIZE);
+			else if(pte_present(*opte)) 
+				munmap((void *) addr, PAGE_SIZE);
 			*opte = *npte;
 			addr += PAGE_SIZE;
 		}
 		else {
 			if(pmd_present(*opmd)){
-				munmap(addr, PTRS_PER_PMD * PTRS_PER_PTE * PAGE_SIZE);
+				munmap((void *) addr, PTRS_PER_PMD * 
+				       PTRS_PER_PTE * PAGE_SIZE);
 				pte_free((pte_t *) pmd_page(*opmd));
 				*opgd = *npgd;
 			}

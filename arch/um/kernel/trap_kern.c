@@ -29,30 +29,19 @@ unsigned long segv(unsigned long address, unsigned long ip, int is_write,
 	pte_t *pte;
 	unsigned long page;
 	int ok;
-	static unsigned long last_address = 0;
-	static int last_is_write = 0, last_nsyscalls;
-	static struct task_struct *last_task = NULL;
 
 	if(mm == NULL) panic("Segfault with no mm");
-	if((address != ip) && (address == last_address) && 
-	   (last_is_write == is_write) && (last_task == current) &&
-	   (last_nsyscalls == nsyscalls) &&
-	   (current->thread.fault_addr == NULL)){
-		panic("Double fault on 0x%lx - panicing because it wasn't "
-		      "fixed the first time\n", address);
-	}
-	last_address = address;
-	last_is_write = is_write;
-	last_task = current;
-	last_nsyscalls = nsyscalls;
 	down(&mm->mmap_sem);
 	vma = find_vma(mm, address);
 	ok = 1;
 	if(!vma) ok = 0;
 	else if(vma->vm_start > address){
-		if(((vma->vm_flags & VM_STACK_FLAGS) != VM_STACK_FLAGS) ||
-		   expand_stack(vma, address))
-			ok = 0;
+		if((vma->vm_flags & VM_STACK_FLAGS) != VM_STACK_FLAGS) ok = 0;
+		else if(expand_stack(vma, address)){
+			do_exit(SIGKILL);
+			up(&mm->mmap_sem);
+			return(0);
+		}
 	}
 	if(!ok){
 		if(current->thread.fault_addr != NULL){
@@ -65,9 +54,6 @@ unsigned long segv(unsigned long address, unsigned long ip, int is_write,
 		if(!is_user) 
 			panic("Kernel mode fault at addr 0x%lx, ip 0x%lx", 
 			      address, ip);
-		printk("process %d (%s) segfaulted at address 0x%lx, "
-		       "ip = 0x%lx\n", current->pid, current->comm, address, 
-		       ip);
 		si.si_signo = SIGSEGV;
 		si.si_code = SEGV_ACCERR;
 		si.si_addr = (void *) address;
@@ -104,6 +90,8 @@ unsigned long segv(unsigned long address, unsigned long ip, int is_write,
 			return(0);
 		}
 		pte = pte_offset(pmd, page);
+		pte_mkyoung(*pte);
+		if(is_write) pte_mkdirty(*pte);
 	} while(is_write && !pte_write(*pte));
 	if(is_write && !pte_write(*pte)) panic("page not writeable");
 	if(!is_write && !pte_present(*pte)){
@@ -165,7 +153,7 @@ void signal_usr1(int sig)
 {
 #ifdef CONFIG_PT_PROXY
 	if(debugger_pid == -1){
-		debugger_pid = start_debugger(&xterm_pid, 0, 0);
+		debugger_pid = start_debugger(linux_prog, &xterm_pid, 0, 0);
 		init_proxy(debugger_pid, 0, 0);
 	}
 #endif
@@ -187,7 +175,7 @@ int init_ptrace_proxy(int idle_pid, int *xterm_pid_out, int startup, int stop)
 {
 	int pid, status;
 
-	pid = start_debugger(xterm_pid_out, startup, stop);
+	pid = start_debugger(linux_prog, xterm_pid_out, startup, stop);
  	if(pid < 0) return(-1);
 	status = wait_for_stop(idle_pid, SIGSTOP, PTRACE_CONT);
 	init_proxy(pid, 1, status);
