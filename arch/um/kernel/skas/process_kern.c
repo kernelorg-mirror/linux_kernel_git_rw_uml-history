@@ -73,7 +73,7 @@ void release_thread_skas(struct task_struct *task)
 
 void exit_thread_skas(void)
 {
-	os_kill_process(current->thread.extern_pid);	
+	os_kill_process(current->thread.extern_pid, 1);
 }
 
 void fork_handler(int sig)

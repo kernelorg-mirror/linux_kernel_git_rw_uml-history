@@ -60,7 +60,7 @@ void *_switch_to_tt(void *prev, void *next)
 		panic("write of switch_pipe failed, errno = %d", -err);
 
 	reading = 1;
-	if(from->state == TASK_ZOMBIE) os_kill_process(os_getpid());
+	if(from->state == TASK_ZOMBIE) os_kill_process(os_getpid(), 0);
 
 	err = os_read_file(from->thread.mode.tt.switch_pipe[0], &c, sizeof(c));
 	if(err != sizeof(c))
@@ -98,7 +98,7 @@ void *_switch_to_tt(void *prev, void *next)
 
 void release_thread_tt(struct task_struct *task)
 {
-	os_kill_process(task->thread.extern_pid);
+	os_kill_process(task->thread.extern_pid, 0);
 }
 
 void exit_thread_tt(void)
@@ -242,14 +242,14 @@ void reboot_tt(void)
 {
 	current->thread.request.op = OP_REBOOT;
 	os_usr1_process(os_getpid());
-	os_kill_process(os_getpid());
+	os_kill_process(os_getpid(), 0);
 }
 
 void halt_tt(void)
 {
 	current->thread.request.op = OP_HALT;
 	os_usr1_process(os_getpid());
-	os_kill_process(os_getpid());
+	os_kill_process(os_getpid(), 0);
 }
 
 void initial_thread_cb_tt(void (*proc)(void *), void *arg)
