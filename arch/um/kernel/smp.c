@@ -118,6 +118,7 @@ void smp_commence(void)
 
 static int idle_proc(void *unused)
 {
+#ifndef CONFIG_MODE_SKAS
 	int cpu, err;
 
 	set_current(current);
@@ -144,11 +145,13 @@ static int idle_proc(void *unused)
 
 	init_idle();
 	cpu_idle();
+#endif
 	return(0);
 }
 
 static int idle_thread(int (*fn)(void *), int cpu)
 {
+#ifndef CONFIG_MODE_SKAS
 	struct task_struct *new_task;
 	int pid;
 	unsigned char c;
@@ -171,10 +174,14 @@ static int idle_thread(int (*fn)(void *), int cpu)
 			  sizeof(c)),
 		    ({ panic("skas mode doesn't support SMP"); }));
 	return(new_task->thread.mode.tt.extern_pid);
+#else 
+	panic("idle_thread called with skas mode enabled");
+#endif
 }
 
 void smp_boot_cpus(void)
 {
+#ifndef CONFIG_MODE_SKAS
 	int err;
 
 	set_bit(0, &cpu_online_map);
@@ -225,6 +232,7 @@ void smp_boot_cpus(void)
 			}
 		}
 	}
+#endif
 }
 
 int setup_profiling_timer(unsigned int multiplier)
