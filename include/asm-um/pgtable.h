@@ -211,9 +211,12 @@ static inline pte_t pte_mknewpage(pte_t pte)
 
 static inline void set_pte(pte_t *pteptr, pte_t pteval)
 {
-	*pteptr = pteval;
-	if(pte_present(*pteptr))
-		*pteptr = pte_mknewpage(pte_mknewprot(*pteptr));
+	/* If it's a swap entry, it needs to be marked _PAGE_NEWPAGE so
+	 * fix_range knows to unmap it.  _PAGE_NEWPROT is specific to
+	 * mapped pages.
+	 */
+	*pteptr = pte_mknewpage(pteval);
+	if(pte_present(*pteptr)) *pteptr = pte_mknewprot(*pteptr);
 }
 
 /*

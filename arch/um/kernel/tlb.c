@@ -54,7 +54,7 @@ static void fix_range(struct mm_struct *mm, unsigned long start_addr,
 				r = 0;
 				w = 0;
 			}
-			if(force || !pte_present(*npte) || pte_newpage(*npte)){
+			if(force || pte_newpage(*npte)){
 				if(munmap((void *) addr, PAGE_SIZE) < 0)
 					panic("munmap failed, errno = %d\n",
 					      errno);
