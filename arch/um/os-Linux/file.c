@@ -120,7 +120,10 @@ int os_read_file(int fd, void *buf, int len)
 		return(-EFAULT);
 #endif
 
-	n = read(fd, buf, len);
+	do {
+		n = read(fd, buf, len);
+	} while((n < 0) && (errno == EINTR));
+
 	if(n < 0)
 		return(-errno);
 	return(n);
@@ -138,7 +141,10 @@ int os_write_file(int fd, void *buf, int count)
 		return(-EFAULT);
 #endif
 
-	n = write(fd, buf, count);
+	do {
+		n = write(fd, buf, count);
+	} while((n < 0) && (errno == EINTR));
+
 	if(n < 0)
 		return(-errno);
 	return(n);
