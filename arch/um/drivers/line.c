@@ -325,6 +325,11 @@ void line_register_devfs(struct lines *set, struct line_driver *line_driver,
 	   (driver->termios_locked == NULL))
 		panic("Failed to allocate driver table");
 
+	memset(driver->table, 0, n * sizeof(driver->table[0]));
+	memset(driver->termios, 0, n * sizeof(driver->termios[0]));
+	memset(driver->termios_locked, 0, 
+	       n * sizeof(driver->termios_locked[0]));
+
 	driver->write_room = line_write_room;
 	driver->init_termios = tty_std_termios;
 
