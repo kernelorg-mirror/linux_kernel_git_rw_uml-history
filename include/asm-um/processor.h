@@ -16,7 +16,7 @@ struct task_struct;
 
 struct mm_struct;
 
-#define current_text_addr() (0L)
+#define current_text_addr() ((void *) 0)
 
 struct thread_struct {
 	int extern_pid;
