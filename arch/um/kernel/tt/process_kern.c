@@ -402,12 +402,12 @@ static int start_kernel_proc(void *unused)
 
 void set_tracing(void *task, int tracing)
 {
-	((struct task_struct *) task)->thread.tracing = tracing;
+	((struct task_struct *) task)->thread.mode.tt.tracing = tracing;
 }
 
 int is_tracing(void *t)
 {
-	return (((struct task_struct *) t)->thread.tracing);
+	return (((struct task_struct *) t)->thread.mode.tt.tracing);
 }
 
 int set_user_mode(void *t)
@@ -415,7 +415,8 @@ int set_user_mode(void *t)
 	struct task_struct *task;
 
 	task = t ? t : current;
-	if(task->thread.tracing) return(1);
+	if(task->thread.mode.tt.tracing) 
+		return(1);
 	task->thread.request.op = OP_TRACE_ON;
 	os_usr1_process(os_getpid());
 	return(0);

@@ -24,6 +24,7 @@ struct mm_struct;
 
 #ifdef CONFIG_MODE_TT
 struct proc_tt_mode {
+	int tracing;
 	int switch_pipe[2];
 	int singlestep_syscall;
 };
@@ -38,7 +39,6 @@ struct proc_skas_mode {
 
 struct thread_struct {
 	int extern_pid;
-	int tracing;
 	int forking;
 	unsigned long kernel_stack;
 	int nsyscalls;
@@ -81,7 +81,6 @@ struct thread_struct {
 #define INIT_THREAD \
 { \
 	extern_pid:		-1, \
-	tracing:		0, \
 	forking:		0, \
 	kernel_stack:		0, \
 	nsyscalls:		0, \
