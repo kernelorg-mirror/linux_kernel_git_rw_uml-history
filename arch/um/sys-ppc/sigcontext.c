@@ -24,8 +24,11 @@ void fill_in_sigcontext(void *scontext, struct sys_pt_regs *regs,
         sc->regs->trap = err;
         sc->regs->dar = cr2;
 #endif
-        *(sc->regs) = *regs;
-        // DAR, DSISR, RESULT?
+	/* This is a bit of a hack; there's some confusion with the
+	 * various definitions of [sys_]pt_regs, and everything isn't
+	 * quite coming together quite right. */
+	memcpy(sc->regs, regs, sizeof(struct sys_pt_regs));
+        /*(sc->regs) = *regs; */
 }
 
 /*

@@ -1,7 +1,7 @@
 OBJ = sys.o
 
 OBJS = checksum.o ldt.o old-checksum.o ptrace.o ptrace_user.o semaphore.o \
-	sigcontext.o syscalls.o
+	sigcontext.o syscalls.o sysrq.o
 OX_OBJS = ksyms.o
 
 SYMLINKS = semaphore.c old-checksum.c checksum.S

@@ -11,6 +11,8 @@
 	struct sigcontext name; \
 	name.regs = &name##_regs
 
+#define DSISR_WRITE 0x02000000
+
 #define SC_FAULT_ADDR(sc) ({ \
 		struct sigcontext_struct *_sc = (sc); \
 		long retval = -1; \
@@ -29,7 +31,23 @@
 		retval; \
 	})
 
-#define SC_FAULT_WRITE(sc) (!!(((sc)->regs->dsisr) & 0x02000000))
+#define SC_FAULT_WRITE(sc) ({ \
+		struct sigcontext_struct *_sc = (sc); \
+		long retval = -1; \
+		switch (_sc->regs->trap) { \
+		case 0x300: \
+			/* data exception */ \
+			retval = !!(_sc->regs->dsisr & DSISR_WRITE); \
+			break; \
+		case 0x400: \
+			/* instruction exception: not a write */ \
+			retval = 0; \
+			break; \
+		default: \
+			panic("SC_FAULT_ADDR: unhandled trap type\n"); \
+		} \
+		retval; \
+	})
 
 #define SC_IP(sc) ((sc)->regs->nip)
 #define SC_SP(sc) ((sc)->regs->gpr[1])

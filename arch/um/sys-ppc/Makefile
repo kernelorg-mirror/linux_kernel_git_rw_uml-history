@@ -14,7 +14,7 @@ $(OBJ): $(OBJS)
 	rm -f $@
 	$(LD) $(LINKFLAGS) --start-group $^ --end-group -o $@
 
-ptrace.o: ptrace.c
+ptrace_user.o: ptrace_user.c
 	$(CC) -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
 
 sigcontext.o: sigcontext.c
