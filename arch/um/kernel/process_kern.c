@@ -220,7 +220,7 @@ void *_switch_to(void *prev, void *next)
 void do_bh(void)
 {
 #ifndef CONFIG_SMP
-	if (softirq_active(0) & softirq_mask(0)){
+	if (softirq_pending(0)){
 		do_softirq();
 		unblock_signals();
 	}
