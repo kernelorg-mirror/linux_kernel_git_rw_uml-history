@@ -73,6 +73,7 @@ config.c : config.c.in $(TOPDIR)/.config
 	$(PERL) -e $(QUOTE) < config.c.in > $@
 
 clean:
+	$(RM) config.c
 
 modules:
 
