@@ -93,7 +93,9 @@ void mconsole_interrupt(int irq, void *dev_id, struct pt_regs *regs)
 			}
 		}
 	}
-	if(!list_empty(&mc_requests)) schedule_task(&mconsole_task);
+
+	if(!list_empty(&mc_requests))
+		schedule_task(&mconsole_task);
 	reactivate_fd(fd, MCONSOLE_IRQ);
 }
 
