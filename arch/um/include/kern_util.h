@@ -1,5 +1,5 @@
 /* 
- * Copyright (C) 2000 Jeff Dike (jdike@karaya.com)
+ * Copyright (C) 2000, 2001, 2002 Jeff Dike (jdike@karaya.com)
  * Licensed under the GPL
  */
 
@@ -89,7 +89,6 @@ extern int user_context(unsigned long sp);
 extern void timer_irq(int user_mode);
 extern void set_repeat_syscall(void *task, int again);
 extern int get_repeat_syscall(void *t);
-extern void force_flush_all(void);
 extern void unprotect_stack(unsigned long stack);
 extern void kern_start_exec(int new_pid);
 extern void do_exitcalls(void);
@@ -102,8 +101,8 @@ extern void bad_segv(unsigned long address, unsigned long ip, int is_write);
 extern int config_gdb(char *str);
 extern int remove_gdb(void);
 extern char *uml_strdup(char *string);
-extern void unprotect_kernel_mem(void);
-extern void protect_kernel_mem(void);
+extern void unprotect_kernel_mem(int delay_signals);
+extern void protect_kernel_mem(int delay_signals);
 extern unsigned long get_kmem_end(void);
 extern void set_kmem_end(unsigned long);
 extern void *diff_stacks(int size, char *stack1, struct sys_pt_regs *regs1, 
@@ -116,6 +115,7 @@ extern int pid_to_processor_id(int pid);
 extern void set_current(void *t);
 extern void lock_signalled_task(void *t);
 extern void IPI_handler(int cpu);
+extern int jail_setup(char *line, int *add);
 
 #endif
 

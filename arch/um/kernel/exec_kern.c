@@ -13,6 +13,7 @@
 #include "kern_util.h"
 #include "kern.h"
 #include "irq_user.h"
+#include "tlb.h"
 
 static void check_vma(unsigned long addr)
 {
