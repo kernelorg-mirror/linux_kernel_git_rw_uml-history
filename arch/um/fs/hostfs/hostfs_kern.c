@@ -435,7 +435,7 @@ static struct inode *get_inode(struct super_block *sb, struct dentry *dentry,
 	char *name;
 	int type, err = -ENOMEM, rdev;
 
-	inode = get_empty_inode();
+	inode = new_inode(sb);
 	if(inode == NULL) 
 		goto out;
 

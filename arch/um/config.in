@@ -88,6 +88,8 @@ source drivers/md/Config.in
 
 source drivers/mtd/Config.in
 
+source lib/Config.in
+
 mainmenu_option next_comment
 comment 'Kernel hacking'
 bool 'Debug memory allocations' CONFIG_DEBUG_SLAB
