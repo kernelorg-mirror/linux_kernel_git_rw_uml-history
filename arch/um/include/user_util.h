@@ -86,12 +86,6 @@ extern void setup_input(void);
 extern int exit_kernel(int pid, void *task);
 extern int get_pty(void);
 extern void save_signal_state(int *sig_ptr);
-extern int activate_fd(int irq, int fd, void *dev_id);
-extern void reactivate_fd(int fd);
-extern void free_irq_by_dev(void *dev_id);
-extern void free_irq_by_fd(int fd);
-extern void forward_interrupts(int pid);
-extern void init_irq_signals(int on_sigstack);
 extern void *um_kmalloc(int size);
 extern int raw(int fd, int complain);
 extern void cooked(int fd);
@@ -102,7 +96,6 @@ extern int get_one_stack(int (*proc)(void *), void *arg, char **stack_out,
 extern void setup_machinename(char *machine_out);
 extern void setup_hostinfo(void);
 extern void add_arg(char *cmd_line, char *arg);
-extern void sigio_handler(int sig, void *sc, int usermode);
 extern void init_new_thread(void *sig_stack, void (*usr1_handler)(int));
 extern void start_exec(int old_pid, int new_pid, int *error, 
 		       struct sys_pt_regs *regs);

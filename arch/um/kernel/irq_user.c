@@ -172,7 +172,7 @@ void free_irq_by_fd(int fd)
 	free_irq_by_cb(same_fd, &fd);
 }
 
-void reactivate_fd(int fd)
+static struct irq_fd *find_irq_by_fd(int fd, int *index_out)
 {
 	struct irq_fd *irq;
 	int i = 0;
@@ -182,15 +182,26 @@ void reactivate_fd(int fd)
 		i++;
 	}
 	if(irq == NULL){
-		printk("reactivate_fd doesn't have descriptor %d\n", fd);
-		return;
+		printk("find_irq_by_fd doesn't have descriptor %d\n", fd);
+		return(NULL);
 	}
 	if(pollfds[i].fd != fd){
-		printk("reactivate_fd - mismatch between active_fds and "
+		printk("find_irq_by_fd - mismatch between active_fds and "
 		       "pollfds, fd %d vs %d, need %d\n", irq->fd, 
 		       pollfds[i].fd, fd);
-		return;
+		return(NULL);
 	}
+	*index_out = i;
+	return(irq);
+}
+
+void reactivate_fd(int fd)
+{
+	struct irq_fd *irq;
+	int i;
+
+	irq = find_irq_by_fd(fd, &i);
+	if(i == -1) return;
 	pollfds[i].events = irq->events;
 }
 

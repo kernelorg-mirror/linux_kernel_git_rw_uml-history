@@ -158,7 +158,7 @@ static int con_write(struct tty_struct * tty, int from_user,
 	return(write_chan(&vts[line].chan_list, buf, count));
 }
 
-static int write_room(struct tty_struct * tty)
+static int write_room(struct tty_struct *tty)
 {
 	return(1024);
 }

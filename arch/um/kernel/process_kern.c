@@ -31,6 +31,7 @@
 #include "signal_kern.h"
 #include "signal_user.h"
 #include "init.h"
+#include "irq_user.h"
 
 struct cpu_task cpu_tasks[NR_CPUS] = { [0 ... NR_CPUS - 1] = { -1, NULL } };
 

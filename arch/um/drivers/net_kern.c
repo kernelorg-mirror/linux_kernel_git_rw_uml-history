@@ -33,6 +33,7 @@
 #include "mcast_kern.h"
 #include "mconsole_kern.h"
 #include "init.h"
+#include "irq_user.h"
 
 LIST_HEAD(opened);
 

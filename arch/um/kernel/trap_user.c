@@ -28,6 +28,8 @@
 #include "sigcontext.h"
 #include "sysdep/sigcontext.h"
 #include "init.h"
+#include "chan_user.h"
+#include "irq_user.h"
 
 static void signal_segv(int sig)
 {

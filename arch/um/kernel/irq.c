@@ -25,6 +25,7 @@
 #include "asm/errno.h"
 #include "asm/uaccess.h"
 #include "user_util.h"
+#include "irq_user.h"
 
 static void register_irq_proc (unsigned int irq);
 

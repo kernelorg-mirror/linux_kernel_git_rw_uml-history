@@ -90,10 +90,6 @@ int xterm_open(int input, int output, void *d)
 	info.pid_out = &data->pid;
 	info.title = data->title;
 	tracing_cb(xterm_tramp, &info);
-#ifdef notdef
-	while((read(slave, &c, sizeof(c)) == sizeof(c)) && (c != '\n'))
-		printk("From xterm : '%c'\n", c);;
-#endif
 	tcsetattr(slave, TCSADRAIN, &tt);
 	close(master);
 	if(data->raw) raw(slave, 0);

@@ -27,6 +27,7 @@
 #include "kern.h"
 #include "mconsole_kern.h"
 #include "init.h"
+#include "irq_user.h"
 
 extern __u64 file_size(char *file);
 

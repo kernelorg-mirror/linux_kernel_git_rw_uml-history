@@ -29,6 +29,7 @@
 #include "signal_user.h"
 #include "sysdep/ptrace.h"
 #include "sysdep/sigcontext.h"
+#include "irq_user.h"
 
 void stop_pid(int pid)
 {
