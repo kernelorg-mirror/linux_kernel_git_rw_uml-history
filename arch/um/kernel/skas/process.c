@@ -16,6 +16,7 @@
 #include "user.h"
 #include "skas.h"
 #include "skas_ptrace.h"
+#include "sysdep/sigcontext.h"
 
 unsigned long exec_regs[FRAME_SIZE];
 
@@ -28,7 +29,7 @@ static void handle_segv(int pid)
 	if(err)
 		panic("handle_segv - PTRACE_FAULTINFO failed, errno = %d\n",
 		      errno);
-	segv(fault.addr, 0, fault.is_write, 1, NULL);
+	segv(fault.addr, 0, FAULT_WRITE(fault.is_write), 1, NULL);
 }
 
 static void handle_trap(int pid, struct uml_pt_regs *regs)
@@ -101,6 +102,7 @@ void userspace(int pid, struct uml_pt_regs *regs)
 			        printk("userspace - child stopped with signal "
 				       "%d\n", WSTOPSIG(status));
 			}
+			interrupt_end();
 		}
 		err = ptrace(PTRACE_SYSCALL, pid, 0, 0);
 		if(err)
