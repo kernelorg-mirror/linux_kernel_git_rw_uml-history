@@ -30,7 +30,6 @@ struct thread_struct {
 	int tracing;
 	int forking;
 	unsigned long kernel_stack;
-	struct signal_context *signal_context;
 	int nsyscalls;
 	struct pt_regs regs;
 	unsigned long cr2;
@@ -66,7 +65,6 @@ struct thread_struct {
 	tracing:		0, \
 	forking:		0, \
 	kernel_stack:		0, \
-	signal_context:		NULL, \
 	nsyscalls:		0, \
         regs:		   	EMPTY_REGS, \
 	cr2:			0, \
@@ -151,8 +149,8 @@ extern struct cpuinfo_um cpu_data[];
 #define current_cpu_data boot_cpu_data
 #endif
 
-#define KSTK_EIP(tsk) (0)
-#define KSTK_ESP(tsk) (0)
+#define KSTK_EIP(tsk) (PT_REGS_IP(&tsk->thread.regs))
+#define KSTK_ESP(tsk) (PT_REGS_SP(&tsk->thread.regs))
 #define get_wchan(p) (0)
 
 #endif
