@@ -404,7 +404,8 @@ void chan_interrupt(struct list_head *chans, struct tq_struct *task,
 		chan = list_entry(ele, struct chan, list);
 		if(!chan->input || (chan->ops->read == NULL)) continue;
 		do {
-			if(tty->flip.count >= TTY_FLIPBUF_SIZE){
+			if((tty != NULL) && 
+			   (tty->flip.count >= TTY_FLIPBUF_SIZE)){
 				queue_task(task, &tq_timer);
 				goto out;
 			}
