@@ -275,12 +275,12 @@ int get_pty(void)
 	info.fd = fd;
 	tracing_cb(grantpt_cb, &info);
 	if(info.res < 0){
-		printk("get_ptr : Couldn't grant pty - errno = %d\n", 
+		printk("get_pty : Couldn't grant pty - errno = %d\n", 
 		       info.err);
 		return(-1);
 	}
 	if(unlockpt(fd) < 0){
-		printk("get_ptr : Couldn't unlock pty - errno = %d\n", errno);
+		printk("get_pty : Couldn't unlock pty - errno = %d\n", errno);
 		return(-1);
 	}
 	return(fd);
