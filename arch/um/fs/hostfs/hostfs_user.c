@@ -67,23 +67,26 @@ int open_file(char *path, int r, int w)
 	else return(fd);
 }
 
-void *open_dir(char *path, int *err_out)
+void *open_dir(char *path, int *err_out, unsigned long *pos_out)
 {
 	DIR *dir;
 
 	dir = opendir(path);
 	*err_out = errno;
+	if(dir != NULL) *pos_out = telldir(dir);
 	return(dir);
 }
 
-char *read_dir(void *stream, int pos, int *len_out)
+char *read_dir(void *stream, unsigned long *pos, int *len_out)
 {
 	DIR *dir = stream;
 	struct dirent *ent;
 
+	seekdir(dir, *pos);
 	ent = readdir(dir);
 	if(ent == NULL) return(NULL);
 	*len_out = strlen(ent->d_name);
+	*pos = telldir(dir);
 	return(ent->d_name);
 }
 
