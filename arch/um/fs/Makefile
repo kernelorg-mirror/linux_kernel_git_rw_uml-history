@@ -18,3 +18,5 @@ include $(TOPDIR)/Rules.make
 dep:
 
 clean:
+
+archmrproper:

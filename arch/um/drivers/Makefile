@@ -49,4 +49,6 @@ fastdep:
 
 dep:
 
+archmrproper:
+
 include $(TOPDIR)/Rules.make
