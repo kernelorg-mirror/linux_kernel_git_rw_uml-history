@@ -107,6 +107,65 @@ void set_cmdline(char *cmd)
 	       argv1_end - argv1_begin - strlen(argv1_begin));  
 }
 
+static char *usage_string = 
+"User Mode Linux v%s"
+" available at http://user-mode-linux.sourceforge.net/\n\n"
+"--help\n    Gives this help lines\n"
+"--version\n    Gives the version # of the compiled kernel\n"
+"root=<file containing the root fs>\n"
+"    This is actually used by the generic kernel in exactly the same\n"
+"    way as in any other kernel. If you configure a number of block\n"
+"    devices and want to boot off something other than ubd0, you \n"
+"    would use something like:\n"
+"        root=/dev/ubd5\n\n"
+"mem=<Amount of desired ram>\n"
+"    This controls how much \"physical\" memory the kernel allocates\n"
+"    for the system. The size is specified as a number followed by\n"
+"    one of 'k', 'K', 'm', 'M', which have the obvious meanings.\n"
+"    This is not related to the amount of memory in the physical\n"
+"    machine. It can be more, and the excess, if it's ever used, will\n"
+"    just be swapped out.\n        Example: mem=64M\n\n"
+#ifdef CONFIG_SMP
+"ncpus=<# of desired CPUs>\n"
+"    This tells an SMP kernel how many virtual processors to start.\n"
+"    Currently, this has no effect because SMP isn't enabled.\n\n" 
+#endif
+"debugtrace\n"
+"    Causes the tracing thread to pause until it is attached by a\n"
+"    debugger and continued. This is mostly for debugging crashes\n"
+"    early during boot, and should be pretty much obsoleted by\n"
+"    the debug switch.\n\n"
+"debug\n"
+"    Starts up the kernel under the control of gdb. See the \n"
+"    kernel debugging tutorial and the debugging session pages\n"
+"    at http://user-mode-linux.sourceforge.net/ for more information\n\n"
+"umn=<ip-address>\n"
+"    This sets the ip address of the host side of the slip device \n"
+"    that the umn device configures. This is necessary if you want\n"
+"    to set up networking, but your local net isn't 192.168.0.x,\n"
+"    or you want to run multiple virtual machines on a network,\n"
+"    in which case, you need to assign different ip addresses to the\n"
+"    different machines.\n\n"
+"ubd<n>=<filename>\n"
+"    This is used to associate a device with a file in the underlying\n"
+"    filesystem. Usually, there is a filesystem in the file, but \n"
+"    that's not required. Swap devices containing swap files can be\n"
+"    specified like this. Also, a file which doesn't contain a\n"
+"    filesystem can have its contents read in the virtual \n"
+"    machine by running dd on the device. n must be in the range\n"
+"    0 to 7. Appending an 'r' to the number will cause that device\n"
+"    to be mounted read-only. For example ubd1r=./ext_fs\n\n"
+"ubd=<number>\n"
+"    This causes the ubd device to take over a different major\n"
+"    number than the one assigned to it. This is useful for making\n"
+"    it appear to be an \"hd\" device.\n\n";
+
+static void Usage(void)
+{
+	printf(usage_string, system_utsname.release);
+	exit(0);
+}
+
 extern unsigned long _stext, _etext, _sdata, _edata, __bss_start, _end;
 extern int debug_trace;
 
@@ -160,9 +219,12 @@ int linux_main(int argc, char **argv)
 			create_pid_file(&argv[i][strlen("umid=")]);
 		}
 		else if(!strcmp(argv[i], "--version")){
-			printf("%s\n", system_utsname.release);
+                        printf("%s\n", system_utsname.release);
 			exit(0);
 		}
+		else if(!strcmp(argv[i], "--help")){
+                        Usage();
+                }
 		if(add) add_arg(saved_command_line, argv[i]);
 	}
 	if(have_root == 0) add_arg(saved_command_line, DEFAULT_COMMAND_LINE);
