@@ -37,7 +37,13 @@ unsigned long thread_saved_pc(struct thread_struct *thread)
 }
 
 int get_cpuinfo(char * buffer){
-	sprintf(buffer, "processor: user-mode\n");
+	char *p = buffer;
+	p += sprintf(p, "processor\t: user-mode\n");
+	p += sprintf(p, "bogomips\t: %lu.%02lu\n",
+			loops_per_jiffy/(500000/HZ),
+			(loops_per_jiffy/(5000/HZ)) % 100);
+	p += sprintf(p, "host\t\t: %s\n", host_info);
+
 	return(strlen(buffer));
 }
 
@@ -151,14 +157,19 @@ int linux_main(int argc, char **argv)
 			ncpus = strtoul(argv[i] + strlen("ncpus="), NULL, 10);
 #endif
 		else if(!strcmp(argv[i], "debugtrace")) debug_trace = 1;
-		else if(!strcmp(argv[i], "debug=go")){
-			debug = 1;
-			debug_stop = 0;
-			add = 0;
-		}
-		else if(!strcmp(argv[i], "debug")){
+		else if(!strncmp(argv[i], "debug", strlen("debug"))){
 			debug = 1;
 			debug_stop = 1;
+			if(!strcmp(argv[i], "debug=go")){
+				debug_stop = 0;
+				add = 0;
+			}
+		}
+		else if(!strncmp(argv[i], "gdb=", strlen("gdb=")))
+			gdb_init = &argv[i][strlen("gdb=")];
+		else if(!strcmp(argv[i], "--version")){
+			printf("%s\n", system_utsname.release);
+			exit(0);
 		}
 		if(add) add_arg(saved_command_line, argv[i]);
 	}
@@ -203,6 +214,7 @@ void setup_arch(char **cmdline_p)
 	paging_init();
 	*cmdline_p = saved_command_line;
 	current->thread.real_mm = &init_real_mm;
+	setup_hostinfo();
 }
 
 void check_bugs(void)
