@@ -107,21 +107,6 @@ int signals(int (*init_proc)(void *), void *sp)
 				xterm_pid = -1;
 				debugger_pid = -1;
 			}
-			sig = WSTOPSIG(status);
-			if(sig != SIGTRAP){
-				if(signal_index == 1024){
-					signal_index = 0;
-					last_index = 1023;
-				}
-				else last_index = signal_index - 1;
-				signal_record[signal_index].pid = pid;
-				gettimeofday(&signal_record[signal_index].time,
-					     NULL);
-				signal_record[signal_index].addr = 
-					ptrace(PTRACE_PEEKUSER, pid, EIP * 4, 
-					       0);
-				signal_record[signal_index++].signal = sig;
-			}
 			debugger_signal(status, current_external_pid());
 			continue;
 		}
@@ -235,8 +220,11 @@ int signals(int (*init_proc)(void *), void *sp)
 			if(tracing != 0) cont_type = PTRACE_SYSCALL;
 			else cont_type = PTRACE_CONT;
 			if(ptrace(cont_type, pid, 0, sig) != 0){
-				panic("ptrace failed to continue process - "
-				      "errno = %d\n", errno);
+				sleep(1);
+				if(ptrace(cont_type, pid, 0, sig) != 0){
+					panic("ptrace failed to continue "
+					      "process - errno = %d\n", errno);
+				}
 			}
 		}
 	}
