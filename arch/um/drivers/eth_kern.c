@@ -169,9 +169,9 @@ static int uml_net_open(struct net_device *dev)
 		lp->net_num);
 
 	if (lp->socket < 0) {
+		printk("uml_net_open: failed(%d)\n", lp->socket);
 		lp->socket = 0;
 		spin_unlock(&lp->lock);
-		printk("uml_net_open: failed(%d)\n", lp->socket);
 		return -ENETUNREACH;
 	}
 
