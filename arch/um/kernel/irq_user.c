@@ -20,17 +20,18 @@ struct irq_fd {
 	int fd;
 	int irq;
 	int pid;
+	int active;
 };
 
 static struct irq_fd *active_fds = NULL;
 static fd_set active_fd_mask;
 static int max_fd = -1;
+static fd_set fds;
 
 void sigio_handler(int sig)
 {
 	struct irq_fd *irq_fd;
 	struct timeval tv;
-	fd_set fds;
 	int i, n, user_mode;
 
 	user_mode = set_user_thread(NULL, 0, 0);
@@ -50,7 +51,13 @@ void sigio_handler(int sig)
 		if(FD_ISSET(i, &fds)) FD_CLR(i, &active_fd_mask);
 	}
 	for(irq_fd=active_fds;irq_fd != NULL;irq_fd = irq_fd->next){
-		if(FD_ISSET(irq_fd->fd, &fds)) do_IRQ(irq_fd->irq, user_mode);
+		if(FD_ISSET(irq_fd->fd, &fds)) irq_fd->active = 1;
+	}
+	for(irq_fd=active_fds;irq_fd != NULL;irq_fd = irq_fd->next){
+		if(irq_fd->active){
+			irq_fd->active = 0;
+			do_IRQ(irq_fd->irq, user_mode);
+		}
 	}
 	if(user_mode){
 		interrupt_end();
@@ -90,6 +97,7 @@ int activate_fd(int irq, int fd, void *dev_id)
 	new_fd->irq = irq;
 	new_fd->fd = fd;
 	new_fd->pid = current_external_pid();
+	new_fd->active = 0;
 	active_fds = new_fd;
 	if(fd > max_fd) max_fd = fd;
 	FD_SET(fd, &active_fd_mask);
