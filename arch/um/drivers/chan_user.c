@@ -114,7 +114,7 @@ static void winch_handler(int sig)
 static int winch_thread(int pty_fd, int pipe_fd)
 {
 	sigset_t sigs;
-	char c;
+	char c = 1;
 
 	if(write(pipe_fd, &c, sizeof(c)) != sizeof(c))
 		printk("winch_thread : failed to write synchronization "
@@ -159,7 +159,7 @@ static int tracer_winch[2];
 
 static void tracer_winch_handler(int sig)
 {
-	char c;
+	char c = 1;
 
 	if(write(tracer_winch[1], &c, sizeof(c)) != sizeof(c))
 		printk("tracer_winch_handler - write failed, errno = %d\n",
@@ -212,7 +212,7 @@ void register_winch(int fd, void *device_data)
 {
 	struct winch_data data;
 	int pid;
-	char c;
+	char c = 1;
 
 	data = ((struct winch_data) { fd :		fd,
 				      device_data : 	device_data,
@@ -222,7 +222,7 @@ void register_winch(int fd, void *device_data)
 	pid = tcgetpgrp(fd);
 	if(pid == tracing_pid)
 		register_winch_irq(tracer_winch[0], -1, device_data);
-	else {
+	else if(pid == -1){
 		tracing_cb(winch_tramp, &data);
 		if(data.fd_out != -1){
 			register_winch_irq(data.fd_out, data.pid_out, 
