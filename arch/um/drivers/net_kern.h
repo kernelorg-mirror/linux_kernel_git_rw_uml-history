@@ -1,0 +1,27 @@
+#ifndef __UM_NET_KERN_H
+#define __UM_NET_KERN_H
+
+#include "linux/netdevice.h"
+#include "linux/skbuff.h"
+#include "linux/socket.h"
+
+struct net_kern_info {
+	struct net_device *(*init)(int);
+	unsigned short (*protocol)(struct sk_buff *);
+	int (*set_mac)(struct sockaddr *hwaddr, void *);
+	int type;
+	int flags;
+};
+
+#endif
+
+/*
+ * Overrides for Emacs so that we follow Linus's tabbing style.
+ * Emacs will notice this stuff at the end of the file and automatically
+ * adjust the settings for this buffer only.  This must remain at the end
+ * of the file.
+ * ---------------------------------------------------------------------------
+ * Local variables:
+ * c-file-style: "linux"
+ * End:
+ */
