@@ -423,7 +423,7 @@ void irq_handler_common(int sig, struct sigcontext *sc)
 	int save_errno = errno, save_timer = timer_on, save_user;
 
 	save_user = user_context(SC_SP(sc));
-	if(save_user) unprotect_kernel_mem(0);
+	unprotect_kernel_mem(0);
 	timer_on = 0;
 	r = (struct uml_pt_regs *) TASK_REGS(get_current());
 	save_regs = *r;
@@ -458,7 +458,7 @@ void sig_handler(int sig, struct sigcontext sc)
 	int save_errno = errno, save_timer = timer_on, save_user;
 
 	save_user = user_context(SC_SP(&sc));
-	if(save_user) unprotect_kernel_mem(0);
+	unprotect_kernel_mem(0);
 	timer_on = 0;
 	r = (struct uml_pt_regs *) TASK_REGS(get_current());
 	save_regs = *r;
