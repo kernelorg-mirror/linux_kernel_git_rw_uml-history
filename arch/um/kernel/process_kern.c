@@ -252,6 +252,7 @@ void exit_thread(void)
 }
 
 char *generic_stack = NULL;
+char *generic_stack_mask = NULL;
 int generic_stack_size = 0;
 struct sys_pt_regs generic_regs;
 struct sys_pt_regs generic_regs_mask;
@@ -636,20 +637,23 @@ void not_implemented(void)
 EXPORT_SYMBOL(not_implemented);
 
 void *diff_stacks(int size, char *stack1, struct sys_pt_regs *regs1, 
-		  char *stack2, struct sys_pt_regs *regs2,
+		  char *stack2, struct sys_pt_regs *regs2, char **mask_out,
 		  struct sys_pt_regs *regs_out, 
-		  struct sys_pt_regs *regs_out_mask)
+		  struct sys_pt_regs *regs_mask_out)
 {
+	char *mask;
 	void *new;
 	unsigned long s1, s2, n1, n2, off1, off2, i;
 
 	s1 = (unsigned long) stack1;
 	s2 = (unsigned long) stack2;
 	new = malloc(size);
-	if(new == NULL){
-		perror("diff_stacks : allocating new stack");
+	mask = malloc(size);
+	if((new == NULL) || (mask == NULL)){
+		perror("diff_stacks : allocating new stack and mask");
 		exit(1);
 	}
+	memset(mask, 0, size);
 	for(i = PAGE_SIZE - size; i < PAGE_SIZE - sizeof(void *); i++){
 		/* This is horribly word-length- and byte-order-dependent */
 		n1 = stack1[i] | (stack1[i + 1] << 8) |
@@ -670,14 +674,15 @@ void *diff_stacks(int size, char *stack1, struct sys_pt_regs *regs1,
 		off1 = n1 & ~PAGE_MASK;
 		off2 = n2 & ~PAGE_MASK;
 		if((off1 == off2) && (off1 > PAGE_SIZE - size)){
-			printf("Found a frame pointer on the stack\n");
-			exit(1);
+			*((unsigned long *) &stack1[i]) -= s1 + PAGE_SIZE;
+			mask[i - (PAGE_SIZE - size)] = 1;
+			i += sizeof(unsigned long);
 		}
 	}
 	memcpy((char *) new, &stack1[PAGE_SIZE - size], size);
 	for(i = 0; i < sizeof(regs1->regs)/sizeof(regs1->regs[0]); i++){
 		regs_out->regs[i] = regs1->regs[i];
-		regs_out_mask->regs[i] = 0;
+		regs_mask_out->regs[i] = 0;
 		if((regs1->regs[i] == regs2->regs[i]) || 
 		   ((regs1->regs[i] & PAGE_MASK) != s1) || 
 		   ((regs2->regs[i] & PAGE_MASK) != s2)) continue;
@@ -685,9 +690,10 @@ void *diff_stacks(int size, char *stack1, struct sys_pt_regs *regs1,
 		off2 = regs2->regs[i] & ~PAGE_MASK;
 		if((off1 == off2) && (off1 >= PAGE_SIZE - size)){
 			regs_out->regs[i] = regs1->regs[i] - s1 - PAGE_SIZE;
-			regs_out_mask->regs[i] = 1;
+			regs_mask_out->regs[i] = 1;
 		}
 	}
+	*mask_out = mask;
 	return(new);
 }
 
@@ -704,7 +710,8 @@ void setup_kernel_stack(void)
 	}
 
 	generic_stack = diff_stacks(size, stack1, &regs1, stack2, &regs2, 
-				    &generic_regs, &generic_regs_mask);
+				    &generic_stack_mask, &generic_regs, 
+				    &generic_regs_mask);
 	generic_stack_size = size;
 
 	if((munmap(stack1, PAGE_SIZE) < 0) || 

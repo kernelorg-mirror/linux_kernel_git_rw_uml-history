@@ -20,13 +20,13 @@
 extern int timer_on;
 
 char *signal_stack = NULL;
+char *signal_stack_mask = NULL;
 int signal_stack_size = 0;
 struct sys_pt_regs signal_regs;
 struct sys_pt_regs signal_regs_mask;
 
 static int setup_signal_tramp(void *stack)
 {
-	printk("Signal stack = %p\n", stack);
 	set_sigstack(stack, page_size());
 	set_handler(SIGUSR1, alt_stack_handler, SA_ONSTACK, -1);
 	usr1_pid(getpid());
@@ -40,10 +40,8 @@ void setup_signal_stack(void)
 
 	sigstack1 = mmap(NULL, page_size(), PROT_READ | PROT_WRITE | PROT_EXEC,
 			 MAP_SHARED | MAP_ANONYMOUS, -1, 0);
-	printk("sigstack1 = %p\n", sigstack1);
 	sigstack2 = mmap(NULL, page_size(), PROT_READ | PROT_WRITE | PROT_EXEC,
 			 MAP_SHARED | MAP_ANONYMOUS, -1, 0);
-	printk("sigstack2 = %p\n", sigstack2);
 	if((sigstack1 == MAP_FAILED) || (sigstack2 == MAP_FAILED)){
 		perror("setup_signal_stack : couldn't mmap stacks");
 		exit(1);		
@@ -56,7 +54,8 @@ void setup_signal_stack(void)
 	}
 
 	signal_stack = diff_stacks(size, sigstack1, &regs1, sigstack2, &regs2, 
-				   &signal_regs, &signal_regs_mask);
+				   &signal_stack_mask, &signal_regs, 
+				   &signal_regs_mask);
 	signal_stack_size = size;
 
 	if((munmap(sigstack1, page_size()) < 0) || 
@@ -72,6 +71,7 @@ void *setup_altstack(unsigned long stack, int stack_size, int *size_out,
 		     struct sys_pt_regs *regs_out)
 {
 	char *new;
+	unsigned long val;
 	int i, n;
 
 	if((new = um_kmalloc(signal_stack_size)) == NULL)
@@ -83,7 +83,18 @@ void *setup_altstack(unsigned long stack, int stack_size, int *size_out,
 		if(signal_regs_mask.regs[i]) 
 			regs_out->regs[i] += stack + stack_size;
 	}
-	memcpy(new, signal_stack, signal_stack_size);
+	for(i = 0; i < signal_stack_size;){
+		if(signal_stack_mask[i] == 0){
+			new[i] = signal_stack[i];
+			i++;
+		}
+		else {
+			val = *((unsigned long *) &signal_stack[i]);
+			val += stack + stack_size;
+			*((unsigned long *) &new[i]) = val;
+			i += sizeof(unsigned long);
+		}
+	}
 	
 	return(new);
 }
