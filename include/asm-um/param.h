@@ -2,7 +2,7 @@
 #define _UM_PARAM_H
 
 #ifndef HZ
-#define HZ 10
+#define HZ 20
 #endif
 
 #define EXEC_PAGESIZE   4096
