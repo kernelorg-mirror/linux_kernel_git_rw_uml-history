@@ -253,13 +253,19 @@ static int ubd_setup_common(char *str, int *index_out)
 		       major);
 		return(0);
 	}
+
 	if(n < '0'){
-		printk(KERN_ERR "ubd_setup : index out of range\n");
+		printk(KERN_ERR "ubd_setup : index out of range\n"); }
+
+	if((n >= '0') && (n <= '9')) n -= '0';
+	else if((n >= 'a') && (n <= 'z')) n -= 'a';
+	else {
+		printk(KERN_ERR "ubd_setup : device syntax invalid\n");
 		return(1);
 	}
-	n -= '0';
 	if(n >= MAX_DEV){
-		printk(KERN_ERR "ubd_setup : index out of range\n");
+		printk(KERN_ERR "ubd_setup : index out of range "
+		       "(%d devices)\n", MAX_DEV);	
 		return(1);
 	}
 	if(index_out) *index_out = n;
