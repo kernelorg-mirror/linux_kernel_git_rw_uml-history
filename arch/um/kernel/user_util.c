@@ -212,6 +212,8 @@ void stack_protections(unsigned long address, int len)
   mprotect((void *) address, len, PROT_READ | PROT_WRITE | PROT_EXEC);
 }
 
+static unsigned long physmem_start = 0x50000000 + NESTING * 0x10000000;
+
 unsigned long setup_memory(unsigned long total_size, 
 			   unsigned long physmem_size, int *fd_out,
 			   int *inode_out)
@@ -219,7 +221,7 @@ unsigned long setup_memory(unsigned long total_size,
   void *mem;
   struct stat buf;
 
-  mem = mmap((void *) 0x50000000, total_size, PROT_NONE, 
+  mem = mmap((void *) physmem_start, total_size, PROT_NONE, 
 	     MAP_ANONYMOUS | MAP_PRIVATE, -1, 0);
   if(mem < 0){
     perror("Mapping all of memory");
@@ -331,7 +333,7 @@ static int mem_blocked = 0;
 
 void block_shlib_mem(void)
 {
-  if(mem_blocked) return;
+  if(mem_blocked || (NESTING > 0)) return;
   mem_blocked = 1;
   if(mmap((void *) 0x40000000, 0x20000000, PROT_NONE, 
 	  MAP_ANONYMOUS | MAP_FIXED | MAP_PRIVATE, -1, 
@@ -343,8 +345,10 @@ void block_shlib_mem(void)
 
 void unblock_shlib_mem(void)
 {
-  mem_blocked = 0;
-  munmap((void *) 0x40000000, 0x20000000);
+  if(NESTING == 0){
+    mem_blocked = 0;
+    munmap((void *) 0x40000000, 0x20000000);
+  }
 }
 
 int clone_and_wait(int (*fn)(void *), void *arg, void *sp, int flags)
