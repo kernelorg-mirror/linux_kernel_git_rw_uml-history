@@ -333,16 +333,6 @@ void do_uml_exitcalls(void)
 		(*call)();
 }
 
-void *round_up(unsigned long addr)
-{
-	return(UML_ROUND_UP(addr));
-}
-
-void *round_down(unsigned long addr)
-{
-	return(UML_ROUND_DOWN(addr));
-}
-
 char *uml_strdup(char *string)
 {
 	char *new;
