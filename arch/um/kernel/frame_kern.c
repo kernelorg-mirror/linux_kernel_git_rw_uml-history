@@ -49,16 +49,16 @@ int copy_siginfo_to_user(siginfo_t *to, siginfo_t *from)
 static int copy_restorer(void (*restorer)(void), unsigned long start, 
 			 unsigned long sr_index, int sr_relative)
 {
-	if(restorer != 0){
-		if(copy_to_user((void *) (start + sr_index), &restorer, 
-				sizeof(restorer)))
-			return(1);
+	unsigned long sr;
+
+	if(sr_relative){
+		sr = (unsigned long) restorer;
+		sr += start + sr_index;
+		restorer = (void (*)(void)) sr;
 	}
-	else if(sr_relative){
-		unsigned long *sr = (unsigned long *) (start + sr_index);
-		*sr += (unsigned long) sr;
-	}
-	return(0);
+
+	return(copy_to_user((void *) (start + sr_index), &restorer, 
+			    sizeof(restorer)));
 }
 
 static int copy_sc_to_user(void *to, struct pt_regs *from)
@@ -74,7 +74,7 @@ int setup_signal_stack_si(unsigned long stack_top, int sig,
 			  struct pt_regs *regs, siginfo_t *info, 
 			  sigset_t *mask)
 {
-	unsigned long start, sc, sigs;
+	unsigned long start, sc, sigs, sr;
 	void *sip;
 	int sig_size = _NSIG_WORDS * sizeof(unsigned long);
 
@@ -83,6 +83,13 @@ int setup_signal_stack_si(unsigned long stack_top, int sig,
 	sip = (void *) (start + signal_frame_si.si_index);
 	sc = start + signal_frame_si.common.len;
 	sigs = sc + sc_size(&signal_frame_sc.arch);
+
+	if(restorer == NULL){
+		sr = (unsigned long) signal_frame_si.common.data;
+		sr += signal_frame_si.common.sr_index;
+		restorer = *((void (**)(void)) sr);
+	}
+
 	if(copy_sc_to_user((void *) sc, regs) ||
 	   copy_to_user((void *) start, signal_frame_si.common.data,
 			signal_frame_si.common.len) ||
@@ -106,10 +113,16 @@ int setup_signal_stack_sc(unsigned long stack_top, int sig,
 			  struct pt_regs *regs, sigset_t *mask)
 {
 	int sig_size = (_NSIG_WORDS - 1) * sizeof(unsigned long);
-	unsigned long sigs;
+	unsigned long sigs, sr;
 	unsigned long start = stack_top - signal_frame_sc_sr.common.len - 
 		sig_size;
 	void *user_sc = (void *) (start + signal_frame_sc_sr.sc_index);
+
+	if(restorer == NULL){
+		sr = (unsigned long) signal_frame_sc_sr.common.data;
+		sr += signal_frame_sc_sr.common.sr_index;
+		restorer = *((void (**)(void)) sr);
+	}
 
 	sigs = start + signal_frame_sc_sr.common.len;
 	if(copy_to_user((void *) start, signal_frame_sc_sr.common.data, 
