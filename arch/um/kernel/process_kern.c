@@ -209,7 +209,7 @@ void *_switch_to(void *prev, void *next)
 {
 	struct task_struct *from, *to;
 	unsigned long flags;
-	int err, vtalrm, alrm, prof;
+	int err, vtalrm, alrm, prof, cpu;
 	char c;
 	/* jailing and SMP are incompatible, so this doesn't need to be 
 	 * made per-cpu 
@@ -221,9 +221,11 @@ void *_switch_to(void *prev, void *next)
 
 	to->thread.prev_sched = from;
 
-	if(CPU(from) == 0) forward_interrupts(to->thread.extern_pid);
+	cpu = from->processor;
+	if(cpu == 0)
+		forward_interrupts(to->thread.extern_pid);
 #ifdef CONFIG_SMP
-	forward_ipi(cpu_data[CPU(from)].ipi_pipe[0], to->thread.extern_pid);
+	forward_ipi(cpu_data[cpu].ipi_pipe[0], to->thread.extern_pid);
 #endif
 	local_irq_save(flags);
 
@@ -759,9 +761,10 @@ void set_thread_sc(void *sc)
 
 int smp_sigio_handler(void)
 {
+	int cpu = current->processor;
 #ifdef CONFIG_SMP
-	IPI_handler(current->processor);
-	if(current->processor != 0)
+	IPI_handler(cpu);
+	if(cpu != 0)
 		return(1);
 #endif
 	return(0);

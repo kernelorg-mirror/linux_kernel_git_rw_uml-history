@@ -15,8 +15,8 @@ endif
 # user_syms.o not included here because Rules.make has its own ideas about
 # building anything in export-objs
 
-USER_OBJS = $(filter %_user.o,$(obj-y)) config.o helper.o process.o \
-	tempfile.o time.o umid.o user_util.o 
+USER_OBJS = $(filter %_user.o,$(obj-y)) config.o frame.o helper.o process.o \
+	tempfile.o time.o tty_log.o umid.o user_util.o 
 
 export-objs = ksyms.o process_kern.o signal_kern.o user_syms.o
 
@@ -60,9 +60,6 @@ $(USER_OBJS) : %.o: %.c
 
 unmap.o: unmap.c
 	$(CC) $(UNMAP_CFLAGS) -c -o $@ $<
-
-frame.o: frame.c
-	$(CC) $(CFLAGS_$@) -c -o $@ $<
 
 unmap_fin.o : unmap.o
 	ld -r -o $@ $< -lc -L/usr/lib

@@ -245,7 +245,7 @@ static int ubd_setup_common(char *str, int *index_out)
 	if(n == '='){
 		static int fake_major_allowed = 1;
 		char *end;
-		int major, err = 1;
+		int major;
 
 		if(!strcmp(str, "sync")){
 			global_openflags.s = 1;
@@ -258,6 +258,7 @@ static int ubd_setup_common(char *str, int *index_out)
 			return(1);
 		}
 
+		err = 1;
 		spin_lock(&ubd_lock);
 		if(!fake_major_allowed){
 			printk(KERN_ERR "Can't assign a fake major twice\n");
@@ -442,11 +443,12 @@ devfs_handle_t ubd_fake_dir_handle;
 static int ubd_add(int n)
 {
 	devfs_handle_t real, fake;
+	struct ubd *dev = &ubd_dev[n];
 	char name[sizeof("nnnnnn\0")], dev_name[sizeof("ubd0x")];
 	int err;
 
 	err = -1;
-	if(ubd_dev[n].file == NULL)
+	if(dev->file == NULL)
 		goto out;
 
 	err = ubd_revalidate1(MKDEV(MAJOR_NR, n << UBD_SHIFT));
@@ -460,7 +462,7 @@ static int ubd_add(int n)
 			      &ubd_blops, NULL);
 	if(real == NULL) 
 		goto out;
-	ubd_dev[n].real = real;
+	dev->real = real;
 
 	if(fake_major != 0){
 		fake = devfs_register(ubd_fake_dir_handle, name, 
@@ -472,7 +474,7 @@ static int ubd_add(int n)
 		if(fake == NULL)
 			goto out_unregister;
 
-		ubd_dev[n].fake = fake;
+		dev->fake = fake;
 	}
 
 	if(!strcmp(ubd_gendisk.major_name, "ubd"))
@@ -485,7 +487,7 @@ static int ubd_add(int n)
 
  out_unregister:
 	devfs_unregister(real);
-	ubd_dev[n].real = NULL;
+	dev->real = NULL;
  out:
 	return(err);
 }
@@ -724,7 +726,6 @@ static int ubd_open(struct inode *inode, struct file *filp)
 	if((filp->f_mode & FMODE_WRITE) && !dev->openflags.w){
 	        if(--dev->count == 0) ubd_close(dev);
 	        err = -EROFS;
-		goto out;
 	}
  out:
 	spin_unlock(&ubd_lock);
