@@ -46,7 +46,8 @@ extern void store_syscall(void *t, int syscall, unsigned long arg1,
 			  unsigned long arg2, unsigned long arg3,
 			  unsigned long arg4, unsigned long arg5,
 			  unsigned long arg6);
-extern int current_syscall(void *t, unsigned long *args_out);
+extern int current_syscall(void *t, unsigned long *args_out, int *again_out,
+			   long *result_out);
 extern int is_stack_fault(unsigned long sp);
 extern unsigned long segv(unsigned long address, unsigned long ip, 
 			  int is_write, int is_user);
@@ -97,8 +98,7 @@ extern struct sys_pt_regs *syscall_state(void *t, void **stack_out,
 					 int *size_out);
 extern int have_signals(void *t, int altstack);
 extern void save_syscall_stack(void *t, unsigned long sp);
-extern int redoing_syscall(void *t, unsigned long *args_out, long *result_out);
-extern void zero_address(unsigned long sp);
+extern void set_address(unsigned long sp, int n);
 extern void syscall_trace(void);
 extern void save_altstack(void *t, unsigned long sp);
 extern struct sys_pt_regs *altstack_state(void *t, void **stack_out, 

@@ -3,6 +3,12 @@
  * Licensed under the GPL
  */
 
+/* XXX FIXME : Ensure that SIGIO and SIGVTALRM can't happen immediately
+ * after setting up syscall stack
+ * SIGIO and SIGVTALRM should block SIGUSR2
+ * block SIGVTALRM in any code that's under wait_for_stop
+ */
+
 #include <stdio.h>
 #include <unistd.h>
 #include <fcntl.h>
@@ -37,26 +43,21 @@ static void signal_deliverer(int altstack)
 	void *task;
 	unsigned long args[6], regs[17];
 	long result;
-	int syscall, done, again, do_restore;
+	int syscall, again;
 
 #ifdef __SMP__
 	task = cpu_tasks[pid_to_processor_id(getpid())].task;
 #else
 	task = get_current_task();
 #endif
-	syscall = redoing_syscall(task, args, &result);
+	syscall = current_syscall(task, args, &again, &result);
 	memcpy(regs, process_state(task, NULL, NULL), sizeof(regs));
-	do_restore = restore_state(task);
-	done = deliver_signals(task, altstack);
-	if(done) set_checking_sigs(task, 1);
-	again = (syscall != -1);
-	if(again){
-		store_syscall(task, syscall, args[0], args[1], args[2], args[3], args[4],
-			      args[5]);
-		set_syscall_result(task, result, again);
-	}
+	if(deliver_signals(task, altstack)) set_checking_sigs(task, 1);
+	store_syscall(task, syscall, args[0], args[1], args[2], 
+		      args[3], args[4], args[5]);
+	set_syscall_result(task, result, again);
 	memcpy(process_state(task, NULL, NULL), regs, sizeof(regs));
-	set_user_thread(task, 1, do_restore);
+	set_user_thread(task, 1, 0);
 }
 
 void process_stack_handler(int sig)
@@ -100,7 +101,7 @@ void syscall_handler(int unused)
 	index = syscall_index;
 	syscall_index++;
 	unlock_syscall();
-	syscall = current_syscall(NULL, args);
+	syscall = current_syscall(NULL, args, NULL, NULL);
 	syscall_record[index].syscall = syscall;
 	syscall_record[index].pid = current_pid(NULL);
 	syscall_record[index].result = 0xdeadbeef;
@@ -120,11 +121,9 @@ void syscall_handler(int unused)
 	if(have_signals(NULL, 0)){
 		sp = UM_SP(regs);
 		n = *((int *) sp);
-		zero_address(sp);
-		*((int *) sp) = n;
+		set_address(sp, n);
 		n = *((int *) (sp - 512));
-		zero_address(sp - 512);
-		*((int *) (sp - 512)) = n;
+		set_address(sp - 512, n);
 	}
 	set_user_thread(NULL, 1, 1);
 }
@@ -141,8 +140,8 @@ int exit_kernel(int pid, void *task, int *signal_out)
 	*signal_out = 0;
 	again = 0;
 	regs = process_state(task, NULL, NULL);
-	if((finishing_syscall = have_syscall_result(task, &result, &again)) != 0)
-		UM_SYSCALL_RET(regs) = result;
+	finishing_syscall = have_syscall_result(task, &result, &again);
+	if(finishing_syscall != 0) UM_SYSCALL_RET(regs) = result;
 	if(restore_state(NULL)){
 		if(ptrace(PTRACE_SETREGS, pid, 0, regs) < 0)
 			panic("Couldn't restore registers");
@@ -160,6 +159,8 @@ int exit_kernel(int pid, void *task, int *signal_out)
 		tracing = 0;
 	}
 	else if(checking_sigs() || again){
+		if(ptrace(PTRACE_GETREGS, pid, 0, regs) < 0)
+			panic("Couldn't read registers");
 		regs = syscall_state(task, &stack, &n);
 		if(ptrace(PTRACE_SETREGS, pid, 0, regs) < 0)
 			panic("Couldn't restart system call");
