@@ -184,6 +184,7 @@ extern int debug_trace;
 
 void *brk_start;
 int brk_fd;
+unsigned long task_size;
 
 int linux_main(int argc, char **argv)
 {
@@ -205,6 +206,8 @@ int linux_main(int argc, char **argv)
 #ifdef CONFIG_GPROF
 	remap_profiling_buffers();
 #endif
+	/* Round up to the nearest 4M */
+	task_size = ((((unsigned long) &argc) + (1 << 22)) & ~((1 << 22) - 1));
 
 	/* Create fake command line from argv[]. */
 	have_root = 0;

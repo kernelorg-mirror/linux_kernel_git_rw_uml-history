@@ -197,12 +197,14 @@ extern unsigned long init_task_ptr;
 /*
  * User space process size: 3GB (default).
  */
-#define TASK_SIZE	(0xc0000000)
+extern unsigned long task_size;
+
+#define TASK_SIZE	(task_size)
 
 /* This decides where the kernel will search for a free chunk of vm
  * space during mmap's.
  */
-#define TASK_UNMAPPED_BASE	(TASK_SIZE / 3)
+#define TASK_UNMAPPED_BASE	(0x40000000)
 
 extern void start_thread(struct pt_regs *regs, unsigned long entry, 
 			 unsigned long stack);

@@ -16,3 +16,4 @@ EXPORT_SYMBOL(kernel_thread);
 EXPORT_SYMBOL(__const_udelay);
 EXPORT_SYMBOL(sys_waitpid);
 EXPORT_SYMBOL(__do_copy_from_user);
+EXPORT_SYMBOL(task_size);
