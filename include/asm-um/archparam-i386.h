@@ -19,6 +19,16 @@ typedef int elf_fpregset_t;
 #define ELF_DATA        ELFDATA2LSB
 #define ELF_ARCH        EM_386
 
+#define ELF_PLAT_INIT(r) do { \
+	((struct sys_pt_regs *) regs)->regs[EBX] = 0; \
+	((struct sys_pt_regs *) regs)->regs[ECX] = 0; \
+	((struct sys_pt_regs *) regs)->regs[EDX] = 0; \
+	((struct sys_pt_regs *) regs)->regs[ESI] = 0; \
+	((struct sys_pt_regs *) regs)->regs[EDI] = 0; \
+	((struct sys_pt_regs *) regs)->regs[EBP] = 0; \
+	((struct sys_pt_regs *) regs)->regs[EAX] = 0; \
+} while(0);
+
 /* Shamelessly stolen from include/asm-i386/elf.h */
 
 #define ELF_CORE_COPY_REGS(pr_reg, regs)			\
