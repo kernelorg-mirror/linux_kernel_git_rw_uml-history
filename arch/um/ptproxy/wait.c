@@ -23,23 +23,23 @@ proxy_wait (struct debugger *debugger, enum wait_type type, pid_t pid,
   debugger->wait_options = options;
 }
 
-void
-proxy_wait_return (struct debugger *debugger)
+int
+proxy_wait_return (struct debugger *debugger, pid_t unused)
 {
   debugger->stopped = 0;
 
   if (debugger->debugee->died)
     {
       debugger->result = -ECHILD;
-      debugger_cancelled_return (debugger);
-      return;
+      debugger_cancelled_return (debugger, -1);
+      return 0;
     }
 
   if (debugger->wait_options & __WCLONE)
     {
       debugger->result = -ECHILD;
-      debugger_cancelled_return (debugger);
-      return;
+      debugger_cancelled_return (debugger, -1);
+      return 0;
     }
 
   if (debugger->debugee->zombie && debugger->debugee->event)
@@ -60,8 +60,8 @@ proxy_wait_return (struct debugger *debugger)
 	{
 	  debugger->result = 0;
 	}
-      debugger_cancelled_return (debugger);
-      return;
+      debugger_cancelled_return (debugger, -1);
+      return 0;
     }
 
   if (debugger->debugee->event)
@@ -72,9 +72,10 @@ proxy_wait_return (struct debugger *debugger)
       /* if (wait4)
 	   ptrace (PTRACE_POKEDATA, pid, rusage_ptr, ...); */
       debugger->result = debugger->debugee->pid;
-      debugger_cancelled_return (debugger);
-      return;
+      debugger_cancelled_return (debugger, -1);
+      return 0;
     }
 
   debugger->stopped = 1;
+  return 0;
 }

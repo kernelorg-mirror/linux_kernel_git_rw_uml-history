@@ -142,11 +142,13 @@ int nsignals = 0;
 int debug_trace = 0;
 extern int io_nsignals, io_count, intr_count;
 
+struct timeval last_stepping;
+
 int signals(int (*init_proc)(void *), void *sp)
 {
 	void *task = NULL;
 	int status, pid = 0, sig, cont_type, tracing = 0, op;
-	int last_index, proc_id;
+	int last_index, proc_id, stepping = 0;
 
 	signal(SIGSEGV, signal_segv);
 	signal(SIGUSR1, signal_usr1);
@@ -170,7 +172,24 @@ int signals(int (*init_proc)(void *), void *sp)
 				xterm_pid = -1;
 				debugger_pid = -1;
 			}
-			debugger_proxy(status);
+			sig = WSTOPSIG(status);
+			if(sig != SIGTRAP){
+				if(signal_index == 1024){
+					signal_index = 0;
+					last_index = 1023;
+				}
+				else last_index = signal_index - 1;
+				signal_record[signal_index].pid = pid;
+				gettimeofday(&signal_record[signal_index].time,
+					     NULL);
+				signal_record[signal_index].addr = 
+					ptrace(PTRACE_PEEKUSER, pid, EIP * 4, 
+					       0);
+				signal_record[signal_index++].signal = sig;
+			}
+			stepping = debugger_proxy(status, 
+						 current_external_pid());
+			if(stepping) gettimeofday(&last_stepping, NULL);
 			continue;
 		}
 		nsignals++;
@@ -246,7 +265,7 @@ int signals(int (*init_proc)(void *), void *sp)
 				}
 				break;
 			case SIGSTOP:
-				if(debugger_pid != -1) 
+				if(debugger_pid != -1)
 					child_proxy(pid, status);
 				continue;
 			case SIGBUS:
@@ -258,8 +277,9 @@ int signals(int (*init_proc)(void *), void *sp)
 				sig = 0;
 				if(switching_modes(task)) tracing = 0;
 				else {
-					if(!do_syscall(task, pid))
+					if(!do_syscall(task, pid)){
 						child_proxy(pid, status);
+					}
 					continue;
 				}
 				break;
@@ -273,12 +293,14 @@ int signals(int (*init_proc)(void *), void *sp)
 				break;
 			}
 			set_tracing(task, tracing);
-			if(tracing != 0) cont_type = PTRACE_SYSCALL;
+			if(stepping == 1) cont_type = PTRACE_SINGLESTEP;
+			else if(tracing != 0) cont_type = PTRACE_SYSCALL;
 			else cont_type = PTRACE_CONT;
 			if(ptrace(cont_type, pid, 0, sig) != 0){
 				panic("ptrace failed to continue process - "
 				      "errno = %d\n", errno);
 			}
+			stepping = 0;
 		}
 	}
 	return(0);

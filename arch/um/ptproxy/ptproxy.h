@@ -17,7 +17,7 @@ struct debugger
   int wait_options;
   int *wait_status_ptr;
   unsigned stopped : 1;
-  void (*handle_trace) (debugger_state *);
+  int (*handle_trace) (debugger_state *, pid_t);
 
   debugee_state *debugee;
 };
@@ -37,9 +37,9 @@ struct debugee
   debugger_state *debugger;
 };
 
-extern void debugger_syscall (debugger_state *);
-extern void debugger_cancelled_return (debugger_state *);
-extern void proxy_ptrace (struct debugger *, int, pid_t, long, long);
-extern void debugger_proxy(int status);
+extern int debugger_syscall (debugger_state *, pid_t);
+extern int debugger_cancelled_return (debugger_state *, pid_t);
+extern int proxy_ptrace (struct debugger *, int, pid_t, long, long, pid_t);
+extern int debugger_proxy(int status, pid_t pid);
 extern void child_proxy(pid_t pid, int status);
 extern void init_proxy (pid_t);

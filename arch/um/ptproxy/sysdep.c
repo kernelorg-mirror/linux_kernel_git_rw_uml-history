@@ -62,14 +62,9 @@ syscall_get_args (pid_t pid, long *arg1, long *arg2,
   *arg5 = ptrace (PTRACE_PEEKUSER, pid, REG_ARG5, 0);
 }
 
-extern int syscall_tracing;
-
 void
 syscall_set_result (pid_t pid, long result)
 {
-  if(syscall_tracing){
-    printk("proxy syscall return : %d\n", result);
-  }
   ptrace (PTRACE_POKEUSER, pid, REG_RESULT, result);
 }
 

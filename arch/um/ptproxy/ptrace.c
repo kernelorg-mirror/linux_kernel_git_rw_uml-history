@@ -9,19 +9,42 @@ terms and conditions.
 #include <unistd.h>
 #include <signal.h>
 #include <sys/types.h>
+#include <sys/time.h>
 #include <sys/ptrace.h>
 
 #include "ptproxy.h"
 
-void
+extern unsigned long _stext, _etext;
+
+struct {
+  int op;
+  pid_t pid;
+  long addr;
+  long data;
+  pid_t child;
+  struct timeval tv;
+} ptrace_record[1024];
+
+int ptrace_index = 0;
+
+int
 proxy_ptrace (struct debugger *debugger, int arg1, pid_t arg2,
-	      long arg3, long arg4)
+	      long arg3, long arg4, pid_t child)
 {
+  int ret = 0;
+
+  if(ptrace_index == 1024) ptrace_index = 0;
+  ptrace_record[ptrace_index].op = arg1;
+  ptrace_record[ptrace_index].pid = arg2;
+  ptrace_record[ptrace_index].data = arg3;
+  ptrace_record[ptrace_index].addr = arg4;
+  ptrace_record[ptrace_index].child = child;
+  gettimeofday(&ptrace_record[ptrace_index++].tv, NULL);
   if (debugger->debugee->died)
     {
       debugger->result = -ESRCH;
       debugger->handle_trace = debugger_cancelled_return;
-      return;
+      return 0;
     }
 
   switch (arg1)
@@ -34,12 +57,12 @@ proxy_ptrace (struct debugger *debugger, int arg1, pid_t arg2,
 	  debugger->result = 0;
 	  debugger->debugee->pid = arg2;
 	  debugger->debugee->traced = 1;
-	  kill(arg2, SIGSTOP);
+	  kill(child, SIGSTOP);
 	}
       break;
 
     case PTRACE_CONT:
-      debugger->result = ptrace (PTRACE_CONT, arg2, arg3, arg4);
+      debugger->result = ptrace (PTRACE_CONT, child, arg3, arg4);
       break;
 
     case PTRACE_DETACH:
@@ -47,7 +70,7 @@ proxy_ptrace (struct debugger *debugger, int arg1, pid_t arg2,
 	{
 	  debugger->result = 0;
 	  debugger->debugee->traced = 0;
-	  kill(arg2, SIGCONT);
+	  kill(child, SIGCONT);
 	}
       else
 	debugger->result = -EPERM;
@@ -58,7 +81,7 @@ proxy_ptrace (struct debugger *debugger, int arg1, pid_t arg2,
 	long regs[27];
 	int i;
 
-	debugger->result = ptrace (PTRACE_GETFPREGS, arg2, 0, regs);
+	debugger->result = ptrace (PTRACE_GETFPREGS, child, 0, regs);
 	if (debugger->result == -1)
 	  debugger->result = -errno;
 	else
@@ -75,7 +98,7 @@ proxy_ptrace (struct debugger *debugger, int arg1, pid_t arg2,
 	long regs[17];
 	int i;
 
-	debugger->result = ptrace (PTRACE_GETREGS, arg2, 0, regs);
+	debugger->result = ptrace (PTRACE_GETREGS, child, 0, regs);
 	if (debugger->result == -1)
 	  debugger->result = -errno;
 	else
@@ -88,7 +111,7 @@ proxy_ptrace (struct debugger *debugger, int arg1, pid_t arg2,
       break;
 
     case PTRACE_KILL:
-      debugger->result = ptrace (PTRACE_KILL, arg2, arg3, arg4);
+      debugger->result = ptrace (PTRACE_KILL, child, arg3, arg4);
       if (debugger->result == -1)
 	debugger->result = -errno;
       break;
@@ -97,7 +120,7 @@ proxy_ptrace (struct debugger *debugger, int arg1, pid_t arg2,
     case PTRACE_PEEKTEXT:
     case PTRACE_PEEKUSER:
       errno = 0;
-      debugger->result = ptrace (arg1, arg2, arg3, 0);
+      debugger->result = ptrace (arg1, child, arg3, 0);
       if (debugger->result == -1 && errno != 0)
 	debugger->result = -errno;
       else
@@ -106,13 +129,18 @@ proxy_ptrace (struct debugger *debugger, int arg1, pid_t arg2,
 	  debugger->result = 0;
 	}
       break;
-
     case PTRACE_POKEDATA:
     case PTRACE_POKETEXT:
     case PTRACE_POKEUSER:
-      debugger->result = ptrace (arg1, arg2, arg3, arg4);
-      if (debugger->result == -1)
-	debugger->result = -errno;
+      if((arg1 == PTRACE_POKEDATA) && (arg3 >= &_stext) && (arg3 <= &_etext)){
+	*((unsigned long *) arg3) = arg4;
+	debugger->result = 0;
+      }
+      else {
+	debugger->result = ptrace (arg1, child, arg3, arg4);
+	if (debugger->result == -1)
+	  debugger->result = -errno;
+      }
       break;
 
     case PTRACE_SETFPREGS:
@@ -123,7 +151,7 @@ proxy_ptrace (struct debugger *debugger, int arg1, pid_t arg2,
 	for (i = 0; i < 27; i++)
 	  regs[i] = ptrace (PTRACE_PEEKDATA, debugger->pid,
 			    arg4 + 4 * i, 0);
-	debugger->result = ptrace (PTRACE_SETFPREGS, arg2, 0, regs);
+	debugger->result = ptrace (PTRACE_SETFPREGS, child, 0, regs);
 	if (debugger->result == -1)
 	  debugger->result = -errno;
       }
@@ -137,16 +165,17 @@ proxy_ptrace (struct debugger *debugger, int arg1, pid_t arg2,
 	for (i = 0; i < 17; i++)
 	  regs[i] = ptrace (PTRACE_PEEKDATA, debugger->pid,
 			    arg4 + 4 * i, 0);
-	debugger->result = ptrace (PTRACE_SETREGS, arg2, 0, regs);
+	debugger->result = ptrace (PTRACE_SETREGS, child, 0, regs);
 	if (debugger->result == -1)
 	  debugger->result = -errno;
       }
       break;
 
     case PTRACE_SINGLESTEP:
-      debugger->result = ptrace (PTRACE_SINGLESTEP, arg2, arg3, arg4);
+      debugger->result = ptrace (PTRACE_SINGLESTEP, child, arg3, arg4);
       if (debugger->result == -1)
 	debugger->result = -errno;
+      else ret = 1;
       break;
 
     case PTRACE_SYSCALL:
@@ -160,4 +189,5 @@ proxy_ptrace (struct debugger *debugger, int arg1, pid_t arg2,
     default:
       debugger->result = -EINVAL; 
     }
+  return ret;
 }

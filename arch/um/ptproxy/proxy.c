@@ -23,28 +23,22 @@ Jeff Dike (jdike@karaya.com) : Modified for integration into uml
 
 #include "user.h"
 
-static void debugger_normal_return (debugger_state *);
+static int debugger_normal_return (debugger_state *, pid_t);
 
 /*
  * Handle debugger trap, i.e. syscall.
  */
 
-int syscall_tracing = 0;
-
-extern void
-debugger_syscall (debugger_state *debugger)
+extern int
+debugger_syscall (debugger_state *debugger, pid_t child)
 {
-	int cancel = 0;
+	int cancel = 0, stepping = 0;
 	long arg1, arg2, arg3, arg4, arg5;
 	int syscall;
 
 	syscall = syscall_get_number (debugger->pid);
 	syscall_get_args (debugger->pid, &arg1, &arg2, &arg3, &arg4, &arg5);
-	if(syscall_tracing){
-		printk("Proxy syscall : %d(%d, %d, %d, %d, %d, %d)\n", 
-		       syscall, arg1, arg2, arg3, arg4, arg5);
-	}
- 
+
 	switch (syscall)
 	{
 	case __NR_execve:
@@ -52,7 +46,8 @@ debugger_syscall (debugger_state *debugger)
 		break;
 	case __NR_ptrace:
 		if(debugger->debugee->pid != 0) arg2 = debugger->debugee->pid;
-		proxy_ptrace (debugger, arg1, arg2, arg3, arg4);
+		stepping = proxy_ptrace (debugger, arg1, arg2, arg3, arg4, 
+					 child);
 		cancel = 1;
 		debugger->handle_trace = debugger_cancelled_return;
 		break;
@@ -66,6 +61,16 @@ debugger_syscall (debugger_state *debugger)
 		cancel = 1;
 		debugger->handle_trace = proxy_wait_return;
 		break;
+	case __NR_kill:
+		if(arg1 == debugger->debugee->pid){
+			debugger->result = kill(child, arg2);
+			cancel = 1;
+			debugger->handle_trace = debugger_cancelled_return;
+		}
+		else {
+			debugger->handle_trace = debugger_normal_return;
+		}
+		break;
 	default:
 		debugger->handle_trace = debugger_normal_return;
 	}
@@ -74,21 +79,24 @@ debugger_syscall (debugger_state *debugger)
 		syscall_cancel (debugger->pid);
 
 	syscall_continue (debugger->pid);
+	return(stepping);
 }
 
-void
-debugger_normal_return (debugger_state *debugger)
+int
+debugger_normal_return (debugger_state *debugger, pid_t unused)
 {
 	debugger->handle_trace = debugger_syscall;
 	syscall_continue (debugger->pid);
+	return 0;
 }
 
-void
-debugger_cancelled_return (debugger_state *debugger)
+int
+debugger_cancelled_return (debugger_state *debugger, pid_t unused)
 {
 	syscall_set_result (debugger->pid, debugger->result);
 	debugger->handle_trace = debugger_syscall;
 	syscall_continue (debugger->pid);
+	return 0;
 }
 
 #ifdef __SMP__
@@ -115,15 +123,17 @@ init_proxy (pid_t debugger_pid)
 	debugee.debugger = &debugger;
 }
 
-void debugger_proxy(int status)
-{	
+int debugger_proxy(int status, int pid)
+{
+	int stepping = 0;
+
 	if (WIFSTOPPED (status))
 	{
 				/* debugger got a signal */
 
 		if (WSTOPSIG (status) == SIGTRAP)
 		{
-			debugger.handle_trace (&debugger);
+			stepping = debugger.handle_trace (&debugger, pid);
 		}
 		else
 		{
@@ -149,6 +159,7 @@ void debugger_proxy(int status)
 		      "(pid %d)", status, debugger.pid);
 		exit (1);
 	}
+	return(stepping);
 }
 
 void child_proxy(pid_t pid, int status)
@@ -186,7 +197,7 @@ void child_proxy(pid_t pid, int status)
 
 		r = kill (debugger.pid, SIGCHLD);
 		if (debugger.stopped)
-			proxy_wait_return (&debugger);
+			proxy_wait_return (&debugger, -1);
 	}
 }
 
