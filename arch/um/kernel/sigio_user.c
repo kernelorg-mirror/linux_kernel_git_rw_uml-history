@@ -209,7 +209,7 @@ static void update_thread(void)
 	set_signals(flags);
 	return;
  fail:
-	kill(write_sigio_pid, SIGKILL);
+	if(write_sigio_pid != -1) kill(write_sigio_pid, SIGKILL);
 	write_sigio_pid = -1;
 	close(sigio_private[0]);
 	close(sigio_private[1]);	
