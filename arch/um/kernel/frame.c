@@ -39,14 +39,14 @@ static int capture_stack(int (*child)(void *arg), void *arg, void *sp,
 	/* Wait for it to stop itself and continue it with a SIGUSR1 to force 
 	 * it into the signal handler.
 	 */
-	n = waitpid(-1, &status, WUNTRACED);
+	n = waitpid(pid, &status, WUNTRACED);
 	if(n < 0){
 		printf("capture_stack : waitpid failed - errno = %d\n", errno);
 		exit(1);
 	}
 	if(!WIFSTOPPED(status) || (WSTOPSIG(status) != SIGSTOP)){
-		fprintf(stderr, "Expected SIGSTOP, got status = 0x%x\n", 
-			status);
+		fprintf(stderr, "capture_stack : Expected SIGSTOP, "
+			"got status = 0x%x\n", status);
 		exit(1);
 	}
 	if(ptrace(PTRACE_CONT, pid, 0, SIGUSR1) < 0){
@@ -65,8 +65,9 @@ static int capture_stack(int (*child)(void *arg), void *arg, void *sp,
 		exit(1);
 	}
 	if(!WIFSTOPPED(status) || (WSTOPSIG(status) != SIGSTOP)){
-		fprintf(stderr, "Expected SIGSTOP, got status = 0x%x\n", 
-			status);
+		fprintf(stderr, "capture_stack : Expected SIGSTOP, "
+			"got status = 0x%x\n", status);
+		abort();
 		exit(1);
 	}
 	if(ptrace(PTRACE_GETREGS, pid, 0, regs) < 0){
