@@ -26,55 +26,61 @@ struct {
 
 int syscall_index = 0;
 
-static void really_do_syscall(int sig)
-{
-  unsigned long args[5];
-  int syscall, result;
-
-  syscall = current_syscall(args);
-  result = execute_syscall(syscall, args);
-  set_syscall_result(result, 0);
-}
-
 static void really_do_vfork(int sig)
 {
   void (*old_handler)(int);
   unsigned long args[5];
   int index, result, syscall;
 
-  set_user_thread(0);
-  syscall = current_syscall(args);
+  set_user_thread(NULL, 0);
+  syscall = current_syscall(NULL, args);
   old_handler = set_signal_handler(SIGSEGV, kern_segv_handler);
   if(syscall_index == 1024) syscall_index = 0;
   index = syscall_index;
   syscall_index++;
   syscall_record[index].syscall = syscall;
-  syscall_record[index].pid = current_pid();
+  syscall_record[index].pid = current_pid(NULL);
   syscall_record[index].result = 0xdeadbeef;
   gettimeofday(&syscall_record[index].start, NULL);
   result = execute_syscall(syscall, args);
-  set_sigstack((void *) current_sigstack(), SIGUSR2, syscall_handler, 0, 1, 
-	       -1);
+  set_sigstack(current_sigstack(NULL), SIGUSR2, syscall_handler, 0, 1, -1);
   syscall_record[index].result = result;
   gettimeofday(&syscall_record[index].end, NULL);
-  set_syscall_result(result, 1);
+  set_syscall_result(NULL, result, 0, 1);
   set_signal_handler(SIGSEGV, old_handler);
-  set_user_thread(1);  
+  set_user_thread(NULL, 1);
 }
+
+static void really_do_syscall(int sig)
+{
+  unsigned long args[5];
+  int syscall, result, again;
+
+  syscall = current_syscall(NULL, args);
+  result = execute_syscall(syscall, args);
+  again = 0;
+  if((result == -ERESTARTNOHAND) || (result == -ERESTARTSYS) || 
+     (result == -ERESTARTNOINTR))
+    again = do_signal(NULL, &result, NULL);
+  ret_from_sys_call(NULL);
+  set_syscall_result(NULL, result, again, 0);
+}
+
+static void *syscall_task;
 
 void syscall_handler(int sig)
 {
   struct sigaction action;
-  void (*old_handler)(int);
+  void (*old_handler)(int), *task;
   unsigned long args[5];
-  int index, again, result, syscall, signalled;
+  int index, result, syscall, again;
 
-  set_user_thread(0);
-  syscall = current_syscall(args);
+  task = syscall_task;
+  set_user_thread(task, 0);
+  syscall = current_syscall(task, args);
   if(syscall == __NR_vfork){
-    set_sigstack((void *) current_sigstack(), SIGUSR2, really_do_vfork, 1, 1,
-		 -1);
-    set_user_thread(1);
+    set_sigstack(current_sigstack(task), SIGUSR2, really_do_vfork, 1, 1, -1);
+    set_user_thread(task, 1);
     return;
   }
   old_handler = set_signal_handler(SIGSEGV, kern_segv_handler);
@@ -82,51 +88,29 @@ void syscall_handler(int sig)
   index = syscall_index;
   syscall_index++;
   syscall_record[index].syscall = syscall;
-  syscall_record[index].pid = current_pid();
+  syscall_record[index].pid = current_pid(task);
   syscall_record[index].result = 0xdeadbeef;
   gettimeofday(&syscall_record[index].start, NULL);
   sigaction(SIGUSR2, NULL, &action);
-  set_sigstack((void *) current_sigstack(), SIGUSR2, really_do_syscall, 1, 1,
-	       -1);
   do {
     again = 0;
-    store_syscall(syscall, args[0], args[1], args[2], args[3], args[4]);
+    store_syscall(task, syscall, args[0], args[1], args[2], args[3], args[4]);
+    set_sigstack(current_sigstack(task), SIGUSR2, really_do_syscall, 1, 1, -1);
     kill(getpid(), SIGUSR2);
-    if(syscall == __NR_rt_sigsuspend){
-      do {
-	signalled = 0;
-	store_syscall(__NR_pause, 0, 0, 0, 0, 0);
-	kill(getpid(), SIGUSR2);
-	sigaction(SIGUSR2, &action, NULL);  
-	do_signal(&result, &signalled);
-	set_sigstack((void *) current_sigstack(), SIGUSR2, 
-		     really_do_syscall, 1, 1, -1);
-      } while(signalled == 0);
-      result = -EINTR;
-    }
-    else {
-      result = temp_syscall_result();
-      if((result == -ERESTARTNOHAND) || (result == -ERESTARTSYS) || 
-	 (result == -ERESTARTNOINTR)){
-	sigaction(SIGUSR2, &action, NULL);  
-	again = do_signal(&result, NULL);
-	set_sigstack((void *) current_sigstack(), SIGUSR2, 
-		     really_do_syscall, 1, 1, -1);
-      }
-    }
+    result = temp_syscall_result(task, &again);
+    sigaction(SIGUSR2, &action, NULL);
+    deliver_signals(task);
   } while(again);
-  sigaction(SIGUSR2, &action, NULL);  
-  ret_from_sys_call();
   syscall_record[index].result = result;
   gettimeofday(&syscall_record[index].end, NULL);
-  set_syscall_result(result, 1);
+  set_syscall_result(task, result, 0, 1);
   set_signal_handler(SIGSEGV, old_handler);
-  set_user_thread(1);
+  set_user_thread(task, 1);
 }
 
 #define SIGFRAME_SLOP 512
 
-void do_syscall(int pid)
+void do_syscall(void *task, int pid)
 {
   unsigned long args[5], sp;
   int syscall, result;
@@ -140,7 +124,7 @@ void do_syscall(int pid)
     if(ptrace(PTRACE_SYSCALL, pid, 0, 0) < 0)
       panic("do_syscall : Couldn't continue past sigreturn call");
     wait_for_stop(pid, SIGTRAP);
-    if(have_syscall_result(&result)){
+    if(have_syscall_result(task, &result)){
       if(ptrace(PTRACE_POKEUSER, pid, EAX * 4, result) < 0)
 	panic("do_syscall_result : Couldn't assign syscall result");
     }
@@ -153,7 +137,7 @@ void do_syscall(int pid)
   args[2] = ptrace(PTRACE_PEEKUSER, pid, EDX * 4, NULL);
   args[3] = ptrace(PTRACE_PEEKUSER, pid, ESI * 4, NULL);
   args[4] = ptrace(PTRACE_PEEKUSER, pid, EDI * 4, NULL);
-  store_syscall(syscall, args[0], args[1], args[2], args[3], args[4]);
+  store_syscall(task, syscall, args[0], args[1], args[2], args[3], args[4]);
   if((ptrace(PTRACE_POKEUSER, pid, ORIG_EAX * 4, __NR_getpid) < 0) ||
      (ptrace(PTRACE_SYSCALL, pid, 0, 0) < 0)){
     printk("Failed to change syscall number to __NR_getpid\n");
@@ -166,21 +150,21 @@ void do_syscall(int pid)
   /* In case this is a fork or vfork, save the registers so they can be
    * restored after the trampoline has finished setting up 
    */
-  if(ptrace(PTRACE_GETREGS, pid, 0, fork_regs()) < 0)
+  if(ptrace(PTRACE_GETREGS, pid, 0, fork_regs(task)) < 0)
     panic("Couldn't read registers");
 
   sp = ptrace(PTRACE_PEEKUSER, pid, UESP * 4, 0);
   if((sp & ~PAGE_MASK) < SIGFRAME_SLOP){
-    set_forced_fault(sp - SIGFRAME_SLOP);
+    set_forced_fault(task, sp - SIGFRAME_SLOP);
     kill(pid, SIGSEGV);
-    set_tracing(0);
+    set_tracing(task, 0);
     if(ptrace(PTRACE_CONT, pid, 0, 0) < 0)
       panic("Couldn't force seg fault");
     wait_for_stop(pid, SIGSEGV);
     if(ptrace(PTRACE_CONT, pid, 0, SIGSEGV) < 0)
       panic("Couldn't force process through seg fault");
     wait_for_stop(pid, SIGSTOP);
-    set_tracing(1);
+    set_tracing(task, 1);
     if(ptrace(PTRACE_SYSCALL, pid, 0, 0) < 0)
       panic("Couldn't force process beyond seg fault");
     wait_for_stop(pid, SIGTRAP);
@@ -211,13 +195,13 @@ void do_syscall(int pid)
       /* In syscall_handler */
       wait_for_stop(pid, SIGTRAP);
       /* Tracing-off request */
-      set_tracing(0);
+      set_tracing(task, 0);
       /* Reset handler and turn tracing back on */
       if(ptrace(PTRACE_CONT, pid, 0, 0) < 0)
 	panic("Couldn't continue proc into syscall_handler");
       wait_for_stop(pid, SIGTRAP);
       /* Tracing back on */
-      set_tracing(1);
+      set_tracing(task, 1);
       /* Coming out of signal handler */
       if(ptrace(PTRACE_SYSCALL, pid, 0, 0) < 0)
 	panic("Couldn't continue proc out of syscall_handler");
@@ -235,7 +219,7 @@ void do_syscall(int pid)
       /* In really_do_vfork */
       wait_for_stop(pid, SIGTRAP);
       /* Tracing off */
-      set_tracing(0);
+      set_tracing(task, 0);
       /* Execute vfork, which goes to sleep */
       if(ptrace(PTRACE_CONT, pid, 0, 0) < 0)
 	panic("Couldn't continue proc into vfork");
@@ -243,6 +227,7 @@ void do_syscall(int pid)
     }
   }
 
+  syscall_task = task;
   kill(pid, SIGUSR2);
   if(ptrace(PTRACE_CONT, pid, 0, 0) < 0)
     panic("Couldn't continue proc into signal");

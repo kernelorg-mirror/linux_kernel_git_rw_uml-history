@@ -14,11 +14,45 @@
 
 #define _BLOCKABLE (~(_S(SIGKILL) | _S(SIGSTOP)))
 
+struct {
+  int syscall;
+  int res;
+  int again;
+  struct task_struct *task;
+} deliver_record[1024];
+
+int ndelivers = 0;
+
+void deliver_signals(void *t)
+{
+  struct task_struct *task;
+  unsigned long handler;
+  int i, signal;
+
+  task = t;
+  if(task->thread.npending == 0) return;
+  for(i=task->thread.npending-1;i>=0;i--){
+    signal = task->thread.signals[i].signal;
+    handler = task->thread.signals[i].handler;
+    task->thread.npending--;
+    deliver_record[ndelivers].syscall = task->thread.syscall.id;
+    deliver_record[ndelivers].res = task->thread.syscall.result;
+    deliver_record[ndelivers].again = task->thread.syscall.again;
+    deliver_record[ndelivers++].task = task;
+    signal_handler(task, handler, signal);
+  }
+  sigdelsetmask(&task->thread.saved_sigs, ~_BLOCKABLE);
+  spin_lock_irq(&task->sigmask_lock);
+  task->blocked = task->thread.saved_sigs;
+  recalc_sigpending(task);
+  spin_unlock_irq(&task->sigmask_lock);
+}
+
 /*
  * OK, we're invoking a handler
  */	
-static int handle_signal(unsigned long signr, struct k_sigaction *ka,
-			 sigset_t *oldset, int *error)
+static int handle_signal(struct task_struct *task, unsigned long signr, 
+			 struct k_sigaction *ka, sigset_t *oldset, int *error)
 {
         __sighandler_t handler;
 	sigset_t save;
@@ -49,20 +83,20 @@ static int handle_signal(unsigned long signr, struct k_sigaction *ka,
 		ka->sa.sa_handler = SIG_DFL;
 
 	if (!(ka->sa.sa_flags & SA_NODEFER)) {
-		spin_lock_irq(&current->sigmask_lock);
-		sigorsets(&current->blocked,&current->blocked,&ka->sa.sa_mask);
-		sigaddset(&current->blocked,signr);
-		recalc_sigpending(current);
-		spin_unlock_irq(&current->sigmask_lock);
+		spin_lock_irq(&task->sigmask_lock);
+		sigorsets(&task->blocked,&current->blocked,&ka->sa.sa_mask);
+		sigaddset(&task->blocked,signr);
+		recalc_sigpending(task);
+		spin_unlock_irq(&task->sigmask_lock);
 	}
 
-        signal_handler((unsigned long) handler, signr);
-
-	sigdelsetmask(&save, ~_BLOCKABLE);
-	spin_lock_irq(&current->sigmask_lock);
-	current->blocked = save;
-	recalc_sigpending(current);
-	spin_unlock_irq(&current->sigmask_lock);
+	if(task->thread.npending == 
+	   sizeof(task->thread.signals)/sizeof(task->thread.signals[0]))
+	  panic("Too many queued signals");
+	task->thread.signals[task->thread.npending].signal = signr;
+	task->thread.signals[task->thread.npending++].handler =
+	  (unsigned long) handler;
+	task->thread.saved_sigs = save;
 
 	return(ret);
 }
@@ -79,39 +113,42 @@ extern int sys_wait4(pid_t pid,unsigned int * stat_addr, int options,
  * the kernel can handle, and then we build all the user-level signal handling
  * stack-frames in one go after that.
  */
-int do_signal(int *error, int *signalled)
+int do_signal(void *t, int *error, int *signalled)
 {
+        struct task_struct *task;
         sigset_t *oldset;
 	siginfo_t info;
 	struct k_sigaction *ka;
 	int ret;
 
-	oldset = &current->blocked;
+	task = t;
+	if(task == NULL) task = current;
+	oldset = &task->blocked;
 
 	if(signalled != NULL) *signalled = 0;
 	for (;;) {
 		unsigned long signr;
 
-		spin_lock_irq(&current->sigmask_lock);
-		signr = dequeue_signal(&current->blocked, &info);
-		spin_unlock_irq(&current->sigmask_lock);
+		spin_lock_irq(&task->sigmask_lock);
+		signr = dequeue_signal(&task->blocked, &info);
+		spin_unlock_irq(&task->sigmask_lock);
 
 		if (!signr)
 			break;
 
 		if(signalled != NULL) *signalled = 1;
 
-		if ((current->flags & PF_PTRACED) && signr != SIGKILL) {
+		if ((task->flags & PF_PTRACED) && signr != SIGKILL) {
 			/* Let the debugger run.  */
-			current->exit_code = signr;
-			current->state = TASK_STOPPED;
-			notify_parent(current, SIGCHLD);
+			task->exit_code = signr;
+			task->state = TASK_STOPPED;
+			notify_parent(task, SIGCHLD);
 			schedule();
 
 			/* We're back.  Did the debugger cancel the sig?  */
-			if (!(signr = current->exit_code))
+			if (!(signr = task->exit_code))
 				continue;
-			current->exit_code = 0;
+			task->exit_code = 0;
 
 			/* The debugger continued.  Ignore SIGSTOP.  */
 			if (signr == SIGSTOP)
@@ -122,18 +159,18 @@ int do_signal(int *error, int *signalled)
 				info.si_signo = signr;
 				info.si_errno = 0;
 				info.si_code = SI_USER;
-				info.si_pid = current->p_pptr->pid;
-				info.si_uid = current->p_pptr->uid;
+				info.si_pid = task->p_pptr->pid;
+				info.si_uid = task->p_pptr->uid;
 			}
 
 			/* If the (new) signal is now blocked, requeue it.  */
-			if (sigismember(&current->blocked, signr)) {
-				send_sig_info(signr, &info, current);
+			if (sigismember(&task->blocked, signr)) {
+				send_sig_info(signr, &info, task);
 				continue;
 			}
 		}
 
-		ka = &current->sig->action[signr-1];
+		ka = &task->sig->action[signr-1];
 		if (ka->sa.sa_handler == SIG_IGN) {
 			if (signr != SIGCHLD)
 				continue;
@@ -147,7 +184,7 @@ int do_signal(int *error, int *signalled)
 			int exit_code = signr;
 
 			/* Init gets no signals it doesn't want.  */
-			if (current->pid == 1)
+			if (task->pid == 1)
 				continue;
 
 			switch (signr) {
@@ -155,15 +192,15 @@ int do_signal(int *error, int *signalled)
 				continue;
 
 			case SIGTSTP: case SIGTTIN: case SIGTTOU:
-				if (is_orphaned_pgrp(current->pgrp))
+				if (is_orphaned_pgrp(task->pgrp))
 					continue;
 				/* FALLTHRU */
 
 			case SIGSTOP:
-				current->state = TASK_STOPPED;
-				current->exit_code = signr;
-				if (!(current->p_pptr->sig->action[SIGCHLD-1].sa.sa_flags & SA_NOCLDSTOP))
-					notify_parent(current, SIGCHLD);
+				task->state = TASK_STOPPED;
+				task->exit_code = signr;
+				if (!(task->p_pptr->sig->action[SIGCHLD-1].sa.sa_flags & SA_NOCLDSTOP))
+					notify_parent(task, SIGCHLD);
 				schedule();
 				continue;
 
@@ -171,9 +208,9 @@ int do_signal(int *error, int *signalled)
 			case SIGABRT: case SIGFPE: case SIGSEGV:
 			case SIGBUS: case SIGSYS: case SIGXCPU: case SIGXFSZ:
 				lock_kernel();
-				if (current->binfmt
-				    && current->binfmt->core_dump
-				    && current->binfmt->core_dump(signr, NULL, 
+				if (task->binfmt
+				    && task->binfmt->core_dump
+				    && task->binfmt->core_dump(signr, NULL, 
 								  NULL))
 					exit_code |= 0x80;
 				unlock_kernel();
@@ -181,16 +218,16 @@ int do_signal(int *error, int *signalled)
 
 			default:
 				lock_kernel();
-				sigaddset(&current->signal, signr);
-				recalc_sigpending(current);
-				current->flags |= PF_SIGNALED;
+				sigaddset(&task->signal, signr);
+				recalc_sigpending(task);
+				task->flags |= PF_SIGNALED;
 				do_exit(exit_code);
 				/* NOTREACHED */
 			}
 		}
 
 		/* Whee!  Actually deliver the signal.  */
-		ret = handle_signal(signr, ka, oldset, error);
+		ret = handle_signal(task, signr, ka, oldset, error);
 		if(ret != 0) return(ret);
 	}
 	return(0);
