@@ -18,7 +18,14 @@ DRIVERS += $(foreach dir,$(drivers-y),$(ARCH_DIR)/$(dir)/built-in.o)
 include $(ARCH_DIR)/Makefile-$(SUBARCH)
 include $(ARCH_DIR)/Makefile-os-$(OS)
 
-EXTRAVERSION := $(EXTRAVERSION)-38um
+MAKEFILE-$(CONFIG_MODE_TT) += Makefile-tt
+MAKEFILE-$(CONFIG_MODE_SKAS) += Makefile-skas
+
+ifneq ($(MAKEFILE-y),)
+  include $(addprefix $(ARCH_DIR)/,$(MAKEFILE-y))
+endif
+
+EXTRAVERSION := $(EXTRAVERSION)-39um
 
 include/linux/version.h: arch/$(ARCH)/Makefile
 
@@ -33,16 +40,9 @@ ifeq ($(CONFIG_DEBUGSYM),y)
 CFLAGS := $(subst -fomit-frame-pointer,,$(CFLAGS))
 endif
 
-PROFILE += -pg
-
 CFLAGS-$(CONFIG_DEBUGSYM) += -g
-CFLAGS-$(CONFIG_GCOV) += -fprofile-arcs -ftest-coverage
-CFLAGS-$(CONFIG_GPROF) += $(PROFILE)
-LINK-$(CONFIG_GPROF) += $(PROFILE)
 
 ARCH_INCLUDE = -I$(TOPDIR)/$(ARCH_DIR)/include
-MODE_INCLUDE = -I$(TOPDIR)/$(ARCH_DIR)/kernel/tt/include \
-	-I$(TOPDIR)/$(ARCH_DIR)/kernel/skas/include
 
 # -Derrno=kernel_errno - This turns all kernel references to errno into
 # kernel_errno to separate them from the libc errno.  This allows -fno-common
@@ -59,17 +59,19 @@ LINK_WRAPS = -Wl,--wrap,malloc -Wl,--wrap,free -Wl,--wrap,calloc
 
 SIZE = (($(CONFIG_NEST_LEVEL) + $(CONFIG_KERNEL_HALF_GIGS)) * 0x20000000)
 
-LINK-$(CONFIG_MODE_TT) += -static
-LINK-$(CONFIG_MODE_SKAS) += -Wl,-rpath,/lib 
-
-LD_SCRIPT-$(CONFIG_MODE_TT) := link.ld
-LD_SCRIPT-$(CONFIG_MODE_SKAS) := dyn_link.ld
-
-ifneq ($(CONFIG_MODE_TT),y)
-  ifeq ($(CONFIG_STATIC_LINK),y)
-    LINK-y := $(LINK-$(CONFIG_MODE_TT))
-    LD_SCRIPT-y := $(LD_SCRIPT-$(CONFIG_MODE_TT))
-  endif
+ifeq ($(CONFIG_STATIC_LINK),y)
+  LINK-y += $(LINK_TT)
+  LD_SCRIPT-y := $(LD_SCRIPT_TT)
+else
+ifeq ($(CONFIG_MODE_TT),y)
+  LINK-y += $(LINK_TT)
+  LD_SCRIPT-y := $(LD_SCRIPT_TT)
+else
+ifeq ($(CONFIG_MODE_SKAS),y)
+  LINK-y += $(LINK_SKAS)
+  LD_SCRIPT-y := $(LD_SCRIPT_SKAS)
+endif
+endif
 endif
 
 LD_SCRIPT-y := $(ARCH_DIR)/$(LD_SCRIPT-y)
@@ -86,8 +88,6 @@ ARCH_SYMLINKS = include/asm-um/arch arch/um/include/sysdep arch/um/os \
 	$(SYMLINK_HEADERS) $(ARCH_DIR)/include/uml-config.h
 
 ifeq ($(CONFIG_MODE_SKAS), y)
-GEN_HEADERS = $(ARCH_DIR)/kernel/skas/include/skas_ptregs.h
-
 $(SYS_HEADERS) : $(ARCH_DIR)/kernel/skas/include/skas_ptregs.h
 endif
 
@@ -155,8 +155,5 @@ $(ARCH_DIR)/util/mk_task : $(ARCH_DIR)/util/mk_task_user.c \
 $(ARCH_DIR)/util/mk_constants : $(ARCH_DIR)/util/mk_constants_user.c \
 	$(ARCH_DIR)/util/mk_constants_kern.c 
 	$(MAKE) $(MFLAGS) -C $(ARCH_DIR)/util mk_constants
-
-$(ARCH_DIR)/kernel/skas/include/skas_ptregs.h :
-	$(MAKE) -C $(ARCH_DIR)/kernel/skas include/skas_ptregs.h
 
 export SUBARCH USER_CFLAGS OS
