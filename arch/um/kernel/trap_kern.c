@@ -13,6 +13,7 @@
 #include "asm/pgtable.h"
 #include "asm/pgalloc.h"
 #include "asm/a.out.h"
+#include "asm/current.h"
 #include "user_util.h"
 #include "kern_util.h"
 #include "kern.h"
@@ -215,7 +216,7 @@ static void config_gdb_cb(void *arg)
 	if(!strncmp(data->str, "pid,", strlen("pid,"))){
 		data->str += strlen("pid,");
 		pid = simple_strtoul(data->str, NULL, 0);
-		debugger_pid = attach_debugger(current_task->thread.extern_pid,
+		debugger_pid = attach_debugger(current->thread.extern_pid,
 					       pid, 0);
 		if(debugger_pid != -1){
 			data->err = 0;

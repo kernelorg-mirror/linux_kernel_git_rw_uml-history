@@ -179,7 +179,8 @@ static int kernel_thread1(int (*fn)(void *), void * arg, unsigned long flags,
 	usr1_pid(getpid());
 	extern_pid = current->thread.request.u.thread.new_pid;
 	if(extern_pid < 0){
-		printk(KERN_ERR "Kernel thread failed : errno = %d", -extern_pid);
+		printk(KERN_ERR "Kernel thread failed : errno = %d", 
+		       -extern_pid);
 		return(extern_pid);
 	}
 	if(extern_pid_out != NULL) *extern_pid_out = extern_pid;
@@ -208,11 +209,13 @@ void *_switch_to(void *prev, void *next)
 	to = next;
 	current->thread.request.op = OP_SWITCH;
 	current->thread.request.u.cswitch.to = next;
+
 	forward_interrupts(to->thread.extern_pid);
 	block_signals();
 	usr1_pid(getpid());
 	flush_tlb_all();
 	unblock_signals();
+
 	return(current->thread.request.u.cswitch.from);
 }
 
@@ -520,14 +523,10 @@ void *get_current_task(void)
 	return(current);
 }
 
-void *process_state(void *t, unsigned long *cr2_out, int *err_out)
+void *process_state(void *t)
 {
-	struct task_struct *task;
+	struct task_struct *task = t ? t : current;
 
-	if(t == NULL) task = current;
-	else task = t;
-	if(cr2_out) *cr2_out = task->thread.cr2;
-	if(err_out) *err_out = task->thread.err;
 	return(&task->thread.process_regs);
 }
 
@@ -765,7 +764,7 @@ void unprotect_kernel_mem(void)
 	unsigned long start_stack, end_stack;
 
 	if(!jail) return;
-	if(current_task == &init_task) return;
+	if(current == &init_task) return;
 	start_stack = (unsigned long) current + PAGE_SIZE;
 	end_stack = (unsigned long) current + PAGE_SIZE * 4;
 	protect(uml_physmem, start_stack - uml_physmem, 1, 1, 1);
@@ -777,7 +776,7 @@ void protect_kernel_mem(void)
 	unsigned long start_stack, end_stack;
 
 	if(!jail) return;
-	if(current_task == &init_task) return;
+	if(current == &init_task) return;
 	start_stack = (unsigned long) current + PAGE_SIZE;
 	end_stack = (unsigned long) current + PAGE_SIZE * 4;
 	protect(uml_physmem, start_stack - uml_physmem, 1, 0, 1);

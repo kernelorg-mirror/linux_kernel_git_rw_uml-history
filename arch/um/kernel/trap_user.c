@@ -407,7 +407,7 @@ void alarm_handler(int sig, struct sigcontext sc)
 
 void do_longjmp(void *p)
 {
-    jmp_buf *jbuf = (jmp_buf *)p;
+    jmp_buf *jbuf = (jmp_buf *) p;
 
     longjmp(*jbuf, 1);
 }
