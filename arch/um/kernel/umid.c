@@ -173,7 +173,17 @@ int not_dead_yet(char *dir)
 
 static int __init set_uml_dir(char *name, int *add)
 {
-	uml_dir = name;
+	if((strlen(name) > 0) && (name[strlen(name) - 1] != '/')){
+		uml_dir = malloc(strlen(name) + 1);
+		if(uml_dir == NULL){
+			printk("Failed to malloc uml_dir - error = %d\n",
+			       errno);
+			uml_dir = name;
+			return(0);
+		}
+		sprintf(uml_dir, "%s/", name);
+	}
+	else uml_dir = name;
 	return 0;
 }
 
