@@ -16,7 +16,6 @@
 	write :		write_proc, \
 	read :		NULL, \
 	device :	device_proc, \
-	wait_key :	NULL, \
 	unblank :	NULL, \
 	setup :		setup_proc, \
 	flags :		f, \

@@ -153,9 +153,6 @@ extern syscall_handler_t sys_sched_setparam;
 extern syscall_handler_t sys_sched_getparam;
 extern syscall_handler_t sys_sched_setscheduler;
 extern syscall_handler_t sys_sched_getscheduler;
-#if LINUX_VERSION_CODE < KERNEL_VERSION(2, 5, 0)
-extern syscall_handler_t sys_sched_yield;
-#endif
 extern syscall_handler_t sys_sched_get_priority_max;
 extern syscall_handler_t sys_sched_get_priority_min;
 extern syscall_handler_t sys_sched_rr_get_interval;
@@ -221,12 +218,13 @@ extern syscall_handler_t sys_fcntl64;
 extern syscall_handler_t sys_getdents64;
 extern syscall_handler_t sys_gettid;
 extern syscall_handler_t sys_readahead;
+extern syscall_handler_t sys_tkill;
 
 extern syscall_handler_t um_mount;
 extern syscall_handler_t um_time;
 extern syscall_handler_t um_stime;
 
-#define LAST_GENERIC_SYSCALL __NR_fremovexattr
+#define LAST_GENERIC_SYSCALL __NR_sched_getaffinity
 
 #if LAST_GENERIC_SYSCALL > LAST_ARCH_SYSCALL
 #define LAST_SYSCALL LAST_GENERIC_SYSCALL
@@ -395,7 +393,7 @@ syscall_handler_t *sys_call_table[] = {
 	[ __NR_sched_getparam ] = sys_sched_getparam,
 	[ __NR_sched_setscheduler ] = sys_sched_setscheduler,
 	[ __NR_sched_getscheduler ] = sys_sched_getscheduler,
-	[ __NR_sched_yield ] = sys_sched_yield,
+	[ __NR_sched_yield ] = (syscall_handler_t *) sys_sched_yield,
 	[ __NR_sched_get_priority_max ] = sys_sched_get_priority_max,
 	[ __NR_sched_get_priority_min ] = sys_sched_get_priority_min,
 	[ __NR_sched_rr_get_interval ] = sys_sched_rr_get_interval,
@@ -452,6 +450,11 @@ syscall_handler_t *sys_call_table[] = {
 	[ __NR_removexattr ] = sys_ni_syscall,
 	[ __NR_lremovexattr ] = sys_ni_syscall,
 	[ __NR_fremovexattr ] = sys_ni_syscall,
+	[ __NR_tkill ] = sys_tkill,
+	[ __NR_sendfile64 ] = sys_ni_syscall,
+	[ __NR_futex ] = sys_ni_syscall,
+	[ __NR_sched_setaffinity ] = sys_ni_syscall,
+	[ __NR_sched_getaffinity ] = sys_ni_syscall,
 
 	ARCH_SYSCALLS
 	[ LAST_SYSCALL + 1 ... NR_syscalls ] = 

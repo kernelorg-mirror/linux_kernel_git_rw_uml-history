@@ -24,7 +24,7 @@
 int smp_num_cpus = 1;
 
 /* The 'big kernel lock' */
-spinlock_t kernel_flag = SPIN_LOCK_UNLOCKED;
+spinlock_t kernel_flag __cacheline_aligned_in_smp = SPIN_LOCK_UNLOCKED;
 
 /* Per CPU bogomips and other parameters */
 struct cpuinfo_um cpu_data[NR_CPUS];

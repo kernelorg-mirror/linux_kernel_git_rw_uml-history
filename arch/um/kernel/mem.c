@@ -387,9 +387,7 @@ int init_maps(struct mem_region *region)
 		p = &map[i];
 		set_page_count(p, 0);
 		SetPageReserved(p);
-		init_waitqueue_head(&p->wait);
 		INIT_LIST_HEAD(&p->list);
-		p->virtual = (void *) region->start + i * PAGE_SIZE;
 	}
 	region->mem_map = map;
 	return(0);

@@ -16,9 +16,9 @@ O_TARGET := hostfs.o
 obj-y = hostfs_kern.o hostfs_user.o
 obj-m = $(O_TARGET)
 
-CFLAGS_hostfs_kern.o := $(CFLAGS)
-CFLAGS_hostfs_user.o := $(USER_CFLAGS)
-
-override CFLAGS =  
+USER_OBJS = $(filter %_user.o,$(obj-y))
 
 include $(TOPDIR)/Rules.make
+
+$(USER_OBJS) : %.o: %.c
+	$(CC) $(CFLAGS_$@) $(USER_CFLAGS) -c -o $@ $<

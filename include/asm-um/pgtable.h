@@ -21,6 +21,7 @@ extern pgd_t swapper_pg_dir[1024];
 #define flush_dcache_page(page)	do ; while (0)
 #define flush_icache_range(from, to) do ; while (0)
 #define flush_icache_page(vma,pg) do ; while (0)
+#define flush_icache_user_range(vma,pg,adr,len)	do ; while (0)
 
 extern void pte_free(pte_t *pte);
 
@@ -193,13 +194,6 @@ static inline int pgd_bad(pgd_t pgd)		{ return 0; }
 static inline int pgd_present(pgd_t pgd)	{ return 1; }
 static inline void pgd_clear(pgd_t * pgdp)	{ }
 
-
-/*
- * Permanent address of a page. Obviously must never be
- * called on a highmem page.
- */
-
-#define page_address(page) ({ if (!(page)->virtual) BUG(); (page)->virtual; })
 #define pages_to_mb(x) ((x) >> (20-PAGE_SHIFT))
 
 extern struct page *pte_mem_map(pte_t pte);
