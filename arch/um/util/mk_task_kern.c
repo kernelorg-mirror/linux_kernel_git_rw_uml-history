@@ -11,6 +11,7 @@ int main(int argc, char **argv)
   print_head();
   print_ptr("TASK_REGS", "struct uml_pt_regs", 
 	    offsetof(struct task_struct, thread.regs));
+  print("TASK_PID", "int", offsetof(struct task_struct, pid));
   print_tail();
   return(0);
 }
