@@ -20,6 +20,7 @@ OBJS-$(CONFIG_MMAPPER) += mmapper_kern.o
 OBJS-$(CONFIG_BLK_DEV_UBD) += ubd.o ubd_user.o 
 OBJS-$(CONFIG_HOSTAUDIO) += hostaudio_kern.o hostaudio_user.o
 OBJS-$(CONFIG_FD_CHAN) += fd.o 
+OBJS-$(CONFIG_NULL_CHAN) += null.o 
 OBJS-$(CONFIG_PORT_CHAN) += port.o port_kern.o
 OBJS-$(CONFIG_PTY_CHAN) += pty.o
 OBJS-$(CONFIG_TTY_CHAN) += tty.o 

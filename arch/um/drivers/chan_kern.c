@@ -42,7 +42,7 @@ static int open_one_chan(struct chan *chan, int input, int output)
 
 	if(chan->opened) return(0);
 	fd = (*chan->ops->open)(input, output, chan->data);
-	if(fd < 0) return(-fd);
+	if(fd < 0) return(fd);
 	chan->fd = fd;
 
 	chan->opened = 1;
@@ -147,9 +147,11 @@ int chan_window_size(struct list_head *chans, unsigned short *rows_out,
 
 	list_for_each(ele, chans){
 		chan = list_entry(ele, struct chan, list);
-		if(chan->primary)
+		if(chan->primary){
+			if(chan->ops->window_size == NULL) return(0);
 			return(chan->ops->window_size(chan->fd, chan->data,
 						      rows_out, cols_out));
+		}
 	}
 	return(0);
 }
@@ -179,6 +181,15 @@ struct chan_type {
 };
 
 struct chan_type chan_table[] = {
+#ifdef CONFIG_FD_CHAN
+	{ "fd", &fd_ops },
+#endif
+#ifdef CONFIG_NULL_CHAN
+	{ "null", &null_ops },
+#endif
+#ifdef CONFIG_PORT_CHAN
+	{ "port", &port_ops },
+#endif
 #ifdef CONFIG_PTY_CHAN
 	{ "pty", &pty_ops },
 	{ "pts", &pts_ops },
@@ -188,12 +199,6 @@ struct chan_type chan_table[] = {
 #endif
 #ifdef CONFIG_XTERM_CHAN
 	{ "xterm", &xterm_ops },
-#endif
-#ifdef CONFIG_FD_CHAN
-	{ "fd", &fd_ops },
-#endif
-#ifdef CONFIG_PORT_CHAN
-	{ "port", &port_ops },
 #endif
 };
 
@@ -207,6 +212,7 @@ static struct chan *parse_chan(char *str, int pri, int device,
 	int i;
 
 	ops = NULL;
+	data = NULL;
 	for(i = 0; i < sizeof(chan_table)/sizeof(chan_table[0]); i++){
 		entry = &chan_table[i];
 		if(!strncmp(str, entry->key, strlen(entry->key))){
@@ -216,12 +222,13 @@ static struct chan *parse_chan(char *str, int pri, int device,
 		}
 	}
 	if(ops == NULL){
-		printk(KERN_ERR "parse_chan couldn't parse \"%s\"\n", str);
+		printk(KERN_ERR "parse_chan couldn't parse \"%s\"\n", 
+		       str);
 		return(NULL);
 	}
-
 	data = (*ops->init)(str, device, opts);
 	if(data == NULL) return(NULL);
+
 	chan = kmalloc(sizeof(*chan), GFP_KERNEL);
 	if(chan == NULL) return(NULL);
 	*chan = ((struct chan) { list :	 	LIST_HEAD_INIT(chan->list),
