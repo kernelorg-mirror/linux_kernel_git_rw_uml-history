@@ -94,18 +94,19 @@ void set_handler(int sig, void (*handler)(int), int flags, ...)
 void fork_handler(int sig)
 {  
 	finish_fork();
+	unblock_signals();
 	syscall_handler(0);
 }
 
 static int trampoline(void *sig_stack)
 {
+	block_signals();
 	set_sigstack(sig_stack);
 	set_handler(SIGSEGV, segv_handler, SA_ONSTACK, SIGVTALRM, SIGUSR1, 
 		    SIGALRM, SIGIO, -1);
 	set_handler(SIGTRAP, trap_handler, SA_ONSTACK, SIGVTALRM, SIGUSR1, 
 		    SIGALRM, SIGIO, -1);
-	set_handler(SIGUSR1, fork_handler, SA_ONSTACK | SA_NODEFER, SIGVTALRM,
-		    SIGALRM, -1);
+	set_handler(SIGUSR1, fork_handler, SA_ONSTACK | SA_NODEFER, -1);
 	set_handler(SIGUSR2, process_stack_handler, SA_NODEFER, SIGUSR1, -1);
 	set_timers(1);
 	init_irq_signals(1);
