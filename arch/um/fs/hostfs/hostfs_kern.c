@@ -655,7 +655,10 @@ int hostfs_setattr(struct dentry *dentry, struct iattr *attr)
 	if(name == NULL) return(-ENOMEM);
 	err = set_attr(name, &attrs);
 	kfree(name);
-	return(err);
+	if(err)
+		return(err);
+
+	return(inode_setattr(dentry->d_inode, attr));
 }
 
 int hostfs_getattr(struct dentry *dentry, struct iattr *attr)
