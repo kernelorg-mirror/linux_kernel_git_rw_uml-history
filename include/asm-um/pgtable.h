@@ -16,10 +16,7 @@ extern pgd_t swapper_pg_dir[1024];
 #define flush_icache_range(from, to) do ; while (0)
 #define flush_icache_page(vma,pg) do ; while (0)
 
-extern pte_t * pte_alloc(pmd_t * pmd, unsigned long address);
 extern void pte_free(pte_t *pte);
-
-extern pmd_t * pmd_alloc(pgd_t * pgd, unsigned long address);
 
 extern void pgd_free(pgd_t *pgd);
 
@@ -215,6 +212,13 @@ extern inline void set_pte(pte_t *pteptr, pte_t pteval)
 {
 	*pteptr = pte_mknewpage(pte_mknewprot(pteval));
 }
+
+/*
+ * (pmds are folded into pgds so this doesnt get actually called,
+ * but the define is needed for a generic inline function.)
+ */
+#define set_pmd(pmdptr, pmdval) (*(pmdptr) = pmdval)
+#define set_pgd(pgdptr, pgdval) (*(pgdptr) = pgdval)
 
 /*
  * The following only work if pte_present() is true.

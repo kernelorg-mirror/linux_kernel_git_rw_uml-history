@@ -91,62 +91,6 @@ void si_meminfo(struct sysinfo *val)
 	}
 }
 
-pte_t *get_pte_kernel_slow(pmd_t *pmd, unsigned long offset)
-{
-        pte_t *pte;
-
-        pte = (pte_t *) __get_free_page(GFP_KERNEL);
-        if (pmd_none(*pmd)) {
-                if (pte) {
-                        clear_page((unsigned long)pte);
-                        pmd_val(*pmd) = _KERNPG_TABLE + (unsigned long) pte;
-                        return pte + offset;
-                }
-                pmd_val(*pmd) = _KERNPG_TABLE + (unsigned long) BAD_PAGETABLE;
-                return NULL;
-        }
-        free_page((unsigned long)pte);
-        if (pmd_bad(*pmd)) {
-                __bad_pte_kernel(pmd);
-                return NULL;
-        }
-        return (pte_t *) pmd_page(*pmd) + offset;
-}
-
-pte_t *get_pte_slow(pmd_t *pmd, unsigned long offset)
-{
-        unsigned long pte;
-
-        pte = (unsigned long) __get_free_page(GFP_KERNEL);
-        if (pmd_none(*pmd)) {
-                if (pte) {
-                        clear_page(pte);
-                        pmd_val(*pmd) = _PAGE_TABLE + (unsigned long) pte;
-                        return (pte_t *)(pte + offset);
-                }
-                pmd_val(*pmd) = _PAGE_TABLE + (unsigned long) BAD_PAGETABLE;
-                return NULL;
-        }
-        free_page(pte);
-        if (pmd_bad(*pmd)) {
-                __bad_pte(pmd);
-                return NULL;
-        }
-        return (pte_t *) (pmd_page(*pmd) + offset);
-}
-
-void __bad_pte_kernel(pmd_t *pmd)
-{
-        printk("Bad pmd in pte_alloc: %08lx\n", pmd_val(*pmd));
-        pmd_val(*pmd) = _KERNPG_TABLE + (unsigned long) BAD_PAGETABLE;
-}
-
-void __bad_pte(pmd_t *pmd)
-{
-        printk("Bad pmd in pte_alloc: %08lx\n", pmd_val(*pmd));
-        pmd_val(*pmd) = _PAGE_TABLE + (unsigned long) BAD_PAGETABLE;
-}
-
 pte_t __bad_page(void)
 {
 	clear_page(empty_bad_page);
@@ -175,18 +119,24 @@ void free_initrd_mem(unsigned long start, unsigned long end)
 
 int do_check_pgt_cache(int low, int high)
 {
-	int freed = 0;
-	if(pgtable_cache_size > high) {
-		do {
-			if(pgd_quicklist)
-				free_pgd_slow(get_pgd_fast()), freed++;
-			if(pmd_quicklist)
-				free_pmd_slow(get_pmd_fast()), freed++;
-			if(pte_quicklist)
-				free_pte_slow(get_pte_fast()), freed++;
-		} while(pgtable_cache_size > low);
-	}
-	return freed;
+        int freed = 0;
+        if(pgtable_cache_size > high) {
+                do {
+                        if (pgd_quicklist) {
+                                free_pgd_slow(get_pgd_fast());
+                                freed++;
+                        }
+                        if (pmd_quicklist) {
+                                pmd_free_slow(pmd_alloc_one_fast(NULL, 0));
+                                freed++;
+                        }
+                        if (pte_quicklist) {
+                                pte_free_slow(pte_alloc_one_fast(NULL, 0));
+                                freed++;
+                        }
+                } while(pgtable_cache_size > low);
+        }
+        return freed;
 }
 
 /*
