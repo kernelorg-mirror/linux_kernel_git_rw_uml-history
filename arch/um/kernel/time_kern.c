@@ -101,7 +101,8 @@ int __init timer_init(void)
 
 	if((err = request_irq(TIMER_IRQ, um_timer, SA_INTERRUPT, "timer", 
 			      NULL)) != 0)
-		printk(KERN_ERR "timer_init : request_irq failed - errno = %d\n", -err);
+		printk(KERN_ERR "timer_init : request_irq failed - "
+		       "errno = %d\n", -err);
 	timer_irq_inited = 1;
 	return(0);
 }
