@@ -235,6 +235,10 @@ int signals(int (*init_proc)(void *), void *sp)
 			case SIGCHLD:
 				sig = 0;
 				break;
+			case SIGHUP:
+				if(pid != external_pid(NULL)) continue;
+				sig = 0;
+				break;				
 			default:
 				if(debugger_pid != -1){
 					child_signal(pid, status);
