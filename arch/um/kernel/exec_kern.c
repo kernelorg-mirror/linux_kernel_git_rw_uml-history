@@ -30,7 +30,8 @@ static void add_kernel_vma(struct task_struct *task)
 			new->vm_avl_right = NULL;
 			new->vm_next_share = NULL;
 			new->vm_pprev_share = NULL;
-			if(new->vm_file != NULL) atomic_inc(&new->vm_file->f_count);
+			if(new->vm_file != NULL) 
+				atomic_inc(&new->vm_file->f_count);
 			insert_vm_struct(task->mm, new);
 		}
 	}

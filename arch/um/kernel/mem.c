@@ -43,8 +43,8 @@ static void add_process_vmas(void)
 	char rperm, wperm, xperm, private;
 
 	fd = open_maps();
-	while(read_map(fd, &start, &end, &rperm, &wperm, &xperm, &private, &offset,
-		       &major, &minor, &inode)){
+	while(read_map(fd, &start, &end, &rperm, &wperm, &xperm, &private, 
+		       &offset, &major, &minor, &inode)){
 		add_perm_vma(start, end, rperm, wperm, xperm, private, offset);
 	}
 	add_perm_vma(high_physmem, end_vm, 'r', 'w', 'x', '-', 0);
@@ -73,10 +73,11 @@ void paging_init(void)
 	add_process_vmas();
 	empty_zero_page = (unsigned long *) alloc_bootmem_low_pages(PAGE_SIZE);
 	empty_bad_page = (unsigned long *) alloc_bootmem_low_pages(PAGE_SIZE);
-	for(i=0;i<sizeof(zones_size)/sizeof(zones_size[0]);i++) zones_size[i] = 0;
+	for(i=0;i<sizeof(zones_size)/sizeof(zones_size[0]);i++) 
+		zones_size[i] = 0;
 	zones_size[0] = 256;
-	zones_size[1] = (high_physmem >> PAGE_SHIFT) - (physmem >> PAGE_SHIFT) - 
-		zones_size[0];
+	zones_size[1] = (high_physmem >> PAGE_SHIFT) - 
+		(physmem >> PAGE_SHIFT) - zones_size[0];
 	free_area_init(zones_size);
 }
 
