@@ -1,9 +1,9 @@
 LIB = um.a
 
 OBJS = process.o checksum.o current.o exec_kern.o exec_user.o init_task.o \
-	irq.o mem.o old-checksum.o process_kern.o reboot.o resource.o \
-	segment.o semaphore.o setup.o signal_kern.o signal_user.o smp.o \
-	syscall_kern.o syscall_user.o time.o time_kern.o tlb.o \
+	irq.o mem.o old-checksum.o process_kern.o ptrace.o reboot.o \
+	resource.o segment.o semaphore.o setup.o signal_kern.o signal_user.o \
+	smp.o syscall_kern.o syscall_user.o time.o time_kern.o tlb.o \
 	trap_kern.o trap_user.o um_arch.o user_util.o
 
 CFLAGS += -I../include
