@@ -522,6 +522,7 @@ static int ubd_open_dev(struct ubd *dev)
 	if(dev->cow.file != NULL){
 		err = -ENOMEM;
 		dev->cow.bitmap = (void *) vmalloc(bitmap_len);
+		flush_tlb_kernel_vm();
 		if(dev->cow.bitmap == NULL) goto error;
 
 		err = read_cow_bitmap(dev->fd, dev->cow.bitmap, 
@@ -554,6 +555,9 @@ static int ubd_open(struct inode * inode, struct file * filp)
 	}
 	if(ubd_dev[n].count == 0){
 		ubd_dev[n].openflags = ubd_dev[n].boot_openflags;
+		/* XXX This error is wrong when errno isn't stored in
+		 * ubd_dev[n].fd
+		 */
 		if(ubd_open_dev(&ubd_dev[n]) < 0){
 			printk(KERN_ERR "ubd%d: Can't open \"%s\": "
 			       "errno = %d\n", n, ubd_dev[n].file, 

@@ -77,7 +77,7 @@ static void fix_range(struct mm_struct *mm, unsigned long start_addr,
 	}
 }
 
-static void flush_tlb_kernel_vm(void)
+void flush_tlb_kernel_vm(void)
 {
 	struct mm_struct *mm;
 	pgd_t *npgd;
