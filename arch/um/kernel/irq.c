@@ -796,12 +796,6 @@ void __init init_IRQ(void)
 	init_irq_signals(0);
 }
 
-void check_timer_irq(void)
-{
-	if(irq_desc[TIMER_IRQ].status & (IRQ_DISABLED | IRQ_INPROGRESS))
-		panic("Timer IRQ disabled");
-}
-
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.
  * Emacs will notice this stuff at the end of the file and automatically
