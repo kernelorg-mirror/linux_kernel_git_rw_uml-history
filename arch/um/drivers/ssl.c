@@ -8,6 +8,7 @@
 #include "ssl.h"
 #include "user_util.h"
 #include "kern_util.h"
+#include "kern.h"
 
 static int ssl_version = 0;
 
@@ -142,12 +143,12 @@ static int ssl_ioctl(struct tty_struct *tty, struct file * file,
 
 static void ssl_throttle(struct tty_struct * tty)
 {
-        KERN_UNTESTED();
+        printk("Someone should implement ssl_throttle");
 }
 
 static void ssl_unthrottle(struct tty_struct * tty)
 {
-        KERN_UNTESTED();
+        printk("Someone should implement ssl_unthrottle");
 }
 
 static void ssl_set_termios(struct tty_struct *tty, 
@@ -157,12 +158,12 @@ static void ssl_set_termios(struct tty_struct *tty,
 
 static void ssl_stop(struct tty_struct *tty)
 {
-        KERN_UNTESTED();
+        printk("Someone should implement ssl_stop");
 }
 
 static void ssl_start(struct tty_struct *tty)
 {
-        KERN_UNTESTED();
+        printk("Someone should implement ssl_start");
 }
 
 void ssl_hangup(struct tty_struct *tty)
@@ -176,7 +177,6 @@ extern void tty_unregister_devfs (struct tty_driver *driver, unsigned minor);
 
 int ssl_init(void)
 {
-	char dev[] = "/dev/ptyXX";
         unsigned long stack, sp;
         int i, pid;
 
@@ -222,8 +222,9 @@ int ssl_init(void)
 	for(i=0;i<NR_PORTS;i++){
 	  private[i].master_fd = -1;
 	}
-	private[0].master_fd = getmaster(dev);
-	printk("serial line %d assigned pty %s\n", 0, dev);
+	private[0].master_fd = get_pty();
+	printk("serial line %d assigned pty %s\n", 0, 
+	       ptsname(private[0].master_fd));
 	ssl_add_fd(private[0].master_fd);
 	stack = __get_free_page(GFP_KERNEL);
 	if(stack == 0)
