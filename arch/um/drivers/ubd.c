@@ -3,13 +3,13 @@
  * Licensed under the GPL
  */
 
-/* 2001-09-28
- * Partition attempt by James McMechan James_McMechan@hotmail.com
- * old sytle ubd can be restored by setting UBD_SHIFT to 0
+/* 2001-09-28...2002-04-17
+ * Partition stuff by James_McMechan@hotmail.com
+ * old style ubd by setting UBD_SHIFT to 0
  */
 
 #define MAJOR_NR UBD_MAJOR
-#define UBD_SHIFT 0
+#define UBD_SHIFT 4
 
 #include "linux/config.h"
 #include "linux/blk.h"
@@ -43,6 +43,7 @@ static int ubd_open(struct inode * inode, struct file * filp);
 static int ubd_release(struct inode * inode, struct file * file);
 static int ubd_ioctl(struct inode * inode, struct file * file,
 		     unsigned int cmd, unsigned long arg);
+static int ubd_revalidate(kdev_t rdev);
 
 #define MAX_DEV (8)
 #define MAX_MINOR (MAX_DEV << UBD_SHIFT)
@@ -60,44 +61,38 @@ static struct block_device_operations ubd_blops = {
         open:		ubd_open,
         release:	ubd_release,
         ioctl:		ubd_ioctl,
+        revalidate:	ubd_revalidate,
 };
 
 static struct hd_struct	ubd_part[MAX_MINOR] = 
-	{ [ 0 ... (MAX_MINOR - 1) ] = { 0, 0, 0 } };
+	{ [ 0 ... MAX_MINOR - 1 ] = { 0, 0, 0 } };
 
 static request_queue_t *ubd_queue;
 
 static int fake_major = 0;
 
-static struct gendisk ubd_gendisk = {
-	major :		MAJOR_NR,
-	major_name : 	"ubd",
-	minor_shift :	UBD_SHIFT,
-	max_p : 	1 << UBD_SHIFT,
-	part : 		ubd_part,
-	sizes : 	sizes,
-	nr_real : 	MAX_DEV,
-	real_devices : 	NULL,
-	next : 		NULL,
-	fops : 		&ubd_blops,
-	de_arr : 	NULL,
-	flags : 	0
-};
+#define INIT_GENDISK(maj, name, parts, shift, bsizes, max, blops) \
+{ \
+	major :		maj, \
+	major_name : 	name, \
+	minor_shift :	shift, \
+	max_p : 	1 << shift, \
+	part : 		parts, \
+	sizes : 	bsizes, \
+	nr_real : 	max, \
+	real_devices : 	NULL, \
+	next : 		NULL, \
+	fops : 		blops, \
+	de_arr : 	NULL, \
+	flags : 	0 \
+}
 
-static struct gendisk fake_gendisk =  {
-	major :		0,
-	major_name : 	"ubd",
-	minor_shift :	UBD_SHIFT,
-	max_p : 	1 << UBD_SHIFT,
-	part : 		ubd_part,
-	sizes : 	sizes,
-	nr_real : 	MAX_DEV,
-	real_devices : 	NULL,
-	next : 		NULL,
-	fops : 		&ubd_blops,
-	de_arr : 	NULL,
-	flags : 	0
-};
+static struct gendisk ubd_gendisk = INIT_GENDISK(MAJOR_NR, "ubd", ubd_part,
+						 UBD_SHIFT, sizes, MAX_DEV, 
+						 &ubd_blops);
+static struct gendisk fake_gendisk = INIT_GENDISK(0, "ubd", ubd_part, 
+						  UBD_SHIFT, sizes, MAX_DEV, 
+						  &ubd_blops);
 
 #ifdef CONFIG_BLK_DEV_UBD_SYNC
 #define OPEN_FLAGS O_RDWR | O_SYNC
@@ -404,15 +399,15 @@ static int ubd_add(int n)
 	if(ubd_dev[n].file == NULL) return(-1);
 	sprintf(name, "%d", n);
 	ubd_dev[n].real = devfs_register(ubd_dir_handle, name, 
-					 DEVFS_FL_DEFAULT, MAJOR_NR, 
+					 DEVFS_FL_REMOVABLE, MAJOR_NR, 
 					 n << UBD_SHIFT,
 					 S_IFBLK | S_IRUSR | S_IWUSR | 
 					 S_IRGRP |S_IWGRP,
 					 &ubd_blops, NULL);
 	if(fake_major != 0){
 		ubd_dev[n].fake = devfs_register(ubd_fake_dir_handle, name, 
-						 DEVFS_FL_DEFAULT, fake_major,
-						 n << UBD_SHIFT, 
+						 DEVFS_FL_REMOVABLE,
+						 fake_major, n << UBD_SHIFT, 
 						 S_IFBLK | S_IRUSR | 
 						 S_IWUSR | S_IRGRP | S_IWGRP,
 						 &ubd_blops, NULL);
@@ -423,6 +418,7 @@ static int ubd_add(int n)
 	else sprintf(dev_name, "%s%c", ubd_gendisk.major_name, 
 		     n + 'a');
 	make_ide_entries(dev_name);
+	ubd_revalidate(MKDEV(MAJOR_NR, n << UBD_SHIFT));
 	return(0);
 }
 
@@ -446,15 +442,18 @@ static int ubd_config(char *str)
 
 static int ubd_remove(char *str)
 {
+	struct ubd *dev;
 	int n;
 
 	if(!isdigit(*str)) return(-1);
 	n = *str - '0';
-	if(ubd_dev[n].file == NULL) return(0);
-	if(ubd_dev[n].count > 0) return(-1);
-	if(ubd_dev[n].real != NULL) devfs_unregister(ubd_dev[n].real);
-	if(ubd_dev[n].fake != NULL) devfs_unregister(ubd_dev[n].fake);
-	ubd_dev[n] = ((struct ubd) DEFAULT_UBD);
+	if(n > MAX_DEV) return(-1);
+	dev = &ubd_dev[n];
+	if(dev->file == NULL) return(0);
+	if(dev->count > 0) return(-1);
+	if(dev->real != NULL) devfs_unregister(dev->real);
+	if(dev->fake != NULL) devfs_unregister(dev->fake);
+	*dev = ((struct ubd) DEFAULT_UBD);
 	return(0);
 }
 
@@ -592,16 +591,24 @@ static int ubd_open_dev(struct ubd *dev)
 	return(err);
 }
 
-static int ubd_open(struct inode * inode, struct file * filp)
+static int ubd_file_size(struct ubd *dev, __u64 *size_out)
+{
+	char *file;
+
+	file = dev->cow.file ? dev->cow.file : dev->file;
+	return(file_size(file, size_out));
+}
+
+static int ubd_open(struct inode *inode, struct file *filp)
 {
 	struct ubd *dev;
-	char *file;
-	int n, err;
+	int n, offset, err;
 
 	n = DEVICE_NR(inode->i_rdev);
 	dev = &ubd_dev[n];
 	if(n > MAX_DEV)
 		return -ENODEV;
+	offset = n << UBD_SHIFT;
 	if(ubd_is_dir(dev->file)){
 		dev->is_dir = 1;
 		return(0);
@@ -617,18 +624,15 @@ static int ubd_open(struct inode * inode, struct file * filp)
 		}
 		if(dev->fd < 0)
 			return -ENODEV;
-		file = dev->cow.file ? dev->cow.file : dev->file;
-		err = file_size(file, &dev->size);
+		err = ubd_file_size(dev, &dev->size);
 		if(err) return(err);
-		sizes[n] = ubd_dev[n].size / BLOCK_SIZE;
-		ubd_part[n << UBD_SHIFT].start_sect = 0;
-		ubd_part[n << UBD_SHIFT].nr_sects = 
-			ubd_dev[n].size / blk_sizes[n];
+		sizes[offset] = dev->size / BLOCK_SIZE;
+		ubd_part[offset].nr_sects = dev->size / hardsect_sizes[offset];
 	}
 	dev->count++;
 	if ((filp->f_mode & FMODE_WRITE) && 
 	    ((dev->openflags & ~O_SYNC) == O_RDONLY)){
-	        if(--dev->count == 0) ubd_close(&ubd_dev[n]);
+	        if(--dev->count == 0) ubd_close(dev);
 	        return -EROFS;
 	}
 	return(0);
@@ -716,6 +720,7 @@ static int prepare_request(struct request *req, struct io_thread_req *io_req)
 		return(1);
 	}
 
+        req->sector += ubd_part[minor].start_sect;
         block = req->sector;
         nsect = req->current_nr_sectors;
 
@@ -771,93 +776,145 @@ static int ubd_ioctl(struct inode * inode, struct file * file,
 		     unsigned int cmd, unsigned long arg)
 {
 	struct hd_geometry *loc = (struct hd_geometry *) arg;
-	int dev, err;
+ 	struct ubd *dev;
+	int n, minor, err;
 
-        if(!inode) return -EINVAL;
-	dev = MINOR(inode->i_rdev);
-	if (dev > MAX_DEV)
-		return -EINVAL;
+        if(!inode) return(-EINVAL);
+	minor = MINOR(inode->i_rdev);
+	n = minor >> UBD_SHIFT;
+	if(n > MAX_DEV)
+		return(-EINVAL);
+	dev = &ubd_dev[n];
 	switch (cmd) {
 	        struct hd_geometry g;
 		struct cdrom_volctrl volume;
 	case HDIO_GETGEO:
-		if (!loc)  return -EINVAL;
+		if(!loc) return(-EINVAL);
 		g.heads = 128;
 		g.sectors = 32;
-		g.cylinders = ubd_dev[dev].size / (128 * 32);
+		g.cylinders = dev->size / (128 * 32 * hardsect_sizes[minor]);
 		g.start = 2;
-		return copy_to_user(loc, &g, sizeof g) ? -EFAULT : 0; 
+		return(copy_to_user(loc, &g, sizeof(g)) ? -EFAULT : 0);
 	case BLKRASET:
-		if(!capable(CAP_SYS_ADMIN))  return -EACCES;
-		if(arg > 0xff) return -EINVAL;
+		if(!capable(CAP_SYS_ADMIN)) return(-EACCES);
+		if(arg > 0xff) return(-EINVAL);
 		read_ahead[MAJOR(inode->i_rdev)] = arg;
-		return 0;
+		return(0);
 	case BLKRAGET:
-		if (!arg)  return -EINVAL;
+		if(!arg) return(-EINVAL);
 		err = verify_area(VERIFY_WRITE, (long *) arg, sizeof(long));
-		if (err)
-			return err;
-		return 0;
+		if(err)
+			return(err);
+		return(0);
 	case BLKGETSIZE:   /* Return device size */
-		if (!arg)  return -EINVAL;
+		if(!arg) return(-EINVAL);
 		err = verify_area(VERIFY_WRITE, (long *) arg, sizeof(long));
-		if (err)
-			return err;
-		put_user(ubd_dev[dev].size >> 9, (long *) arg);
-		return 0;
+		if(err)
+			return(err);
+		put_user(ubd_part[minor].nr_sects, (long *) arg);
+		return(0);
 	case BLKFLSBUF:
-		if(!capable(CAP_SYS_ADMIN))  return -EACCES;
-		return 0;
+		if(!capable(CAP_SYS_ADMIN)) return(-EACCES);
+		return(0);
 
 	case BLKRRPART: /* Re-read partition tables */
-		return 0; /* revalidate_hddisk(inode->i_rdev, 1); */
+		return(ubd_revalidate(inode->i_rdev));
 
 	case HDIO_SET_UNMASKINTR:
-		if (!capable(CAP_SYS_ADMIN)) return -EACCES;
-		if ((arg > 1) || (MINOR(inode->i_rdev) & 0x3F))
-			return -EINVAL;
-		return 0;
+		if(!capable(CAP_SYS_ADMIN)) return(-EACCES);
+		if((arg > 1) || (minor & 0x3F)) return(-EINVAL);
+		return(0);
 
 	case HDIO_GET_UNMASKINTR:
-		if (!arg)  return -EINVAL;
+		if(!arg)  return(-EINVAL);
 		err = verify_area(VERIFY_WRITE, (long *) arg, sizeof(long));
-		if (err)
-			return err;
-		return 0;
+		if(err)
+			return(err);
+		return(0);
 
 	case HDIO_GET_MULTCOUNT:
-		if (!arg)  return -EINVAL;
+		if(!arg)  return(-EINVAL);
 		err = verify_area(VERIFY_WRITE, (long *) arg, sizeof(long));
-		if (err)
-			return err;
-		return 0;
+		if(err)
+			return(err);
+		return(0);
 
 	case HDIO_SET_MULTCOUNT:
-		if (!capable(CAP_SYS_ADMIN)) return -EACCES;
-		if (MINOR(inode->i_rdev) & 0x3F) return -EINVAL;
-		return 0;
+		if(!capable(CAP_SYS_ADMIN)) return(-EACCES);
+		if(MINOR(inode->i_rdev) & 0x3F) return(-EINVAL);
+		return(0);
 
 	case HDIO_GET_IDENTITY:
-		ubd_id.cyls = ubd_dev[dev].size / (128 * 32);
-		if (copy_to_user((char *) arg, (char *) &ubd_id, 
+		ubd_id.cyls = dev->size / (128 * 32 * hardsect_sizes[minor]);
+		if(copy_to_user((char *) arg, (char *) &ubd_id, 
 				 sizeof(ubd_id)))
-			return -EFAULT;
-		return 0;
+			return(-EFAULT);
+		return(0);
 		
 	case CDROMVOLREAD:
 		if(copy_from_user(&volume, (char *) arg, sizeof(volume)))
-			return -EFAULT;
+			return(-EFAULT);
 		volume.channel0 = 255;
 		volume.channel1 = 255;
 		volume.channel2 = 255;
 		volume.channel3 = 255;
 		if(copy_to_user((char *) arg, &volume, sizeof(volume)))
-			return -EFAULT;		
-		return 0;
+			return(-EFAULT);
+		return(0);
 
 	default:
 		return blk_ioctl(inode->i_rdev, cmd, arg);
 	}
+}
+
+static int ubd_revalidate(kdev_t rdev)
+{
+	int i, n, offset, err, pcount = 1 << UBD_SHIFT;
+	struct ubd *dev;
+	struct hd_struct *part;
+
+	n = DEVICE_NR(rdev);
+	offset = n << UBD_SHIFT;
+	dev = &ubd_dev[n];
+	part = &ubd_part[offset];
+
+	/* clear all old partition counts */
+	for(i = 1; i < pcount; i++) {
+		part[i].start_sect = 0;
+		part[i].nr_sects = 0;
+	}
+
+	/* If it already has been opened we can check the partitions 
+	 * directly 
+	 */
+	if(dev->count){
+		part->start_sect = 0;
+		register_disk(&ubd_gendisk, MKDEV(MAJOR_NR, offset), pcount, 
+			      &ubd_blops, part->nr_sects);
+	} 
+	else if(dev->file){
+		if(ubd_open_dev(dev) < 0){
+			printk(KERN_ERR "unable to open %s for validation\n",
+			       dev->file);
+			return 1;
+		}
+
+		/* have to recompute sizes since we opened it */
+		err = ubd_file_size(dev, &dev->size);
+		if(err) {
+			ubd_close(dev);
+			return 1;
+		}
+		part->start_sect = 0;
+		part->nr_sects = dev->size / hardsect_sizes[offset];
+		register_disk(&ubd_gendisk, MKDEV(MAJOR_NR, offset), pcount, 
+			      &ubd_blops, part->nr_sects);
+
+		/* we are done so close it */
+		ubd_close(dev);
+	} 
+	else return(1);
+	return(0);
 }
 
 /*
