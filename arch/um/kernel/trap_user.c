@@ -93,6 +93,7 @@ int signals(int (*init_proc)(void *), void *sp)
 
 	signal(SIGSEGV, signal_segv);
 	signal(SIGUSR1, signal_usr1);
+	signal(SIGPIPE, SIG_IGN);
 	printk("tracing thread pid = %d\n", getpid());
 	pid = clone(signal_tramp, sp, CLONE_FILES | SIGCHLD, init_proc);
 	if(debug) debugger_pid = init_ptrace_proxy(pid, &xterm_pid, 1,
@@ -234,6 +235,9 @@ int signals(int (*init_proc)(void *), void *sp)
 				break;
 			case SIGCONT:
 			case SIGSEGV:
+				break;
+			case SIGPROF:
+				if(tracing) sig = 0;
 				break;
 			default:
 				if(debugger_pid != -1){
