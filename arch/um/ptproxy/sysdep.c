@@ -45,8 +45,8 @@ syscall_cancel (pid_t pid)
   err = ptrace (PTRACE_POKEUSER, pid, REG_SYSCALL, __NR_getpid);
   if (err == -1)
     {
-      fprintf (stderr, "ptproxy: couldn't cancel syscall: %s\n",
-	       strerror (errno));
+      fprintf (stderr, "ptproxy: couldn't cancel syscall: errno = %d\n",
+	       errno);
       exit (1);
     }
 }

@@ -332,9 +332,8 @@ static int ubd_open(struct inode * inode, struct file * filp)
 	if(ubd_dev[n].count == 0){
 		if((ubd_dev[n].fd = open_ubd_fs(ubd_dev[n].file,
 						&ubd_dev[n].openflags)) < 0){
-			printk("ubd%d: Can't open \"%s\":\n", n, 
-			       ubd_dev[n].file);
-			printk("%s\n", strerror(-ubd_dev[n].fd));
+			printk("ubd%d: Can't open \"%s\": errno = %d\n", n, 
+			       ubd_dev[n].file, -ubd_dev[n].fd);
 		}
 	}
 	if(ubd_dev[n].fd < 0)

@@ -133,7 +133,7 @@ int file_size(char *file)
 	struct stat buf;
 
 	if(stat(file, &buf) == -1){
-		printk("Couldn't stat \"%s\" : %s\n", file, strerror(errno));
+		printk("Couldn't stat \"%s\" : errno = %d\n", file, errno);
 		return(-1);
 	}
 	if(S_ISBLK(buf.st_mode)) return(-1);
