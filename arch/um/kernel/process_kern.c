@@ -19,7 +19,7 @@
 
 struct cpu_task cpu_tasks[NR_CPUS] = { [0 ... NR_CPUS - 1] = { -1, NULL } };
 
-struct task_struct *get_task(int pid, int require)
+static struct task_struct *get_task(int pid, int require)
 {
 	struct task_struct *task, *ret;
 
@@ -61,37 +61,33 @@ void set_extern_pid(int task_pid, int pid)
 	task->thread.extern_pid = pid;
 }
 
-int set_user_thread(void *t, int on)
+int set_user_thread(void *t, int on, int restore_state)
 {
 	struct task_struct *task;
-	int ret, sigs;
+	int ret;
 
 	if(t == NULL) task = current;
 	else task = t;
 	if(on == task->thread.tracing) return(on);
-	sigs = set_signals(task, 1);
 	ret = task->thread.tracing;
-	task->thread.want_tracing = on;
-	if(on) trap_pid(getpid());
-	else getpid();
-	set_signals(task, sigs);
+	task->thread.request.op = on ? OP_TRACE_ON : OP_TRACE_OFF;
+	task->thread.restore_state = restore_state;
+	usr1_pid(getpid());
 	return(ret);
 }
 
 void set_tracing(void *task, int tracing)
 {
 	((struct task_struct *) task)->thread.tracing = tracing;
-	((struct task_struct *) task)->thread.want_tracing = tracing;
 }
 
-int is_tracing(void *task)
+int is_tracing(void *t)
 {
-	return(((struct task_struct *) task)->thread.tracing);
-}
+	struct task_struct *task;
 
-int get_want_tracing(void *task)
-{
-	return(((struct task_struct *) task)->thread.want_tracing);
+	if(t == NULL) task = current;
+	else task = t;
+	return(task->thread.tracing);
 }
 
 extern void schedule_tail(struct task_struct *prev);
@@ -104,10 +100,11 @@ static int new_thread_proc(void *t)
 
 	task = t;
 	trace_myself();
-	set_sigstack(NULL, SIGUSR1, syscall_handler, 1, SIGVTALRM);
+	set_sigstack(NULL, SIGUSR1, syscall_handler, 1, SIGVTALRM, -1);
 	set_sigstack(NULL, SIGUSR2, process_stack_handler, 1, -1);
-	set_sigstack(NULL, SIGSEGV, kern_segv_handler, 0, SIGVTALRM);
-	set_sigstack(NULL, SIGVTALRM, timer_handler, 0, -1);
+	set_sigstack(NULL, SIGSEGV, segv_handler, 0, SIGVTALRM, 
+		     SIGUSR1, -1);
+	set_sigstack(NULL, SIGVTALRM, timer_handler, 0, SIGUSR1, -1);
 	set_timers();
 	pid = getpid();
 	fn = task->thread.request.u.thread.proc;
@@ -229,7 +226,11 @@ void ret_from_sys_call(void *t)
 	task = t;
 	if(task == NULL) task = current;
 	do_bh();
-	if(task->sigpending != 0) do_signal(task, NULL, NULL, NULL);
+	if((task->sigpending != 0) && (task->thread.npending == 0)){
+		block_signals(task);
+		do_signal(task, NULL, NULL, NULL);
+		unblock_signals(task);
+	}
 	if(task->need_resched) schedule();
 }
 
@@ -263,7 +264,6 @@ int copy_thread(int nr, unsigned long clone_flags, unsigned long sp,
 	*p->thread.real_mm = ((struct mm_struct) EMPTY_MM);
 	if(current->thread.forking){
 		p->thread.tracing = 0;
-		p->thread.want_tracing = 0;
 		current->thread.request.op = OP_FORK;
 		current->thread.request.u.fork.task = p;
 		current->thread.request.u.fork.sp = sp;
@@ -348,6 +348,9 @@ int do_proc_op(void *t, int proc_id)
 			new->thread.request.u.fork_finish.regs[UESP] = 
 				task->thread.request.u.fork.sp;
 		break;
+	case OP_TRACE_ON:
+	case OP_TRACE_OFF:
+	  break;
 	default:
 		panic("Bad op in do_proc_op");
 		break;
@@ -372,6 +375,8 @@ int current_pid(void *t)
 
 static void do_idle(void)
 {
+	idle_timer();
+	
 	while(1){
 		/* endless idle loop with no priority at all */
 		current->priority = 0;
@@ -385,6 +390,7 @@ static void do_idle(void)
 			schedule();
 			check_pgt_cache();
 		}
+		sleep(10);
 	}
 }
 
@@ -462,20 +468,6 @@ void *current_sigstack(void *t)
 	return((void *) task->thread.kernel_stack);
 }
 
-unsigned long forced_fault(void)
-{
-	unsigned long ret;
-
-	ret = current->thread.forced_fault;
-	current->thread.forced_fault = 0;
-	return(ret);
-}
-
-void set_forced_fault(void *task, unsigned long addr)
-{
-	((struct task_struct *) task)->thread.forced_fault = addr;
-}
-
 unsigned long um_virt_to_phys(void *t, unsigned long addr)
 {
 	struct task_struct *task;
@@ -528,12 +520,14 @@ void *get_current_task(void)
 	return(current);
 }
 
-unsigned long *process_state(void *t)
+unsigned long *process_state(void *t, unsigned long *cr2_out, int *err_out)
 {
 	struct task_struct *task;
 
 	if(t == NULL) task = current;
 	else task = t;
+	if(cr2_out) *cr2_out = task->thread.cr2;
+	if(err_out) *err_out = task->thread.err;
 	return(task->thread.process_regs);
 }
 
@@ -609,16 +603,64 @@ void dump_thread(struct pt_regs *regs, struct user *u)
 int have_signals(void *t, int altstack)
 {
 	struct task_struct *task;
-	int i;
 
-	task = t;
-	for(i=0;i<task->thread.npending;i++){
-		if((task->thread.signals[i].signal != 0) && 
-		   ((altstack && (task->thread.signals[i].sp != 0)) ||
-		    (!altstack && (task->thread.signals[i].sp == 0))))
+	if(t == NULL) task = current;
+	else task = t;
+	if(task->thread.npending == 1){
+		if((altstack && (task->thread.signal.sp != 0)) ||
+		    (!altstack && (task->thread.signal.sp == 0)))
 			return(1);
 	}
 	return(0);
+}
+
+int switching_modes(void *t)
+{
+	struct task_struct *task;
+
+	task = t;
+	return(task->thread.request.op == OP_TRACE_OFF);
+}
+
+int finishing_trap(void *t)
+{
+	struct task_struct *task;
+	int ret;
+
+	if(!t) task = current;
+	else task = t;
+	ret = task->thread.finishing_trap;
+	task->thread.finishing_trap = 0;
+	return(ret);
+}
+
+void set_checking_sigs(void *t, int val)
+{
+	struct task_struct *task;
+
+	if(!t) task = current;
+	else task = t;
+	task->thread.check_sigs = val;
+}
+
+int checking_sigs(void)
+{
+	int ret;
+
+	ret = current->thread.check_sigs;
+	return(ret);
+}
+
+int restore_state(void *t)
+{
+	int ret;
+	struct task_struct *task;
+
+	if(!t) task = current;
+	else task = t;
+	ret = task->thread.restore_state;
+	task->thread.restore_state = 0;
+	return(ret);
 }
 
 /*
@@ -628,6 +670,6 @@ int have_signals(void *t, int altstack)
  * of the file.
  * ---------------------------------------------------------------------------
  * Local variables:
- * c-default-style: linux
+ * c-file-style: "linux"
  * End:
  */
