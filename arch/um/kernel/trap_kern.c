@@ -120,16 +120,18 @@ void trap_handler(int sig)
 	int user_mode, restore = 0;
 
 	user_mode = set_user_thread(NULL, 0, 0);
+	change_sig(SIGUSR1, 1);
+	unblock_signals();
 	if(user_mode){
 		restore = 1;
 		fill_in_regs(process_state(NULL, NULL, NULL), &sig + 1);
-		change_sig(SIGUSR1, 1);
 	}
 	force_sig(SIGTRAP, current);
 	if(user_mode){
 		interrupt_end();
-		change_sig(SIGUSR1, 0);
+		block_signals();
 	}
+	change_sig(SIGUSR1, 0);
 	set_user_thread(NULL, user_mode, restore);
 }
 

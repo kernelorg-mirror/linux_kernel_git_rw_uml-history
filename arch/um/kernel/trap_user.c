@@ -75,12 +75,14 @@ int signal_index = 0;
 int nsignals = 0;
 int debug_trace = 0;
 extern int io_nsignals, io_count, intr_count;
+extern unsigned long _stext, _etext;
 
 extern void signal_usr1(int sig);
 
 int signals(int (*init_proc)(void *), void *sp)
 {
 	void *task = NULL;
+	unsigned long eip = 0;
 	int status, pid = 0, sig, cont_type, tracing = 0, op;
 	int last_index, proc_id;
 
@@ -139,14 +141,17 @@ int signals(int (*init_proc)(void *), void *sp)
 				signal_index = last_index;
 			signal_record[signal_index].pid = pid;
 			gettimeofday(&signal_record[signal_index].time, NULL);
-			signal_record[signal_index].addr = 
-				ptrace(PTRACE_PEEKUSER, pid, EIP * 4, 0);
+			eip = ptrace(PTRACE_PEEKUSER, pid, EIP * 4, 0);
+			signal_record[signal_index].addr = eip;
+				
+#ifdef notdef
 			if(((signal_record[signal_index].addr & 0x1fff) > 
 			    0x1f00) &&
 			   ((signal_record[signal_index].addr & ~0x1fff) ==
 			    (unsigned long) current_sigstack(NULL))){
 				printk("We have a problem\n");
 			}
+#endif
 			signal_record[signal_index++].signal = sig;
 #ifdef __SMP__
 			proc_id = pid_to_processor_id(pid);
@@ -210,6 +215,10 @@ int signals(int (*init_proc)(void *), void *sp)
 							break;
 						}
 					}
+					else if(((void *) eip >= &_stext) && 
+						((void *) eip <= &_etext))
+						panic("I'm tracing myself "
+						      "and I can't get out");
 					continue;
 				}
 				break;
@@ -252,8 +261,9 @@ void segv_handler(int sig)
 
 	sc = (struct sigcontext_struct *) (&sig + 1);
 	is_user = set_user_thread(NULL, 0, 0);
-	if(is_user) fill_in_regs(process_state(NULL, NULL, NULL), sc);
 	change_sig(SIGUSR1, 1);
+	unblock_signals();
+	if(is_user) fill_in_regs(process_state(NULL, NULL, NULL), sc);
 	lock_trap();
 	index = segfault_index++;
 	if(segfault_index == 1024) segfault_index = 0;
@@ -265,6 +275,7 @@ void segv_handler(int sig)
 	new_ip = segv(SC_FAULT_ADDR(sc), sc->eip, SC_FAULT_WRITE(sc), is_user);
 	if(new_ip != 0)	sc->eip = new_ip;
 	if(is_user) interrupt_end();
+	block_signals();
 	change_sig(SIGUSR1, 0);
 	set_user_thread(NULL, is_user, 0);
 }

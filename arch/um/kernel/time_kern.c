@@ -30,15 +30,15 @@ void timer_handler(int sig)
 	int user_mode;
 
 	user_mode = set_user_thread(NULL, 0, 0);
-	if(user_mode){
-		fill_in_regs(&current->thread.process_regs, &sig + 1);
-		change_sig(SIGUSR1, 1);
-	}
+	change_sig(SIGUSR1, 1);
+	unblock_signals();
+	if(user_mode) fill_in_regs(&current->thread.process_regs, &sig + 1);
 	do_IRQ(TIMER_IRQ, user_mode);
 	if(user_mode){
 		interrupt_end();
-		change_sig(SIGUSR1, 0);
-	}
+		block_signals();
+	}		
+	change_sig(SIGUSR1, 0);
 	set_user_thread(NULL, user_mode, 0);
 }
 
