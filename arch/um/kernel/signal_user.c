@@ -45,26 +45,26 @@ static int enable_mask(sigset_t *mask)
 
 int set_signals(int enable)
 {
-	sigset_t mask, unmask, old;
+	sigset_t mask;
+	int ret;
 
-	check_stack_overflow(&enable);
-	sigemptyset(&mask);
-	sigemptyset(&unmask);
-	if(enable & (1 << SIGIO_BIT)) sigaddset(&unmask, SIGIO);
-	else sigaddset(&mask, SIGIO);
+	if(enable & (1 << SIGIO_BIT)) sigaddset(&mask, SIGIO);
 	if(enable & (1 << SIGVTALRM_BIT)){
-		sigaddset(&unmask, SIGVTALRM);
-		sigaddset(&unmask, SIGALRM);
-	}
-	else {
 		sigaddset(&mask, SIGVTALRM);
 		sigaddset(&mask, SIGALRM);
 	}
-	if(sigprocmask(SIG_BLOCK, &mask, &old) < 0)
-		panic("Failed to change signal mask");
-	if(sigprocmask(SIG_UNBLOCK, &unmask, NULL) < 0)
-		panic("Failed to change signal mask");
-	return(enable_mask(&old));
+	if(sigprocmask(SIG_UNBLOCK, &mask, &mask) < 0)
+		panic("Failed to enable signals");
+	ret = enable_mask(&mask);
+	sigemptyset(&mask);
+	if((enable & (1 << SIGIO_BIT)) == 0) sigaddset(&mask, SIGIO);
+	if((enable & (1 << SIGVTALRM_BIT)) == 0){
+		sigaddset(&mask, SIGVTALRM);
+		sigaddset(&mask, SIGALRM);
+	}
+	if(sigprocmask(SIG_BLOCK, &mask, NULL) < 0)
+		panic("Failed to block signals");
+	return(ret);
 }
 
 /*
