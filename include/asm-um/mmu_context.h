@@ -1,0 +1,16 @@
+#ifndef __UM_MMU_CONTEXT_H
+#define __UM_MMU_CONTEXT_H
+
+#include "linux/sched.h"
+
+#define init_new_context(task, mm) do ; while(0)
+#define get_mmu_context(task) do ; while(0)
+#define activate_context(tsk) do ; while(0)
+#define destroy_context(mm) do ; while(0)
+
+#define activate_mm(old, new) do ; while(0)
+
+extern void switch_mm(struct mm_struct *prev, struct mm_struct *next, 
+		      struct task_struct *tsk, unsigned cpu);
+
+#endif
