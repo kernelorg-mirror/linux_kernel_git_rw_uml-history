@@ -205,7 +205,6 @@ __channel_help(console_chan_setup, "con");
 static void console_exit(void)
 {
 	if(!con_init_done) return;
-	line_close(vts, NULL);
 	close_lines(vts, sizeof(vts)/sizeof(vts[0]));
 }
 
