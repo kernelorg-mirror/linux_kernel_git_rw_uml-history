@@ -15,7 +15,7 @@
 #define pgtable_cache_size (current_cpu_data.pgtable_cache_sz)
 
 #define pmd_populate(mm, pmd, pte) \
-		set_pmd(pmd, __pmd(_PAGE_TABLE + (unsigned long) pte))
+		set_pmd(pmd, __pmd(_PAGE_TABLE + (unsigned long) (pte)))
 
 /*
  * Allocate and free page tables.
