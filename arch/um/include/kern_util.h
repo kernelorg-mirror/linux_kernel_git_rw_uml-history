@@ -75,7 +75,7 @@ extern int pid_to_processor_id(int pid);
 extern void block_signals(void *t);
 extern void unblock_signals(void *t);
 extern void deliver_signals(void *t);
-extern void input_handler(void);
+extern void input_handler(unsigned long ignore);
 extern void input_notify(int index);
 extern void lock_syscall(void);
 extern void unlock_syscall(void);
