@@ -56,8 +56,8 @@ extern int page_size(void);
 extern int need_finish_fork(void);
 extern int do_proc_op(void *t, int proc_id);
 extern void free_stack(unsigned long stack);
-extern void add_input_request(int op, int fd, void (*proc)(int));
-extern int get_input_request(void *t, int *fd_out, void (**proc_out)(int), 
+extern void add_input_request(int op, void (*proc)(int), void *arg);
+extern int get_input_request(void *t, void (**proc_out)(int), void **arg_out, 
 			     int *pid_out);
 extern char *current_comm(void);
 extern void signal_deliverer(int sig);
