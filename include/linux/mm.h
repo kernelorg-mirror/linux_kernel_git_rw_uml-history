@@ -433,6 +433,10 @@ static inline struct page *arch_validate(struct page *page,
 }
 #endif
 
+#ifndef HAVE_ARCH_FREE_PAGE
+static inline void arch_free_page(struct page *page, int order) { }
+#endif
+
 static inline struct page * alloc_pages(unsigned int gfp_mask, unsigned int order)
 {
 	/*

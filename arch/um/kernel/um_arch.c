@@ -57,10 +57,10 @@ unsigned long thread_saved_pc(struct thread_struct *thread)
 
 static int show_cpuinfo(struct seq_file *m, void *v)
 {
-	int index;
+	int index = 0;
 
-	index = (struct cpuinfo_um *)v - cpu_data;
 #ifdef CONFIG_SMP
+	index = (struct cpuinfo_um *)v - cpu_data;
 	if (!(cpu_online_map & (1 << index)))
 		return 0;
 #endif
@@ -298,7 +298,7 @@ static void __init uml_postsetup(void)
 
 /* Set during early boot */
 unsigned long brk_start;
-static struct vm_reserved kernel_vm_reserved;
+unsigned long end_iomem;
 
 #define MIN_VMALLOC (32 * 1024 * 1024)
 
@@ -306,7 +306,7 @@ int linux_main(int argc, char **argv)
 {
 	unsigned long avail;
 	unsigned long virtmem_size, max_physmem;
-	unsigned int i, add, err;
+	unsigned int i, add;
 
 	for (i = 1; i < argc; i++){
 		if((i == 1) && (argv[i][0] == ' ')) continue;
@@ -335,8 +335,6 @@ int linux_main(int argc, char **argv)
 	argv1_end = &argv[1][strlen(argv[1])];
 #endif
   
-	set_usable_vm(uml_physmem, get_kmem_end());
-
 	highmem = 0;
 	max_physmem = get_kmem_end() - uml_physmem - MIN_VMALLOC;
 	if(physmem_size > max_physmem){
@@ -351,10 +349,17 @@ int linux_main(int argc, char **argv)
 
 	high_physmem = uml_physmem + physmem_size;
 	high_memory = (void *) high_physmem;
+	end_iomem = high_physmem + PAGE_SIZE + iomem_size;
 
 	start_vm = VMALLOC_START;
 
 	setup_physmem(uml_physmem, uml_reserved, physmem_size);
+	if(init_maps(physmem_size)){
+		printf("Failed to allocate mem_map for %ld bytes of physical "
+		       "memory\n", physmem_size);
+		exit(1);
+	}
+
 	virtmem_size = physmem_size;
 	avail = get_kmem_end() - start_vm;
 	if(physmem_size > avail) virtmem_size = avail;
@@ -363,12 +368,6 @@ int linux_main(int argc, char **argv)
 	if(virtmem_size < physmem_size)
 		printf("Kernel virtual memory size shrunk to %ld bytes\n",
 		       virtmem_size);
-
-	err = reserve_vm(high_physmem, end_vm, &kernel_vm_reserved);
-	if(err){
-		printf("Failed to reserve VM area for kernel VM\n");
-		exit(1);
-	}
 
   	uml_postsetup();
 
