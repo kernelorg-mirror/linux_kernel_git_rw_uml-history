@@ -79,7 +79,7 @@ int fhd_init(void)
 		printk("fhd: unable to get major %d\n",MAJOR_NR);
 		return -1;
 	}
-	blk_dev[MAJOR_NR].request_fn = DEVICE_REQUEST;
+	blk_init_queue(BLK_DEFAULT_QUEUE(MAJOR_NR), DEVICE_REQUEST);
 	read_ahead[MAJOR_NR] = 8;		/* 8 sector (4kB) read-ahead */
 	for(i=0;i<MAX_DEV;i++){
   	        if(fhd_dev[i].file == NULL) continue;
@@ -114,7 +114,7 @@ static int fhd_release(struct inode * inode, struct file * file)
 
 extern int getpid(void);
 
-static void do_fhd_request(void)
+static void do_fhd_request(request_queue_t * q)
 {
   int block, nsect, dev;
 
