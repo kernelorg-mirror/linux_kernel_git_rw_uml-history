@@ -23,18 +23,17 @@ extern int create_listening_socket(void);
 extern int get_request(int fd, struct mconsole_request *req);
 extern void handle_request(struct mconsole_request *req);
 
-static int do_unlink_socket(struct notifier_block *, unsigned long, void *);
+static int do_unlink_socket(struct notifier_block *notifier, 
+			    unsigned long what, void *data)
+{
+	return(mconsole_unlink_socket());
+}
+
 
 static struct notifier_block reboot_notifier = {
 	notifier_call:		do_unlink_socket,
 	priority:		0,
 };
-
-int do_unlink_socket(struct notifier_block *notifier, unsigned long what, 
-		     void *data)
-{
-	return(unlink_socket());
-}
 
 LIST_HEAD(mc_requests);
 
@@ -51,7 +50,7 @@ void mc_task_proc(void *unused)
 		list_del(&req->list);
 		done = list_empty(&mc_requests);
 		restore_flags(flags);
-		handle_request(&req->request);
+		mconsole_handle_request(&req->request);
 		kfree(req);
 	} while(!done);
 }
@@ -68,7 +67,7 @@ void mconsole_interrupt(int irq, void *dev_id, struct pt_regs *regs)
 	struct mconsole_request req;
 
 	fd = (int) dev_id;
-	while (get_request(fd, &req)) {
+	while (mconsole_get_request(fd, &req)) {
 		new = kmalloc(sizeof(req), GFP_ATOMIC);
 		if(new == NULL)
 			mconsole_reply(&req, "ERR Out of memory");
@@ -201,7 +200,7 @@ int mconsole_init(void)
 	int err;
 	int sock;
 
-	sock = create_listening_socket();
+	sock = mconsole_create_listening_socket();
 	if (sock < 0) {
 		printk("Failed to initialize management console\n");
 		return 1;
@@ -217,7 +216,7 @@ int mconsole_init(void)
 		return 1;
 	}
 	
-	printk("mconsole initialized on %s\n", socket_name);
+	printk("mconsole initialized on %s\n", mconsole_socket_name);
 	return 0;
 }
 

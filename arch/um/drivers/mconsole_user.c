@@ -26,7 +26,7 @@ static struct mconsole_command commands[] = {
 	{ "help", mconsole_help },
 };
 
-char socket_name[256];
+char mconsole_socket_name[256];
 
 static int has_correct_credentials(struct msghdr *msg)
 {
@@ -48,7 +48,7 @@ static int has_correct_credentials(struct msghdr *msg)
 	return 0;
 }
 
-int get_request(int fd, struct mconsole_request *req)
+int mconsole_get_request(int fd, struct mconsole_request *req)
 {
 	char anc[64];
 	struct iovec iov;
@@ -98,13 +98,13 @@ int mconsole_reply(struct mconsole_request *req, char *reply)
 	return sendmsg(req->originating_fd, &msg, 0);
 }
 
-int unlink_socket(void)
+int mconsole_unlink_socket(void)
 {
-	unlink(socket_name);
+	unlink(mconsole_socket_name);
 	return 0;
 }
 
-int create_listening_socket(void)
+int mconsole_create_listening_socket(void)
 {
 	struct sockaddr_un addr;
 	char file[256];
@@ -121,7 +121,7 @@ int create_listening_socket(void)
 
 	if(umid_file_name("mconsole", file, sizeof(file))) return(-1);
 
-	strcpy(socket_name, file);
+	strcpy(mconsole_socket_name, file);
 	strcpy(addr.sun_path, file);
 
 	err = bind(sock, (struct sockaddr *) &addr, sizeof(addr));
@@ -138,7 +138,7 @@ int create_listening_socket(void)
 	return sock;
 }
 
-void handle_request(struct mconsole_request *req)
+void mconsole_handle_request(struct mconsole_request *req)
 {
 	struct mconsole_command *cmd;
 	int i;

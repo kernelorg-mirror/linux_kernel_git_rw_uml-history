@@ -23,9 +23,9 @@ struct mconsole_command
 	void (*handler)(struct mconsole_request *req);
 };
 
-extern char socket_name[];
+extern char mconsole_socket_name[];
 
-extern int unlink_socket(void);
+extern int mconsole_unlink_socket(void);
 extern int mconsole_reply(struct mconsole_request *req, char *reply);
 extern void mconsole_version(struct mconsole_request *req);
 extern void mconsole_help(struct mconsole_request *req);
@@ -34,6 +34,9 @@ extern void mconsole_reboot(struct mconsole_request *req);
 extern void mconsole_config(struct mconsole_request *req);
 extern void mconsole_remove(struct mconsole_request *req);
 extern void mconsole_sysrq(struct mconsole_request *req);
+extern void mconsole_handle_request(struct mconsole_request *req);
+extern int mconsole_create_listening_socket(void);
+extern int mconsole_get_request(int fd, struct mconsole_request *req);
 
 #endif
 
