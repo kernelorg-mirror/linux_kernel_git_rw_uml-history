@@ -24,7 +24,8 @@ syscall_user.o: syscall_user.c
 	gcc -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
 
 trap_user.o: trap_user.c
-	gcc -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
+	gcc -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -I../ptproxy \
+	-c -o $@ $<
 
 signal_user.o: signal_user.c
 	gcc -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<

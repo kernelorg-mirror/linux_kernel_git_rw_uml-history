@@ -162,7 +162,7 @@ int exit_kernel(int pid, void *task, int *signal_out)
 	return(tracing);
 }
 
-void do_syscall(void *task, int pid)
+int do_syscall(void *task, int pid)
 {
 	void *stack;
 	struct sys_pt_regs *regs;
@@ -174,35 +174,40 @@ void do_syscall(void *task, int pid)
 
 	syscall = UM_SYSCALL_NR(regs);
 	if(syscall < 1){
-		panic("syscall == %d, errno = %d\n", syscall, errno);
+		return(0);
 	}
 	else if(syscall == __NR_sigreturn){
 		if(ptrace(PTRACE_SYSCALL, pid, 0, 0) < 0)
-			panic("do_syscall : Couldn't continue past sigreturn call");
+			panic("do_syscall : Couldn't continue past "
+			      "sigreturn call");
 		wait_for_stop(pid, SIGTRAP);
 		if(ptrace(PTRACE_SYSCALL, pid, 0, 0) < 0)
-			panic("do_syscall : Couldn't continue past sigreturn return");
-		return;
+			panic("do_syscall : Couldn't continue past "
+			      "sigreturn return");
+		return(0);
 	}
-	store_syscall(task, syscall, UM_SYSCALL_ARG1(regs), UM_SYSCALL_ARG2(regs), 
-		      UM_SYSCALL_ARG3(regs), UM_SYSCALL_ARG4(regs), 
-		      UM_SYSCALL_ARG5(regs), UM_SYSCALL_ARG6(regs));
+	store_syscall(task, syscall, UM_SYSCALL_ARG1(regs), 
+		      UM_SYSCALL_ARG2(regs), UM_SYSCALL_ARG3(regs), 
+		      UM_SYSCALL_ARG4(regs), UM_SYSCALL_ARG5(regs), 
+		      UM_SYSCALL_ARG6(regs));
 	set_tracing(task, 0);
 	regs = syscall_state(task, &stack, &n);
 	if(ptrace(PTRACE_SETREGS, pid, 0, regs) < 0)
 		panic("Couldn't set system call state");
 	memcpy((void *) UM_SP(regs), stack, n);
 
-	if((ptrace(PTRACE_POKEUSER, pid, UM_SYSCALL_NR_OFFSET, __NR_getpid) < 0) ||
+	if((ptrace(PTRACE_POKEUSER, pid, UM_SYSCALL_NR_OFFSET, 
+		   __NR_getpid) < 0) ||
 	   (ptrace(PTRACE_CONT, pid, 0, 0) < 0)){
 		printk("Failed to change syscall number to __NR_getpid\n");
 		if(errno == EIO){
-			printk("You probably didn't apply the ptrace patch to your hosting "
-			       "kernel\n");
+			printk("You probably didn't apply the ptrace patch "
+			       "to your hosting kernel\n");
 		}
 		else printk("errno = %d\n", errno);
 		panic("do_syscall : Couldn't force getpid");
 	}
+	return(1);
 }
 
 /*

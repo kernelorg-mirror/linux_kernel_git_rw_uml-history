@@ -24,10 +24,11 @@ CFLAGS += $(DEBUG) $(PROFILE) $(COVER) $(ARCH_CFLAGS) -D__arch_um__ \
 
 LINKFLAGS += -r
 
-SUBDIRS += $(ARCH_DIR)/drivers $(ARCH_DIR)/kernel $(ARCH_DIR)/sys-$(SUBARCH)
+SUBDIRS += $(ARCH_DIR)/drivers $(ARCH_DIR)/kernel $(ARCH_DIR)/sys-$(SUBARCH) \
+	$(ARCH_DIR)/ptproxy
 
 LIBS += $(ARCH_DIR)/kernel/um.a $(ARCH_DIR)/drivers/um_drivers.o \
-	$(ARCH_DIR)/sys-$(SUBARCH)/sys.o
+	$(ARCH_DIR)/sys-$(SUBARCH)/sys.o $(ARCH_DIR)/ptproxy/ptproxy.a
 
 $(ARCH_DIR)/link.ld:
 	m4 -DSTART=$(shell echo $$((($(NESTING) + 1) * $(START_ADDR)))) \

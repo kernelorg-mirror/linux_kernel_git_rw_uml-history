@@ -8,10 +8,12 @@
 #include <signal.h>
 #include <errno.h>
 #include <sched.h>
+#include <fcntl.h>
 #include <sys/ptrace.h>
 #include <sys/time.h>
 #include <sys/wait.h>
 #include <sys/mman.h>
+#include <sys/ioctl.h>
 #include <asm/page.h>
 #include <asm/unistd.h>
 #include <asm/ptrace.h>
@@ -19,6 +21,7 @@
 #include "kern_util.h"
 #include "user.h"
 #include "sysdep/sigcontext.h"
+#include "ptproxy.h"
 
 static void signal_segv(int sig)
 {
@@ -44,8 +47,79 @@ static int signal_tramp(void *arg)
 	return((*proc)(NULL));
 }
 
+static int start_debugger(int *xterm_pid)
+{
+	int master, slave, child;
+	char dev[] = "/dev/ptyXX";
+	char title[sizeof("Kernel debugger\0")], flag[sizeof("Sxxnn\0")], c;
+
+	master = getmaster(dev, 0);
+	sprintf(flag, "-S%c%c%d", dev[strlen("/dev/pty")], 
+		dev[strlen("/dev/ptyX")], master);
+	strcpy(title, "Kernel debugger");
+	if((child = fork()) == 0){
+		execlp("xterm", "xterm", flag, "-T", title, NULL);
+		printk("start_debugger : exec of xterm failed, errno = %d\n", 
+		       errno);
+		exit(1);
+	}
+	if(child < 0){
+		printk("start_debugger : fork for xterm failed, errno = %d\n", 
+		       errno);
+		return(-1);
+	}
+	*xterm_pid = child;
+	dev[strlen("/dev/")] = 't';
+	slave = open(dev, O_RDWR);
+	if(slave == -1){
+	  printk("start_debugger : open of slave failed, errno = %d\n", errno);
+	  return(-1);
+	}
+	if((child = fork()) == 0){
+	        if(setsid() < 0) perror("setsid");
+		if(ptrace(PTRACE_TRACEME, 0, 0, 0) < 0){
+			printk("start_debugger :  PTRACE_TRACEME failed, "
+			       "errno = %d\n", errno);
+			exit(1);
+		}
+		if((dup2(slave, 0) < 0) || (dup2(slave, 1) < 0) || 
+		   (dup2(slave, 2) < 0)){
+			printk("start_debugger : dup2 failed, errno = %d\n",
+			       errno);
+			exit(1);
+		}
+		if(ioctl(0, TIOCSCTTY, 0) < 0)
+			printk("start_debugger : TIOCSCTTY failed, errno = %d",
+			       errno);
+		while((read(0, &c, sizeof(c)) == sizeof(c)) && (c != '\n')) ;
+		if(tcsetpgrp (0, getpid()) < 0)
+			printk("start_debugger : tcsetpgrp failed, errno = %d",
+			       errno);
+		execlp("gdb", "gdb", "linux", NULL);
+		printk("start_debugger : exec of gdb failed, errno = %d\n", 
+		       errno);
+	}
+	if(child < 0){
+		printk("start_debugger : fork for gdb failed, errno = %d\n", 
+		       errno);
+		return(-1);
+	}
+	return(child);
+}
+
+#ifdef __SMP__
+#error need to make these arrays
+#endif
+
+int xterm_pid = -1;
+int debugger_pid = -1;
+
 static void signal_usr1(int sig)
 {
+	if(debugger_pid == -1){
+		debugger_pid = start_debugger(&xterm_pid);
+		init_proxy(debugger_pid);
+	}
 }
 
 struct {
@@ -88,6 +162,15 @@ int signals(int (*init_proc)(void *), void *sp)
 			if(errno != ECHILD){
 				printk("wait failed - errno = %d\n", errno);
 			}
+			continue;
+		}
+		if(pid == debugger_pid){
+			if(WIFEXITED(status) || WIFSIGNALED(status)){
+				kill(xterm_pid, SIGKILL);
+				xterm_pid = -1;
+				debugger_pid = -1;
+			}
+			debugger_proxy(status);
 			continue;
 		}
 		nsignals++;
@@ -146,9 +229,13 @@ int signals(int (*init_proc)(void *), void *sp)
 					break;
 				case OP_REBOOT:
 					ptrace(PTRACE_KILL, pid, 0, 0);
+					if(debugger_pid != -1) 
+						kill(debugger_pid, SIGKILL);
 					return(1);
 				case OP_HALT:
 					ptrace(PTRACE_KILL, pid, 0, 0);
+					if(debugger_pid != -1) 
+						kill(debugger_pid, SIGKILL);
 					return(0);
 				case OP_NONE:
 					printk("Detaching pid %d\n", pid);
@@ -159,6 +246,8 @@ int signals(int (*init_proc)(void *), void *sp)
 				}
 				break;
 			case SIGSTOP:
+				if(debugger_pid != -1) 
+					child_proxy(pid, status);
 				continue;
 			case SIGBUS:
 			case SIGILL:
@@ -169,7 +258,14 @@ int signals(int (*init_proc)(void *), void *sp)
 				sig = 0;
 				if(switching_modes(task)) tracing = 0;
 				else {
-					do_syscall(task, pid);
+					if(!do_syscall(task, pid))
+						child_proxy(pid, status);
+					continue;
+				}
+				break;
+			case SIGINT:
+				if(debugger_pid != -1){
+					child_proxy(pid, status);
 					continue;
 				}
 				break;
@@ -180,7 +276,8 @@ int signals(int (*init_proc)(void *), void *sp)
 			if(tracing != 0) cont_type = PTRACE_SYSCALL;
 			else cont_type = PTRACE_CONT;
 			if(ptrace(cont_type, pid, 0, sig) != 0){
-				panic("ptrace failed to continue process - errno = %d\n", errno);
+				panic("ptrace failed to continue process - "
+				      "errno = %d\n", errno);
 			}
 		}
 	}
