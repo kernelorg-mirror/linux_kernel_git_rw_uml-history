@@ -138,7 +138,8 @@ extern long sys_fstat64(unsigned long fd, struct stat64 * statbuf, long flags);
 extern long sys_times(struct tms * tbuf);
 extern long sys_chroot(const char * filename);
 extern long sys_creat(const char * pathname, int mode);
-
+extern long sys_query_module(const char *name_user, int which, char *buf, 
+			     size_t bufsize, size_t *ret);
 static int sys_fork(void)
 {
         return do_fork(SIGCHLD, 0, NULL);
@@ -579,6 +580,10 @@ int execute_syscall(int syscall, unsigned long *args)
   case __NR_fstat:				/* 108 */
     res = sys_newfstat(arg1, (struct stat *) arg2);
     break;
+  case __NR_iopl:				/* 110 */
+    /* Fake this one */
+    res = 0;
+    break;
   case __NR_vhangup:				/* 111 */
     res = sys_vhangup();
     break;
@@ -664,6 +669,10 @@ int execute_syscall(int syscall, unsigned long *args)
   case __NR_setresuid:				/* 164 */
     res = sys_setresuid(arg1, arg2, arg3);
     break;
+  case __NR_query_module:
+    res = sys_query_module((const char *) arg1, arg2, (char *) arg3, 
+			   arg4, (size_t *) arg5);
+    break;
   case __NR_poll:				/* 168 */
     res = sys_poll((struct pollfd *) arg1, arg2, arg3);
     break;
@@ -722,7 +731,7 @@ void store_syscall(void *t, int syscall, unsigned long arg1,
   task->thread.syscall.args[4] = arg5;
 }
 
-void set_syscall_result(void *t, int result, int again, int for_real)
+void set_syscall_result(void *t, int result, int again)
 {
   struct task_struct *task;
 
@@ -732,10 +741,10 @@ void set_syscall_result(void *t, int result, int again, int for_real)
     panic("Already have result in set_syscall_result");
   task->thread.syscall.result = result;
   task->thread.syscall.again = again;
-  task->thread.syscall.have_result = for_real;
+  task->thread.syscall.have_result = 1;
 }
 
-int have_syscall_result(void *t, int *result_out)
+int have_syscall_result(void *t, long *result_out, int *again_out)
 {
   struct task_struct *task;
 
@@ -743,18 +752,10 @@ int have_syscall_result(void *t, int *result_out)
   if(task->thread.syscall.have_result){
     task->thread.syscall.have_result = 0;
     *result_out = task->thread.syscall.result;
+    *again_out = task->thread.syscall.again;
     return(1);
   }
   else return(0);
-}
-
-int temp_syscall_result(void *t, int *again_out)
-{
-  struct task_struct *task;
-
-  task = t;
-  if(again_out != NULL) *again_out = task->thread.syscall.again;
-  return(task->thread.syscall.result);
 }
 
 int current_syscall(void *t, unsigned long *args_out)
@@ -771,6 +772,16 @@ int current_syscall(void *t, unsigned long *args_out)
   return(task->thread.syscall.id);
 }
 
+int redoing_syscall(void *t, unsigned long *args_out, long *result_out)
+{
+  struct task_struct *task;
+
+  task = t;
+  if(task->thread.syscall.again == 0) return(-1);
+  *result_out = task->thread.syscall.result;
+  return(current_syscall(task, args_out));
+}
+
 spinlock_t syscall_lock = SPIN_LOCK_UNLOCKED;
 
 void lock_syscall(void)
@@ -781,16 +792,4 @@ void lock_syscall(void)
 void unlock_syscall(void)
 {
   spin_unlock(&syscall_lock);
-}
-
-int doing_syscall(struct task_struct *task, unsigned long ip)
-{
-  if((ip > high_physmem) || (ip < physmem)) ip = um_virt_to_phys(task, ip);
-  if(ip == 0xffffffff) panic("virt_to_phys failed in doing_syscall");
-  if(*((unsigned short *)(ip - 2)) != 0x80cd){
-    printk("Process %d (%s) got a SIGTRAP while not executing a system "
-	   "call.\n", task->pid, task->comm);
-    return(0);
-  }
-  return(1);
 }
