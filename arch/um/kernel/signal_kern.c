@@ -14,6 +14,14 @@
 
 #define _BLOCKABLE (~(_S(SIGKILL) | _S(SIGSTOP)))
 
+int have_signals(void *t)
+{
+  struct task_struct *task;
+
+  task = t;
+  return(task->thread.npending > 0);
+}
+
 void deliver_signals(void *t)
 {
   struct task_struct *task;
@@ -39,7 +47,8 @@ void deliver_signals(void *t)
  * OK, we're invoking a handler
  */	
 static int handle_signal(struct task_struct *task, unsigned long signr, 
-			 struct k_sigaction *ka, sigset_t *oldset, int *error)
+			 struct k_sigaction *ka, sigset_t *oldset, 
+			 unsigned long *error)
 {
         __sighandler_t handler;
 	sigset_t save;
@@ -100,7 +109,7 @@ extern int sys_wait4(pid_t pid,unsigned int * stat_addr, int options,
  * the kernel can handle, and then we build all the user-level signal handling
  * stack-frames in one go after that.
  */
-int do_signal(void *t, int *error, int *signalled)
+int do_signal(void *t, unsigned long *error, int *signalled)
 {
         struct task_struct *task;
         sigset_t *oldset;
