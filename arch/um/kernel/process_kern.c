@@ -104,6 +104,9 @@ int arch_kernel_thread(int (*fn)(void *), void * arg, unsigned long flags)
 	current->thread.request.u.thread.proc = fn;
 	current->thread.request.u.thread.arg = arg;
 	pid = do_fork(CLONE_VM | flags, 0, NULL, 0);
+#if 0 /* CLONE_UNTRACED for 2.6 */
+	pid = do_fork(CLONE_VM | CLONE_UNTRACED | flags, 0, NULL, 0);
+#endif
 	if(pid < 0) 
 		panic("do_fork failed in kernel_thread, errno = %d", pid);
 	return(pid);
