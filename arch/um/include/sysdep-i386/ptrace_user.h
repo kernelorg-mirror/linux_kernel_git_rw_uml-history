@@ -25,4 +25,8 @@
 #define PT_IP(regs) ((regs)[EIP])
 #define PT_SP(regs) ((regs)[UESP])
 
+#ifndef FRAME_SIZE
+#define FRAME_SIZE 17
+#endif
+
 #endif
