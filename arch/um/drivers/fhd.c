@@ -109,8 +109,6 @@ static void do_fhd_request(request_queue_t * q)
     dev = MINOR(CURRENT->rq_dev);
     if (CURRENT->cmd == READ) {
       down(&fhd_sem);
-      if((((unsigned long) CURRENT->buffer) & 0xfffff000) == 0x50fd0000)
-	printk("Reading into 0x%x\n", CURRENT->buffer);
       if(lseek_fhd_fs(fhd_dev[dev].fd, block << 9) == -1){
 	printk("Error seeking in do_fhd_request\n");
 	end_request(0);
