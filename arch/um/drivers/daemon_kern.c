@@ -105,6 +105,19 @@ int daemon_setup(char *str, struct uml_net *dev)
 	return(0);
 }
 
+static struct transport daemon_transport = {
+	list :	LIST_HEAD_INIT(daemon_transport.list),
+	name :	"daemon",
+	setup : daemon_setup
+};
+
+static int register_daemon(void)
+{
+	register_transport(&daemon_transport);
+	return(1);
+}
+
+__initcall(register_daemon);
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.
  * Emacs will notice this stuff at the end of the file and automatically

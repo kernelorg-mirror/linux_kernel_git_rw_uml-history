@@ -89,6 +89,20 @@ int slip_setup(char *str, struct uml_net *dev)
 	return(0);
 }
 
+static struct transport slip_transport = {
+	list :	LIST_HEAD_INIT(slip_transport.list),
+	name :	"slip",
+	setup : slip_setup
+};
+
+static int register_slip(void)
+{
+	register_transport(&slip_transport);
+	return(1);
+}
+
+__initcall(register_slip);
+
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.
  * Emacs will notice this stuff at the end of the file and automatically

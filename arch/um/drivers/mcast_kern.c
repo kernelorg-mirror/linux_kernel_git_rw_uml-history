@@ -134,6 +134,19 @@ int mcast_setup(char *str, struct uml_net *dev)
 	return(0);
 }
 
+static struct transport mcast_transport = {
+	list :	LIST_HEAD_INIT(mcast_transport.list),
+	name :	"mcast",
+	setup : mcast_setup
+};
+
+static int register_mcast(void)
+{
+	register_transport(&mcast_transport);
+	return(1);
+}
+
+__initcall(register_mcast);
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.
  * Emacs will notice this stuff at the end of the file and automatically
