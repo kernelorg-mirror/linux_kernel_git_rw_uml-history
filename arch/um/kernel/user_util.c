@@ -256,7 +256,9 @@ void map(unsigned long virt, unsigned long phys, unsigned long len, int r,
 
 void unmap(unsigned long address, unsigned long len)
 {
-  munmap((void *) address, len);
+  if(munmap((void *) address, len) < 0){
+    printk("munmap of 0x%x(%d) failed - errno = %d\n", address, len, errno);
+  }
 }
 
 void protect(unsigned long addr, unsigned long len, int r, int w, int x)
