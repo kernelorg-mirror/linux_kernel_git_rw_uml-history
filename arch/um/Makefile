@@ -1,6 +1,6 @@
 include arch/$(ARCH)/Makefile-$(SUBARCH)
 
-EXTRAVERSION := $(EXTRAVERSION)-1um
+EXTRAVERSION := $(EXTRAVERSION)-2um
 include/linux/version.h: arch/$(ARCH)/Makefile
 
 ARCH_DIR = $(TOPDIR)/arch/um
@@ -44,7 +44,8 @@ LINKFLAGS += -r
 
 $(ARCH_DIR)/link.ld:
 	m4 -DSTART=$(shell echo $$((($(NESTING) + 1) * $(START_ADDR)))) \
-	   -DSUBARCH=$(SUBARCH)	$(ARCH_DIR)/link.ld.in > $(ARCH_DIR)/link.ld
+	   -DSUBARCH=$(SUBARCH)	-DELF_SUBARCH=$(ELF_SUBARCH) \
+	   $(ARCH_DIR)/link.ld.in > $(ARCH_DIR)/link.ld
 
 ARCH_SYMLINKS = include/asm-um/arch arch/um/include/sysdep
 
