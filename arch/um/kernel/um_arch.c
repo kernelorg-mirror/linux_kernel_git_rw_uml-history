@@ -28,6 +28,7 @@
 #include "kern.h"
 #include "mprot.h"
 #include "mem_user.h"
+#include "umid.h"
 
 unsigned long _stext;
 

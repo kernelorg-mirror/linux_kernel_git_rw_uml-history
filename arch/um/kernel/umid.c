@@ -56,12 +56,9 @@ static int actually_do_remove(char *dir)
 {
 	DIR *directory;
 	struct dirent *ent;
+	int len;
+	char file[256];
 
-	if(chdir(dir) < 0){
-		printk("actually_do_remove : couldn't cd to '%s', "
-		       "errno = %d", dir, errno);
-		return(1);
-	}
 	if((directory = opendir(dir)) == NULL){
 		printk("actually_do_remove : couldn't open directory '%s', "
 		       "errno = %d", dir, errno);
@@ -70,7 +67,14 @@ static int actually_do_remove(char *dir)
 	while((ent = readdir(directory)) != NULL){
 		if(!strcmp(ent->d_name, ".") || !strcmp(ent->d_name, ".."))
 			continue;
-		if(unlink(ent->d_name) < 0){
+		len = strlen(dir) + sizeof("/") + strlen(ent->d_name) + 1;
+		if(len > sizeof(file)){
+			printk("Not deleting '%s' from '%s' - name too long\n",
+			       ent->d_name, dir);
+			continue;
+		}
+		sprintf(file, "%s/%s", dir, ent->d_name);
+		if(unlink(file) < 0){
 			printk("actually_do_remove : couldn't remove '%s' "
 			       "from '%s', errno = %d\n", ent->d_name, dir, 
 			       errno);
