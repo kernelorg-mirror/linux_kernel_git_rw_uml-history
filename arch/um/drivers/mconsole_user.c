@@ -125,7 +125,7 @@ int create_listening_socket(void)
 		strcpy(socket_name, temp);
 		strcpy(addr.sun_path, temp);
 
-		err = bind(sock, &addr, sizeof(addr));
+		err = bind(sock, (struct sockaddr *) &addr, sizeof(addr));
 		if (err < 0) {
 			if (errno != EADDRINUSE) {
 				perror("bind");
