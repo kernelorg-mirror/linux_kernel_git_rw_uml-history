@@ -50,6 +50,7 @@ extern int line_open(struct line *lines, int n, struct tty_struct *tty,
 extern void line_setup(struct line *lines, int num, char *init);
 extern int line_write(struct line *line, const char *buf, int len);
 extern int line_write_room(struct tty_struct *tty);
+extern char *add_xterm_umid(char *base);
 
 #endif
 

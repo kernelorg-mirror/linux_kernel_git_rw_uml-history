@@ -172,6 +172,7 @@ void ssl_hangup(struct tty_struct *tty)
 
 int ssl_init(void)
 {
+	char *new_title;
 	int i, err;
 
 	printk(KERN_INFO "Initializing software serial port version %d\n", 
@@ -228,6 +229,9 @@ int ssl_init(void)
 		INIT_LIST_HEAD(&serial_lines[i].chan_list);
 		sema_init(&serial_lines[i].sem, 1);
 	}
+
+	new_title = add_xterm_umid(opts.xterm_title);
+	if(new_title != NULL) opts.xterm_title = new_title;
 
 	return(0);
 }

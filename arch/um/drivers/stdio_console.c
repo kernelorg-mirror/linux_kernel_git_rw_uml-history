@@ -17,6 +17,7 @@
 #include "linux/init.h"
 #include "linux/interrupt.h"
 #include "linux/devfs_fs_kernel.h"
+#include "linux/slab.h"
 #include "asm/current.h"
 #include "asm/softirq.h"
 #include "asm/hardirq.h"
@@ -137,6 +138,7 @@ static int chars_in_buffer(struct tty_struct *tty)
 
 int stdio_init(void)
 {
+	char *new_title;
 	int i, err;
 
 	printk(KERN_INFO "Initializing stdio console driver\n");
@@ -192,7 +194,10 @@ int stdio_init(void)
 		INIT_LIST_HEAD(&vts[i].chan_list);
 		sema_init(&vts[i].sem, 1);
 	}
-	
+
+	new_title = add_xterm_umid(opts.xterm_title);
+	if(new_title != NULL) opts.xterm_title = new_title;
+
 	open_console(0, NULL);
 	return(0);
 }

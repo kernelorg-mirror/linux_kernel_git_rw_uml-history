@@ -183,10 +183,17 @@ void line_close(struct line *lines, int n, int irq)
 	struct line *line = &lines[n];
 
 	line->count--;
-	if(line->count == 0){
+	if(line->count == 0)
 		disable_chan(&line->chan_list, irq, line);
+
+	/* I don't like this, but I can't think of anything better.  What's
+	 * going on is that the tty is in the process of being closed for
+	 * the last time.  Its count hasn't been dropped yet, so it's still
+	 * at 1.  This may happen when line->count != 0 because of the initial
+	 * console open (without a tty) bumping it up to 1.
+	 */
+	if((line->tty != NULL) && (line->tty->count == 1))
 		line->tty = NULL;
-	}
 }
 
 void line_setup(struct line *lines, int num, char *init)
@@ -295,6 +302,27 @@ static void winch_cleanup(void)
 }
 
 __uml_exitcall(winch_cleanup);
+
+char *add_xterm_umid(char *base)
+{
+	char *umid, *title;
+	int len;
+
+	umid = get_umid(1);
+	if(umid == NULL) return(base);
+	
+	len = strlen(base) + strlen(" ()") + strlen(umid) + 1;
+	title = kmalloc(len, GFP_KERNEL);
+	if(title == NULL){
+		printk("Failed to allocate buffer for xterm title\n");
+		return(base);
+	}
+
+	strncpy(title, base, len);
+	len -= strlen(title);
+	snprintf(&title[strlen(title)], len, " (%s)", umid);
+	return(title);
+}
 
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.
