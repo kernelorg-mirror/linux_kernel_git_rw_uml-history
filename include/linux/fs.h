@@ -315,6 +315,7 @@ extern void set_bh_page(struct buffer_head *bh, struct page *page, unsigned long
 #include <linux/proc_fs_i.h>
 #include <linux/usbdev_fs_i.h>
 #include <linux/hostfs_fs_i.h>
+#include <linux/hppfs_fs_i.h>
 #include <linux/jffs2_fs_i.h>
 #include <linux/cramfs_fs_sb.h>
 
@@ -507,6 +508,7 @@ struct inode {
 		struct socket			socket_i;
 		struct usbdev_inode_info        usbdev_i;
 	        struct hostfs_inode_info	hostfs_i;
+	        struct hppfs_inode_info		hppfs_i;
  		struct jffs2_inode_info		jffs2_i;
 		void				*generic_ip;
 	} u;

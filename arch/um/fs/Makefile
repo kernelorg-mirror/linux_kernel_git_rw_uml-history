@@ -6,6 +6,7 @@
 O_TARGET := fs.o
 
 subdir-$(CONFIG_HOSTFS) = hostfs
+subdir-$(CONFIG_HPPFS) = hppfs
 
 obj-y += $(join $(subdir-y),$(subdir-y:%=/%.o))
 
