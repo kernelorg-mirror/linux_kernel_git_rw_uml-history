@@ -17,6 +17,7 @@
 #include "linux/capability.h"
 #include "linux/mm.h"
 #include "linux/vmalloc.h"
+#include "linux/blkpg.h"
 #include "asm/segment.h"
 #include "asm/uaccess.h"
 #include "asm/irq.h"
@@ -36,7 +37,6 @@ static int ubd_open(struct inode * inode, struct file * filp);
 static int ubd_release(struct inode * inode, struct file * file);
 static int ubd_ioctl(struct inode * inode, struct file * file,
 		     unsigned int cmd, unsigned long arg);
-static request_queue_t *ubd_get_queue(kdev_t device);
 
 #define MAX_DEV (8)
 
@@ -318,18 +318,14 @@ int intr_count = 0;
 
 extern int errno;
 
-#ifdef notdef
-#ifdef CONFIG_SMP
-#error end_request needs some locking
-#endif
-#endif
-
 static void ubd_finish(int error)
 {
 	int nsect;
 
 	if(error){
+		spin_lock(&io_request_lock);
 		end_request(0);
+		spin_unlock(&io_request_lock);
 		return;
 	}
 	nsect = CURRENT->current_nr_sectors;
@@ -338,7 +334,9 @@ static void ubd_finish(int error)
 	CURRENT->errors = 0;
 	CURRENT->nr_sectors -= nsect;
 	CURRENT->current_nr_sectors = 0;
+	spin_lock(&io_request_lock);
 	end_request(1);
+	spin_unlock(&io_request_lock);
 }
 
 static void ubd_handler(void)
@@ -350,7 +348,9 @@ static void ubd_handler(void)
 	if(read_ubd_fs(thread_fd, &req, sizeof(req)) != sizeof(req)){
 		printk(KERN_ERR "Pid %d - spurious interrupt in ubd_handler, "
 		       "errno = %d\n", getpid(), errno);
+		spin_lock(&io_request_lock);
 		end_request(0);
+		spin_unlock(&io_request_lock);
 		return;
 	}
         
@@ -454,6 +454,11 @@ int ubd_mc_init(void)
 }
 
 __initcall(ubd_mc_init);
+
+static request_queue_t *ubd_get_queue(kdev_t device)
+{
+	return(ubd_queue);
+}
 
 int ubd_init(void)
 {
@@ -669,76 +674,84 @@ void cowify_req(struct io_thread_req *req, struct ubd *dev)
 	}
 }
 
-static void do_one_request(request_queue_t *q)
+static int prepare_request(struct request *req, struct io_thread_req *io_req)
 {
-	struct request *req;
-	struct io_thread_req io_req;
-	int block, nsect, dev, n, err;
+	struct ubd *dev;
+	__u64 block;
+	int nsect;
 
-	if(DEVICE_INTR) return;
-	if(list_empty(&q->queue_head)) return;
-	req = blkdev_entry_next_request(&q->queue_head);
-	if(req->rq_status == RQ_INACTIVE) return;
-	if((req->bh) && !buffer_locked(req->bh))
+	if(req->rq_status == RQ_INACTIVE) return(1);
+	if((req->bh != NULL) && !buffer_locked(req->bh))
 		panic(DEVICE_NAME ": block not locked");
 
-	block = req->sector;
-	nsect = req->current_nr_sectors;
-	dev = minor(req->rq_dev);
-	if(ubd_dev[dev].is_dir){
+	dev = &ubd_dev[minor(req->rq_dev)];
+	if(dev->is_dir){
 		strcpy(req->buffer, "HOSTFS:");
-		strcat(req->buffer, ubd_dev[dev].file);
+		strcat(req->buffer, dev->file);
+		spin_lock(&io_request_lock);
 		end_request(1);
-		return;
+		spin_unlock(&io_request_lock);
+		return(1);
 	}
 	if((req->cmd == WRITE) && 
-	   ((ubd_dev[dev].openflags & O_ACCMODE) == O_RDONLY)){
+	   ((dev->openflags & O_ACCMODE) == O_RDONLY)){
 		printk("Write attempted on readonly ubd device %d\n", 
-		       dev);
+		       minor(req->rq_dev));
+		spin_lock(&io_request_lock);
 		end_request(0);
-		return;
+		spin_unlock(&io_request_lock);
+		return(1);
 	}
 
-	io_req.op = (req->cmd == READ) ? UBD_READ : UBD_WRITE;
-	io_req.fds[0] = (ubd_dev[dev].cow.file != NULL) ? 
-		ubd_dev[dev].cow.fd : ubd_dev[dev].fd;
-	io_req.fds[1] = ubd_dev[dev].fd;
-	io_req.offsets[0] = 0;
-	io_req.offsets[1] = ubd_dev[dev].cow.data_offset;
-	io_req.offset = ((__u64) block) << 9;
-	io_req.length = nsect << 9;
-	io_req.buffer = req->buffer;
-	io_req.sectorsize = 1 << 9;
-	io_req.sector_mask = 0;
-	io_req.cow_offset = -1;
-	io_req.error = 0;
+        block = req->sector;
+        nsect = req->current_nr_sectors;
 
-        if(ubd_dev[dev].cow.file != NULL) cowify_req(&io_req, &ubd_dev[dev]);
+	io_req->op = (req->cmd == READ) ? UBD_READ : UBD_WRITE;
+	io_req->fds[0] = (dev->cow.file != NULL) ? dev->cow.fd : dev->fd;
+	io_req->fds[1] = dev->fd;
+	io_req->offsets[0] = 0;
+	io_req->offsets[1] = dev->cow.data_offset;
+	io_req->offset = ((__u64) block) << 9;
+	io_req->length = nsect << 9;
+	io_req->buffer = req->buffer;
+	io_req->sectorsize = 1 << 9;
+	io_req->sector_mask = 0;
+	io_req->cow_offset = -1;
+	io_req->error = 0;
 
-	if(thread_fd == -1){
-		err = do_io(&io_req);
-		ubd_finish(err);
-	}
-	else {
-		SET_INTR(ubd_handler);
-		n = write_ubd_fs(thread_fd, (char *) &io_req, sizeof(io_req));
-		if(n != sizeof(io_req))
-			printk("write to io thread failed - returned %d, "
-			       "errno %d\n", n, errno);
-	}
-}
-
-static request_queue_t *ubd_get_queue(kdev_t device)
-{
-	return(ubd_queue);
+        if(dev->cow.file != NULL) cowify_req(io_req, dev);
+	return(0);
 }
 
 static void do_ubd_request(request_queue_t *q)
 {
+	struct io_thread_req io_req;
+	struct request *req;
+	int err, n;
+
 	if(thread_fd == -1){
-		while(!QUEUE_EMPTY) do_one_request(q);
+		while(!list_empty(&q->queue_head)){
+			req = blkdev_entry_next_request(&q->queue_head);
+			err = prepare_request(req, &io_req);
+			if(!err){
+				do_io(&io_req);
+				ubd_finish(io_req.error);
+			}
+		}
 	}
-	else do_one_request(q);
+	else {
+		if(DEVICE_INTR || list_empty(&q->queue_head)) return;
+		req = blkdev_entry_next_request(&q->queue_head);
+		err = prepare_request(req, &io_req);
+		if(!err){
+			SET_INTR(ubd_handler);
+			n = write_ubd_fs(thread_fd, (char *) &io_req, 
+					 sizeof(io_req));
+			if(n != sizeof(io_req))
+				printk("write to io thread failed - returned "
+				       "%d, errno %d\n", n, errno);
+		}
+	}
 }
 
 static int ubd_ioctl(struct inode * inode, struct file * file,
@@ -830,7 +843,7 @@ static int ubd_ioctl(struct inode * inode, struct file * file,
 		return 0;
 
 	default:
-		return -EINVAL;
+		return blk_ioctl(inode->i_rdev, cmd, arg);
 	}
 }
 

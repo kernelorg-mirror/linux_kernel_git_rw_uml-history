@@ -346,12 +346,13 @@ int ubd_is_dir(char *file)
 	return(S_ISDIR(buf.st_mode));
 }
 
-int do_io(struct io_thread_req *req)
+void do_io(struct io_thread_req *req)
 {
 	char *buf;
 	unsigned long len;
 	int n, nsectors, start, end, bit;
 	__u64 off;
+
 	nsectors = req->length / req->sectorsize;
 	start = 0;
 	do {
@@ -368,9 +369,9 @@ int do_io(struct io_thread_req *req)
 		buf = &req->buffer[start * req->sectorsize];
 
 		if(lseek64(req->fds[bit], off, SEEK_SET) != off){
-			printk("do_io - lseek failed : errno = %d\n",
-			       errno);
-			return(-1);
+			printk("do_io - lseek failed : errno = %d\n", errno);
+			req->error = 1;
+			return;
 		}
 		if(req->op == UBD_READ){
 			n = 0;
@@ -382,7 +383,8 @@ int do_io(struct io_thread_req *req)
 					printk("do_io - read returned %d : "
 					       "errno = %d fd = %d\n", n,
 					       errno, req->fds[bit]);
-					return(-1);
+					req->error = 1;
+					return;
 				}
 			} while((n < len) && (n != 0));
 			if (n < len) memset(&buf[n], 0, len - n);
@@ -393,7 +395,8 @@ int do_io(struct io_thread_req *req)
 				printk("do_io - write returned %d : "
 				       "errno = %d fd = %d\n", n, 
 				       errno, req->fds[bit]);
-				return(-1);
+				req->error = 1;
+				return;
 			}
 		}
 
@@ -405,17 +408,20 @@ int do_io(struct io_thread_req *req)
 		   req->cow_offset){
 			printk("do_io - bitmap lseek failed : errno = %d\n",
 			       errno);
-			return(-1);
+			req->error = 1;
+			return;
 		}
 		n = write(req->fds[1], &req->bitmap_words, 
 			  sizeof(req->bitmap_words));
 		if(n != sizeof(req->bitmap_words)){
 			printk("do_io - bitmap update returned %d : "
 			       "errno = %d fd = %d\n", n, errno, req->fds[1]);
-			return(-1);
+			req->error = 1;
+			return;
 		}
 	}
-	return(0);
+	req->error = 0;
+	return;
 }
 
 int kernel_fd = -1;
@@ -437,7 +443,7 @@ int io_thread(void *arg)
 			continue;
 		}
 		io_count++;
-		if(do_io(&req)) req.error = 1;
+		do_io(&req);
 		n = write(kernel_fd, &req, sizeof(req));
 		if(n != sizeof(req))
 			printk("io_thread - write failed, errno = %d\n",
