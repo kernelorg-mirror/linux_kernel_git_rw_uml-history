@@ -222,7 +222,7 @@ MODULE_LICENSE("GPL");
 
 static int __init hostaudio_init_module(void)
 {
-        printk(KERN_INFO "UML Audio Relay: " __DATE__ " " __TIME__ "\n");
+        printk(KERN_INFO "UML Audio Relay\n");
 
 	module_data.dev_audio = register_sound_dsp(&hostaudio_fops, -1);
         if(module_data.dev_audio < 0){
