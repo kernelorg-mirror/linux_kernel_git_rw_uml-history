@@ -99,4 +99,7 @@ EXPORT_SYMBOL(statfs64);
 EXPORT_SYMBOL(memcpy);
 EXPORT_SYMBOL(getuid);
 
+EXPORT_SYMBOL(memset);
+EXPORT_SYMBOL(strstr);
+
 EXPORT_SYMBOL(find_iomem);
