@@ -12,7 +12,7 @@
 
 static char *initrd __initdata = NULL;
 
-static int read_initrd(void)
+static int __init read_initrd(void)
 {
 	void *area;
 	int size;
@@ -30,7 +30,7 @@ static int read_initrd(void)
 
 __uml_postsetup(read_initrd);
 
-static int uml_initrd_setup(char *line, int *add)
+static int __init uml_initrd_setup(char *line, int *add)
 {
 	initrd = line;
 	return 0;
