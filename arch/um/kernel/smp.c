@@ -156,11 +156,13 @@ static int idle_thread(int (*fn)(void *), int cpu)
         current->thread.request.u.thread.proc = fn;
         current->thread.request.u.thread.arg = NULL;
 	pid = do_fork(CLONE_VM | CLONE_PID, 0, NULL, 0);
-	if(pid < 0) panic("do_fork failed in idle_thread");
+	if(pid < 0) 
+		panic("do_fork failed in idle_thread");
 	new_task = get_task(pid, 1);
 
-	cpu_tasks[cpu].pid = new_task->thread.mode.tt.extern_pid;
-	cpu_tasks[cpu].task = new_task;
+	cpu_tasks[cpu] = ((struct cpu_task) 
+		          { .pid = 	new_task->thread.mode.tt.extern_pid,
+			    .task = 	new_task } );
 	init_tasks[cpu] = new_task;
 	new_task->processor = cpu;
 	new_task->cpus_allowed = 1 << cpu;
