@@ -91,6 +91,7 @@ static int slirp_setup(char *str, char **mac_out, void *data)
 		}
 		init->argw.argv[i++] = str;
 		while(*str && *str!=',') {
+			if(*str=='_') *str=' ';
 			str++;
 		}
 		if(*str!=',')
