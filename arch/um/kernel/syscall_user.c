@@ -61,7 +61,7 @@ int syscall_handler(void *unused)
 	index = syscall_index;
 	syscall_index++;
 	unlock_syscall();
-	regs = process_state(NULL, NULL, NULL);
+	regs = process_state(NULL);
 	syscall = UM_SYSCALL_NR(regs);
 	syscall_record[index].syscall = UM_SYSCALL_NR(regs);
 	syscall_record[index].pid = current_pid();
@@ -97,7 +97,7 @@ int exit_kernel(int pid, void *task)
 	again = get_repeat_syscall(task);
 	set_repeat_syscall(0);
 	restore = get_restore_regs(task);
-	regs = process_state(task, NULL, NULL);
+	regs = process_state(task);
 	if(restore){
 		if(ptrace_setregs(pid, regs) < 0)
 			tracer_panic("Couldn't restore registers");
@@ -137,12 +137,8 @@ int do_syscall(void *task, int pid)
 	   ((unsigned long *) UM_IP(&proc_regs) <= &_etext))
 		tracer_panic("I'm tracing myself and I can't get out");
 
-	regs = process_state(task, NULL, NULL);
-	if(syscall == __NR_sigreturn){
-		set_sigreturn_syscall(UM_SYSCALL_NR(regs));
-		UM_SYSCALL_NR(regs) = __NR_sigreturn;
-	}
-	else *regs = proc_regs;
+	regs = process_state(task);
+	*regs = proc_regs;
 	set_tracing(task, 0);
 	regs = syscall_state(task, &stack, &n);
 	if(ptrace_setregs(pid, regs) < 0)

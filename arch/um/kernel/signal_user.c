@@ -143,7 +143,7 @@ void signal_handler(void *task, unsigned long h, int sig)
 	int err;
 	UM_ALLOCATE_SC(sc);
 
-	regs = process_state(task, &cr2, &err);
+	regs = signal_context(task, &cr2, &err);
 	fill_in_sigcontext(&sc, regs, cr2, err);
 	handler = (void (*)(int, struct sigcontext)) h;
 	(*handler)(sig, sc);

@@ -361,11 +361,6 @@ void signal_deliverer(int sig)
 	signal_handler(current, handler, signal);
 }
 
-void set_sigreturn_syscall(int syscall)
-{
-	current->thread.sigreturn_syscall = syscall;
-}
-
 int sys_sigreturn(struct sys_pt_regs regs)
 {
 	struct signal_context *context = current->thread.signal_context;
@@ -378,9 +373,16 @@ int sys_sigreturn(struct sys_pt_regs regs)
 	current->thread.process_regs = context->regs;
 	current->thread.repeat_syscall = context->repeat;
 	current->thread.signal_context = context->prev;
-	UM_SYSCALL_NR(&current->thread.process_regs) = 
-		current->thread.sigreturn_syscall;
 	return(UM_SYSCALL_RET(&current->thread.process_regs));
+}
+
+void *signal_context(void *t, unsigned long *cr2_out, int *err_out)
+{
+	struct task_struct *task = t ? t : current;
+
+	if(cr2_out) *cr2_out = task->thread.cr2;
+	if(err_out) *err_out = task->thread.err;
+	return(&task->thread.signal_context->regs);
 }
 
 /*

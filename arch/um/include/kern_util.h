@@ -67,7 +67,7 @@ extern void *get_current_task(void);
 extern void paging_init(void);
 extern unsigned long um_virt_to_phys(void *t, unsigned long addr);
 extern void init_flush_vm(void);
-extern void *process_state(void *t, unsigned long *cr2_out, int *err_out);
+extern void *process_state(void *t);
 extern struct sys_pt_regs *syscall_state(void *t, void **stack_out, 
 					 int *size_out);
 extern void syscall_trace(void);
@@ -95,7 +95,6 @@ extern int user_context(unsigned long sp);
 extern void timer_irq(int user_mode);
 extern void set_repeat_syscall(int again);
 extern int get_repeat_syscall(void *t);
-extern void set_sigreturn_syscall(int syscall);
 extern void force_flush_all(void);
 extern void unprotect_stack(unsigned long stack);
 extern void kern_start_exec(int new_pid);
