@@ -1,0 +1,16 @@
+.cvsignore
+alpha
+arm
+cris
+i386
+ia64
+m68k
+mips
+mips64
+parisc
+ppc
+s390
+s390x
+sh
+sparc
+sparc64
