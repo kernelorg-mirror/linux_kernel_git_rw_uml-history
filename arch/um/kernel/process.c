@@ -111,7 +111,7 @@ int start_fork_tramp(unsigned long *saved_regs, unsigned long sig_stack,
   /* Start the process and wait for it to stop itself */
   new_pid = clone(trampoline, (void *) sp, CLONE_FILES | SIGCHLD, 
 		  (void *) sig_stack);
-  wait_for_stop(new_pid, SIGSTOP);
+  wait_for_stop(new_pid, SIGSTOP, 0);
 
   /* Set the child return value to 0  */
   saved_regs[EAX] = 0;
@@ -285,7 +285,7 @@ void start_syscall(void *task, int pid)
 
   if(ptrace(PTRACE_CONT, pid, 0, SIGUSR1) < 0)
     panic("Couldn't continue forked process");
-  wait_for_stop(pid, SIGSTOP);
+  wait_for_stop(pid, SIGSTOP, 0);
   syscall_regs = syscall_state(task, NULL, NULL);
   if(ptrace(PTRACE_GETREGS, pid, 0, syscall_regs) < 0)
     panic("Couldn't save syscall state");
