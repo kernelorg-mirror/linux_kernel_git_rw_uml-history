@@ -80,7 +80,7 @@ extern int line_write_room(struct tty_struct *tty);
 extern char *add_xterm_umid(char *base);
 extern int line_setup_irq(int fd, int input, int output, void *data);
 extern void line_close_chan(struct line *line);
-extern void line_disable(struct line *line);
+extern void line_disable(struct line *line, int current_irq);
 extern void line_register_devfs(struct lines *set, 
 				struct line_driver *line_driver, 
 				struct tty_driver *driver, struct line *lines,

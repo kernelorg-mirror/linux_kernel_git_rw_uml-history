@@ -527,7 +527,7 @@ void free_irq(unsigned int irq, void *dev_id)
 				desc->status |= IRQ_DISABLED;
 				desc->handler->shutdown(irq);
 			}
-			free_irq_by_dev(dev_id);
+			free_irq_by_irq_and_dev(irq, dev_id);
 			spin_unlock_irqrestore(&desc->lock,flags);
 
 #ifdef CONFIG_SMP

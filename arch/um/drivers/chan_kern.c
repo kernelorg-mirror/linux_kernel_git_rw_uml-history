@@ -419,7 +419,7 @@ void chan_interrupt(struct list_head *chans, struct tq_struct *task,
 		if(err == -EIO){
 			if(chan->primary){
 				if(tty != NULL) tty_hangup(tty);
-				line_disable(dev);
+				line_disable(dev, irq);
 				close_chan(chans);
 				free_chan(chans);
 				return;

@@ -30,6 +30,7 @@ struct irq_fd {
 	int pid;
 	int events;
 	int current_events;
+	int freed;
 };
 
 static struct irq_fd *active_fds = NULL;
@@ -66,13 +67,24 @@ void sigio_handler(int sig, struct uml_pt_regs *regs)
 		}
 
 		for(irq_fd = active_fds; irq_fd != NULL; irq_fd = next){
-			/* This mysterious assignment protects us against
-			 * the irq handler freeing the irq from under us.
-			 */
 			next = irq_fd->next;
 			if(irq_fd->current_events != 0){
 				irq_fd->current_events = 0;
 				do_IRQ(irq_fd->irq, regs);
+
+				/* This is here because the next irq may be
+				 * freed in the handler.  If a console goes
+				 * away, both the read and write irqs will be
+				 * freed.  After do_IRQ, ->next will point to
+				 * a good IRQ.
+				 * Irqs can't be freed inside their handlers,
+				 * so the next best thing is to have them
+				 * marked as needing freeing, so that they
+				 * can be freed here.
+				 */
+				next = irq_fd->next;
+				if(irq_fd->freed)
+					free_irq(irq_fd->irq, irq_fd->id);
 			}
 		}
 	}
@@ -143,7 +155,8 @@ int activate_fd(int irq, int fd, int type, void *dev_id)
 				     irq :		irq,
 				     pid : 		pid,
 				     events :		events,
-				     current_events: 	0 } );
+				     current_events: 	0,
+				     freed :		0  } );
 
 	*last_irq_ptr = new_fd;
 	last_irq_ptr = &new_fd->next;
@@ -194,14 +207,24 @@ static void free_irq_by_cb(int (*test)(struct irq_fd *, void *), void *arg)
 	}
 }
 
-static int same_dev(struct irq_fd *irq, void *dev)
+struct irq_and_dev {
+	int irq;
+	void *dev;
+};
+
+static int same_irq_and_dev(struct irq_fd *irq, void *d)
 {
-	return(irq->id == dev);
+	struct irq_and_dev *data = d;
+
+	return((irq->irq == data->irq) && (irq->id == data->dev));
 }
 
-void free_irq_by_dev(void *dev)
+void free_irq_by_irq_and_dev(int irq, void *dev)
 {
-	free_irq_by_cb(same_dev, dev);
+	struct irq_and_dev data = ((struct irq_and_dev) { irq : irq,
+							  dev : dev });
+
+	free_irq_by_cb(same_irq_and_dev, &data);
 }
 
 static int same_fd(struct irq_fd *irq, void *fd)
@@ -235,6 +258,22 @@ static struct irq_fd *find_irq_by_fd(int fd, int irqnum, int *index_out)
 	}
 	*index_out = i;
 	return(irq);
+}
+
+void free_irq_later(int irq, void *dev_id)
+{
+	struct irq_fd *irq_fd;
+
+	for(irq_fd = active_fds; irq_fd != NULL; irq_fd = irq_fd->next){
+		if((irq_fd->irq == irq) && (irq_fd->id == dev_id))
+			break;
+	}
+	if(irq_fd == NULL){
+		printk("free_irq_later found no irq, irq = %d, "
+		       "dev_id = 0x%p\n", irq, dev_id);
+		return;
+	}
+	irq_fd->freed = 1;
 }
 
 void reactivate_fd(int fd, int irqnum)

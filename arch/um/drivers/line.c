@@ -174,12 +174,20 @@ int line_setup_irq(int fd, int input, int output, void *data)
 	return(err);
 }
 
-void line_disable(struct line *line)
+void line_disable(struct line *line, int current_irq)
 {
 	if(!line->have_irq) return;
 
-	free_irq(line->driver->read_irq, line);
-	free_irq(line->driver->write_irq, line);
+	if(line->driver->read_irq == current_irq)
+		free_irq_later(line->driver->read_irq, line);
+	else
+		free_irq(line->driver->read_irq, line);
+
+	if(line->driver->write_irq == current_irq)
+		free_irq_later(line->driver->write_irq, line);
+	else
+		free_irq(line->driver->write_irq, line);
+
 	line->have_irq = 0;
 }
 
@@ -252,7 +260,7 @@ void line_close(struct line *lines, struct tty_struct *tty)
 	if((line->tty != NULL) && (line->tty->count == 1))
 		line->tty = NULL;
 	if(line->count == 0)
-		line_disable(line);
+		line_disable(line, -1);
 }
 
 void close_lines(struct line *lines, int nlines)

@@ -120,6 +120,7 @@ extern void machine_halt(void);
 extern int is_syscall(unsigned long addr);
 extern void arch_switch(void);
 extern int is_valid_pid(int pid);
+extern void free_irq(unsigned int, void *);
 
 #endif
 
