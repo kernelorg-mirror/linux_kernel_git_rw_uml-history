@@ -61,7 +61,8 @@ static int open_console(int line, struct tty_struct *tty)
 	down(&stdio_sem);
 	err = open_chan_pair(&vts[line].chan, setup_console_irq, &vts[line]);
 	if(err < 0){
-		printk("Failed to open virtual console %d, errno = %d\n",
+		printk(KERN_ERR 
+		       "Failed to open virtual console %d, errno = %d\n",
 		       line, err);
 		up(&stdio_sem);
 		return(err);
@@ -218,7 +219,8 @@ void stdio_console_init(void)
 
 void stdio_announce(char *dev_name, int dev)
 {
-	printk("Virtual console %d assigned device '%s'\n", dev, dev_name);
+	printk(KERN_INFO "Virtual console %d assigned device '%s'\n", dev,
+	       dev_name);
 }
 
 static struct chan_opts opts = {
@@ -237,7 +239,8 @@ static int console_chan_setup(char *str)
 	else {
 		n = simple_strtoul(str, &end, 0);
 		if(*end != '='){
-			printk("console_chan_setup failed to parse \"%s\"\n", 
+			printk(KERN_ERR 
+			       "console_chan_setup failed to parse \"%s\"\n", 
 			       str);
 			return(1);
 		}

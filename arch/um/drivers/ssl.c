@@ -52,7 +52,8 @@ static int setup_ssl_irq(int fd, void *data)
 
 void ssl_announce(char *dev_name, int dev)
 {
-	printk("Serial line %d assigned device '%s'\n", dev, dev_name);
+	printk(KERN_INFO "Serial line %d assigned device '%s'\n", dev,
+	       dev_name);
 }
 
 DECLARE_MUTEX(ssl_sem);
@@ -72,8 +73,8 @@ int ssl_open(struct tty_struct *tty, struct file *filp)
 			     &private[line]);
 	up(&ssl_sem);	
 	if(err){
-		printk("Couldn't open serial line %d - errno = %d\n", line,
-		       -err);
+		printk(KERN_ERR "Couldn't open serial line %d - errno = %d\n",
+		       line, -err);
 		up(&ssl_sem);	
 		return(err);
 	}
@@ -148,7 +149,8 @@ static int ssl_ioctl(struct tty_struct *tty, struct file * file,
 		ret = -ENOIOCTLCMD;
 		break;
 	default:
-		printk("Unimplemented ioctl in ssl_ioctl : 0x%x\n", cmd);
+		printk(KERN_ERR 
+		       "Unimplemented ioctl in ssl_ioctl : 0x%x\n", cmd);
 		ret = -ENOIOCTLCMD;
 		break;
 	}
@@ -157,12 +159,12 @@ static int ssl_ioctl(struct tty_struct *tty, struct file * file,
 
 static void ssl_throttle(struct tty_struct * tty)
 {
-	printk("Someone should implement ssl_throttle\n");
+	printk(KERN_ERR "Someone should implement ssl_throttle\n");
 }
 
 static void ssl_unthrottle(struct tty_struct * tty)
 {
-	printk("Someone should implement ssl_unthrottle\n");
+	printk(KERN_ERR "Someone should implement ssl_unthrottle\n");
 }
 
 static void ssl_set_termios(struct tty_struct *tty, 
@@ -172,12 +174,12 @@ static void ssl_set_termios(struct tty_struct *tty,
 
 static void ssl_stop(struct tty_struct *tty)
 {
-	printk("Someone should implement ssl_stop\n");
+	printk(KERN_ERR "Someone should implement ssl_stop\n");
 }
 
 static void ssl_start(struct tty_struct *tty)
 {
-	printk("Someone should implement ssl_start\n");
+	printk(KERN_ERR "Someone should implement ssl_start\n");
 }
 
 void ssl_hangup(struct tty_struct *tty)
@@ -260,7 +262,8 @@ static int ssl_chan_setup(char *str)
 	else {
 		n = simple_strtoul(str, &end, 0);
 		if(*end != '='){
-			printk("ssl_chan_setup failed to parse \"%s\"\n", 
+			printk(KERN_ERR 
+			       "ssl_chan_setup failed to parse \"%s\"\n", 
 			       str);
 			return(1);
 		}

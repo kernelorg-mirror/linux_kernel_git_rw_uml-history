@@ -97,7 +97,7 @@ static int daemon_open(void *data)
 	}
 
 	if(connect(pri->control, ctl_addr, sizeof(*ctl_addr)) < 0){
-		printk("daemon_open : control connect failed, errno = %d\n", 
+		printk("daemon_open : control connect failed, errno = %d\n",
 		       errno);
 		err = -ENOTCONN;
 		goto out;

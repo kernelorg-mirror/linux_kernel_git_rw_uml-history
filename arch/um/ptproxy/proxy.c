@@ -261,11 +261,11 @@ int start_debugger(char *prog, int startup, int stop, int *fd_out)
 			exit(1);
 		}
 		execlp("gdb", "gdb", arg, prog, NULL);
-		printk("start_debugger : exec of gdb failed, errno = %d\n", 
+		printk("start_debugger : exec of gdb failed, errno = %d\n",
 		       errno);
 	}
 	if(child < 0){
-		printk("start_debugger : fork for gdb failed, errno = %d\n", 
+		printk("start_debugger : fork for gdb failed, errno = %d\n",
 		       errno);
 		return(-1);
 	}

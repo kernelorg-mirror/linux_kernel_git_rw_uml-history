@@ -1,3 +1,4 @@
+#include "linux/kernel.h"
 #include "linux/stddef.h"
 #include "linux/init.h"
 #include "linux/netdevice.h"
@@ -39,7 +40,7 @@ struct net_device *slip_init(int private_size, int index)
 	umn_dev.tx_queue_len = 256;
 	umn_dev.flags = IFF_NOARP;
 	if(register_netdev(&umn_dev))
-		printk("Couldn't initialize umn\n");
+		printk(KERN_ERR "Couldn't initialize umn\n");
 	printk("SLIP backend - SLIP IP = %s\n", spri->gate_addr);
 	
 	return(&umn_dev);

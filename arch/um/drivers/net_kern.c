@@ -6,6 +6,7 @@
  */
 
 #include "linux/config.h"
+#include "linux/kernel.h"
 #include "linux/netdevice.h"
 #include "linux/skbuff.h"
 #include "linux/socket.h"
@@ -41,16 +42,17 @@ static int eth_setup(char *str)
 
 	n = simple_strtoul(str, &end, 0);
 	if(end == str){
-		printk("eth_setup: Failed to parse '%s'\n", str);
+		printk(KERN_ERR "eth_setup: Failed to parse '%s'\n", str);
 		return(1);
 	}
 	if((n < 0) || (n > sizeof(devices)/sizeof(devices[0]))){
-		printk("eth_setup: device %d out of range\n", n);
+		printk(KERN_ERR "eth_setup: device %d out of range\n", n);
 		return(1);
 	}
 	str = end;
 	if(*str != '='){
-		printk("eth_setup: expected '=' after device number\n");
+		printk(KERN_ERR 
+		       "eth_setup: expected '=' after device number\n");
 		return(1);
 	}
 	str++;
@@ -115,7 +117,8 @@ void uml_net_interrupt(int irq, void *dev_id, struct pt_regs *regs)
 		spin_lock(&lp->lock);
 		while((err = uml_net_rx(dev)) > 0) ;
 		if(err < 0) {
-			printk("Device '%s' read returned %d, shutting it "
+			printk(KERN_ERR 
+			       "Device '%s' read returned %d, shutting it "
 			       "down\n", dev->name, err);
 			dev->flags &= ~IFF_UP;
 			dev_close(dev);
@@ -145,7 +148,7 @@ static int uml_net_open(struct net_device *dev)
 	err = um_request_irq(dev->irq, lp->fd, uml_net_interrupt,
 			     SA_INTERRUPT | SA_SHIRQ, dev->name, dev);
 	if(err != 0){
-		printk("uml_net_open: failed to get irq(%d)\n", err);
+		printk(KERN_ERR "uml_net_open: failed to get irq(%d)\n", err);
 		(*lp->close)(lp->fd, &lp->user);
 		lp->fd = -1;
 		err = -ENETUNREACH;
@@ -205,7 +208,7 @@ static int uml_net_start_xmit(struct sk_buff *skb, struct net_device *dev)
 	}
 	else {
 		netif_start_queue(dev);
-		printk("uml_net_start_xmit: failed(%d)\n", len);
+		printk(KERN_ERR "uml_net_start_xmit: failed(%d)\n", len);
 	}
 
 	spin_unlock_irqrestore(&lp->lock, flags);
@@ -279,7 +282,7 @@ void uml_net_user_timer_expire(unsigned long _conn)
 #ifdef undef
 	struct connection *conn = (struct connection *)_conn;
 
-	dprintk("uml_net_user_timer_expire [%p]\n", conn);
+	dprintk(KERN_INFO "uml_net_user_timer_expire [%p]\n", conn);
 	do_connect(conn);
 #endif
 }
@@ -294,7 +297,7 @@ int __init uml_net_probe(void)
 		if(devices[i].user == NULL) continue;
 		devices[i].private_size += sizeof(struct uml_net_private) + 
 			sizeof(((struct uml_net_private *) 0)->user);
-		printk("Netdevice %d : ", i);
+		printk(KERN_INFO "Netdevice %d : ", i);
 		dev = (*devices[i].kern->init)(devices[i].private_size,
 					       devices[i].transport_index);
 
@@ -357,14 +360,16 @@ int setup_etheraddr(char *str, unsigned char *addr)
 		addr[i] = simple_strtoul(str, &end, 16);
 		if((end == str) ||
 		   ((*end != ':') && (*end != ',') && (*end != '\0'))){
-			printk("setup_etheraddr: failed to parse '%s' "
+			printk(KERN_ERR 
+			       "setup_etheraddr: failed to parse '%s' "
 			       "as an ethernet address\n", str);
 			return(-1);
 		}
 		str = end + 1;
 	}
 	if(addr[0] & 1){
-		printk("Attempt to assign a broadcast ethernet address to a "
+		printk(KERN_ERR 
+		       "Attempt to assign a broadcast ethernet address to a "
 		       "device disallowed\n");
 		return(-1);
 	}

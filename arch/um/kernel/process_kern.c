@@ -4,6 +4,7 @@
  */
 
 #include "linux/config.h"
+#include "linux/kernel.h"
 #include "linux/sched.h"
 #include "linux/interrupt.h"
 #include "linux/mm.h"
@@ -177,7 +178,7 @@ static int kernel_thread1(int (*fn)(void *), void * arg, unsigned long flags,
 	usr1_pid(getpid());
 	extern_pid = current->thread.request.u.thread.new_pid;
 	if(extern_pid < 0){
-		printk("Kernel thread failed : errno = %d", -extern_pid);
+		printk(KERN_ERR "Kernel thread failed : errno = %d", -extern_pid);
 		return(extern_pid);
 	}
 	if(extern_pid_out != NULL) *extern_pid_out = extern_pid;
@@ -290,7 +291,7 @@ int copy_thread(int nr, unsigned long clone_flags, unsigned long sp,
 		new_pid = start_fork_tramp(p->thread.kernel_stack, stack,
 					   clone_vm, fork_tramp);
 		if(new_pid < 0){
-			printk("copy_thread : clone failed with errno = %d",
+			printk(KERN_ERR "copy_thread : clone failed with errno = %d",
 			       -new_pid);
 			return(new_pid);
 		}
@@ -456,10 +457,11 @@ int cpu_idle(void)
 	int i, pid;
 
 	if(ncpus > 1){
-		printk("Starting up other processors:\n");
+		printk(KERN_INFO "Starting up other processors:\n");
 		for(i=1;i<ncpus;i++){
 			kernel_thread1(idle_proc, NULL, 0, i, &pid);
-			printk("\t#%d - idle thread pid = %d\n", i, pid);
+			printk(KERN_INFO "\t#%d - idle thread pid = %d\n", 
+			       i, pid);
 		}
 	}
 	do_idle();
@@ -509,7 +511,8 @@ char *current_cmd(void)
 
 void force_sigbus(void)
 {
-	printk("Killing pid %d because of a lack of memory\n", current->pid);
+	printk(KERN_ERR "Killing pid %d because of a lack of memory\n", 
+	       current->pid);
 	lock_kernel();
 	sigaddset(&current->pending.signal, SIGBUS);
 	recalc_sigpending(current);
@@ -686,7 +689,7 @@ int singlestepping(void *t)
 
 void not_implemented(void)
 {
-	printk("Something isn't implemented in here\n");
+	printk(KERN_DEBUG "Something isn't implemented in here\n");
 }
 
 EXPORT_SYMBOL(not_implemented);

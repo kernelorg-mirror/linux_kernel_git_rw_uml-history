@@ -276,7 +276,8 @@ int wait_for_stop(int pid, int sig, int cont_type)
 		   !WIFSTOPPED(status) || (WSTOPSIG(status) != sig)){
 			if(ret < 0){
 				if(errno == EINTR) continue;
-				printk("wait failed, errno = %d\n", errno);
+				printk("wait failed, errno = %d\n",
+				       errno);
 			}
 			else if(WIFEXITED(status)) 
 				printk("process exited with status %d\n", 

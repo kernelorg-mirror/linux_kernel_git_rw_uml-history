@@ -61,7 +61,12 @@ void flush_thread(void)
 	stack = alloc_stack();
 	new_pid = start_fork_tramp(current->thread.kernel_stack,
 				   stack, 0, exec_tramp);
-	if(new_pid < 0) do_exit(SIGKILL);
+	if(new_pid < 0){
+		printk(KERN_ERR 
+		       "flush_thread : new thread failed, errno = %d\n",
+		       errno);
+		do_exit(SIGKILL);
+	}
 	forward_interrupts(new_pid);
 	current->thread.request.op = OP_EXEC;
 	current->thread.request.u.exec.pid = new_pid;

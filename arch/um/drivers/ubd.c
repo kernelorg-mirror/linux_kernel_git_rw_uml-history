@@ -164,21 +164,23 @@ static int ubd_setup(char *str)
 		}
 		major = simple_strtoul(str, &end, 0);
 		if(*end != '\0'){
-			printk("ubd_setup : didn't parse major number\n");
+			printk(KERN_ERR 
+			       "ubd_setup : didn't parse major number\n");
 			return(1);
 		}
 		fake_gendisk.major = major;
 		fake_major = major;
-		printk("Setting extra ubd major number to %d\n", major);
+		printk(KERN_INFO "Setting extra ubd major number to %d\n",
+		       major);
 		return(1);
 	}
 	if(n < '0'){
-		printk("ubd_setup : index out of range\n");
+		printk(KERN_ERR "ubd_setup : index out of range\n");
 		return(1);
 	}
 	n -= '0';
 	if(n >= MAX_DEV){
-		printk("ubd_setup : index out of range\n");
+		printk(KERN_ERR "ubd_setup : index out of range\n");
 		return(1);
 	}
 	sync = ubd_dev[n].boot_openflags & O_SYNC;
@@ -191,7 +193,7 @@ static int ubd_setup(char *str)
 		str++;
 	}
 	if(*str++ != '='){
-		printk("ubd_setup : Expected '='\n");
+		printk(KERN_ERR "ubd_setup : Expected '='\n");
 		return(1);
 	}
 	ubd_dev[n].file = str;
@@ -203,7 +205,8 @@ __setup("ubd", ubd_setup);
 
 static int fakehd(char *str)
 {
-	printk("fakehd : Changing ubd_gendisk.major_name to \"hd\".\n");
+	printk(KERN_INFO 
+	       "fakehd : Changing ubd_gendisk.major_name to \"hd\".\n");
 	ubd_gendisk.major_name = "hd";
 	return(1);
 }
@@ -242,7 +245,7 @@ static void ubd_handler(void)
 	DEVICE_INTR = NULL;
 	intr_count++;
 	if(read_ubd_fs(thread_fds[0], &req, sizeof(req)) != sizeof(req)){
-		printk("Pid %d - spurious interrupt in ubd_handler, "
+		printk(KERN_ERR "Pid %d - spurious interrupt in ubd_handler, "
 		       "errno = %d\n", getpid(), errno);
 		return;
 	}
@@ -280,7 +283,7 @@ int ubd_init(void)
 
 	devfs_handle = devfs_mk_dir (NULL, "ubd", NULL);
 	if (devfs_register_blkdev(MAJOR_NR, "ubd", &ubd_blops)) {
-		printk("ubd: unable to get major %d\n", MAJOR_NR);
+		printk(KERN_ERR "ubd: unable to get major %d\n", MAJOR_NR);
 		return -1;
 	}
 	q = BLK_DEFAULT_QUEUE(MAJOR_NR);
@@ -293,7 +296,8 @@ int ubd_init(void)
 	gendisk_head = &ubd_gendisk;	
 	if (fake_major != 0){
 		if(devfs_register_blkdev(fake_major, "ubd", &ubd_blops)) {
-			printk("ubd: unable to get major %d\n", fake_major);
+			printk(KERN_ERR "ubd: unable to get major %d\n",
+			       fake_major);
 			return -1;
 		}
 		blk_init_queue(BLK_DEFAULT_QUEUE(fake_major), DEVICE_REQUEST);
@@ -331,20 +335,22 @@ int ubd_init(void)
 		make_ide_entries(dev_name);
 	}
 	if(sync){
-		printk("ubd : Synchronous mode\n");
+		printk(KERN_INFO "ubd : Synchronous mode\n");
 		return(0);
 	}
 	stack = alloc_stack();
 	io_pid = start_io_thread(stack + PAGE_SIZE - sizeof(void *), 
 				 thread_fds);
 	if(io_pid < 0){
-		printk("ubd : Failed to start I/O thread (errno = %d) - "
+		printk(KERN_ERR 
+		       "ubd : Failed to start I/O thread (errno = %d) - "
 		       "falling back to synchronous I/O\n", -io_pid);
 		return(0);
 	}
 	err = um_request_irq(UBD_IRQ, thread_fds[0], ubd_intr, SA_INTERRUPT, 
 			     "ubd", ubd_dev);
-	if(err != 0) printk("um_request_irq failed - errno = %d\n", -err);
+	if(err != 0) printk(KERN_ERR 
+			    "um_request_irq failed - errno = %d\n", -err);
 	return(err);
 }
 
@@ -365,7 +371,8 @@ static int ubd_open(struct inode * inode, struct file * filp)
 	if(ubd_dev[n].count == 0){
 		if((ubd_dev[n].fd = open_ubd_fs(ubd_dev[n].file,
 						&ubd_dev[n].openflags)) < 0){
-			printk("ubd%d: Can't open \"%s\": errno = %d\n", n, 
+			printk(KERN_ERR 
+			       "ubd%d: Can't open \"%s\": errno = %d\n", n, 
 			       ubd_dev[n].file, -ubd_dev[n].fd);
 		}
 	}

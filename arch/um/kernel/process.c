@@ -201,8 +201,7 @@ int setup_altstack(unsigned long stack, int stack_size)
 	save_altstack(NULL, UM_SP(regs));
 	kill(pid, SIGKILL);
 	if(waitpid(pid, NULL, WNOHANG) < 0) 
-		printk("setup_altstack : waitpid failed, errno = %d\n",
-		       errno);
+		printk("setup_altstack : waitpid failed, errno = %d\n", errno);
 	return(0);
 }
 

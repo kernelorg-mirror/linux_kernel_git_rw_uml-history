@@ -50,7 +50,7 @@ static void show(char * str)
 {
 	int cpu = smp_processor_id();
 
-	printk("\n%s, CPU %d:\n", str, cpu);
+	printk(KERN_INFO "\n%s, CPU %d:\n", str, cpu);
 }
 	
 #define MAXCOUNT 100000000
@@ -83,7 +83,7 @@ void synchronize_bh(void)
 
 void smp_send_stop(void)
 {
-	printk("Stopping all CPUs\n");
+	printk(KERN_INFO "Stopping all CPUs\n");
 }
 
 void smp_commence(void)
@@ -93,18 +93,20 @@ void smp_commence(void)
 void smp_boot_cpus(void)
 {
 	if(ncpus < 1){
-		printk("ncpus set to 1\n");
+		printk(KERN_INFO "ncpus set to 1\n");
 		ncpus = 1;
 	}
 	else if(ncpus > NR_CPUS){
-		printk("ncpus can't be greater than NR_CPUS, set to %d\n", NR_CPUS);
+		printk(KERN_INFO 
+		       "ncpus can't be greater than NR_CPUS, set to %d\n",
+		       NR_CPUS);
 		ncpus = NR_CPUS;
 	}
 }
 
 int setup_profiling_timer(unsigned int multiplier)
 {
-	printk("setup_profiling_timer\n");
+	printk(KERN_INFO "setup_profiling_timer\n");
 	return(0);
 }
 

@@ -3,6 +3,7 @@
  * Licensed under the GPL
  */
 
+#include <linux/kernel.h>
 #include <linux/stddef.h>
 #include <linux/tty.h>
 #include <asm/irq.h>
@@ -91,7 +92,7 @@ static int open_chan(struct chan *chan, int (*irq_setup)(int fd, void *data),
 		data = chan;
 		break;
 	default:
-		printk("open_chan : Unknown channel type - %d\n", chan->type);
+		printk(KERN_ERR "open_chan : Unknown channel type - %d\n", chan->type);
 		err = -ENODEV;
 		break;
 	}
@@ -161,7 +162,7 @@ static int parse_chan(char *str, int device, struct chan *chan, int pri,
 
 		tty_name = &str[strlen("tty")];
 		if(*tty_name != ':'){
-			printk("parse_chan : channel type 'tty' must "
+			printk(KERN_ERR "parse_chan : channel type 'tty' must "
 			       "specify a device\n");
 			return(-1);
 		}
@@ -185,14 +186,14 @@ static int parse_chan(char *str, int device, struct chan *chan, int pri,
 
 		sock = &str[strlen("socket")];
 		if(*sock != ':'){
-			printk("parse_chan : channel type 'socket' must "
+			printk(KERN_ERR "parse_chan : channel type 'socket' must "
 			       "specify a socket\n");
 			return(-1);
 		}
 		sock++;
 		n = simple_strtoul(sock, NULL, 0);
 		if(n == 0){
-			printk("parse_chan : invalid socket number - '%s'\n",
+			printk(KERN_ERR "parse_chan : invalid socket number - '%s'\n",
 			       sock);
 			return(-1);
 		}
@@ -204,14 +205,14 @@ static int parse_chan(char *str, int device, struct chan *chan, int pri,
 
 		fd = &str[strlen("fd")];
 		if(*fd != ':'){
-			printk("parse_chan : channel type 'fd' must "
+			printk(KERN_ERR "parse_chan : channel type 'fd' must "
 			       "specify a file descriptor\n");
 			return(-1);
 		}
 		fd++;
 		n = simple_strtoul(fd, &end, 0);
 		if(*end != '\0'){
-			printk("parse_chan : couldn't parse file descriptor "
+			printk(KERN_ERR "parse_chan : couldn't parse file descriptor "
 			       "'%s'", fd);
 			return(-1);
 		}
@@ -219,7 +220,7 @@ static int parse_chan(char *str, int device, struct chan *chan, int pri,
 		return(0);
 	}
 	else {
-		printk("parse_chan couldn't parse \"%s\"\n", str);
+		printk(KERN_ERR "parse_chan couldn't parse \"%s\"\n", str);
 		return(-1);
 	}
 	chan->init_pri = pri;

@@ -51,7 +51,8 @@ struct net_device *etap_init(int private_size, int index)
 	memcpy(epri->hw_addr, ethertap_priv[index].hw_addr, 
 	       sizeof(epri->hw_addr));
 	printk("TAP backend - %s", epri->dev_name);
-	if(epri->gate_addr != NULL) printk(", IP = %s", epri->gate_addr);
+	if(epri->gate_addr != NULL) 
+		printk(", IP = %s", epri->gate_addr);
 	epri->hw_setup = ethertap_priv[index].hw_setup;
 	if(epri->hw_setup)
 		printk(", ether = %x:%x:%x:%x:%x:%x",
@@ -122,7 +123,8 @@ void ethertap_setup(char *str, struct uml_net *dev)
 	dev->private_size = sizeof(struct ethertap_data);
 	dev->transport_index = ethertap_count++;
 	if(*str != ','){
-		printk("ethertap_setup: expected ',' after 'ethertap'\n");
+		printk(KERN_ERR 
+		       "ethertap_setup: expected ',' after 'ethertap'\n");
 		return;
 	}
 	str++;

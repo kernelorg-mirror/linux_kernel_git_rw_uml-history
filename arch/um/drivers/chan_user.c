@@ -218,8 +218,7 @@ void accept_connection(struct chan *chan)
 	char *name;
 
 	if((info.fd = accept(chan->fd, NULL, 0)) < 0){
-		printk("tty_read: accept failed - errno = %d\n", 
-		       errno);
+		printk("tty_read: accept failed - errno = %d\n", errno);
 		return;
 	}
 	mkdir("/tmp/uml_dev", 0777);
