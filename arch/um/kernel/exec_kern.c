@@ -72,6 +72,7 @@ void flush_thread(void)
 	unblock_signals();
 	free_page(stack);
 	force_flush_all();
+	check_brk(brk_start);
 	current->thread.starting_exec = 1;
 	current->thread.mm_changes = 0;
 }
@@ -122,7 +123,6 @@ int sys_execve(char *file, char **argv, char **env)
 	putname(filename);
  out:
 	unlock_kernel();
-	if(error == 0) set_user_thread(current, 1);
 	return(error);
 }
 
