@@ -42,7 +42,6 @@ void uml_cleanup(void)
 
 void machine_restart(char * __unused)
 {
-	kmalloc_ok = 0;
 	do_uml_exitcalls();
 	kill_off_processes();
 	CHOOSE_MODE(reboot_tt(), reboot_skas());
@@ -50,7 +49,6 @@ void machine_restart(char * __unused)
 
 void machine_power_off(void)
 {
-	kmalloc_ok = 0;
 	do_uml_exitcalls();
 	kill_off_processes();
 	CHOOSE_MODE(halt_tt(), halt_skas());

@@ -160,8 +160,10 @@ extern void *__real_malloc(int);
 
 void *__wrap_malloc(int size)
 {
-	if(CAN_KMALLOC()) return(um_kmalloc(size));
-	else return(__real_malloc(size));
+	if(CAN_KMALLOC())
+		return(um_kmalloc(size));
+	else
+		return(__real_malloc(size));
 }
 
 void *__wrap_calloc(int n, int size)
