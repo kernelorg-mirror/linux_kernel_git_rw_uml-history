@@ -214,6 +214,7 @@ void *_switch_to(void *prev, void *next)
 	to = next;
 	current->thread.request.op = OP_SWITCH;
 	current->thread.request.u.cswitch.to = next;
+	forward_interrupts(to->thread.extern_pid);
 	usr1_pid(getpid());
 	flush_tlb_kernel_vm();
 	return(current->thread.request.u.cswitch.from);
@@ -354,7 +355,6 @@ int do_proc_op(void *t, int proc_id)
 			set_tracing(to, 1);
 		}
 		else to->thread.request.u.cswitch.from = task;
-		forward_interrupts(current->thread.extern_pid);
 		cont_pid(to->thread.extern_pid);
 		break;
 	case OP_THREAD:
