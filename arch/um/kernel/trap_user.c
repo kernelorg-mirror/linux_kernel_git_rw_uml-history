@@ -66,6 +66,7 @@ struct {
 int signal_index = 0;
 int nsignals = 0;
 int debug_trace = 0;
+extern int io_nsignals, io_count, intr_count;
 
 int signals(int (*init_proc)(void *), void *sp)
 {
@@ -111,8 +112,9 @@ int signals(int (*init_proc)(void *), void *sp)
 				last_index = 1023;
 			}
 			else last_index = signal_index - 1;
-			if((sig == SIGPROF) && 
-			   (signal_record[last_index].signal == SIGPROF) &&
+			if(((sig == SIGPROF) || (sig == SIGVTALRM) || 
+			    (sig == SIGALRM)) &&
+			   (signal_record[last_index].signal == sig) &&
 			   (signal_record[last_index].pid == pid))
 				signal_index = last_index;
 			signal_record[signal_index].pid = pid;
@@ -198,7 +200,7 @@ void segv_handler(int sig)
 
 	sc = (struct sigcontext_struct *) (&sig + 1);
 	is_user = set_user_thread(NULL, 0, 0);
-	if(is_user) change_sig(SIGUSR1, 1);
+	change_sig(SIGUSR1, 1);
 	lock_trap();
 	index = segfault_index++;
 	if(segfault_index == 1024) segfault_index = 0;
@@ -209,10 +211,8 @@ void segv_handler(int sig)
 	segfault_record[index].is_write = SC_FAULT_WRITE(sc);
 	new_ip = segv(SC_FAULT_ADDR(sc), sc->eip, SC_FAULT_WRITE(sc), is_user);
 	if(new_ip != 0)	sc->eip = new_ip;
-	if(is_user){
-		interrupt_end();
-		change_sig(SIGUSR1, 0);
-	}
+	if(is_user) interrupt_end();
+	change_sig(SIGUSR1, 0);
 	set_user_thread(NULL, is_user, 0);
 }
 
