@@ -363,6 +363,11 @@ int setup_etheraddr(char *str, unsigned char *addr)
 		}
 		str = end + 1;
 	}
+	if(addr[0] & 1){
+		printk("Attempt to assign a broadcast ethernet address to a "
+		       "device disallowed\n");
+		return(-1);
+	}
 	return(0);
 }
 
