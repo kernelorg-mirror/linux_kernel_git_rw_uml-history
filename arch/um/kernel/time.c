@@ -82,7 +82,8 @@ void idle_timer(void)
 static unsigned long long get_host_hz(void)
 {
 	char mhzline[16], *end;
-	int ret, mult, mhz, rest, len;
+	unsigned long long mhz;
+	int ret, mult, rest, len;
 
 	ret = cpu_feature("cpu MHz", mhzline, 
 			  sizeof(mhzline) / sizeof(mhzline[0]));
