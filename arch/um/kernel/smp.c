@@ -9,10 +9,10 @@
 #include "kern_util.h"
 #include "kern.h"
 
+#ifdef __SMP__
+
 /* Total count of live CPUs */
 int smp_num_cpus = 0;
-
-#ifdef __SMP__
 
 /* The 'big kernel lock' */
 spinlock_t kernel_flag = SPIN_LOCK_UNLOCKED;
@@ -33,10 +33,11 @@ unsigned volatile int global_irq_lock;
 
 /* Set when the idlers are all forked */
 int smp_threads_ready = 0;
+int num_reschedules_sent = 0;
 
 void smp_send_reschedule(int cpu)
 {
-  printk("smp_send_reschedule\n");
+  num_reschedules_sent++;
 }
 
 static void show(char * str)
@@ -81,19 +82,17 @@ void smp_send_stop(void)
 
 void smp_commence(void)
 {
-  int i;
-
-  for(i=0;i<ncpus-1;i++){
-    printk("smp commencing\n");
-  }
 }
 
 void smp_boot_cpus(void)
 {
-  int i;
-
-  for(i=0;i<ncpus-1;i++){
-    printk("smp_boot_cpus\n");
+  if(ncpus < 1){
+    printk("ncpus set to 1\n");
+    ncpus = 1;
+  }
+  else if(ncpus > NR_CPUS){
+    printk("ncpus can't be greater than NR_CPUS, set to %d\n", NR_CPUS);
+    ncpus = NR_CPUS;
   }
 }
 
@@ -105,25 +104,22 @@ int setup_profiling_timer(unsigned int multiplier)
 
 #endif
 
+int inited_cpus = 1;
+
 int pid_to_processor_id(int pid)
 {
   int i;
 
-  for(i=0;i<smp_num_cpus;i++){
-    if(cpu_tasks[i].pid == pid){
-#ifdef notdef
-      task = cpu_tasks[i].task;
-      if(task->has_cpu == 0) task->has_cpu = 1;
-#endif
-      return(i);
-    }
+  for(i=0;i<inited_cpus;i++){
+    if(cpu_tasks[i].pid == pid) return(i);
   }
   panic("hard_smp_processor failed");
   return(-1);
-
 }
 
+#ifdef __SMP__
 int hard_smp_processor_id(void)
 {
   return(pid_to_processor_id(getpid()));
 }
+#endif

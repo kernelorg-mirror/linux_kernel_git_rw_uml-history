@@ -3,6 +3,8 @@
 
 #include "asm/current.h"
 
+#ifdef __SMP__
+
 #define smp_processor_id() (current->processor)
 
 #define cpu_logical_map(n) (n)
@@ -14,5 +16,7 @@ extern int cpu_number_map[];
 extern int hard_smp_processor_id(void);
 
 #define NO_PROC_ID -1
+
+#endif
 
 #endif
