@@ -8,11 +8,6 @@ OBJS = process.o current.o exec_kern.o exec_user.o init_task.o irq.o \
 
 OX_OBJS = ksyms.o process_kern.o signal_kern.o user_syms.o
 
-EXTRA_CFLAGS += -I../include
-
-USER_CFLAGS := $(patsubst -I%,,$(CFLAGS))
-USER_CFLAGS := $(patsubst -D__KERNEL__,,$(USER_CFLAGS)) $(EXTRA_CFLAGS)
-
 UNMAP_CFLAGS := $(patsubst -pg -DPROFILING,,$(USER_CFLAGS))
 UNMAP_CFLAGS := $(patsubst -fprofile-arcs -ftest-coverage,,$(UNMAP_CFLAGS))
 

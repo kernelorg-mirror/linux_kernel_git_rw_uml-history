@@ -2,9 +2,7 @@ LIB = ptproxy.a
 
 OBJS = proxy.o ptrace.o sysdep.o wait.o
 
-USER_CFLAGS := $(patsubst -I%,,$(CFLAGS))
 USER_CFLAGS := $(patsubst -U$(SUBARCH),,$(USER_CFLAGS))
-USER_CFLAGS := $(patsubst -D__KERNEL__,,$(USER_CFLAGS)) -I../include
 
 all: $(LIB)
 

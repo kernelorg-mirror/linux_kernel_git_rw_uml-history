@@ -4,11 +4,6 @@ OBJS = checksum.o ldt.o old-checksum.o ptrace.o ptrace_user.o semaphore.o \
 	sigcontext.o syscalls.o
 OX_OBJS = ksyms.o
 
-EXTRA_CFLAGS = -I../include
-
-USER_CFLAGS := $(patsubst -I%,,$(CFLAGS))
-USER_CFLAGS := $(patsubst -D__KERNEL__,,$(USER_CFLAGS)) $(EXTRA_CFLAGS)
-
 SYMLINKS = semaphore.c old-checksum.c checksum.S
 
 all: $(OBJ)

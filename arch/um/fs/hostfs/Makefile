@@ -15,10 +15,7 @@ ifeq ($(HOST_VER), 2.2)
   STAT64_INO_FIELD := st_ino
 endif
 
-EXTRA_CFLAGS += -I../../include
-USER_CFLAGS := $(patsubst -I%,,$(CFLAGS))
-USER_CFLAGS := $(patsubst -D__KERNEL__,,$(USER_CFLAGS)) \
-	-DSTAT64_INO_FIELD=$(STAT64_INO_FIELD)
+USER_CFLAGS := $(USER_CFLAGS) -DSTAT64_INO_FIELD=$(STAT64_INO_FIELD)
 
 O_TARGET :=
 obj-y = 
