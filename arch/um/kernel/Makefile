@@ -15,7 +15,7 @@ endif
 # user_syms.o not included here because Rules.make has its own ideas about
 # building anything in export-objs
 
-USER_OBJS = $(filter %_user.o,$(obj-y)) config.o frame.o helper.o process.o \
+USER_OBJS = $(filter %_user.o,$(obj-y)) config.o helper.o process.o \
 	tempfile.o time.o tty_log.o umid.o user_util.o 
 
 export-objs = ksyms.o process_kern.o signal_kern.o user_syms.o
@@ -63,6 +63,12 @@ unmap.o: unmap.c
 
 unmap_fin.o : unmap.o
 	ld -r -o $@ $< -lc -L/usr/lib
+
+# This has to be separate because it needs be compiled with frame pointers
+# regardless of how the rest of the kernel is built.
+
+frame.o: frame.c
+	$(CC) $(CFLAGS_$@) -c -o $@ $<
 
 QUOTE = 'my $$config=`cat $(TOPDIR)/.config`; $$config =~ s/"/\\"/g ; while(<STDIN>) { $$_ =~ s/CONFIG/$$config/; print $$_ }'
 
