@@ -9,11 +9,14 @@
 #include "linux/wait.h"
 #include "linux/kernel.h"
 #include "linux/smp_lock.h"
+#include "linux/module.h"
 #include "asm/signal.h"
 #include "asm/uaccess.h"
 #include "user_util.h"
 #include "kern_util.h"
 #include "kern.h"
+
+EXPORT_SYMBOL(set_signals);
 
 #define _S(nr) (1<<((nr)-1))
 
