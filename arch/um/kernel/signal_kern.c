@@ -220,13 +220,8 @@ static int kern_do_signal(void *t, sigset_t *oldset, unsigned long *error,
 			case SIGQUIT: case SIGILL: case SIGTRAP:
 			case SIGABRT: case SIGFPE: case SIGSEGV:
 			case SIGBUS: case SIGSYS: case SIGXCPU: case SIGXFSZ:
-				lock_kernel();
-				if (task->binfmt
-				    && task->binfmt->core_dump
-				    && task->binfmt->core_dump(signr, NULL, 
-							       NULL))
+				if (do_coredump(signr, NULL))
 					exit_code |= 0x80;
-				unlock_kernel();
 				/* FALLTHRU */
 
 			default:
