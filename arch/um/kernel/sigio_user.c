@@ -35,6 +35,11 @@ void __init check_sigio(void)
 	int master, slave, flags, n;
 	char buf[512];
 
+	if(access("/dev/ptmx", R_OK) && access("/dev/ptyp0", R_OK)){
+		printk("No pseudo-terminals available - skipping pty SIGIO "
+		       "check\n");
+		return;
+	}
 	printk("Checking that host ptys support output SIGIO...");
 	if(openpty(&master, &slave, NULL, NULL, NULL))
 		panic("check_sigio: Couldn't open a host pty");

@@ -15,8 +15,8 @@
 
 #define MAXTOKEN 64
 
-int cpu_has_cmov = -1;
-int cpu_has_xmm = -1;
+int cpu_has_cmov = 1;
+int cpu_has_xmm = 0;
 
 static char token(int fd, char *buf, int len, char stop)
 {
@@ -104,6 +104,11 @@ static void check_cpu_feature(char *feature, int *have_it)
 
 void arch_check_bugs(void)
 {
+	if(access("/proc/cpuinfo", R_OK)){
+		printk("/proc/cpuinfo not available - skipping CPU capability "
+		       "checks\n");
+		return;
+	}
 	check_cpu_feature("cmov", &cpu_has_cmov);
 	check_cpu_feature("xmm", &cpu_has_xmm);
 }
