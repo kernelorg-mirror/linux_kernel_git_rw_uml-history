@@ -181,7 +181,7 @@ static void console_write(struct console *console, const char *string,
 {
 	cooked(vts[console->index].fd);
 	stdio_write(vts[console->index].fd, string, len);
-	raw(vts[console->index].fd);
+	raw(vts[console->index].fd, 0);
 }
 
 static kdev_t console_device(struct console *c)

@@ -230,6 +230,10 @@ int ssl_init(void)
 		private[i].master_fd = -1;
 	}
 	private[0].master_fd = getmaster(dev, 1);
+	if(private[0].master_fd == -1){
+		printk("serial line %d failed to allocate a pty\n", 0);
+		return(-1);
+	}
 	printk("serial line %d assigned pty %s\n", 0, dev);
 	ssl_add_fd(private[0].master_fd);
 	stack = __get_free_page(GFP_KERNEL);

@@ -206,6 +206,7 @@ int start_debugger(int *xterm_pid, int startup)
 	char title[sizeof("Kernel debugger\0")], flag[sizeof("Sxxnn\0")], c;
 
 	master = getmaster(dev, 0);
+	if(master == -1) return(-1);
 	sprintf(flag, "-S%c%c%d", dev[strlen("/dev/pty")], 
 		dev[strlen("/dev/ptyX")], master);
 	strcpy(title, "UML kernel debugger");
