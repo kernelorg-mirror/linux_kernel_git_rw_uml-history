@@ -181,7 +181,7 @@ void *_switch_to(void *prev, void *next)
 {
 	struct task_struct *from, *to;
 	unsigned long flags;
-	int vtalrm, alrm, err;
+	int vtalrm, alrm, prof, err;
 	char c;
 
 	from = prev;
@@ -195,6 +195,7 @@ void *_switch_to(void *prev, void *next)
 
 	vtalrm = change_sig(SIGVTALRM, 0);
 	alrm = change_sig(SIGALRM, 0);
+	prof = change_sig(SIGPROF, 0);
 
 	c = 0;
 	set_current(to);
@@ -209,6 +210,7 @@ void *_switch_to(void *prev, void *next)
 
 	change_sig(SIGVTALRM, vtalrm);
 	change_sig(SIGALRM, alrm);
+	change_sig(SIGPROF, prof);
 
 	arch_switch();
 
@@ -243,7 +245,7 @@ void finish_fork_handler(int sig)
 	
 	force_flush_all();
 	if(current->mm != current->p_pptr->mm)
-		protect(uml_physmem, high_physmem - uml_physmem, 1, 1, 0, 1);
+		protect(uml_reserved, high_physmem - uml_reserved, 1, 1, 0, 1);
 	task_protections((unsigned long) current);
 	if(current->thread.prev_sched != NULL)
 		schedule_tail(current->thread.prev_sched);
@@ -629,7 +631,7 @@ static void mprotect_kernel_mem(int w, int delay_signals)
 
 	start = (unsigned long) current + PAGE_SIZE;
 	end = (unsigned long) current + PAGE_SIZE * 4;
-	protect(uml_physmem, start - uml_physmem, 1, w, 1, 1);
+	protect(uml_reserved, start - uml_reserved, 1, w, 1, 1);
 	protect(end, high_physmem - end, 1, w, 1, 1);
 
 	start = (unsigned long) ROUND_DOWN(&_stext);
