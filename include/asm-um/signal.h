@@ -6,15 +6,7 @@
 #ifndef __UM_SIGNAL_H
 #define __UM_SIGNAL_H
 
-#include "sysdep/ptrace.h"
 #include "asm/arch/signal.h"
-#include "asm/arch-signal.h"
-
-struct signal_context {
-	void *sc;
-	struct signal_context *prev;
-	struct arch_signal_context arch;
-};
 
 #endif
 

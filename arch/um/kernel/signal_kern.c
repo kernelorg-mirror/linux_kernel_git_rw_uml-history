@@ -20,9 +20,7 @@
 #include "signal_user.h"
 #include "kern.h"
 #include "frame_kern.h"
-#include "frame.h"
 #include "sigcontext.h"
-#include "sigcontext_kern.h"
 
 EXPORT_SYMBOL(block_signals);
 EXPORT_SYMBOL(unblock_signals);
@@ -61,7 +59,6 @@ static int handle_signal(struct pt_regs *regs, unsigned long signr,
 			 struct k_sigaction *ka, siginfo_t *info, 
 			 sigset_t *oldset, int error)
 {
-	struct signal_context *context;
         __sighandler_t handler;
 	void (*restorer)(void);
 	unsigned long sp;
@@ -115,16 +112,8 @@ static int handle_signal(struct pt_regs *regs, unsigned long signr,
 	if((ka->sa.sa_flags & SA_ONSTACK) && (sas_ss_flags(sp) == 0))
 		sp = current->sas_ss_sp + current->sas_ss_size;
 	
-	sp -= 4 * sizeof(void *) + sizeof(*context);
-	context = (struct signal_context *) sp;
-
 	if(error != 0) PT_REGS_SET_SYSCALL_RETURN(regs, ret);
 
-	if(copy_to_user(&context->prev, &current->thread.signal_context,
-			sizeof(current->thread.signal_context)))
-		goto segv;
-	
-	current->thread.signal_context = context;
 	sp -= 4 * sizeof(void *);
 
 	if (ka->sa.sa_flags & SA_RESTORER) restorer = ka->sa.sa_restorer;
@@ -132,12 +121,10 @@ static int handle_signal(struct pt_regs *regs, unsigned long signr,
 
 	if(ka->sa.sa_flags & SA_SIGINFO)
 		err = setup_signal_stack_si(sp, signr, (unsigned long) handler,
-					    restorer, regs, &context->sc, info,
-					    &context->arch, &save);
+					    restorer, regs, info, &save);
 	else
 		err = setup_signal_stack_sc(sp, signr, (unsigned long) handler,
-					    restorer, regs, &context->sc,
-					    &context->arch, &save);
+					    restorer, regs, &save);
 	if(err) goto segv;
 
 	return(0);
@@ -328,18 +315,35 @@ int sys_rt_sigsuspend(sigset_t *unewset, size_t sigsetsize)
 
 int sys_sigreturn(struct pt_regs regs)
 {
-	struct signal_context *context = current->thread.signal_context;
+	void *sc = sp_to_sc(PT_REGS_SP(&regs));
+	void *mask = sp_to_mask(PT_REGS_SP(&regs));
+	int sig_size = (_NSIG_WORDS - 1) * sizeof(unsigned long);
 
 	spin_lock_irq(&current->sigmask_lock);
-	copy_sigmask_from_user(&current->blocked, context->sc, &context->arch);
+	copy_from_user(&current->blocked.sig[0], sc_sigmask(sc), 
+		       sizeof(current->blocked.sig[0]));
+	copy_from_user(&current->blocked.sig[1], mask, sig_size);
 	sigdelsetmask(&current->blocked, ~_BLOCKABLE);
 	recalc_sigpending(current);
 	spin_unlock_irq(&current->sigmask_lock);
-	current->thread.signal_context = context->prev;
-	if(context->sc != NULL){
-		copy_sc_from_user(current->thread.regs.regs.sc, context->sc,
-				  &signal_frame_sc.arch);
-	}
+	copy_sc_from_user(current->thread.regs.regs.sc, sc,
+			  &signal_frame_sc.arch);
+	return(PT_REGS_SYSCALL_RET(&current->thread.regs));
+}
+
+int sys_rt_sigreturn(struct pt_regs regs)
+{
+	void *sc = sp_to_rt_sc(PT_REGS_SP(&regs));
+	void *mask = sp_to_rt_mask(PT_REGS_SP(&regs));
+	int sig_size = _NSIG_WORDS * sizeof(unsigned long);
+
+	spin_lock_irq(&current->sigmask_lock);
+	copy_from_user(&current->blocked, mask, sig_size);
+	sigdelsetmask(&current->blocked, ~_BLOCKABLE);
+	recalc_sigpending(current);
+	spin_unlock_irq(&current->sigmask_lock);
+	copy_sc_from_user(current->thread.regs.regs.sc, sc,
+			  &signal_frame_sc.arch);
 	return(PT_REGS_SYSCALL_RET(&current->thread.regs));
 }
 

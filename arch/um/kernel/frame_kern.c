@@ -6,10 +6,8 @@
 #include "asm/ptrace.h"
 #include "asm/uaccess.h"
 #include "asm/signal.h"
-#include "frame.h"
 #include "frame_kern.h"
 #include "sigcontext.h"
-#include "sigcontext_kern.h"
 #include "sysdep/ptrace.h"
 
 int copy_siginfo_to_user(siginfo_t *to, siginfo_t *from)
@@ -63,20 +61,20 @@ static int copy_restorer(void (*restorer)(void), unsigned long start,
 
 int setup_signal_stack_si(unsigned long stack_top, int sig, 
 			  unsigned long handler, void (*restorer)(void), 
-			  struct pt_regs *regs, void *context_sc, 
-			  siginfo_t *info, struct arch_signal_context *arch, 
+			  struct pt_regs *regs, siginfo_t *info, 
 			  sigset_t *mask)
 {
-	unsigned long start, sc;
+	unsigned long start, sc, sigs;
 	void *sip;
+	int sig_size = _NSIG_WORDS * sizeof(unsigned long);
 
 	start = stack_top - signal_frame_si.len - 
-		sc_size(&signal_frame_sc.arch);
+		sc_size(&signal_frame_sc.arch) - sig_size;
 	sip = (void *) (start + signal_frame_si.si_index);
 	sc = start + signal_frame_si.len;
+	sigs = sc + sc_size(&signal_frame_sc.arch);
 	if(copy_sc_to_user((void *) sc, regs->regs.sc, 
 			   &signal_frame_sc.arch) ||
-	   copy_to_user(context_sc, (void *) sc, sizeof(context_sc)) ||
 	   copy_to_user((void *) start, signal_frame_si.data,
 			signal_frame_si.len) ||
 	   copy_to_user((void *) (start + signal_frame_si.sig_index), &sig, 
@@ -84,7 +82,7 @@ int setup_signal_stack_si(unsigned long stack_top, int sig,
 	   copy_siginfo_to_user(sip, info) ||
 	   copy_to_user((void *) (start + signal_frame_si.sip_index), &sip,
 			sizeof(sip)) ||
-	   copy_sigmask_to_user(mask, NULL, arch) ||
+	   copy_to_user((void *) sigs, mask, sig_size) ||
 	   copy_restorer(restorer, start, signal_frame_si.sr_index,
 			 signal_frame_si.sr_relative))
 		return(1);
@@ -96,19 +94,20 @@ int setup_signal_stack_si(unsigned long stack_top, int sig,
 
 int setup_signal_stack_sc(unsigned long stack_top, int sig, 
 			  unsigned long handler, void (*restorer)(void), 
-			  struct pt_regs *regs, void *context_sc,
-			  struct arch_signal_context *arch, sigset_t *mask)
+			  struct pt_regs *regs, sigset_t *mask)
 {
-	unsigned long start = stack_top - signal_frame_sc.len;
+	int sig_size = (_NSIG_WORDS - 1) * sizeof(unsigned long);
+	unsigned long sigs, start = stack_top - signal_frame_sc.len - sig_size;
 	void *user_sc = (void *) (start + signal_frame_sc.sc_index);
-	
+
+	sigs = start + signal_frame_sc.len;
 	if(copy_to_user((void *) start, signal_frame_sc.data, 
 			signal_frame_sc.len) ||
 	   copy_to_user((void *) (start + signal_frame_sc.sig_index), &sig,
 			sizeof(sig)) ||
 	   copy_sc_to_user(user_sc, regs->regs.sc, &signal_frame_sc.arch) ||
-	   copy_to_user(context_sc, &user_sc, sizeof(user_sc)) ||
-	   copy_sigmask_to_user(mask, user_sc, arch) ||
+	   copy_to_user(sc_sigmask(user_sc), mask, sizeof(mask->sig[0])) ||
+	   copy_to_user((void *) sigs, &mask->sig[1], sig_size) ||
 	   copy_restorer(restorer, start, signal_frame_sc.sr_index,
 			 signal_frame_sc.sr_relative))
 		return(1);
