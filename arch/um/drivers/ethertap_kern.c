@@ -60,7 +60,7 @@ int etap_set_mac(struct sockaddr *addr, void *data)
 	return 0;
 }
 
-struct sk_buff *etap_adjust_skb(struct sk_buff *skb)
+struct sk_buff *etap_adjust_skb_out(struct sk_buff *skb)
 {
 	if(skb_headroom(skb) < 2){
 	  	struct sk_buff *skb2;
@@ -74,11 +74,18 @@ struct sk_buff *etap_adjust_skb(struct sk_buff *skb)
 	return(skb);
 }
 
+struct sk_buff *etap_adjust_skb_in(struct sk_buff *skb)
+{
+	skb_pull(skb, 2);
+	return(skb);
+}
+
 struct net_kern_info ethertap_kern_info = {
-	init:		etap_init,
-	protocol:	etap_protocol,
-	set_mac:	etap_set_mac,
-	adjust_skb:	etap_adjust_skb,
+	init:			etap_init,
+	protocol:		etap_protocol,
+	set_mac:		etap_set_mac,
+	adjust_input_skb:	etap_adjust_skb_in,
+	adjust_output_skb:	etap_adjust_skb_out,
 };
 
 /*

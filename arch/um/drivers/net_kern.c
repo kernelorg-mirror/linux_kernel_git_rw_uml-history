@@ -68,7 +68,12 @@ static int uml_net_rx(struct net_device *dev)
 	skb_put(skb, dev->mtu);
 	skb->mac.raw = skb->data;
 	pkt_len = (*lp->read)(lp->fd, skb->mac.raw, dev->mtu, &lp->user);
-	skb_pull(skb, 2);
+
+	if(lp->adjust_input_skb){
+		skb = (*lp->adjust_input_skb)(skb);
+		if(skb == NULL) return(0);
+	}
+	
 	reactivate_fd(lp->fd);
 	if (pkt_len >= 0) {
 		skb_trim(skb, pkt_len);
@@ -163,8 +168,8 @@ static int uml_net_start_xmit(struct sk_buff *skb, struct net_device *dev)
 
 	spin_lock_irqsave(&lp->lock, flags);
 
-	if(lp->adjust_skb){
-		skb = (*lp->adjust_skb)(skb);
+	if(lp->adjust_output_skb){
+		skb = (*lp->adjust_output_skb)(skb);
 		if(skb == NULL) return(0);
 	}
 
@@ -303,7 +308,8 @@ int __init uml_net_probe(void)
 		lp->close = devices[i].user->close;
 		lp->read = devices[i].user->read;
 		lp->write = devices[i].user->write;
-		lp->adjust_skb = devices[i].kern->adjust_skb;
+		lp->adjust_input_skb = devices[i].kern->adjust_input_skb;
+		lp->adjust_output_skb = devices[i].kern->adjust_output_skb;
 		lp->set_mtu = devices[i].user->set_mtu;
 		
 		if(devices[i].user->init) 

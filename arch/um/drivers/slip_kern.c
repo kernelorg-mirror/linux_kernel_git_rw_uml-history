@@ -58,10 +58,11 @@ static int slip_set_mac(struct sockaddr *hwaddr, void *data)
 }
 
 struct net_kern_info umn_kern_info = {
-	init:		slip_init,
-	protocol:	slip_protocol,
-	set_mac:	slip_set_mac,
-	adjust_skb:	NULL,
+	init:			slip_init,
+	protocol:		slip_protocol,
+	set_mac:		slip_set_mac,
+	adjust_input_skb:	NULL,
+	adjust_output_skb:	NULL,
 };
 
 /*
