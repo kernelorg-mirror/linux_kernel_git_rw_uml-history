@@ -117,7 +117,8 @@ extern void tracing_cb(void (*proc)(void *), void *arg);
 extern void probe_stack(unsigned long sp);
 extern void debugger_signal(int status, int pid);
 extern void child_signal(int pid, int status);
-extern int init_ptrace_proxy(int idle_pid, int *xterm_pid_out, int startup);
+extern int init_ptrace_proxy(int idle_pid, int *xterm_pid_out, int startup,
+			     int stop);
 extern void add_process_vmas(void);
 extern void check_stack_overflow(void *ptr);
 extern void trap_handler(int sig);

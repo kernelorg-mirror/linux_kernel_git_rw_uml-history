@@ -51,6 +51,7 @@ pte_t * __bad_pagetable(void)
 extern void start_kernel(void);
 
 extern int debug;
+extern int debug_stop;
 
 static int start_kernel_proc(void *unused)
 {
@@ -160,10 +161,15 @@ int linux_main(int argc, char **argv)
 		else if(!strncmp(argv[i], "ncpus=", strlen("ncpus=")))
 			ncpus = strtoul(argv[i] + strlen("ncpus="), NULL, 10);
 #endif
-		else if(!strncmp(argv[i], "debugtrace", strlen("debugtrace")))
-			debug_trace = 1;
-		else if(!strncmp(argv[i], "debug", strlen("debug")))
+		else if(!strcmp(argv[i], "debugtrace")) debug_trace = 1;
+		else if(!strcmp(argv[i], "debug=go")){
 			debug = 1;
+			debug_stop = 0;
+		}
+		else if(!strcmp(argv[i], "debug")){
+			debug = 1;
+			debug_stop = 1;
+		}
 	}
 	if(have_root == 0) add_arg(saved_command_line, DEFAULT_COMMAND_LINE);
 

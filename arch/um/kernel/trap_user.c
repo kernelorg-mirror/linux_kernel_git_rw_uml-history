@@ -34,6 +34,7 @@ int detach(int pid)
 }
 
 int debug = 0;
+int debug_stop = 1;
 
 static int signal_tramp(void *arg)
 {
@@ -79,6 +80,10 @@ extern unsigned long _stext, _etext;
 
 extern void signal_usr1(int sig);
 
+struct timeval last_exit;
+int last_status;
+int last_pid;
+
 int signals(int (*init_proc)(void *), void *sp)
 {
 	void *task = NULL;
@@ -90,7 +95,8 @@ int signals(int (*init_proc)(void *), void *sp)
 	signal(SIGUSR1, signal_usr1);
 	printk("tracing thread pid = %d\n", getpid());
 	pid = clone(signal_tramp, sp, CLONE_FILES | SIGCHLD, init_proc);
-	if(debug) debugger_pid = init_ptrace_proxy(pid, &xterm_pid, debug);
+	if(debug) debugger_pid = init_ptrace_proxy(pid, &xterm_pid, 1,
+						   debug_stop);
 	set_cmdline("(tracing thread)");
 	if(debug_trace){
 		printk("Tracing thread pausing to be attached\n");
@@ -113,7 +119,11 @@ int signals(int (*init_proc)(void *), void *sp)
 			continue;
 		}
 		nsignals++;
-		if(WIFEXITED(status)) ;
+		if(WIFEXITED(status)){
+			gettimeofday(&last_exit, NULL);
+			last_status = WIFEXITED(status);
+			last_pid = pid;
+		}
 #ifdef notdef
 		{
 			printk("Child %d exited with status %d\n", pid, 

@@ -165,7 +165,7 @@ void signal_usr1(int sig)
 {
 #ifdef CONFIG_PT_PROXY
 	if(debugger_pid == -1){
-		debugger_pid = start_debugger(&xterm_pid, 0);
+		debugger_pid = start_debugger(&xterm_pid, 0, 0);
 		init_proxy(debugger_pid, 0, 0);
 	}
 #endif
@@ -183,11 +183,11 @@ void child_signal(pid_t pid, int status)
 	child_proxy(pid, status);
 }
 
-int init_ptrace_proxy(int idle_pid, int *xterm_pid_out, int startup)
+int init_ptrace_proxy(int idle_pid, int *xterm_pid_out, int startup, int stop)
 {
 	int pid, status;
 
-	pid = start_debugger(xterm_pid_out, startup);
+	pid = start_debugger(xterm_pid_out, startup, stop);
  	if(pid < 0) return(-1);
 	status = wait_for_stop(idle_pid, SIGSTOP, PTRACE_CONT);
 	init_proxy(pid, 1, status);
@@ -198,7 +198,7 @@ int init_ptrace_proxy(int idle_pid, int *xterm_pid_out, int startup)
 
 void debugger_signal(int status, pid_t pid){ }
 void child_signal(pid_t pid, int status){ }
-int init_ptrace_proxy(int idle_pid, int *xterm_pid_out, int startup)
+int init_ptrace_proxy(int idle_pid, int *xterm_pid_out, int startup, int stop)
 {
 	printk("init_ptrace_proxy called when CONFIG_PT_PROXY is off\n");
 	return(0);
