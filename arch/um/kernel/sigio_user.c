@@ -1,0 +1,367 @@
+/* 
+ * Copyright (C) 2002 Jeff Dike (jdike@karaya.com)
+ * Licensed under the GPL
+ */
+
+#include <unistd.h>
+#include <stdlib.h>
+#include <termios.h>
+#include <pty.h>
+#include <fcntl.h>
+#include <signal.h>
+#include <errno.h>
+#include <string.h>
+#include <sched.h>
+#include <sys/socket.h>
+#include <sys/poll.h>
+#include "init.h"
+#include "user.h"
+#include "kern_util.h"
+#include "sigio.h"
+
+static int pty_sigio_works = 0;
+
+static int got_sigio = 0;
+
+void __init handler(int sig)
+{
+	got_sigio = 1;
+}
+
+void __init check_sigio(void)
+{
+	struct sigaction old, new;
+	struct termios tt;
+	int master, slave, flags, n;
+	char buf[512];
+
+	printk("Checking that host ptys support output SIGIO...");
+	if(openpty(&master, &slave, NULL, NULL, NULL))
+		panic("check_sigio: Couldn't open a host pty");
+
+	if(tcgetattr(master, &tt) < 0)
+		panic("check_sigio : tcgetattr failed, errno = %d\n", errno);
+	cfmakeraw(&tt);
+	if(tcsetattr(master, TCSADRAIN, &tt) < 0)
+		panic("check_sigio : tcsetattr failed, errno = %d\n", errno);
+
+	if((flags = fcntl(master, F_GETFL)) < 0)
+		panic("tty_fds : fcntl F_GETFL failed, errno = %d\n", errno);
+
+	if((fcntl(master, F_SETFL, flags | O_NONBLOCK | O_ASYNC) < 0) ||
+	   (fcntl(master, F_SETOWN, getpid()) < 0))
+		panic("check_sigio : fcntl F_SETFL or F_SETOWN failed, "
+		      "errno = %d\n", errno);
+
+	if((fcntl(slave, F_SETFL, flags | O_NONBLOCK) < 0))
+		panic("check_sigio : fcntl F_SETFL failed, errno = %d\n", 
+		      errno);
+
+	if(sigaction(SIGIO, NULL, &old) < 0)
+		panic("check_sigio : sigaction 1 failed, errno = %d\n", errno);
+	new = old;
+	new.sa_handler = handler;
+	if(sigaction(SIGIO, &new, NULL) < 0)
+		panic("check_sigio : sigaction 2 failed, errno = %d\n", errno);
+		
+	while(write(master, buf, sizeof(buf)) > 0) ;
+	if(errno != EAGAIN)
+		panic("check_sigio : write failed, errno = %d\n", errno);
+
+	while(((n = read(slave, buf, sizeof(buf))) > 0) && !got_sigio) ;
+
+	if(got_sigio){
+		printk("Yes\n");
+		pty_sigio_works = 1;
+	}
+	else if(errno == EAGAIN) printk("No, enabling workaround\n");
+	else panic("check_sigio : read failed, errno = %d\n", errno);
+
+	close(master);
+	close(slave);
+
+	if(sigaction(SIGIO, &old, NULL) < 0)
+		panic("check_sigio : sigaction 3 failed, errno = %d\n", errno);
+}
+
+static int write_sigio_pid = -1;
+static int write_sigio_fds[2] = { -1, -1 };
+static int sigio_private[2] = { -1, -1 };
+
+struct pollfds {
+	struct pollfd *poll;
+	int size;
+	int used;
+};
+
+struct pollfds current_poll = {
+	poll : 		NULL,
+	size :		0,
+	used :		0
+};
+
+struct pollfds next_poll = {
+	poll : 		NULL,
+	size :		0,
+	used :		0
+};
+
+static int write_sigio_thread(void *unused)
+{
+	struct pollfds *fds, tmp;
+	struct pollfd *p;
+	int i, n, respond_fd;
+	char c;
+
+	fds = &current_poll;
+	while(1){
+		n = poll(fds->poll, fds->used, -1);
+		if(n < 0){
+			if(errno == EINTR) continue;
+			printk("write_sigio_thread : poll returned %d, "
+			       "errno = %d\n", n, errno);
+		}
+		for(i = 0; i < fds->used; i++){
+			p = &fds->poll[i];
+			if(p->revents == 0) continue;
+			if(p->fd == sigio_private[1]){
+				n = read(sigio_private[1], &c, sizeof(c));
+				if(n != sizeof(c))
+					printk("write_sigio_thread : "
+					       "read failed, errno = %d\n",
+					       errno);
+				tmp = current_poll;
+				current_poll = next_poll;
+				next_poll = tmp;
+				respond_fd = sigio_private[1];
+			}
+			else {
+				respond_fd = write_sigio_fds[1];
+				fds->used--;
+				memmove(&fds->poll[i], &fds->poll[i + 1],
+					(fds->used - i) * sizeof(*fds->poll));
+			}
+
+			n = write(respond_fd, &c, sizeof(c));
+			if(n != sizeof(c))
+				printk("write_sigio_thread : write failed, "
+				       "errno = %d\n", errno);
+		}
+	}
+}
+
+struct sigio_tramp_info {
+	int err;
+	void *stack;
+};
+
+static void sigio_tramp(void *arg)
+{
+	struct sigio_tramp_info *info = arg;
+	int pid;
+
+	pid = clone(write_sigio_thread, info->stack, CLONE_FILES | SIGCHLD, 
+		    NULL);
+        if(pid > 0) write_sigio_pid = pid;
+	else info->err = errno;
+}
+
+/* XXX SMP locking needed here too */
+
+static int need_poll(int n)
+{
+	if(n <= next_poll.size){
+		next_poll.used = n;
+		return(0);
+	}
+	if(next_poll.poll != NULL) kfree(next_poll.poll);
+	next_poll.poll = um_kmalloc_atomic(n * sizeof(struct pollfd));
+	if(next_poll.poll == NULL){
+		printk("need_poll : failed to allocate new pollfds\n");
+		next_poll.size = 0;
+		next_poll.used = 0;
+		return(-1);
+	}
+	next_poll.size = n;
+	next_poll.used = n;
+	return(0);
+}
+
+static void update_thread(void)
+{
+	int n;
+	char c;
+
+	block_signals();
+	n = write(sigio_private[0], &c, sizeof(c));
+	if(n != sizeof(c)){
+		printk("add_sigio_fd : write failed, errno = %d\n", errno);
+		goto fail;
+	}
+
+	n = read(sigio_private[0], &c, sizeof(c));
+	if(n != sizeof(c)){
+		printk("add_sigio_fd : read failed, errno = %d\n", errno);
+		goto fail;
+	}
+
+	unblock_signals();
+	return;
+ fail:
+	kill(write_sigio_pid, SIGKILL);
+	write_sigio_pid = -1;
+	close(sigio_private[0]);
+	close(sigio_private[1]);	
+	close(write_sigio_fds[0]);
+	close(write_sigio_fds[1]);
+	unblock_signals();
+}
+
+int add_sigio_fd(int fd)
+{
+	int err, i, n;
+
+	for(i = 0; i < current_poll.used; i++)
+		if(current_poll.poll[i].fd == fd) return(0);
+
+	n = current_poll.used + 1;
+	err = need_poll(n);
+	if(err) return(err);
+
+	for(i = 0; i < current_poll.used; i++)
+		next_poll.poll[i] = current_poll.poll[i];
+
+	next_poll.poll[n - 1] = ((struct pollfd) { fd : 	fd,
+						   events :	POLLOUT,
+						   revents :	0 });
+	update_thread();
+	return(0);
+}
+
+int ignore_sigio_fd(int fd)
+{
+	struct pollfd *p;
+	int err, i, n = 0;
+
+	for(i = 0; i < current_poll.used; i++){
+		if(current_poll.poll[i].fd == fd) break;
+	}
+	if(i == current_poll.used) return(0);
+	
+	err = need_poll(current_poll.used - 1);
+	if(err) return(err);
+
+	for(i = 0; i < current_poll.used; i++){
+		p = &current_poll.poll[i];
+		if(p->fd != fd) next_poll.poll[n++] = current_poll.poll[i];
+	}
+	if(n == i){
+		printk("ignore_sigio_fd : fd %d not found\n", fd);
+		return(-1);
+	}
+
+	update_thread();
+	return(0);
+}
+
+static int setup_initial_poll(int fd)
+{
+	struct pollfd *p;
+
+	p = um_kmalloc(sizeof(struct pollfd));
+	if(p == NULL){
+		printk("setup_initial_poll : failed to allocate poll\n");
+		return(-1);
+	}
+	*p = ((struct pollfd) { fd : 	fd,
+				events :	POLLIN,
+				revents :	0 });
+	current_poll = ((struct pollfds) { poll :	p,
+					   used :	1,
+					   size :	1 });
+	return(0);
+}
+
+void write_sigio_workaround(int fd)
+{
+	struct sigio_tramp_info info;
+	unsigned long stack;
+
+	if((write_sigio_pid != -1) || pty_sigio_works || !isatty(fd)) return;
+
+	/* XXX This needs SMP locking */
+	if(socketpair(AF_UNIX, SOCK_STREAM, 0, write_sigio_fds) < 0){
+		printk("write_sigio_workaround - socketpair 1 failed, "
+		       "errno = %d\n", errno);
+		return;
+	}
+	if(socketpair(AF_UNIX, SOCK_STREAM, 0, sigio_private) < 0){
+		printk("write_sigio_workaround - socketpair 2 failed, "
+		       "errno = %d\n", errno);
+		goto out_close1;
+	}
+	if(setup_initial_poll(sigio_private[1]))
+		goto out_close2;
+
+	stack = alloc_stack();
+	if(stack == 0){
+		printk("write_sigio_workaround - failed to allocate stack\n");
+		goto out_close2;
+	}
+	stack += page_size() - sizeof(void *);
+
+	info = ((struct sigio_tramp_info) { err : 	0,
+					    stack :	(void *) stack });
+	tracing_cb(sigio_tramp, &info);
+	if(info.err != 0){
+		printk("write_sigio_workaround - failed to start "
+		       "sigio thread, errno = %d\n", errno);
+		goto out_close2;
+	}
+
+	if(write_sigio_irq(write_sigio_fds[0])) 
+		goto out_kill;
+
+	return;
+
+ out_kill:
+	kill(write_sigio_pid, SIGKILL);
+	write_sigio_pid = -1;
+ out_close2:
+	close(sigio_private[0]);
+	close(sigio_private[1]);	
+ out_close1:
+	close(write_sigio_fds[0]);
+	close(write_sigio_fds[1]);
+}
+
+int read_sigio_fd(int fd)
+{
+	int n;
+	char c;
+
+	n = read(fd, &c, sizeof(c));
+	if(n != sizeof(c)){
+		printk("read_sigio_fd - read failed, errno = %d\n", errno);
+		return(-errno);
+	}
+	return(n);
+}
+
+static void sigio_cleanup(void)
+{
+	if(write_sigio_pid != -1) kill(write_sigio_pid, SIGKILL);
+}
+
+__uml_exitcall(sigio_cleanup);
+
+/*
+ * Overrides for Emacs so that we follow Linus's tabbing style.
+ * Emacs will notice this stuff at the end of the file and automatically
+ * adjust the settings for this buffer only.  This must remain at the end
+ * of the file.
+ * ---------------------------------------------------------------------------
+ * Local variables:
+ * c-file-style: "linux"
+ * End:
+ */
