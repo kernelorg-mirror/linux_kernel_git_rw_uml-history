@@ -54,6 +54,7 @@ static int open_console(int line)
 		if(vts[line].fd < 0){
 			printk("Failed to open virtual console %d, "
 			       "errno = %d\n", line, -vts[line].fd);
+			up(&stdio_sem);
 			return(vts[line].fd);
 		}
 		if((err = um_request_irq(CONSOLE_IRQ, vts[line].fd, 
@@ -61,6 +62,7 @@ static int open_console(int line)
 					 "console", &vts[line])) != 0){
 			printk("stdio_init : request_irq failed - "
 			       "errno = %d\n", -err);
+			up(&stdio_sem);
 			return(err);
 		}
 	}
