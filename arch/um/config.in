@@ -34,6 +34,7 @@ tristate 'Host filesystem' CONFIG_HOSTFS
 bool 'Management console' CONFIG_MCONSOLE
 dep_bool 'Magic SysRq key' CONFIG_MAGIC_SYSRQ $CONFIG_MCONSOLE
 bool '2G/2G host address space split' CONFIG_HOST_2G_2G
+bool 'Symmetric multi-processing support' CONFIG_SMP
 endmenu
 
 mainmenu_option next_comment
@@ -45,12 +46,6 @@ if [ "$CONFIG_MODULES" = "y" ]; then
     bool '  Kernel module loader' CONFIG_KMOD
 fi
 endmenu
-
-# SMP doesn't work in UML yet
-#mainmenu_option next_comment
-#comment 'Processor features'
-# bool 'Symmetric multi-processing support' CONFIG_SMP
-#endmenu
 
 mainmenu_option next_comment
 comment 'Devices'

@@ -113,12 +113,14 @@ int get_irq_list(char *buf)
 		*p++ = '\n';
 	}
 	p += sprintf(p, "\n");
+#ifdef notdef
 #if CONFIG_SMP
 	p += sprintf(p, "LOC: ");
 	for (j = 0; j < smp_num_cpus; j++)
 		p += sprintf(p, "%10u ",
 			apic_timer_irqs[cpu_logical_map(j)]);
 	p += sprintf(p, "\n");
+#endif
 #endif
 	p += sprintf(p, "ERR: %10lu\n", irq_err_count);
 	return p - buf;

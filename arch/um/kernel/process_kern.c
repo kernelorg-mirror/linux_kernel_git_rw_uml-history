@@ -161,8 +161,9 @@ static int start_kernel_thread(struct task_struct *task, int (*fn)(void *),
 				    CLONE_FILES | SIGCHLD);
 	if(task->thread.extern_pid == -1) 
 		tracer_panic("task didn't set its pid");
-	task->mm = NULL;
-	task->active_mm = NULL;
+	atomic_inc(&init_mm.mm_count);
+	task->mm = &init_mm;
+	task->active_mm = &init_mm;
 #ifdef CONFIG_SMP
 	if(cpu != -1){
 		cpu_tasks[cpu].pid = extern_pid;
@@ -239,7 +240,7 @@ void *_switch_to(void *prev, void *next)
 
 	to->thread.prev_sched = from;
 
-	forward_interrupts(to->thread.extern_pid);
+	if (from->processor == 0) forward_interrupts(to->thread.extern_pid);
 	block_signals();
 
 	vtalrm = change_sig(SIGVTALRM, 0);
@@ -442,7 +443,11 @@ int current_pid(void)
 
 static void do_idle(void)
 {
-	idle_timer();
+ 	if (current->processor == 0) idle_timer();
+
+	atomic_inc(&init_mm.mm_count);
+	current->mm = &init_mm;
+	current->active_mm = &init_mm;
 
 	while(1){
 		/* endless idle loop with no priority at all */

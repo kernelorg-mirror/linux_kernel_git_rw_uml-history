@@ -314,8 +314,10 @@ int intr_count = 0;
 
 extern int errno;
 
+#ifdef notdef
 #ifdef CONFIG_SMP
 #error end_request needs some locking
+#endif
 #endif
 
 static void ubd_finish(int error)

@@ -83,7 +83,7 @@ int activate_fd(int irq, int fd, void *dev_id)
 		       "errno = %d\n", fd, errno);
 		return(-retval);
 	}
-	pid = external_pid(NULL);
+	pid = cpu_tasks[0].pid;
 	if(((retval = fcntl(fd, F_SETSIG, 0)) < 0) ||
 	   ((retval = fcntl(fd, F_SETOWN, pid)) < 0)){
 		printk("Failed to fcntl F_SETOWN (or F_SETSIG) "

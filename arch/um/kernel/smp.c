@@ -87,12 +87,42 @@ void smp_send_stop(void)
 	printk(KERN_INFO "Stopping all CPUs\n");
 }
 
+
+static atomic_t smp_commenced = ATOMIC_INIT(0);
+static volatile unsigned long smp_callin_map = 0;
+
 void smp_commence(void)
 {
+	printk("All CPUs are go!\n");
+
+	wmb();
+	atomic_set(&smp_commenced, 1);
+}
+
+static int idle_proc(void *unused)
+{
+	set_current(current);
+	del_from_runqueue(current);
+
+	if (test_and_set_bit(current->processor, &smp_callin_map)) {
+		printk("huh, CPU#%d already present??\n", current->processor);
+		BUG();
+	}
+
+	printk("CPU#%d booting..\n", current->processor);
+	while (!atomic_read(&smp_commenced))
+		cpu_relax();
+
+	init_idle();
+	cpu_idle();
+	return(0);
 }
 
 void smp_boot_cpus(void)
 {
+	set_bit(0, &cpu_online_map);
+	set_bit(0, &smp_callin_map);
+
 	if(ncpus < 1){
 		printk(KERN_INFO "ncpus set to 1\n");
 		ncpus = 1;
@@ -102,6 +132,35 @@ void smp_boot_cpus(void)
 		       "ncpus can't be greater than NR_CPUS, set to %d\n",
 		       NR_CPUS);
 		ncpus = NR_CPUS;
+	}
+
+	if(ncpus > 1){
+		int i, pid;
+
+		printk(KERN_INFO "Starting up other processors:\n");
+		for(i=1;i<ncpus;i++){
+			int waittime;
+
+			/* Do this early, for hard_smp_processor_id()  */
+			cpu_tasks[i].pid = -1;
+			set_bit(i, &cpu_online_map);
+			smp_num_cpus++;
+
+			kernel_thread1(idle_proc, NULL, CLONE_PID, i, &pid);
+			printk(KERN_INFO "\t#%d - idle thread pid = %d.. ",
+				i, pid);
+
+			waittime = 200000000;
+			while (waittime-- && !test_bit(i, &smp_callin_map))
+				cpu_relax();
+
+			if (test_bit(i, &smp_callin_map))
+				printk("online\n");
+			else {
+				printk("failed\n");
+				clear_bit(i, &cpu_online_map);
+			}
+		}
 	}
 }
 
