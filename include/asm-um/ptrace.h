@@ -13,4 +13,6 @@
 
 struct pt_regs { int foo; };
 
+#define user_mode(regs) ((current)->thread.tracing)
+
 #endif

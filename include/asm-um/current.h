@@ -17,6 +17,4 @@ extern struct task_struct *current_task;
 
 #endif
 
-#define user_mode(regs) ((current)->thread.tracing)
-
 #endif
