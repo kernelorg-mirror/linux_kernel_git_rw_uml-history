@@ -72,7 +72,7 @@ void segv_handler(int sig, struct uml_pt_regs *regs)
 
 void usr2_handler(int sig, struct uml_pt_regs *regs)
 {
-	(void) CHOOSE_MODE(syscall_handler_tt(sig, regs), 0);
+	CHOOSE_MODE(syscall_handler_tt(sig, regs), (void) 0);
 }
 
 struct signal_info sig_info[] = {
