@@ -106,7 +106,8 @@ extern void free_task_struct(struct task_struct *task);
 #define get_task_struct(tsk)      atomic_inc(&virt_to_page(tsk)->count)
 
 extern void release_thread(struct task_struct *);
-extern int kernel_thread(int (*fn)(void *), void * arg, unsigned long flags);
+extern int arch_kernel_thread(int (*fn)(void *), void * arg, 
+			      unsigned long flags);
 extern void dump_thread(struct pt_regs *regs, struct user *u);
 
 extern unsigned long thread_saved_pc(struct thread_struct *t);

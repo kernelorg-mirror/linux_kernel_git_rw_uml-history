@@ -96,7 +96,7 @@ unsigned long alloc_stack(int order, int atomic)
 	return(page);
 }
 
-int kernel_thread(int (*fn)(void *), void * arg, unsigned long flags)
+int arch_kernel_thread(int (*fn)(void *), void * arg, unsigned long flags)
 {
 	int pid;
 
