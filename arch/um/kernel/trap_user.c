@@ -60,8 +60,6 @@ struct {
 int signal_index = 0;
 int nsignals = 0;
 
-unsigned long last_eax = 0;
-
 int signals(void *arg)
 {
   struct init_thread *init_info;
@@ -158,7 +156,6 @@ int signals(void *arg)
 	  }
 	  continue;
 	}
-	last_eax = ptrace(PTRACE_PEEKUSER, pid, EAX * 4, NULL);
 	break;
       default:
 	break;

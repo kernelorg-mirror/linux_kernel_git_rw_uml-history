@@ -117,8 +117,6 @@ void syscall_handler(int sig)
 
 extern int doing_syscall(void *task, unsigned long ip);
 
-int last_syscall_res = -1;
-
 void do_syscall(void *task, int pid)
 {
   unsigned long args[5], sp;
@@ -142,7 +140,6 @@ void do_syscall(void *task, int pid)
     if(have_syscall_result(task, &result)){
       if(ptrace(PTRACE_POKEUSER, pid, EAX * 4, result) < 0)
 	panic("do_syscall_result : Couldn't assign syscall result");
-      last_syscall_res = result;
     }
     if(ptrace(PTRACE_SYSCALL, pid, 0, 0) < 0)
       panic("do_syscall : Couldn't continue past sigreturn return");
