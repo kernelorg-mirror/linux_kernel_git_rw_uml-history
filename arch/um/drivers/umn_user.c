@@ -125,7 +125,7 @@ static int run_ifconfig(int (*proc)(void *), void *arg)
   unsigned long stack;
   int pid, status;
 
-  stack = alloc_new_stack();
+  stack = alloc_stack();
   pid = clone(proc, (void *) stack_sp(stack), SIGCHLD, arg);
   if(pid < 0){
     printk("clone of ifconfig failed\n");
