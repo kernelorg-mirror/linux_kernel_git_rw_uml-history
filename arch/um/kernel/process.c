@@ -10,6 +10,7 @@
 #include <errno.h>
 #include <string.h>
 #include <stdarg.h>
+#include <fcntl.h>
 #include <stdlib.h>
 #include <setjmp.h>
 #include <sys/time.h>
@@ -245,6 +246,35 @@ int run_kernel_thread(int (*fn)(void *), void *arg, void **jmp_ptr)
 	if(setjmp(buf)) return(1);
 	(*fn)(arg);
 	return(0);
+}
+
+unsigned long pid_pc(int pid)
+{
+	char proc_stat[sizeof("/proc/#####/stat\0")], buf[256];
+	unsigned long pc;
+	int fd;
+
+	sprintf(proc_stat, "/proc/%d/stat", pid);
+	fd = open(proc_stat, O_RDONLY);
+	if(fd < 0){
+		printk("pid_pc - couldn't open '%s', errno = %d\n", proc_stat,
+		       errno);
+		return(-1);
+	}
+	if(read(fd, buf, sizeof(buf)) < 0){
+		printk("pid_pc - couldn't read '%s', errno = %d\n", proc_stat,
+		       errno);
+		close(fd);
+		return(-1);
+	}
+	close(fd);
+	pc = -1;
+	if(sscanf(buf, "%*d %*s %*c %*d %*d %*d %*d %*d %*d %*d %*d "
+		  "%*d %*d %*d %*d %*d %*d %*d %*d %*d %*d %*d %*d %*d %*d "
+		  "%*d %*d %*d %*d %ld", &pc) != 1){
+		printk("pid_pc - couldn't find pc in '%s'\n", buf);
+	}
+	return(pc);
 }
 
 /*
