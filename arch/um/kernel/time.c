@@ -87,29 +87,3 @@ void do_settimeofday(struct timeval *tv)
 {
    UNDEFINED_BODY("do_settimeofday");
 }
-
-static int block_sigs = 0;
-
-void block_signals(void)
-{
-  block_sigs = 1;
-}
-
-void unblock_signals(void)
-{
-  block_sigs = 0;
-}
-
-int sigs_blocked(void)
-{
-  return(block_sigs);
-}
-
-int set_signals(int block)
-{
-  int ret;
-
-  ret = block_sigs;
-  block_sigs = block;
-  return(ret);
-}
