@@ -139,6 +139,7 @@ int file_size(char *file)
 		printk("Couldn't stat \"%s\" : %s\n", file, strerror(errno));
 		return(-1);
 	}
+	if(S_ISBLK(buf.st_mode)) return(-1);
 	return(buf.st_size);
 }
 
@@ -328,7 +329,6 @@ int getmaster(char *line, int raw)
 			}
 		}
 	}
-	panic("Out of pty's in getmaster");
 	return(-1);
 }
 
@@ -352,13 +352,13 @@ int get_pty(void)
 	return(fd);
 }
 
-void raw(int fd)
+void raw(int fd, int complain)
 {
 	struct termios tt;
 
 	tcgetattr(fd, &tt);
 	cfmakeraw(&tt);
-	if(tcsetattr(fd, TCSADRAIN, &tt) < 0)
+	if((tcsetattr(fd, TCSADRAIN, &tt) < 0) && complain)
 		printk("tcsetattr failed, errno = %d\n", errno);
 }
 

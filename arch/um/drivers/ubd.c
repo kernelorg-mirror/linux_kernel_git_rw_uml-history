@@ -260,9 +260,11 @@ int ubd_init(void)
 	for(i=0;i<MAX_DEV;i++){
   	        if(ubd_dev[i].file == NULL) continue;
 		ubd_dev[i].size = file_size(ubd_dev[i].file);
-		ubd_part[i].start_sect = 0;
-		ubd_part[i].nr_sects = ubd_dev[i].size / blk_sizes[i];
-		sizes[i] = ubd_part[i].nr_sects;
+		if(ubd_dev[i].size != -1){
+			ubd_part[i].start_sect = 0;
+			ubd_part[i].nr_sects = ubd_dev[i].size / blk_sizes[i];
+			sizes[i] = ubd_part[i].nr_sects;
+		}
 		sprintf(name, "%d", i);
 		devfs_register (devfs_handle, name, DEVFS_FL_DEFAULT, 
 				MAJOR_NR, i,
@@ -351,7 +353,7 @@ static void do_one_request(void)
 	req.offset = block << 9;
 	req.length = nsect << 9;
 	req.buffer = CURRENT->buffer;
-	if(req.offset >= ubd_dev[dev].size){
+	if((req.offset >= ubd_dev[dev].size) && (ubd_dev[dev].size != -1)){
 		end_request(0);
 		return;
 	}
