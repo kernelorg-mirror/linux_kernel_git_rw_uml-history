@@ -359,6 +359,11 @@ void raw(int fd, int complain)
 		printk("tcsetattr failed, errno = %d\n", errno);
 }
 
+int identity(int n)
+{
+	return(n);
+}
+
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.
  * Emacs will notice this stuff at the end of the file and automatically

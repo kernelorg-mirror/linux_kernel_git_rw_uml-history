@@ -1,8 +1,11 @@
+#include <stdio.h>
 #include <unistd.h>
 #include <fcntl.h>
-#include <sys/stat.h>
 #include <dirent.h>
 #include <errno.h>
+#include <utime.h>
+#include <sys/stat.h>
+#include "user_util.h"
 
 /* Had to steal this from linux/module.h because that file can't be included
  * since this includes various user-level headers.
@@ -50,15 +53,33 @@ __attribute__((section("__ksymtab"))) =			\
 
 #endif
 
-EXPORT_SYMBOL(__xstat);
 EXPORT_SYMBOL(__errno_location);
+
 EXPORT_SYMBOL(access);
 EXPORT_SYMBOL(open);
 EXPORT_SYMBOL(close);
+EXPORT_SYMBOL(read);
+EXPORT_SYMBOL(write);
+EXPORT_SYMBOL(__xstat);
+EXPORT_SYMBOL(__lxstat);
+EXPORT_SYMBOL(lseek);
+EXPORT_SYMBOL(chown);
+EXPORT_SYMBOL(truncate);
+EXPORT_SYMBOL(utime);
+EXPORT_SYMBOL(chmod);
+EXPORT_SYMBOL(rename);
+
+EXPORT_SYMBOL(symlink);
+EXPORT_SYMBOL(link);
+EXPORT_SYMBOL(unlink);
+EXPORT_SYMBOL(readlink);
+
+EXPORT_SYMBOL(mkdir);
+EXPORT_SYMBOL(rmdir);
 EXPORT_SYMBOL(opendir);
 EXPORT_SYMBOL(readdir);
 EXPORT_SYMBOL(closedir);
 EXPORT_SYMBOL(seekdir);
 EXPORT_SYMBOL(telldir);
-EXPORT_SYMBOL(read);
-EXPORT_SYMBOL(lseek);
+
+EXPORT_SYMBOL(identity);

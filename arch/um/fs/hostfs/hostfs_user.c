@@ -4,14 +4,18 @@
  */
 
 #include <unistd.h>
+#include <stdio.h>
 #include <fcntl.h>
-#include <sys/stat.h>
 #include <dirent.h>
 #include <errno.h>
+#include <utime.h>
+#include <sys/stat.h>
+#include <sys/time.h>
 #include "hostfs.h"
+#include "kern_util.h"
 #include "user.h"
 
-int stat_file(char *path, int *dev_out, int *mode_out, int *nlink_out,
+int stat_file(const char *path, int *dev_out, int *mode_out, int *nlink_out,
 	      int *uid_out, int *gid_out, unsigned long *size_out, 
 	      unsigned long *atime_out, unsigned long *mtime_out, 
 	      unsigned long *ctime_out, int *blksize_out, 
@@ -19,18 +23,18 @@ int stat_file(char *path, int *dev_out, int *mode_out, int *nlink_out,
 {
 	struct stat buf;
 
-	if(stat(path, &buf) < 0) return(-errno);
-	*dev_out = buf.st_dev;
-	*mode_out = buf.st_mode;
-	*nlink_out = buf.st_nlink;
-	*uid_out = buf.st_uid;
-	*gid_out = buf.st_gid;
-	*size_out = buf.st_size;
-	*atime_out = buf.st_atime;
-	*mtime_out = buf.st_mtime;
-	*ctime_out = buf.st_ctime;
-	*blksize_out = buf.st_blksize;
-	*blocks_out = buf.st_blocks;
+	if(lstat(path, &buf) < 0) return(-errno);
+	if(dev_out != NULL) *dev_out = buf.st_dev;
+	if(mode_out != NULL) *mode_out = buf.st_mode;
+	if(nlink_out != NULL) *nlink_out = buf.st_nlink;
+	if(uid_out != NULL) *uid_out = buf.st_uid;
+	if(gid_out != NULL) *gid_out = buf.st_gid;
+	if(size_out != NULL) *size_out = buf.st_size;
+	if(atime_out != NULL) *atime_out = buf.st_atime;
+	if(mtime_out != NULL) *mtime_out = buf.st_mtime;
+	if(ctime_out != NULL) *ctime_out = buf.st_ctime;
+	if(blksize_out != NULL) *blksize_out = buf.st_blksize;
+	if(blocks_out != NULL) *blocks_out = buf.st_blocks;
 	return(0);
 }
 
@@ -38,8 +42,9 @@ enum hostfs_file_type file_type(const char *path)
 {
 	struct stat buf;
 
-	if(stat(path, &buf) < 0) return(-errno);
+	if(lstat(path, &buf) < 0) return(-errno);
 	if(S_ISDIR(buf.st_mode)) return(HOSTFS_DIR);
+	else if(S_ISLNK(buf.st_mode)) return(HOSTFS_SYMLINK);
 	else return(HOSTFS_FILE);
 }
 
@@ -102,6 +107,18 @@ int read_file(int fd, unsigned long long *offset, char *buf, int len)
 	return(n);
 }
 
+int write_file(int fd, unsigned long long *offset, const char *buf, int len)
+{
+	int n;
+
+	if(lseek(fd, *offset, SEEK_SET) != *offset)
+		return(-errno);
+	n = write(fd, buf, len);
+	if(n < 0) return(-errno);
+	*offset += n;
+	return(n);
+}
+
 int lseek_file(int fd, unsigned long long offset, int whence)
 {
 	int off;
@@ -140,6 +157,127 @@ int file_create(char *name, int ur, int uw, int ux, int gr,
 	if(fd < 0) return(-errno);
 	close(fd);
 	return(0);
+}
+
+int set_attr(const char *file, struct hostfs_iattr *attrs)
+{
+	struct utimbuf buf;
+	int err, ma;
+
+	if(attrs->ia_valid & HOSTFS_ATTR_MODE){
+		not_implemented();
+		if(chmod(file, attrs->ia_mode) != 0) return(-errno);
+	}
+	if(attrs->ia_valid & HOSTFS_ATTR_UID){
+		not_implemented();
+		if(chown(file, attrs->ia_uid, -1)) return(-errno);
+	}
+	if(attrs->ia_valid & HOSTFS_ATTR_GID){
+		not_implemented();
+		if(chown(file, -1, attrs->ia_gid)) return(-errno);
+	}
+	if(attrs->ia_valid & HOSTFS_ATTR_SIZE){
+		if(truncate(file, attrs->ia_size)) return(-errno);
+	}
+	ma = HOSTFS_ATTR_ATIME | HOSTFS_ATTR_MTIME;
+	if((attrs->ia_valid & ma) == ma){
+		buf.actime = attrs->ia_atime;
+		buf.modtime = attrs->ia_mtime;
+		if(utime(file, &buf) != 0) return(-errno);
+	}
+	else {
+		if(attrs->ia_valid & HOSTFS_ATTR_ATIME){
+			not_implemented();
+			err = stat_file(file, NULL, NULL, NULL, NULL, NULL,
+					NULL, NULL, &buf.modtime, NULL, NULL,
+					NULL);
+			if(err != 0) return(err);
+			buf.actime = attrs->ia_atime;
+			if(utime(file, &buf) != 0) return(-errno);
+		}
+		if(attrs->ia_valid & HOSTFS_ATTR_MTIME){
+			not_implemented();
+			err = stat_file(file, NULL, NULL, NULL, NULL, NULL,
+					NULL, &buf.actime, NULL, NULL, NULL,
+					NULL);
+			if(err != 0) return(err);
+			buf.modtime = attrs->ia_mtime;
+			if(utime(file, &buf) != 0) return(-errno);
+		}
+	}
+	if(attrs->ia_valid & HOSTFS_ATTR_CTIME){
+		not_implemented();
+	}
+	if(attrs->ia_valid & HOSTFS_ATTR_ATIME_SET){
+		not_implemented();
+	}
+	if(attrs->ia_valid & HOSTFS_ATTR_MTIME_SET){
+		not_implemented();
+	}
+	return(0);
+}
+
+int make_symlink(const char *from, const char *to)
+{
+	int err;
+
+	err = symlink(to, from);
+	if(err) return(-errno);
+	return(0);
+}
+
+int unlink_file(const char *file)
+{
+	int err;
+
+	err = unlink(file);
+	if(err) return(-errno);
+	return(0);
+}
+
+int do_mkdir(const char *file, int mode)
+{
+	int err;
+
+	err = mkdir(file, mode);
+	if(err) return(-errno);
+	return(0);
+}
+
+int do_rmdir(const char *file)
+{
+	int err;
+
+	err = rmdir(file);
+	if(err) return(-errno);
+	return(0);
+}
+
+int link_file(const char *to, const char *from)
+{
+	int err;
+
+	err = link(to, from);
+	if(err) return(-errno);
+	return(0);
+}
+
+int do_readlink(char *file, char *buf, int size)
+{
+	int err;
+
+	err = readlink(file, buf, size);
+	if(err < 0) return(-errno);
+	return(err);	
+}
+
+int rename_file(char *from, char *to)
+{
+	int err;
+
+	err = rename(from, to);
+	if(err < 0) return(-errno);
+	return(err);	
 }
 
 /*

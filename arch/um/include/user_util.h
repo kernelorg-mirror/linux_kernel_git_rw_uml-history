@@ -137,6 +137,7 @@ extern int create_vm_file(unsigned long len);
 extern void *update_brk(void);
 extern void check_brk(void *process_brk);
 extern void idle_sleep(int secs);
+extern int identity(int n);
 #endif
 
 /*
