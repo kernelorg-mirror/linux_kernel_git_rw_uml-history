@@ -108,7 +108,7 @@ static int new_thread_proc(void *t)
 
 	task = t;
 	trace_myself();
-	init_new_thread(NULL, NULL);
+	init_new_thread(NULL, exit_handler);
 	pid = getpid();
 	fn = task->thread.request.u.thread.proc;
 	arg = task->thread.request.u.thread.arg;
@@ -217,8 +217,8 @@ void *_switch_to(void *prev, void *next)
 	block_signals();
 	usr1_pid(getpid());
 	flush_tlb_kernel_vm();
-	unblock_signals();
 	check_brk(current->thread.brk);
+	unblock_signals();
 	return(current->thread.request.u.cswitch.from);
 }
 
@@ -538,6 +538,11 @@ void force_sigbus(void)
 	do_exit(SIGBUS | 0x80);
 }
 
+void exit_handler(int sig)
+{
+	exit(0);
+}
+
 void finish_fork_handler(int sig)
 {
 	unsigned long stack;
@@ -550,6 +555,7 @@ void finish_fork_handler(int sig)
 	if(current->thread.request.u.fork_finish.from)
 		schedule_tail(current->thread.request.u.fork_finish.from);
 	free_page(current->thread.request.u.fork_finish.stack);
+	set_signal_handler(SIGUSR1, exit_handler);
 	change_sig(SIGUSR1, 1);
 	unblock_signals();
 	kill(getpid(), SIGSTOP);

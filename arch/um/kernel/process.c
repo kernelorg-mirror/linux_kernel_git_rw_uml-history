@@ -46,6 +46,12 @@ void cont_pid(int pid)
 	kill(pid, SIGCONT);
 }
 
+void ptrace_usr1_pid(int pid)
+{
+	if(ptrace(PTRACE_CONT, pid, 0, SIGUSR1) < 0)
+		tracer_panic("ptrace_usr1_pid failed to finish old proc");
+}
+
 void set_sigstack(void *sig_stack)
 {
 	stack_t stack;
@@ -90,6 +96,7 @@ void init_new_thread(void *sig_stack, void (*usr1_handler)(int))
 	set_handler(SIGFPE, sig_handler, flags, SIGVTALRM, SIGUSR1, 
 		    SIGALRM, SIGIO, -1);
 	set_handler(SIGUSR2, process_stack_handler, SA_NODEFER, SIGUSR1, -1);
+	change_sig(SIGUSR2, 1);
 	if(usr1_handler) set_handler(SIGUSR1, usr1_handler, flags, -1);
 	signal(SIGCHLD, SIG_IGN);
 	set_timers(1);
