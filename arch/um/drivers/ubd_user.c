@@ -68,7 +68,7 @@ union cow_header {
 #define COW_VERSION 2
 
 static void sizes(__u64 size, int sectorsize, int bitmap_offset, 
-		  int *bitmap_len_out, int *data_offset_out)
+		  unsigned long *bitmap_len_out, int *data_offset_out)
 {
 	*bitmap_len_out = (size + sectorsize - 1) / (8 * sectorsize);
 
@@ -150,7 +150,7 @@ static int read_cow_header(int fd, int *magic_out, char **backing_file_out,
 }
 
 int open_ubd_file(char *file, int *openflags, char **backing_file_out, 
-		  int *bitmap_offset_out, int *bitmap_len_out, 
+		  int *bitmap_offset_out, unsigned long *bitmap_len_out, 
 		  int *data_offset_out)
 {
 	struct stat64 buf;
@@ -259,7 +259,7 @@ static int absolutize(char *to, int size, char *from)
 }
 
 int create_cow_file(char *cow_file, char *backing_file, int sectorsize, 
-		    int *bitmap_offset_out, int *bitmap_len_out, 
+		    int *bitmap_offset_out, unsigned long *bitmap_len_out, 
 		    int *data_offset_out)
 {
         struct cow_header_v2 *header;
@@ -345,8 +345,6 @@ int ubd_is_dir(char *file)
 	return(S_ISDIR(buf.st_mode));
 }
 
-__u64 last_offset = -1;
-
 int do_io(struct io_thread_req *req)
 {
 	char *buf;
@@ -367,14 +365,13 @@ int do_io(struct io_thread_req *req)
 		off = req->offset + req->offsets[bit];
 		len = (end - start) * req->sectorsize;
 		buf = &req->buffer[start * req->sectorsize];
-		last_offset = off;
 
 		if(lseek64(req->fds[bit], off, SEEK_SET) != off){
 			printk("do_io - lseek failed : errno = %d\n",
 			       errno);
 			return(-1);
 		}
-		if(req->read){
+		if(req->op == UBD_READ){
 			n = read(req->fds[bit], buf, len);
 			if(n <= 0){
 				printk("do_io - read returned %d : "
@@ -397,18 +394,16 @@ int do_io(struct io_thread_req *req)
 		start = end;
 	} while(start < nsectors);
 
-	if(req->bitmap_start != -1){
-		off = req->bitmap_start * sizeof(req->bitmap[0]);
-		off += req->bitmap_offset;
-		if(lseek64(req->fds[1], off, SEEK_SET) != off){
+	if(req->cow_offset != -1){
+		if(lseek64(req->fds[1], req->cow_offset, SEEK_SET) != 
+		   req->cow_offset){
 			printk("do_io - bitmap lseek failed : errno = %d\n",
 			       errno);
 			return(-1);
 		}
-		len = (req->bitmap_end - req->bitmap_start) * 
-			sizeof(req->bitmap[0]);
-		n = write(req->fds[1], &req->bitmap[req->bitmap_start], len);
-		if(n != len){
+		n = write(req->fds[1], &req->bitmap_words, 
+			  sizeof(req->bitmap_words));
+		if(n != sizeof(req->bitmap_words)){
 			printk("do_io - bitmap update returned %d : "
 			       "errno = %d fd = %d\n", n, errno, req->fds[1]);
 			return(-1);
@@ -436,7 +431,8 @@ int io_thread(void *arg)
 		}
 		io_count++;
 		if(do_io(&req)) req.error = 1;
-		if(write(kernel_fds[1], &req, sizeof(req)) != sizeof(req))
+		n = write(kernel_fds[1], &req, sizeof(req));
+		if(n != sizeof(req))
 			printk("io_thread - write failed, errno = %d\n",
 			       errno);
 	}
@@ -454,7 +450,7 @@ int start_io_thread(unsigned long sp, int *fds_out)
 	}
 	fds_out[1] = fds_out[0];
 	kernel_fds[1] = kernel_fds[0];
-	pid = clone(io_thread, (void *) sp, CLONE_VM | CLONE_FILES | SIGCHLD,
+	pid = clone(io_thread, (void *) sp, CLONE_FILES | CLONE_VM | SIGCHLD,
 		    NULL);
 	if(pid < 0){
 		printk("start_io_thread - clone failed : errno = %d\n", errno);

@@ -12,10 +12,6 @@ extern int grantpt(int __fd);
 extern int unlockpt(int __fd);
 extern char *ptsname(int __fd);
 
-#ifndef	_UNISTD_H
-extern int write(int, const char *, int);
-#endif
-
 enum { OP_NONE, OP_EXEC, OP_THREAD, OP_FORK, OP_TRACE_ON, OP_TRACE_OFF,
        OP_REBOOT, OP_HALT, OP_CB };
 
@@ -124,6 +120,11 @@ extern void term_handler(int sig);
 extern void switch_pids(int to, int die, void *t);
 extern void fork_suspend(void);
 extern void thread_suspend(void);
+extern int detach(int pid, int sig);
+extern int attach(int pid);
+extern void kill_child_dead(int pid);
+extern int cont(int pid);
+
 #endif
 
 /*

@@ -7,9 +7,10 @@
 #ifndef __UM_UBD_USER_H
 #define __UM_UBD_USER_H
 
+enum ubd_req { UBD_READ, UBD_WRITE };
 
 struct io_thread_req {
-	int read;
+	enum ubd_req op;
 	int fds[2];
 	unsigned long offsets[2];
 	unsigned long long offset;
@@ -17,18 +18,17 @@ struct io_thread_req {
 	char *buffer;
 	int sectorsize;
 	unsigned long sector_mask;
-	unsigned long *bitmap;
-	unsigned long bitmap_offset;
-	unsigned long bitmap_start;
-	unsigned long bitmap_end;
+	unsigned long cow_offset;
+	unsigned long bitmap_words[2];
 	int error;
 };
 
 extern int open_ubd_file(char *file, int *openflags, char **backing_file_out, 
-			 int *bitmap_offset_out, int *bitmap_len_out, 
-			 int *data_offset_out);
+			 int *bitmap_offset_out, 
+			 unsigned long *bitmap_len_out, int *data_offset_out);
 extern int create_cow_file(char *cow_file, char *backing_file, int sectorsize, 
-			   int *bitmap_offset_out, int *bitmap_len_out,
+			   int *bitmap_offset_out, 
+			   unsigned long *bitmap_len_out,
 			   int *data_offset_out);
 extern int read_cow_bitmap(int fd, void *buf, int offset, int len);
 extern int read_ubd_fs(int fd, void *buffer, int len);

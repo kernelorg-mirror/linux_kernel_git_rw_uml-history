@@ -22,6 +22,7 @@
 #include "asm/irq.h"
 #include "asm/types.h"
 #include "user_util.h"
+#include "mem_user.h"
 #include "kern_util.h"
 #include "kern.h"
 #include "mconsole_kern.h"
@@ -89,6 +90,7 @@ struct cow {
 	char *file;
 	int fd;
 	unsigned long *bitmap;
+	unsigned long bitmap_len;
 	int bitmap_offset;
         int data_offset;
 };
@@ -512,10 +514,10 @@ static void ubd_close(struct ubd *dev)
 static int ubd_open_dev(struct ubd *dev)
 {
 	char *backing_file;
-	int err, flags, n, bitmap_len;
+	int err, flags, n;
 
 	dev->fd = open_ubd_file(dev->file, &dev->openflags, &backing_file,
-				&dev->cow.bitmap_offset, &bitmap_len, 
+				&dev->cow.bitmap_offset, &dev->cow.bitmap_len, 
 				&dev->cow.data_offset);
 
 	if((dev->fd == -ENOENT) && (dev->cow.file != NULL)){
@@ -523,7 +525,8 @@ static int ubd_open_dev(struct ubd *dev)
 		       dev->file, dev->cow.file);
 		n = dev - ubd_dev;
 		dev->fd = create_cow_file(dev->file, dev->cow.file, 1 << 9,
-					  &dev->cow.bitmap_offset, &bitmap_len,
+					  &dev->cow.bitmap_offset, 
+					  &dev->cow.bitmap_len,
 					  &dev->cow.data_offset);
 		if(dev->fd < 0){
 			printk(KERN_ERR "Creation of COW file \"%s\" failed, "
@@ -544,12 +547,13 @@ static int ubd_open_dev(struct ubd *dev)
 
 	if(dev->cow.file != NULL){
 		err = -ENOMEM;
-		dev->cow.bitmap = (void *) vmalloc(bitmap_len);
-		flush_tlb_kernel_vm();
+		dev->cow.bitmap = (void *) vmalloc(dev->cow.bitmap_len);
 		if(dev->cow.bitmap == NULL) goto error;
+		flush_tlb_kernel_vm();
 
 		err = read_cow_bitmap(dev->fd, dev->cow.bitmap, 
-				      dev->cow.bitmap_offset, bitmap_len);
+				      dev->cow.bitmap_offset, 
+				      dev->cow.bitmap_len);
 		if(err) goto error;
 
 		flags = O_RDONLY;
@@ -625,7 +629,7 @@ void cowify_req(struct io_thread_req *req, struct ubd *dev)
 
 	if(req->length > (sizeof(req->sector_mask) * 8) << 9)
 		panic("Operation too long");
-	if(req->read) {
+	if(req->op == UBD_READ) {
 		for(i = 0; i < req->length >> 9; i++){
 			if(ubd_test_bit(sector + i, dev->cow.bitmap)){
 				ubd_set_bit(i, &req->sector_mask);
@@ -643,10 +647,12 @@ void cowify_req(struct io_thread_req *req, struct ubd *dev)
 			ubd_set_bit(sector + i, dev->cow.bitmap);
 		}
 		if(update_bitmap){
-			req->bitmap_start = sector / (sizeof(long) * 8);
-			req->bitmap_end = (sector + i) / (sizeof(long) * 8);
-			req->bitmap_end++;
-			req->bitmap_offset = dev->cow.bitmap_offset;
+			req->cow_offset = sector / (sizeof(unsigned long) * 8);
+			req->bitmap_words[0] = 
+				dev->cow.bitmap[req->cow_offset];
+			req->bitmap_words[1] = 
+				dev->cow.bitmap[req->cow_offset + 1];
+			req->cow_offset += dev->cow.bitmap_offset;
 		}
 	}
 }
@@ -676,7 +682,7 @@ static void do_one_request(void)
 		return;
 	}
 
-	req.read = (CURRENT->cmd == READ);
+	req.op = (CURRENT->cmd == READ) ? UBD_READ : UBD_WRITE;
 	req.fds[0] = (ubd_dev[dev].cow.file != NULL) ? 
 		ubd_dev[dev].cow.fd : ubd_dev[dev].fd;
 	req.fds[1] = ubd_dev[dev].fd;
@@ -687,10 +693,7 @@ static void do_one_request(void)
 	req.buffer = CURRENT->buffer;
 	req.sectorsize = 1 << 9;
 	req.sector_mask = 0;
-	req.bitmap = ubd_dev[dev].cow.bitmap;
-	req.bitmap_offset = -1;
-	req.bitmap_start = -1;
-	req.bitmap_end = -1;
+	req.cow_offset = -1;
 	req.error = 0;
 
         if(ubd_dev[dev].cow.file != NULL) cowify_req(&req, &ubd_dev[dev]);
