@@ -172,6 +172,7 @@ static int uml_net_rx(struct net_device *dev)
 	/* If we can't allocate memory, try again next round. */
 	if ((skb = dev_alloc_skb(dev->mtu)) == NULL) {
 		lp->stats.rx_dropped++;
+		reactivate_fd(lp->fd);
 		return 0;
 	}
 
