@@ -1,6 +1,7 @@
 #ifndef __UM_PGTABLE_H
 #define __UM_PGTABLE_H
 
+#include "linux/sched.h"
 #include "asm/processor.h"
 #include "asm/page.h"
 #include "asm/fixmap.h"
@@ -85,14 +86,14 @@ extern unsigned long high_physmem;
  */
 #define _PAGE_PRESENT	0x001
 #define _PAGE_NEWPAGE	0x002
-#define _PAGE_RW	0x004
-#define _PAGE_USER	0x008
-#define _PAGE_PCD       0x010
-#define _PAGE_ACCESSED	0x020
-#define _PAGE_DIRTY	0x040
+#define _PAGE_PROTNONE	0x004	/* If not present */
+#define _PAGE_RW	0x008
+#define _PAGE_USER	0x010
+#define _PAGE_PCD       0x020
+#define _PAGE_ACCESSED	0x040
+#define _PAGE_DIRTY	0x080
 #define _PAGE_NEWPROT   0x100
 
-#define _PAGE_PROTNONE	0x080	/* If not present */
 
 #define _PAGE_TABLE	(_PAGE_PRESENT | _PAGE_RW | _PAGE_USER | _PAGE_ACCESSED | _PAGE_DIRTY)
 #define _KERNPG_TABLE	(_PAGE_PRESENT | _PAGE_RW | _PAGE_ACCESSED | _PAGE_DIRTY)
@@ -167,6 +168,7 @@ extern pte_t * __bad_pagetable(void);
 
 #define pte_none(x)	!(pte_val(x) & ~_PAGE_NEWPAGE)
 #define pte_present(x)	(pte_val(x) & (_PAGE_PRESENT | _PAGE_PROTNONE))
+
 #define pte_clear(xp)	do { pte_val(*(xp)) = _PAGE_NEWPAGE; } while (0)
 
 #define pmd_none(x)	(!(pmd_val(x) & ~_PAGE_NEWPAGE))
@@ -253,7 +255,7 @@ static inline pte_t pte_exprotect(pte_t pte)
 }
 
 static inline pte_t pte_mkclean(pte_t pte)
-{ 
+{
 	pte_val(pte) &= ~_PAGE_DIRTY; 
 	return(pte);
 }
@@ -289,7 +291,7 @@ static inline pte_t pte_mkdirty(pte_t pte)
 }
 
 static inline pte_t pte_mkyoung(pte_t pte)
-{ 
+{
 	pte_val(pte) |= _PAGE_ACCESSED; 
 	return(pte);
 }
@@ -357,10 +359,13 @@ static inline pmd_t * pmd_offset(pgd_t * dir, unsigned long address)
 #define update_mmu_cache(vma,address,pte) do ; while (0)
 
 /* Encode and de-code a swap entry */
-#define SWP_TYPE(x)			(((x).val >> 2) & 0x3f)
-#define SWP_OFFSET(x)			((x).val >> 9)
-#define SWP_ENTRY(type, offset)		((swp_entry_t) { ((type) << 2) | ((offset) << 9) })
-#define pte_to_swp_entry(pte)		((swp_entry_t) { pte_val(pte) })
+#define SWP_TYPE(x)			(((x).val >> 3) & 0x7f)
+#define SWP_OFFSET(x)			((x).val >> 10)
+
+#define SWP_ENTRY(type, offset) \
+	((swp_entry_t) { ((type) << 3) | ((offset) << 10) })
+#define pte_to_swp_entry(pte) \
+	((swp_entry_t) { pte_val(pte_mkuptodate(pte)) })
 #define swp_entry_to_pte(x)		((pte_t) { (x).val })
 
 #define PageSkip(x) (0)
