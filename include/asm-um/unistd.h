@@ -32,38 +32,38 @@ extern long sys_select(int n, fd_set *inp, fd_set *outp, fd_set *exp,
 	set_fs(fs);				\
 	return ret;
 
-extern inline long open(const char *pathname, int flags, int mode) 
+static inline long open(const char *pathname, int flags, int mode) 
 {
 	KERNEL_CALL(int, sys_open, pathname, flags, mode)
 }
 
-extern inline long dup(unsigned int fd)
+static inline long dup(unsigned int fd)
 {
 	KERNEL_CALL(int, sys_dup, fd);
 }
 
-extern inline long close(unsigned int fd)
+static inline long close(unsigned int fd)
 {
 	KERNEL_CALL(int, sys_close, fd);
 }
 
-extern inline int execve(const char *filename, char *const argv[], 
+static inline int execve(const char *filename, char *const argv[], 
 			 char *const envp[])
 {
 	return um_execve(filename, argv, envp);
 }
 
-extern inline long waitpid(pid_t pid, unsigned int *status, int options)
+static inline long waitpid(pid_t pid, unsigned int *status, int options)
 {
 	KERNEL_CALL(pid_t, sys_wait4, pid, status, options, NULL)
 }
 
-extern inline pid_t wait(int *status)
+static inline pid_t wait(int *status)
 {
 	KERNEL_CALL(pid_t, sys_wait4, -1, status, 0, NULL)
 }
 
-extern inline pid_t setsid(void)
+static inline pid_t setsid(void)
 {
 	KERNEL_CALL(pid_t, sys_setsid)
 }

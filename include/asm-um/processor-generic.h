@@ -175,11 +175,11 @@ extern void free_task_struct(struct task_struct *task);
 extern void release_thread(struct task_struct *);
 extern int kernel_thread(int (*fn)(void *), void * arg, unsigned long flags);
 
-extern inline void release_segments(struct mm_struct *mm)
+static inline void release_segments(struct mm_struct *mm)
 {
 }
 
-extern inline void copy_segments(struct task_struct *p, 
+static inline void copy_segments(struct task_struct *p, 
 				 struct mm_struct *new_mm)
 {
 }

@@ -8,16 +8,16 @@
 #define activate_context(tsk) do ; while(0)
 #define destroy_context(mm) do ; while(0)
 
-extern inline void activate_mm(struct mm_struct *old, struct mm_struct *new)
+static inline void activate_mm(struct mm_struct *old, struct mm_struct *new)
 {
 }
 
-extern inline void switch_mm(struct mm_struct *prev, struct mm_struct *next, 
+static inline void switch_mm(struct mm_struct *prev, struct mm_struct *next, 
 			     struct task_struct *tsk, unsigned cpu)
 {
 }
 
-extern inline void enter_lazy_tlb(struct mm_struct *mm, 
+static inline void enter_lazy_tlb(struct mm_struct *mm, 
 				  struct task_struct *tsk, unsigned cpu)
 {
 }
