@@ -11,6 +11,7 @@
 #include "sysdep/ptrace_user.h"
 #include "kern_util.h"
 #include "user.h"
+#include "sigcontext.h"
 
 int copy_sc_from_user_skas(struct uml_pt_regs *regs, void *from_ptr, int pid)
 {
@@ -40,6 +41,9 @@ int copy_sc_from_user_skas(struct uml_pt_regs *regs, void *from_ptr, int pid)
 	regs->mode.skas.regs[EFL] = sc.eflags;
 	regs->mode.skas.regs[UESP] = sc.esp_at_signal;
 	regs->mode.skas.regs[SS] = sc.ss;
+	regs->mode.skas.fault_addr = sc.cr2;
+	regs->mode.skas.fault_type = FAULT_WRITE(sc.err);
+	regs->mode.skas.trap_type = sc.trapno;
 
 	err = ptrace(PTRACE_SETFPREGS, pid, 0, fpregs);
 	if(err < 0){
@@ -51,7 +55,8 @@ int copy_sc_from_user_skas(struct uml_pt_regs *regs, void *from_ptr, int pid)
 	return(0);
 }
 
-int copy_sc_to_user_skas(void *to_ptr, struct uml_pt_regs *regs, int pid)
+int copy_sc_to_user_skas(void *to_ptr, struct uml_pt_regs *regs, int pid,
+			 unsigned long fault_addr, int fault_type)
 {
   	struct sigcontext sc, *to = to_ptr;
 	struct _fpstate *to_fp;
@@ -75,6 +80,9 @@ int copy_sc_to_user_skas(void *to_ptr, struct uml_pt_regs *regs, int pid)
 	sc.eflags = regs->mode.skas.regs[EFL];
 	sc.esp_at_signal = regs->mode.skas.regs[UESP];
 	sc.ss = regs->mode.skas.regs[SS];
+	sc.cr2 = fault_addr;
+	sc.err = TO_SC_ERR(fault_type);
+	sc.trapno = regs->mode.skas.trap_type;
 
 	err = ptrace(PTRACE_GETFPREGS, pid, 0, fpregs);
 	if(err < 0){

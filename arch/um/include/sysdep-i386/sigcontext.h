@@ -17,6 +17,7 @@
 #define SC_FAULT_TYPE(sc) SC_ERR(sc)
 
 #define FAULT_WRITE(err) (err & 2)
+#define TO_SC_ERR(is_write) ((is_write) ? 2 : 0)
 
 #define SC_FAULT_WRITE(sc) (FAULT_WRITE(SC_ERR(sc)))
 
