@@ -135,12 +135,14 @@ void unlock_trap(void)
 
 extern int xterm_pid;
 extern int debugger_pid;
+extern int debugger_fd;
 
 void signal_usr1(int sig)
 {
 #ifdef CONFIG_PT_PROXY
 	if(debugger_pid == -1){
-		debugger_pid = start_debugger(linux_prog, &xterm_pid, 0, 0);
+		debugger_pid = start_debugger(linux_prog, &xterm_pid, 
+					      0, 0, &debugger_fd);
 		init_proxy(debugger_pid, 0, 0);
 	}
 #endif
@@ -162,7 +164,8 @@ int init_ptrace_proxy(int idle_pid, int *xterm_pid_out, int startup, int stop)
 {
 	int pid, status;
 
-	pid = start_debugger(linux_prog, xterm_pid_out, startup, stop);
+	pid = start_debugger(linux_prog, xterm_pid_out, startup, stop,
+			     &debugger_fd);
  	if(pid < 0) return(-1);
 	status = wait_for_stop(idle_pid, SIGSTOP, PTRACE_CONT);
 	init_proxy(pid, 1, status);

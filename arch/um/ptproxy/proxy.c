@@ -199,7 +199,8 @@ void child_proxy(pid_t pid, int status)
 	}
 }
 
-int start_debugger(char *prog, int *xterm_pid, int startup, int stop)
+int start_debugger(char *prog, int *xterm_pid, int startup, int stop,
+		   int *fd_out)
 {
 	int master, slave, child;
 	char dev[] = "/dev/ptyXX";
@@ -256,7 +257,7 @@ int start_debugger(char *prog, int *xterm_pid, int startup, int stop)
 		if(tcsetpgrp (0, getpid()) < 0)
 			printk("start_debugger : tcsetpgrp failed, errno = %d",
 			       errno);
-		execlp("gdb", "gdb", "linux", NULL);
+		execlp("gdb", "gdb", prog, NULL);
 		printk("start_debugger : exec of gdb failed, errno = %d\n", 
 		       errno);
 	}
@@ -265,6 +266,7 @@ int start_debugger(char *prog, int *xterm_pid, int startup, int stop)
 		       errno);
 		return(-1);
 	}
+	*fd_out = master;
 	return(child);
 }
 
