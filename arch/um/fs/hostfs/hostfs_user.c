@@ -41,7 +41,7 @@ int stat_file(const char *path, int *dev_out, unsigned long *inode_out,
 	return(0);
 }
 
-enum hostfs_file_type file_type(const char *path)
+int file_type(const char *path)
 {
 	struct stat buf;
 

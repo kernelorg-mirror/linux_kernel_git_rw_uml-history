@@ -1,7 +1,9 @@
 #ifndef __UM_FS_HOSTFS
 #define __UM_FS_HOSTFS
 
-enum hostfs_file_type { HOSTFS_FILE, HOSTFS_DIR, HOSTFS_SYMLINK };
+#define HOSTFS_FILE 1 
+#define HOSTFS_DIR 2 
+#define HOSTFS_SYMLINK 3 
 
 /* These are exactly the same definitions as in fs.h, but the names are 
  *  changed so that this file can be included in both kernel and user files.
@@ -39,7 +41,7 @@ extern int stat_file(const char *path, int *dev_out, unsigned long *inode_out,
 		     int *blocks_out);
 extern int access_file(char *path, int r, int w, int x);
 extern int open_file(char *path, int r, int w);
-extern enum hostfs_file_type file_type(const char *path);
+extern int file_type(const char *path);
 extern void *open_dir(char *path, int *err_out);
 extern char *read_dir(void *stream, unsigned long long *pos, int *len_out);
 extern void close_file(void *stream);

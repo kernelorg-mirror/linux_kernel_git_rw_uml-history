@@ -327,7 +327,7 @@ static struct inode *get_inode(struct super_block *sb, const char *path,
 			       int *error)
 {
 	struct inode *inode;
-	enum hostfs_file_type type;
+	int type;
 	char *new_path;
 	int err = 0, total = len;
 
@@ -359,7 +359,7 @@ static struct inode *get_inode(struct super_block *sb, const char *path,
 	if(do_read) err = read_inode(inode);
 	if(err < 0){
 		iput(inode);
-		if(err) *error = err;
+		if(error) *error = err;
 		return(NULL);
 	}
 	if(error) *error = 0;
