@@ -17,20 +17,11 @@
 #include "linux/list.h"
 #include "linux/inetdevice.h"
 #include "linux/ctype.h"
+#include "linux/bootmem.h"
 #include "user_util.h"
 #include "kern_util.h"
 #include "net_kern.h"
 #include "net_user.h"
-#include "slip.h"
-#include "slip_kern.h"
-#include "etap.h"
-#include "etap_kern.h"
-#include "tuntap.h"
-#include "tuntap_kern.h"
-#include "daemon.h"
-#include "daemon_kern.h"
-#include "mcast.h"
-#include "mcast_kern.h"
 #include "mconsole_kern.h"
 #include "init.h"
 #include "irq_user.h"
@@ -46,112 +37,6 @@ struct uml_net devices[MAX_UML_NETDEV] = {
 		private_size:	0,
 	}
 };
-
-static int eth_setup_common(char *str, int *index_out)
-{
-	char *end;
-	int n;
-
-	n = simple_strtoul(str, &end, 0);
-	if(end == str){
-		printk(KERN_ERR "eth_setup: Failed to parse '%s'\n", str);
-		return(1);
-	}
-	if((n < 0) || (n > sizeof(devices)/sizeof(devices[0]))){
-		printk(KERN_ERR "eth_setup: device %d out of range\n", n);
-		return(1);
-	}
-	str = end;
-	if(*str != '='){
-		printk(KERN_ERR 
-		       "eth_setup: expected '=' after device number\n");
-		return(1);
-	}
-	str++;
-	if(devices[n].dev != NULL){
-		printk(KERN_ERR "eth_setup: Device %d already configured\n",
-		       n);
-		return(1);
-	}
-	if(index_out) *index_out = n;
-#ifdef CONFIG_UML_NET_ETHERTAP
-	if(!strncmp(str, "ethertap", strlen("ethertap")))
-		return(ethertap_setup(&str[strlen("ethertap")], &devices[n]));
-#endif
-#ifdef CONFIG_UML_NET_TUNTAP
-	if(!strncmp(str, "tuntap", strlen("tuntap")))
-		return(tuntap_setup(&str[strlen("tuntap")], &devices[n]));
-#endif
-#ifdef CONFIG_UML_NET_DAEMON
-	if(!strncmp(str, "daemon", strlen("daemon")))
-		return(daemon_setup(&str[strlen("daemon")], &devices[n]));
-#endif
-#ifdef CONFIG_UML_NET_SLIP
-	if(!strncmp(str, "slip", strlen("slip")))
-		return(slip_setup(&str[strlen("slip")], &devices[n]));
-#endif
-#ifdef CONFIG_UML_NET_MCAST
-	if(!strncmp(str, "mcast", strlen("mcast")))
-		return(mcast_setup(&str[strlen("mcast")], &devices[n]));
-#endif
-	printk(KERN_ERR "Unknown transport in eth_setup : %s\n", str);
-	return(1);
-}
-
-static int eth_setup(char *str)
-{
-	eth_setup_common(str, NULL);
-	return(1);
-}
-
-#ifdef CONFIG_UML_NET_ETHERTAP
-#define UML_NET_ETHERTAP_HELP	\
-"    eth[0-9]+=ethertap,<device>,<ethernet address>,<tap ip address>\n" \
-"    eth0=ethertap,tap0,,192.168.0.1\n\n"
-#else
-#define UML_NET_ETHERTAP_HELP
-#endif
-#ifdef CONFIG_UML_NET_TUNTAP
-#define UML_NET_TUNTAP_HELP \
-"    eth[0-9]+=tuntap,,<ethernet address>,<ip address>\n" \
-"    eth0=tuntap,,fe:fd:0:0:0:1,192.168.0.1\n\n"
-#else
-#define UML_NET_TUNTAP_HELP
-#endif
-#ifdef CONFIG_UML_NET_DAEMON
-#define UML_NET_DAEMON_HELP \
-"    eth[0-9]+=daemon,<ethernet address>,<type>,<control socket>,<data socket>\n" \
-"    eth0=daemon,unix,/tmp/uml.ctl,/tmp/uml.data\n\n"
-#else
-#define UML_NET_DAEMON_HELP
-#endif
-#ifdef CONFIG_UML_NET_SLIP
-#define UML_NET_SLIP_HELP \
-"    eth[0-9]+=slip,<slip ip>\n" \
-"    eth0=slip,192.168.0.1\n\n"
-#else
-#define UML_NET_SLIP_HELP
-#endif
-#ifdef CONFIG_UML_NET_MCAST
-#define UML_NET_MCAST_HELP \
-"    eth[0-9]+=mcast,<ethernet address>,<address>,<port>,<ttl>\n" \
-"    eth0=mcast,,224.2.3.4:5555,3\n\n"
-#else
-#define UML_NET_MCAST_HELP
-#endif
-
-__setup("eth", eth_setup);
-__uml_help(eth_setup,
-"eth[0-9]+=<transport>,<options>\n"
-"    Configure a network device.  Formats and examples follow (one \n"
-"    for each configured transport).\n\n"
-UML_NET_ETHERTAP_HELP
-UML_NET_TUNTAP_HELP
-UML_NET_DAEMON_HELP
-UML_NET_SLIP_HELP
-UML_NET_MCAST_HELP
-);
-int ndev = 0;
 
 static int uml_net_rx(struct net_device *dev)
 {
@@ -443,27 +328,143 @@ static int eth_configure(struct uml_net *device, int n)
 	return(0);
 }
 
-int __init uml_net_probe(void)
+static int eth_parse(char *str, int *index_out, char **str_out)
 {
-	int i;
+	char *end;
+	int n;
 
-	for(i = 0; i < sizeof(devices)/sizeof(devices[0]); i++){
-		if(devices[i].user == NULL) continue;
-		eth_configure(&devices[i], i);
+	n = simple_strtoul(str, &end, 0);
+	if(end == str){
+		printk(KERN_ERR "eth_setup: Failed to parse '%s'\n", str);
+		return(1);
 	}
+	if((n < 0) || (n > sizeof(devices)/sizeof(devices[0]))){
+		printk(KERN_ERR "eth_setup: device %d out of range\n", n);
+		return(1);
+	}
+	str = end;
+	if(*str != '='){
+		printk(KERN_ERR 
+		       "eth_setup: expected '=' after device number\n");
+		return(1);
+	}
+	str++;
+	if(devices[n].dev != NULL){
+		printk(KERN_ERR "eth_setup: Device %d already configured\n",
+		       n);
+		return(1);
+	}
+	if(index_out) *index_out = n;
+	*str_out = str;
 	return(0);
 }
+
+struct eth_init {
+	struct list_head list;
+	char *init;
+	int index;
+};
+
+struct list_head transports = LIST_HEAD_INIT(transports);
+
+struct list_head eth_cmd_line = LIST_HEAD_INIT(eth_cmd_line);
+
+void register_transport(struct transport *new)
+{
+	struct list_head *ele, *next;
+	struct eth_init *eth;
+	char *str;
+	int err;
+
+	list_add(&new->list, &transports);
+
+	list_for_each_safe(ele, next, &eth_cmd_line){
+		eth = list_entry(ele, struct eth_init, list);
+		if(!strncmp(eth->init, new->name, strlen(new->name))){
+			str = eth->init + strlen(new->name);
+			err = new->setup(str, &devices[eth->index]);
+			if(!err) eth_configure(&devices[eth->index], 
+					       eth->index);
+			list_del(&eth->list);
+		}
+	}
+}
+
+static int eth_setup_common(char *str, int index)
+{
+	struct list_head *ele;
+	struct transport *transport;
+
+	list_for_each(ele, &transports){
+		transport = list_entry(ele, struct transport, list);
+		if(!strncmp(str, transport->name, strlen(transport->name))){
+			str += strlen(transport->name);
+			return(transport->setup(str, &devices[index]));
+		}
+	}
+
+	return(-1);
+}
+
+static int eth_setup(char *str)
+{
+	struct eth_init *new;
+	int n, err;
+
+	err = eth_parse(str, &n, &str);
+	if(err) return(1);
+
+	new = alloc_bootmem(sizeof(new));
+	if(new == NULL){
+		printk("eth_init : alloc_bootmem failed\n");
+		return(1);
+	}
+	*new = ((struct eth_init) { list : 	LIST_HEAD_INIT(new->list),
+				    index : 	n,
+				    init :	str });
+	list_add_tail(&new->list, &eth_cmd_line);
+	return(1);
+}
+
+__setup("eth", eth_setup);
+__uml_help(eth_setup,
+"eth[0-9]+=<transport>,<options>\n"
+"    Configure a network device.\n\n"
+);
+
+int ndev = 0;
+
+static int eth_init(void)
+{
+	struct list_head *ele, *next;
+	struct eth_init *eth;
+	int err;
+
+	list_for_each_safe(ele, next, &eth_cmd_line){
+		eth = list_entry(ele, struct eth_init, list);
+		err = eth_setup_common(eth->init, eth->index);
+		if(!err) eth_configure(&devices[eth->index], eth->index);
+		if(err >= 0) list_del(&eth->list);
+	}
+	
+	return(1);
+}
+
+__initcall(eth_init);
 
 static int net_config(char *str)
 {
 	int err, n;
+
+	err = eth_parse(str, &n, &str);
+	if(err) return(err);
 
 	str = uml_strdup(str);
 	if(str == NULL){
 		printk(KERN_ERR "net_config failed to strdup string\n");
 		return(1);
 	}
-	err = eth_setup_common(str, &n);
+	err = eth_setup_common(str, n);
 	if(err){
 		kfree(str);
 		return(err);
