@@ -662,6 +662,7 @@ struct super_block *hostfs_root_read_super(struct super_block *sb, void *data,
 	int blocksize = get_hardsect_size(dev);
 
 	if(blocksize == 0) blocksize = BLOCK_SIZE;
+	set_blocksize (dev, blocksize);
 	if(!(bh = bread (dev, 0, blocksize))) return NULL;
 	if(strncmp(bh->b_data, "HOSTFS:", strlen("HOSTFS:"))) goto out;
 	ret = hostfs_read_super_common(sb, bh->b_data + strlen("HOSTFS:"));
