@@ -12,6 +12,8 @@
 extern long sys_open(const char *filename, int flags, int mode);
 extern long sys_dup(unsigned int fildes);
 extern long sys_close(unsigned int fd);
+extern long lseek(unsigned int fildes, unsigned long offset, int whence);
+extern int read(unsigned int fildes, char *buf, int len);
 extern int um_execve(const char *file, char *const argv[], char *const env[]);
 extern long sys_setsid(void);
 extern long sys_waitpid(pid_t pid, unsigned int * stat_addr, int options);
