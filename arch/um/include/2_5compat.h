@@ -24,12 +24,8 @@
 	next :		NULL \
 }
 
-#define INIT_QUEUE(queue, request, lock) blk_init_queue(queue, request)
-
 #define ELV_NOOP ELEVATOR_NOOP
 #define INIT_ELV(queue, elv) elevator_init(elv, ELV_NOOP)
-
-#define REQUEST_LOCK io_request_lock
 
 #define INIT_HARDSECT(arr, maj, sizes) arr[maj] = sizes
 
