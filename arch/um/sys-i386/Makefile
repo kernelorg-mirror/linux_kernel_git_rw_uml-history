@@ -1,7 +1,7 @@
 O_TARGET = sys.o
 
-obj-y = bugs.o checksum.o extable.o fault.o ldt.o old-checksum.o ptrace.o \
-	ptrace_user.o semaphore.o sigcontext.o syscalls.o sysrq.o
+obj-y = bugs.o checksum.o extable.o fault.o ksyms.o ldt.o old-checksum.o \
+	ptrace.o ptrace_user.o semaphore.o sigcontext.o syscalls.o sysrq.o
 export-objs = ksyms.o
 
 USER_OBJS = bugs.o ptrace_user.o sigcontext.o fault.o
