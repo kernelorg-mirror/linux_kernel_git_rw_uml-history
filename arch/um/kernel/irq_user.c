@@ -151,9 +151,9 @@ void init_irq_signals(int on_sigstack)
 
 	flags = on_sigstack ? SA_ONSTACK : 0;
 	set_handler(SIGVTALRM, timer_handler, flags, SIGUSR1, SIGVTALRM, 
-		    SIGALRM, SIGIO, -1);
+		    SIGALRM, SIGIO, SIGUSR2, -1);
 	set_handler(SIGIO, sigio_handler, flags, SIGUSR1, SIGVTALRM, SIGIO,
-		    SIGALRM, -1);
+		    SIGALRM, SIGUSR2, -1);
 }
 
 /*
