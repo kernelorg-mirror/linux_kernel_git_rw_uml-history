@@ -213,8 +213,7 @@ int start_debugger(char *prog, int startup, int stop, int *fd_out)
 	if(err) return(err);
 	slave = CHAN_OUT_FD(gdb_chan);
 	if((child = fork()) == 0){
-		char tempname[sizeof("/tmp/gdb_init-XXXXXX")];
-		char arg[sizeof("--command=/tmp/gdb_init-XXXXXX")];
+		char *tempname = NULL;
 		int fd;
 
 	        if(setsid() < 0) perror("setsid");
@@ -236,13 +235,11 @@ int start_debugger(char *prog, int startup, int stop, int *fd_out)
 			exit(1);
 #endif
 		}
-		strcpy(tempname, "/tmp/gdb_init-XXXXXX");
-		if((fd = mkstemp(tempname)) < 0){
-			printk("start_debugger : mkstmp failed, errno = %d\n",
+		if((fd = make_tempfile("/tmp/gdb_init-XXXXXX", &tempname, 0)) < 0){
+			printk("start_debugger : make_tempfile failed, errno = %d\n",
 			       errno);
 			exit(1);
 		}
-		sprintf(arg, "--command=%s", tempname);
 		write(fd, "att 1\n", strlen("att 1\n"));
 		write(fd, "b panic\n", strlen("b panic\n"));
 		write(fd, "b stop\n", strlen("b stop\n"));
@@ -260,7 +257,7 @@ int start_debugger(char *prog, int startup, int stop, int *fd_out)
 			       "errno = %d\n", errno);
 			exit(1);
 		}
-		execlp("gdb", "gdb", arg, prog, NULL);
+		execlp("gdb", "gdb", "--command", tempname, prog, NULL);
 		printk("start_debugger : exec of gdb failed, errno = %d\n",
 		       errno);
 	}

@@ -17,6 +17,7 @@
 #include "kern_util.h"
 #include "mem_user.h"
 #include "user.h"
+#include "init.h"
 
 unsigned long stacksizelim;
 
@@ -56,6 +57,16 @@ static void set_task_sizes(int arg)
 	task_size = host_task_size - 0x20000000;
 }
 
+static __init void do_uml_initcalls(void)
+{
+	initcall_t *call;
+
+	call = &__uml_initcall_start;
+	while (call < &__uml_initcall_end){;
+		(*call)();
+		call++;
+	}
+}
 int main(int argc, char **argv, char **envp)
 {
 	struct termios tt;
@@ -106,6 +117,7 @@ int main(int argc, char **argv, char **envp)
 	}
 	new_argv[argc] = NULL;
 
+	do_uml_initcalls();
 	ret = linux_main(argc, argv);
 	
 	/* Reboot */

@@ -32,6 +32,7 @@
 #include "mcast.h"
 #include "mcast_kern.h"
 #include "mconsole_kern.h"
+#include "init.h"
 
 LIST_HEAD(opened);
 
@@ -112,8 +113,53 @@ static int eth_setup(char *str)
 	return(1);
 }
 
-__setup("eth", eth_setup);
+#ifdef CONFIG_UML_NET_ETHERTAP
+#define UML_NET_ETHERTAP_HELP	\
+"    eth[0-9]+=ethertap,<device>,<ethernet address>,<tap ip address>\n" \
+"    eth0=ethertap,tap0,,192.168.0.1\n\n"
+#else
+#define UML_NET_ETHERTAP_HELP
+#endif
+#ifdef CONFIG_UML_NET_TUNTAP
+#define UML_NET_TUNTAP_HELP \
+"    eth[0-9]+=tuntap,,<ethernet address>,<ip address>\n" \
+"    eth0=tuntap,,fe:fd:0:0:0:1,192.168.0.1\n\n"
+#else
+#define UML_NET_TUNTAP_HELP
+#endif
+#ifdef CONFIG_UML_NET_DAEMON
+#define UML_NET_DAEMON_HELP \
+"    eth[0-9]+=daemon,<ethernet address>,<type>,<control socket>,<data socket>\n" \
+"    eth0=daemon,unix,/tmp/uml.ctl,/tmp/uml.data\n\n"
+#else
+#define UML_NET_DAEMON_HELP
+#endif
+#ifdef CONFIG_UML_NET_SLIP
+#define UML_NET_SLIP_HELP \
+"    eth[0-9]+=slip,<slip ip>\n" \
+"    eth0=slip,192.168.0.1\n\n"
+#else
+#define UML_NET_SLIP_HELP
+#endif
+#ifdef CONFIG_UML_NET_MCAST
+#define UML_NET_MCAST_HELP \
+"    eth[0-9]+=mcast,<ethernet address>,<address>,<port>,<ttl>\n" \
+"    eth0=mcast,,224.2.3.4:5555,3\n\n"
+#else
+#define UML_NET_MCAST_HELP
+#endif
 
+__setup("eth", eth_setup);
+__uml_help(eth_setup,
+"eth[0-9]+=<transport>,<options>\n"
+"    Configure a network device.  Formats and examples follow (one \n"
+"    for each configured transport).\n\n"
+UML_NET_ETHERTAP_HELP
+UML_NET_TUNTAP_HELP
+UML_NET_DAEMON_HELP
+UML_NET_SLIP_HELP
+UML_NET_MCAST_HELP
+);
 int ndev = 0;
 
 static int uml_net_rx(struct net_device *dev)

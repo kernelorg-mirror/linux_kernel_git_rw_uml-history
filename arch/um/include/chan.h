@@ -5,6 +5,7 @@
 
 #ifndef __TTY_H__
 #define __TTY_H__
+#include "init.h"
 
 struct chan {
 	enum { XTERM, PTY, SOCKET, FD, TTY, PTS, FILE_CHAN, COPY } type;
@@ -41,6 +42,13 @@ struct io_chan {
 	struct chan in;
 	struct chan out;
 };
+
+#define __channel_help(fn, prefix) \
+__uml_help(fn, prefix "[0-9]*=<channel description>\n" \
+"    Attach a console or serial line to a host channel.  See\n" \
+"    http://user-mode-linux.sourceforge.net/input.html for a complete\n" \
+"    description of this switch.\n\n" \
+);
 
 #define INIT_STATIC (0)
 #define INIT_ALL (1)

@@ -24,6 +24,7 @@
 #include "kern_util.h"
 #include "kern.h"
 #include "mconsole_kern.h"
+#include "init.h"
 
 static int ubd_open(struct inode * inode, struct file * filp);
 static int ubd_release(struct inode * inode, struct file * file);
@@ -198,6 +199,10 @@ static int fake_ide_setup(char *str)
 }
 
 __setup("fake_ide", fake_ide_setup);
+__uml_help(fake_ide_setup,
+"fake_ide\n"
+"    Create ide0 entries that map onto ubd devices.\n\n"
+);
 
 static int ubd_setup_common(char *str, int *index_out)
 {
@@ -267,6 +272,17 @@ static int ubd_setup(char *str)
 }
 
 __setup("ubd", ubd_setup);
+__uml_help(ubd_setup,
+"ubd<n>=<filename>\n"
+"    This is used to associate a device with a file in the underlying\n"
+"    filesystem. Usually, there is a filesystem in the file, but \n"
+"    that's not required. Swap devices containing swap files can be\n"
+"    specified like this. Also, a file which doesn't contain a\n"
+"    filesystem can have its contents read in the virtual \n"
+"    machine by running dd on the device. n must be in the range\n"
+"    0 to 7. Appending an 'r' to the number will cause that device\n"
+"    to be mounted read-only. For example ubd1r=./ext_fs\n\n"
+);
 
 static int fakehd(char *str)
 {
@@ -277,6 +293,10 @@ static int fakehd(char *str)
 }
 
 __setup("fakehd", fakehd);
+__uml_help(fakehd,
+"fakehd\n"
+"    Change the ubd device name to \"hd\".\n\n"
+);
 
 static void do_ubd_request(request_queue_t * q);
 

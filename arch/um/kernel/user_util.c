@@ -25,6 +25,7 @@
 #include "kern_util.h"
 #include "user.h"
 #include "mem_user.h"
+#include "init.h"
 
 #define COMMAND_LINE_SIZE _POSIX_ARG_MAX
 
@@ -149,22 +150,6 @@ __u64 file_size(char *file)
 		return(size);
 	}
 	return(buf.st_size);
-}
-
-int load_initrd(char *filename, void *buf, int size)
-{
-	int fd, n;
-
-	if((fd = open(filename, O_RDONLY)) == -1){
-		printk("Opening '%s' failed - errno = %d\n", filename, errno);
-		return(-1);
-	}
-	if((n = read(fd, buf, size)) != size){
-		printk("Read of %d bytes from '%s' returned %d, errno = %d\n",
-		       size, filename, n, errno);
-		return(-1);
-	}
-	return(0);
 }
 
 void stop(void)
@@ -323,6 +308,58 @@ void setup_hostinfo(void)
 void close_fd(int fd)
 {
 	close(fd);
+}
+
+char *tempdir = "";
+
+int __init find_tempdir(void)
+{
+	char *dirs[] = { "TMP", "TEMP", "TMPDIR", NULL };
+	int i;
+	char *dir;
+
+	if (*tempdir == 0) return 0;	/* We've already been called */
+	for(i = 0; dirs[i]; i++){
+		tempdir = getenv(dirs[i]);
+		if (tempdir != NULL) break;
+	}
+	if(tempdir == NULL)
+		tempdir = "/tmp";
+	if(*tempdir != 0) {
+		dir = malloc(strlen(tempdir) + 2);
+		strcpy(dir, tempdir);
+		strcat(dir, "/");
+		tempdir = dir;
+	}
+	return 0;
+}
+__uml_initcall(find_tempdir);
+
+int make_tempfile(const char *template, char **out_tempname, int do_unlink)
+{
+	char tempname[strlen(tempdir) + strlen(template) + 1];
+	int fd;
+
+	if (*template != '/')
+		strcpy(tempname, tempdir);
+	else
+		*tempname = 0;
+	strcat(tempname, template);
+	if((fd = mkstemp(tempname)) < 0){
+		fprintf(stderr, "open - cannot create %s: %s\n", tempname, strerror(errno));
+		return -1;
+	}
+	if(do_unlink && (unlink(tempname) < 0)){
+		perror("unlink");
+		return -1;
+	}
+	if(out_tempname){
+		if((*out_tempname = strdup(tempname)) == NULL){
+			perror("strdup");
+			return -1;
+		}
+	}
+	return(fd);
 }
 
 /*

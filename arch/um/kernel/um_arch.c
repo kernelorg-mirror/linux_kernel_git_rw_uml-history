@@ -29,6 +29,8 @@
 #include "mprot.h"
 #include "mem_user.h"
 #include "umid.h"
+#include "initrd.h"
+#include "init.h"
 
 unsigned long _stext;
 
@@ -129,6 +131,9 @@ int ncpus = 1;
 static char *argv1_begin = NULL;
 static char *argv1_end = NULL;
 
+static int have_root __initdata = 0;
+long physmem_size = 32 * 1024 * 1024;
+
 void set_cmdline(char *cmd)
 {
 	if(honeypot) return;
@@ -140,78 +145,89 @@ void set_cmdline(char *cmd)
 }
 
 static char *usage_string = 
-"User Mode Linux v%s"
-" available at http://user-mode-linux.sourceforge.net/\n\n"
-"--help\n    Prints this message\n"
-"--version\n    Gives the version number of the kernel\n"
+"User Mode Linux v%s\n"
+"	available at http://user-mode-linux.sourceforge.net/\n\n";
+
+static int __init uml_version_setup(char *line, int *add)
+{
+	printf("%s\n", system_utsname.release);
+	exit(0);
+}
+
+__uml_setup("--version", uml_version_setup,
+"--version\n"
+"    Prints the version number of the kernel\n\n"
+);
+
+static int __init uml_root_setup(char *line, int *add)
+{
+	have_root = 1;
+	return 0;
+}
+__uml_setup("root=", uml_root_setup,
 "root=<file containing the root fs>\n"
 "    This is actually used by the generic kernel in exactly the same\n"
 "    way as in any other kernel. If you configure a number of block\n"
 "    devices and want to boot off something other than ubd0, you \n"
 "    would use something like:\n"
 "        root=/dev/ubd5\n\n"
-"mem=<Amount of desired ram>\n"
-"    This controls how much \"physical\" memory the kernel allocates\n"
-"    for the system. The size is specified as a number followed by\n"
-"    one of 'k', 'K', 'm', 'M', which have the obvious meanings.\n"
-"    This is not related to the amount of memory in the physical\n"
-"    machine. It can be more, and the excess, if it's ever used, will\n"
-"    just be swapped out.\n        Example: mem=64M\n\n"
+);
+
 #ifdef CONFIG_SMP
+__uml_setup("ncpus=", uml_ncpus_setup,
 "ncpus=<# of desired CPUs>\n"
 "    This tells an SMP kernel how many virtual processors to start.\n"
 "    Currently, this has no effect because SMP isn't enabled.\n\n" 
+);
 #endif
-"debugtrace\n"
-"    Causes the tracing thread to pause until it is attached by a\n"
-"    debugger and continued. This is mostly for debugging crashes\n"
-"    early during boot, and should be pretty much obsoleted by\n"
-"    the debug switch.\n\n"
-"debug\n"
-"    Starts up the kernel under the control of gdb. See the \n"
-"    kernel debugging tutorial and the debugging session pages\n"
-"    at http://user-mode-linux.sourceforge.net/ for more information\n\n"
-"umn=<ip-address>\n"
-"    This sets the ip address of the host side of the slip device \n"
-"    that the umn device configures. This is necessary if you want\n"
-"    to set up networking, but your local net isn't 192.168.0.x,\n"
-"    or you want to run multiple virtual machines on a network,\n"
-"    in which case, you need to assign different ip addresses to the\n"
-"    different machines.\n\n"
-"ubd<n>=<filename>\n"
-"    This is used to associate a device with a file in the underlying\n"
-"    filesystem. Usually, there is a filesystem in the file, but \n"
-"    that's not required. Swap devices containing swap files can be\n"
-"    specified like this. Also, a file which doesn't contain a\n"
-"    filesystem can have its contents read in the virtual \n"
-"    machine by running dd on the device. n must be in the range\n"
-"    0 to 7. Appending an 'r' to the number will cause that device\n"
-"    to be mounted read-only. For example ubd1r=./ext_fs\n\n"
-"umid=<name>\n"
-"    This is used to assign a unique identity to this UML machine\n"
-"    Used for naming the pid file and console socket\n";
 
-static void Usage(void)
+static int __init Usage(char *line, int *add)
 {
+ 	const char **p;
+
 	printf(usage_string, system_utsname.release);
+ 	p = &__uml_help_start;
+ 	while (p < &__uml_help_end) {
+ 		printf("%s", *p);
+ 		p++;
+ 	}
 	exit(0);
 }
 
-#ifdef CONFIG_BLK_DEV_INITRD
-static void read_initrd(char *initrd)
-{
-	void *area;
-	int size;
+__uml_setup("--help", Usage,
+"--help\n"
+"    Prints this message\n\n"
+);
 
-	size = file_size(initrd);
-	if(size < 0) return;
-	area = alloc_bootmem(size);
-	if(area == NULL) return;
-	if(load_initrd(initrd, area, size) == -1) return;
-	initrd_start = (unsigned long) area;
-	initrd_end = initrd_start + size;
+static int __init uml_checksetup(char *line, int *add)
+{
+	struct uml_param *p;
+
+	p = &__uml_setup_start;
+	while(p < &__uml_setup_end) {
+		int n;
+
+		n = strlen(p->str);
+		if(!strncmp(line, p->str, n)){
+			if (p->setup_func(line + n, add))
+				return 1;
+		}
+		p++;
+	}
+	return 0;
 }
-#endif
+
+static void __init uml_postsetup(void)
+{
+	initcall_t *p;
+
+	p = &__uml_postsetup_start;
+	while(p < &__uml_postsetup_end){
+		(*p)();
+		p++;
+	}
+	return;
+}
 
 extern unsigned long _stext, _etext, _sdata, _edata, __bss_start, _end;
 extern int debug_trace;
@@ -219,14 +235,10 @@ extern int debug_trace;
 int linux_main(int argc, char **argv)
 {
 	unsigned long start_pfn, end_pfn, bootmap_size;
-	unsigned long physmem_size, virtmem_size;
-	unsigned int i, have_root, add;
-	char *retptr;
+	unsigned long virtmem_size;
+	unsigned int i, add;
 	void *sp;
 	void *brk_start;
-#ifdef CONFIG_BLK_DEV_INITRD
-	char *initrd = NULL;
-#endif
 
 	remap_data(ROUND_DOWN(&_stext), ROUND_UP(&_etext));
 	remap_data(ROUND_DOWN(&_sdata), ROUND_UP(&_edata));
@@ -236,56 +248,10 @@ int linux_main(int argc, char **argv)
 	/* Start physical memory at least 4M after the current brk */
 	uml_physmem = ROUND_4M(brk_start) + (1 << 22);
 
-	/* Create fake command line from argv[]. */
-	have_root = 0;
-	physmem_size = 32 * 1024 * 1024;
 	for (i = 1; i < argc; i++){
 		if((i == 1) && (argv[i][0] == ' ')) continue;
 		add = 1;
-		if(!strncmp(argv[i], "root=", strlen("root="))) have_root = 1;
-		else if(!strncmp(argv[i], "mem=", strlen("mem="))) 
-			physmem_size = memparse(argv[i] + strlen("mem="), 
-						&retptr);
-#ifdef CONFIG_SMP
-		else if(!strncmp(argv[i], "ncpus=", strlen("ncpus=")))
-			ncpus = strtoul(argv[i] + strlen("ncpus="), NULL, 10);
-#endif
-		else if(!strcmp(argv[i], "debugtrace")) debug_trace = 1;
-		else if(!strncmp(argv[i], "debug", strlen("debug"))){
-			debug = 1;
-			debug_stop = 1;
-			if(!strcmp(argv[i], "debug=go")){
-				debug_stop = 0;
-				add = 0;
-			}
-		}
-#ifdef CONFIG_PT_PROXY
-		else if(!strncmp(argv[i], "gdb=", strlen("gdb=")))
-			gdb_init = &argv[i][strlen("gdb=")];
-		else if(!strncmp(argv[i], "gdb-pid=", strlen("gdb-pid=")))
-			gdb_pid = simple_strtoul(&argv[i][strlen("gdb-pid=")],
-						 NULL, 0);
-#endif
-		else if(!strncmp(argv[i], "umid=", strlen("umid="))){
-			set_umid(&argv[i][strlen("umid=")]);
-		}
-		else if(!strncmp(argv[i], "iomem=", strlen("iomem="))){
-			parse_iomem(&argv[i][strlen("iomem=")]);
-		}
-		else if(!strcmp(argv[i], "honeypot")){
-			honeypot = 1;
-		}
-		else if(!strcmp(argv[i], "--version")){
-                        printf("%s\n", system_utsname.release);
-			exit(0);
-		}
-		else if(!strcmp(argv[i], "--help")){
-                        Usage();
-                }
-#ifdef CONFIG_BLK_DEV_INITRD
-		else if(!strncmp(argv[i], "initrd=", strlen("initrd=")))
-			initrd = &argv[i][strlen("initrd=")];
-#endif
+		uml_checksetup(argv[i], &add);
 		if(add) add_arg(saved_command_line, argv[i]);
 	}
 	if(have_root == 0) add_arg(saved_command_line, DEFAULT_COMMAND_LINE);
@@ -323,9 +289,7 @@ int linux_main(int argc, char **argv)
 	bootmap_size = init_bootmem(start_pfn, end_pfn - start_pfn);
 	free_bootmem(__pa(uml_physmem) + bootmap_size, 
 		     high_physmem - uml_physmem - bootmap_size);
-#ifdef CONFIG_BLK_DEV_INITRD
-	if(initrd != NULL) read_initrd(initrd);
-#endif
+  	uml_postsetup();
 
 	init_task.thread.kernel_stack = (unsigned long) &init_task + 
 		2 * PAGE_SIZE;

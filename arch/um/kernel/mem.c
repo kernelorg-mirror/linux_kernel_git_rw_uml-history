@@ -19,6 +19,7 @@
 #include "kern_util.h"
 #include "mem_user.h"
 #include "kern.h"
+#include "init.h"
 
 unsigned long high_physmem;
 
@@ -39,6 +40,7 @@ const char bad_pmd_string[] = "Bad pmd in pte_alloc: %08lx\n";
 static unsigned long totalram_pages = 0;
 
 extern char __init_begin, __init_end;
+extern long physmem_size;
 
 int kmalloc_ok = 0;
 
@@ -193,6 +195,22 @@ void set_kmem_end(unsigned long new)
 {
 	kmem_top = new;
 }
+
+static int __init uml_mem_setup(char *line, int *add)
+{
+	char *retptr;
+	physmem_size = memparse(line,&retptr);
+	return 0;
+}
+__uml_setup("mem=",uml_mem_setup,
+"mem=<Amount of desired ram>\n"
+"    This controls how much \"physical\" memory the kernel allocates\n"
+"    for the system. The size is specified as a number followed by\n"
+"    one of 'k', 'K', 'm', 'M', which have the obvious meanings.\n"
+"    This is not related to the amount of memory in the physical\n"
+"    machine. It can be more, and the excess, if it's ever used, will\n"
+"    just be swapped out.\n        Example: mem=64M\n\n"
+);
 
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.

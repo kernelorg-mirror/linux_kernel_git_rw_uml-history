@@ -3,7 +3,6 @@
  * Licensed under the GPL
  */
 
-extern int set_umid(char *name);
 extern int umid_file_name(char *name, char *buf, int len);
 
 /*

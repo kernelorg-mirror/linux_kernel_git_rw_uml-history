@@ -43,6 +43,8 @@ extern char command_line[];
 
 extern int gdb_pid;
 
+extern char *tempdir;
+
 extern void *open_maps(void);
 extern int read_map(void *fd, unsigned long *start_out, 
 		    unsigned long *end_out, char *r_out, char *w_out, 
@@ -118,10 +120,9 @@ extern int fork_tramp(void *sig_stack);
 extern void do_exec(int old_pid, int new_pid);
 extern void tracer_panic(char *msg, ...);
 extern void close_fd(int);
+extern int make_tempfile(const char *template, char **tempname, int do_unlink);
 extern char *get_umid(void);
 extern void ptrace_cont_pid(int pid);
-extern void create_pid_file(char *name);
-extern int load_initrd(char *filename, void *buf, int size);
 extern int ptrace_getregs(long pid, struct sys_pt_regs *regs_out);
 extern int ptrace_setregs(long pid, struct sys_pt_regs *regs_in);
 extern void do_longjmp(void *p);

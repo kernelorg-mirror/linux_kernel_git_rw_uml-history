@@ -37,12 +37,13 @@
 extern unsigned long host_task_size;
 extern unsigned long task_size;
 
+extern int init_mem_user(void);
 extern int create_mem_file(unsigned long len);
 extern void setup_range(int fd, char *driver, unsigned long start,
 			unsigned long usable, unsigned long total);
 extern void map(unsigned long virt, void *p, unsigned long len, int r,
 		int w, int x);
-extern void parse_iomem(char *str);
+extern int parse_iomem(char *str, int *add);
 extern void setup_memory(void);
 extern unsigned long find_iomem(char *driver, unsigned long *len_out);
 

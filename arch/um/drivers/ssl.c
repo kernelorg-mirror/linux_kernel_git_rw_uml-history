@@ -16,6 +16,7 @@
 #include "user_util.h"
 #include "kern_util.h"
 #include "kern.h"
+#include "init.h"
 
 static int ssl_version = 1;
 
@@ -286,6 +287,7 @@ static int ssl_chan_setup(char *str)
 }
 
 __setup("ssl", ssl_chan_setup);
+__channel_help(ssl_chan_setup, "ssl");
 
 static void ssl_exit(void)
 {

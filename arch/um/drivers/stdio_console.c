@@ -21,6 +21,7 @@
 #include "chan.h"
 #include "user_util.h"
 #include "kern_util.h"
+#include "init.h"
 
 #define MAX_TTYS (8)
 
@@ -282,6 +283,7 @@ static int console_chan_setup(char *str)
 }
 
 __setup("con", console_chan_setup);
+__channel_help(console_chan_setup, "con");
 
 static void console_exit(void)
 {

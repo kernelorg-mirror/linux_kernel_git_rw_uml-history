@@ -41,6 +41,8 @@
 #include <sys/mman.h>
 #include "kern_util.h"
 #include "user.h"
+#include "user_util.h"
+#include "init.h"
 
 struct mem_region {
 	struct mem_region *next;
@@ -55,21 +57,14 @@ struct mem_region physmem_region;
 
 struct mem_region *mem_list = &physmem_region;
 
+#define TEMPNAME_TEMPLATE "vm_file-XXXXXX"
+
 int create_mem_file(unsigned long len)
 {
-	char tempname[sizeof("/tmp/vm_file-XXXXXX\0")];
 	int fd;
 	char zero;
 
-	strcpy(tempname, "/tmp/vm_file-XXXXXX");
-	if((fd = mkstemp(tempname)) < 0){
-		perror("open - cannot create /tmp/vm_file-XXXXXX");
-		exit(1);
-	}
-	if(unlink(tempname) < 0){
-		perror("unlink");
-		exit(1);
-	}
+	fd = make_tempfile(TEMPNAME_TEMPLATE, NULL, 1);
 	if (fchmod(fd, 0777) < 0){
 		perror("fchmod");
 		exit(1);
@@ -137,7 +132,7 @@ void setup_memory(void)
 	}
 }
 
-void parse_iomem(char *str)
+static int __init parse_iomem(char *str, int *add)
 {
 	struct stat buf;
 	char *file, *driver;
@@ -147,21 +142,26 @@ void parse_iomem(char *str)
 	file = strchr(str,',');
 	if(file == NULL){
 		printk(__FUNCTION__ " failed to parse iomem\n");
-		return;
+		return 1;
 	}
 	*file = '\0';
 	file++;
 	fd = open(file, O_RDWR);
 	if(fd < 0){
 		perror("Couldn't open io file");
-		return;
+		return 1;
 	}
 	if(fstat(fd, &buf) < 0) {
 		perror(__FUNCTION__ "fstat - cannot fstat file");
 		exit(1);
 	}
 	setup_range(fd, driver, -1, buf.st_size, buf.st_size);
+	return 0;
 }
+__uml_setup("iomem=",parse_iomem,
+"iomem=<name>,<file>\n"
+"    Configure <file> as a named IO memory region named <name>.\n\n"
+);
 
 void map(unsigned long virt, void *p, unsigned long len, int r,
 	 int w, int x)

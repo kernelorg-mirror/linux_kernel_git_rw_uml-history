@@ -26,6 +26,7 @@
 #include "user.h"
 #include "process.h"
 #include "sysdep/sigcontext.h"
+#include "init.h"
 
 static void signal_segv(int sig)
 {
@@ -284,6 +285,31 @@ int signals(int (*init_proc)(void *), void *sp)
 	return(0);
 }
 
+static int __init uml_debugtrace_setup(char *line, int *add)
+{
+	debug_trace = 1;
+	return 0;
+}
+__uml_setup("debugtrace=",uml_debugtrace_setup,
+"debugtrace\n"
+"    Causes the tracing thread to pause until it is attached by a\n"
+"    debugger and continued.  This is mostly for debugging crashes\n"
+"    early during boot, and should be pretty much obsoleted by\n"
+"    the debug switch.\n\n"
+);
+
+static int __init uml_honeypot_setup(char *line, int *add)
+{
+	honeypot = 1;
+	return 0;
+}
+__uml_setup("honeypot", uml_honeypot_setup, 
+"honeypot\n"
+"    This makes UML put process stacks in the same location as they are\n"
+"    on the host, allowing expoits such as stack smashes to work against\n"
+"    UML.\n\n"
+);
+
 int nsegfaults = 0;
 
 void segv_handler(int sig, void *sc, int usermode)
@@ -385,6 +411,22 @@ void do_longjmp(void *p)
 
     longjmp(*jbuf, 1);
 }
+
+static int __init uml_debug_setup(char *line, int *add)
+{
+	debug = 1;
+	if(!strcmp(line, "=go")){
+		debug_stop = 0;
+		*add = 0;
+	}
+	return 0;
+}
+__uml_setup("debug",uml_debug_setup,
+"debug\n"
+"    Starts up the kernel under the control of gdb. See the \n"
+"    kernel debugging tutorial and the debugging session pages\n"
+"    at http://user-mode-linux.sourceforge.net/ for more information.\n\n"
+);
 
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.

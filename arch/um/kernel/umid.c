@@ -9,49 +9,78 @@
 #include <signal.h>
 #include "user.h"
 #include "umid.h"
+#include "init.h"
 
 #define UMID_LEN 64
+#define UML_DIR "/tmp/uml/"
 
 static char umid[UMID_LEN] = { 0 };
+static char *uml_dir = UML_DIR;
 
 static int umid_inited = 0;
 
-int umid_file_name(char *name, char *buf, int len)
+static int make_umid(void);
+
+static int __init set_umid(char *name, int *add)
+{
+	if(umid_inited){
+		printk("Unique machine name can't be set twice\n");
+		return(-1);
+	}
+
+	if(strlen(name) > UMID_LEN - 1)
+		printk("Unique machine name is being truncated to %s "
+		       "characters\n", UMID_LEN);
+	strncpy(umid, name, UMID_LEN - 1);
+	umid[UMID_LEN - 1] = '\0';
+
+	umid_inited = 1;
+	return 0;
+}
+
+__uml_setup("umid=", set_umid,
+"umid=<name>\n"
+"    This is used to assign a unique identity to this UML machine\n"
+"    This is used for naming the pid file and management console socket\n\n"
+);
+
+int __init umid_file_name(char *name, char *buf, int len)
 {
 	int n;
 
-	if(!umid_inited && set_umid(NULL)) return(-1);
+	if(!umid_inited && make_umid()) return(-1);
 
-	n = sizeof("/tmp/uml") + strlen(umid) + sizeof("/") + strlen(name) + 1;
+	n = strlen(uml_dir) + strlen(umid) + strlen(name) + 1;
 	if(n > len){
 		printk("umid_file_name : buffer too short\n");
 		return(-1);
 	}
 
-	sprintf(buf, "/tmp/uml/%s/%s", umid, name);
+	sprintf(buf, "%s%s/%s", uml_dir, umid, name);
 	return(0);
 }
 
 extern int tracing_pid;
 
-static void create_pid_file(void)
+static int __init create_pid_file(void)
 {
-	char file[sizeof("/tmp/uml/") + UMID_LEN + sizeof("/pid\0")];
+	char file[strlen(uml_dir) + UMID_LEN + sizeof("/pid\0")];
 	char pid[sizeof("nnnnn\0")];
 	int fd;
 
-	if(umid_file_name("pid", file, sizeof(file))) return;
+	if(umid_file_name("pid", file, sizeof(file))) return 0;
 
 	if((fd = open(file, O_RDWR | O_CREAT | O_EXCL, 0644)) < 0){
 		printk("Open of machine pid file \"%s\" failed - "
 		       "errno = %d\n", file, errno);
-		return;
+		return 0;
 	}
 
 	sprintf(pid, "%d\n", (tracing_pid == -1) ?  getpid() : tracing_pid);
 	if(write(fd, pid, strlen(pid)) != strlen(pid))
 		printk("Write of pid file failed - errno = %d\n", errno);
 	close(fd);
+	return 0;
 }
 
 static int actually_do_remove(char *dir)
@@ -93,10 +122,10 @@ static int actually_do_remove(char *dir)
 
 void remove_umid_dir(void)
 {
-	char dir[sizeof("/tmp/uml/") + UMID_LEN + 1];
+	char dir[strlen(uml_dir) + UMID_LEN + 1];
 	if(!umid_inited) return;
 
-	sprintf(dir, "/tmp/uml/%s", umid);
+	sprintf(dir, "%s%s", uml_dir, umid);
 	actually_do_remove(dir);
 }
 
@@ -105,9 +134,9 @@ char *get_umid(void)
 	return(umid);
 }
 
-static int not_dead_yet(char *dir)
+int not_dead_yet(char *dir)
 {
-	char file[sizeof("/tmp/uml/") + UMID_LEN + sizeof("/pid\0")];
+	char file[strlen(uml_dir) + UMID_LEN + sizeof("/pid\0")];
 	char pid[sizeof("nnnnn\0")], *end;
 	int dead, fd, p;
 
@@ -133,37 +162,44 @@ static int not_dead_yet(char *dir)
 			       "errno = %d\n", file, errno);
 			dead = 1;
 		}
-		if((kill(p, 0) < 0) && (errno == ESRCH)) dead = 1;
+		if(((kill(p, 0) < 0) && (errno == ESRCH)) ||
+		   (p == tracing_pid)) 
+			dead = 1;
 	}
 	if(!dead) return(1);
 	return(actually_do_remove(dir));
 	return(0);
 }
 
-int set_umid(char *name)
+static int __init set_uml_dir(char *name, int *add)
+{
+	uml_dir = name;
+	return 0;
+}
+
+static int __init make_uml_dir(void)
+{
+	if((mkdir(uml_dir, 0777) < 0) && (errno != EEXIST)){
+	        printk("Failed to mkdir %s - errno = %i\n", uml_dir, errno);
+		return(-1);
+	}
+	return 0;
+}
+
+static int __init make_umid(void)
 {
 	int fd, err;
-	char tmp[sizeof("/tmp/uml/") + UMID_LEN + 1];
+	char tmp[strlen(uml_dir) + UMID_LEN + 1];
 
-	if(umid_inited){
-		printk("Unique machine name can't be set twice\n");
-		return(-1);
-	}
+	strcpy(tmp, uml_dir);
 
-	if((mkdir("/tmp/uml", 0777) < 0) && (errno != EEXIST)){
-		printk("Failed to create /tmp/uml - errno = %s\n", errno);
-		return(-1);
-	}
-
-	strcpy(tmp, "/tmp/uml/");
-
-	if(name == NULL){
+	if(*umid == 0){
 		strcat(tmp, "XXXXXX");
 		fd = mkstemp(tmp);
 		if(fd < 0){
 			printk("set_umid - mkstemp failed, errno = %d\n",
 			       errno);
-			return(-1);
+			return(1);
 		}
 
 		close(fd);
@@ -172,16 +208,10 @@ int set_umid(char *name)
 		 * for directories.
 		 */
 		unlink(tmp);
-		name = &tmp[strlen("/tmp/uml/")];
+		strcpy(umid, &tmp[strlen(uml_dir)]);
 	}
-
-	if(strlen(name) > UMID_LEN - 1)
-		printk("Unique machine name is being truncated to %s "
-		       "characters\n", UMID_LEN);
-	strncpy(umid, name, UMID_LEN - 1);
-	umid[UMID_LEN - 1] = '\0';
 	
-	sprintf(tmp, "/tmp/uml/%s", umid);
+	sprintf(tmp, "%s%s", uml_dir, umid);
 
 	if((err = mkdir(tmp, 0777)) < 0){
 		if(errno == EEXIST){
@@ -197,10 +227,17 @@ int set_umid(char *name)
 		return(-1);
 	}
 
-	umid_inited = 1;
-	create_pid_file();
 	return(0);
 }
+
+__uml_setup("uml_dir=", set_uml_dir,
+"uml_dir=<directory>\n"
+"    The location to place the pid and umid files.\n\n"
+);
+
+__uml_postsetup(make_uml_dir);
+__uml_postsetup(make_umid);
+__uml_postsetup(create_pid_file);
 
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.
