@@ -20,7 +20,8 @@ static void fix_range(struct mm_struct *proc_mm, unsigned long start_addr,
   unsigned long addr;
   int r, w, x;
 
-  if(current->thread.extern_pid != getpid()) 
+  if((current->thread.extern_pid != -1) && 
+     (current->thread.extern_pid != getpid()))
     panic("fix_range fixing wrong address space");
   if(current->thread.real_mm->pgd == NULL){
     current->thread.real_mm->pgd = (pgd_t *) get_zeroed_page(GFP_KERNEL);
