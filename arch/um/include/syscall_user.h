@@ -8,7 +8,7 @@
 
 #include <asm/sigcontext.h>
 
-extern void syscall_handler(int sig, struct sigcontext sc);
+extern void syscall_handler(int sig, struct uml_pt_regs *regs);
 extern void exit_kernel(int pid, void *task);
 extern int do_syscall(void *task, int pid);
 

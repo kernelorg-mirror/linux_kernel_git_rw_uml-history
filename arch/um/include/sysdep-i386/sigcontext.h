@@ -22,6 +22,8 @@
 /* These are General Protection and Page Fault */
 #define SEGV_IS_FIXABLE(sc) ((SC_TRAPNO(sc) == 13) || (SC_TRAPNO(sc) == 14))
 
+/* XXX struct sigcontext needs declaring by now */
+
 static inline void sc_to_regs(struct uml_pt_regs *regs, struct sigcontext *sc,
 			      unsigned long syscall)
 {

@@ -8,31 +8,18 @@
  * block SIGVTALRM in any code that's under wait_for_stop
  */
 
-#include <stdio.h>
 #include <unistd.h>
-#include <fcntl.h>
-#include <errno.h>
-#include <sched.h>
-#include <signal.h>
-#include <string.h>
-#include <sys/wait.h>
-#include <sys/ptrace.h>
-#include <sys/mman.h>
 #include <sys/time.h>
+#include <signal.h>
+#include <errno.h>
+#include <sys/ptrace.h>
 #include <asm/unistd.h>
-#include <asm/page.h>
-#include <asm/ptrace.h>
-#include "user_util.h"
-#include "kern_util.h"
-#include "user.h"
-#include "signal_kern.h"
-#include "signal_user.h"
-#include "frame_user.h"
-#include "sigcontext.h"
 #include "sysdep/ptrace.h"
+#include "sigcontext.h"
 #include "ptrace_user.h"
 #include "task.h"
-#include "sysdep/thread.h"
+#include "user_util.h"
+#include "kern_util.h"
 
 /* XXX Bogus */
 #define ERESTARTSYS	512
@@ -51,17 +38,11 @@ int syscall_index = 0;
 
 extern int kern_timer_on;
 
-void syscall_handler(int sig, struct sigcontext sc)
+void syscall_handler(int sig, struct uml_pt_regs *regs)
 {
-	struct uml_pt_regs *regs;
+	void *sc;
 	long result;
 	int index, syscall;
-
-	unprotect_kernel_mem();
-	kern_timer_on = 1;
-
-	change_sig(SIGUSR1, 1);
-	unblock_signals();
 
 	lock_syscall();
 	if(syscall_index == 1024) syscall_index = 0;
@@ -69,11 +50,10 @@ void syscall_handler(int sig, struct sigcontext sc)
 	syscall_index++;
 	unlock_syscall();
 
-	regs = (struct uml_pt_regs *) TASK_REGS(get_current());
 	syscall = regs->syscall;
-	regs->sc = &sc;
-	sc_to_regs(regs, &sc, syscall);
-	SC_START_SYSCALL(&sc);
+	sc = regs->sc;
+	sc_to_regs(regs, sc, syscall);
+	SC_START_SYSCALL(sc);
 
 	syscall_record[index].syscall = syscall;
 	syscall_record[index].pid = current_pid();
@@ -81,27 +61,21 @@ void syscall_handler(int sig, struct sigcontext sc)
 	gettimeofday(&syscall_record[index].start, NULL);
 	syscall_trace();
 	result = execute_syscall(regs);
-	SC_SET_SYSCALL_RETURN(&sc, result);
+
+	/* regs->sc may have changed while the system call ran (there may
+	 * have been an interrupt or segfault), so it needs to be refreshed.
+	 */
+	regs->sc = sc;
+
+	SC_SET_SYSCALL_RETURN(sc, result);
 	if((result == -ERESTARTNOHAND) || (result == -ERESTARTSYS) || 
 	   (result == -ERESTARTNOINTR))
 		do_signal(result);
 
-	/* regs->sc may have changed while the system call slept, so it
-	 * needs to be refreshed.
-	 */
-	regs->sc = &sc;
 	syscall_trace();
 	syscall_record[index].result = result;
 	gettimeofday(&syscall_record[index].end, NULL);
-	ret_from_sys_call();
-
-	block_signals();
-	change_sig(SIGUSR1, 0);
-
-	kern_timer_on = 0;
-	set_user_mode(NULL);
 }
-
 
 int do_syscall(void *task, int pid)
 {

@@ -180,8 +180,8 @@ int signals(int (*init_proc)(void *), void *sp)
 {
 	void *task = NULL;
 	unsigned long eip = 0;
-	int status, pid = 0, sig, cont_type, tracing = 0, op = 0;
-	int last_index, proc_id, n, err, old_tracing, strace = 0;
+	int status, pid = 0, sig = 0, cont_type, tracing = 0, op = 0;
+	int last_index, proc_id = 0, n, err, old_tracing = 0, strace = 0;
 
 	capture_signal_stack();
 	signal(SIGPIPE, SIG_IGN);
@@ -440,33 +440,55 @@ void segv_handler(int sig, struct uml_pt_regs *regs)
 
 extern int kern_timer_on;
 
-static void (*handlers[])(int, struct uml_pt_regs *) = {
-	[ SIGTRAP ] relay_signal,
-	[ SIGFPE ] relay_signal,
-	[ SIGILL ] relay_signal,
-	[ SIGBUS ] bus_handler,
-	[ SIGSEGV] segv_handler,
-	[ SIGIO ] sigio_handler,
-	[ SIGVTALRM ] timer_handler,
-	[ SIGALRM ] timer_handler,
+struct signal_info {
+	void (*handler)(int, struct uml_pt_regs *);
+	int is_irq;
 };
 
-void irq_handler_common(int sig, struct sigcontext *sc)
+static struct signal_info sig_info[] = {
+	[ SIGTRAP ] { handler :		relay_signal,
+		      is_irq :		0 },
+	[ SIGFPE ] { handler :		relay_signal,
+		     is_irq :		0 },
+	[ SIGILL ] { handler :		relay_signal,
+		     is_irq :		0 },
+	[ SIGBUS ] { handler :		bus_handler,
+		     is_irq :		0 },
+	[ SIGSEGV] { handler :		segv_handler,
+		     is_irq :		0 },
+	[ SIGIO ] { handler :		sigio_handler,
+		    is_irq :		1 },
+	[ SIGVTALRM ] { handler :	timer_handler,
+			is_irq :	1 },
+	[ SIGALRM ] { handler :		timer_handler,
+		      is_irq :		1 },
+	[ SIGUSR2 ] { handler :		syscall_handler,
+		      is_irq :		0 },
+};
+
+void sig_handler_common(int sig, struct sigcontext *sc)
 {
 	struct uml_pt_regs save_regs, *r;
-	int save_errno = errno, save_timer = kern_timer_on, save_user;
+	struct signal_info *info;
+	int save_errno = errno, save_timer = kern_timer_on, is_user;
 
-	save_user = user_context(SC_SP(sc));
 	unprotect_kernel_mem();
+
 	r = (struct uml_pt_regs *) TASK_REGS(get_current());
 	save_regs = *r;
-	r->is_user = save_user;
-	r->syscall = -1;
+	is_user = user_context(SC_SP(sc));
+	r->is_user = is_user;
 	r->sc = sc;
-	if(save_user) kern_timer_on = 1;
+	if(sig != SIGUSR2) r->syscall = -1;
+
 	change_sig(SIGUSR1, 1);
-	(*handlers[sig])(sig, r);
-	if(save_user){
+	info = &sig_info[sig];
+	if(!info->is_irq) unblock_signals();
+
+	(*info->handler)(sig, r);
+
+	kern_timer_on = save_timer;
+	if(is_user){
 		interrupt_end();
 		block_signals();
 		change_sig(SIGUSR1, 0);
@@ -474,41 +496,12 @@ void irq_handler_common(int sig, struct sigcontext *sc)
 	}
 	*r = save_regs;
 	errno = save_errno;
-	kern_timer_on = save_timer;
-	if(save_user) protect_kernel_mem();
-}
-
-void irq_handler(int sig, struct sigcontext sc)
-{
-	irq_handler_common(sig, &sc);
+	if(is_user) protect_kernel_mem();
 }
 
 void sig_handler(int sig, struct sigcontext sc)
 {
-	struct uml_pt_regs save_regs, *r;
-	int save_errno = errno, save_timer = kern_timer_on, save_user;
-
-	save_user = user_context(SC_SP(&sc));
-	unprotect_kernel_mem();
-	r = (struct uml_pt_regs *) TASK_REGS(get_current());
-	save_regs = *r;
-	r->is_user = save_user;
-	r->syscall = -1;
-	r->sc = &sc;
-	if(save_user) kern_timer_on = 1;
-	change_sig(SIGUSR1, 1);
-	unblock_signals();
-	(*handlers[sig])(sig, r);
-	if(save_user){
-		interrupt_end();
-		block_signals();
-		change_sig(SIGUSR1, 0);
-		set_user_mode(NULL);
-	}
-	*r = save_regs;
-	errno = save_errno;
-	kern_timer_on = save_timer;
-	if(save_user) protect_kernel_mem();
+	sig_handler_common(sig, &sc);
 }
 
 extern int timer_irq_inited, missed_ticks;
@@ -527,7 +520,7 @@ void alarm_handler(int sig, struct sigcontext sc)
 	user = user_context(SC_SP(&sc));
 	if(!user && !kern_timer_on) return;
 	if(!user && jail_timer_off) return;
-	irq_handler_common(sig, &sc);
+	sig_handler_common(sig, &sc);
 }
 
 void do_longjmp(void *p)

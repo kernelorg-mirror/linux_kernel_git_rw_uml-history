@@ -106,14 +106,13 @@ void set_init_pid(int pid)
 		      err);
 }
 
-int set_user_mode(void *t, int protect_mem)
+int set_user_mode(void *t)
 {
 	struct task_struct *task;
 
 	task = t ? t : current;
 	if(task->thread.tracing) return(1);
 	task->thread.request.op = OP_TRACE_ON;
-	if(protect_mem) protect_kernel_mem(1);
 	os_usr1_process(os_getpid());
 	return(0);
 }
@@ -128,11 +127,13 @@ int is_tracing(void *t)
 	return (((struct task_struct *) t)->thread.tracing);
 }
 
-unsigned long alloc_stack(int order)
+unsigned long alloc_stack(int order, int atomic)
 {
 	unsigned long page;
+	int flags = GFP_KERNEL;
 
-	if((page = __get_free_pages(GFP_KERNEL, order)) == 0)
+	if(atomic) flags |= GFP_ATOMIC;
+	if((page = __get_free_pages(flags, order)) == 0)
 		return(0);
 	stack_protections(page);
 	return(page);
@@ -167,6 +168,7 @@ static int new_thread_proc(void *stack)
 	block_signals();
 	init_new_thread(stack, new_thread_handler);
 	os_usr1_process(os_getpid());
+	return(0);
 }
 
 int kernel_thread(int (*fn)(void *), void * arg, unsigned long flags)
@@ -262,7 +264,7 @@ void *_switch_to(void *prev, void *next)
 	return(current->thread.prev_sched);
 }
 
-void ret_from_sys_call(void)
+void interrupt_end(void)
 {
 	if(current->need_resched) schedule();
 	if(current->sigpending != 0) do_signal(0);
@@ -280,6 +282,17 @@ void exit_thread(void)
 	unprotect_stack((unsigned long) current);
 }
 
+/* Signal masking - signals are blocked at the start of fork_tramp.  They
+ * are re-enabled when finish_fork_handler is entered by fork_tramp hitting
+ * itself with a SIGUSR1.  set_user_mode has to be run with SIGUSR1 off,
+ * so it is blocked before it's called.  They are re-enabled on sigreturn
+ * despite the fact that they were blocked when the SIGUSR1 was issued because
+ * copy_thread copies the parent's signcontext, including the signal mask
+ * onto the signal frame.
+ */
+
+extern int hit_me;
+
 void finish_fork_handler(int sig)
 {
 	current->thread.regs.regs.sc = (void *) (&sig + 1);
@@ -294,7 +307,9 @@ void finish_fork_handler(int sig)
 	current->thread.prev_sched = NULL;
 
 	free_page(current->thread.temp_stack);
-	set_user_mode(current, 1);
+	block_signals();
+	change_sig(SIGUSR1, 0);
+	set_user_mode(current);
 }
 
 void *get_current(void)
@@ -349,7 +364,7 @@ int copy_thread(int nr, unsigned long clone_flags, unsigned long sp,
 		return(err);
 	}
 
-	stack = alloc_stack(0);
+	stack = alloc_stack(0, 0);
 	if(stack == 0){
 		printk(KERN_ERR "copy_thread : failed to allocate "
 		       "temporary stack\n");
@@ -538,12 +553,6 @@ void disable_hlt(void)
 
 extern int signal_frame_size;
 
-void interrupt_end(void)
-{
-	if(current->need_resched) schedule();
-	do_signal(0);
-}
-
 void *um_kmalloc(int size)
 {
 	return(kmalloc(size, GFP_KERNEL));
@@ -661,18 +670,11 @@ __uml_setup("jail", jail_setup,
 "    Enables the protection of kernel memory from processes.\n\n"
 );
 
-static void mprotect_kernel_mem(int w, int delay_signals)
+static void mprotect_kernel_mem(int w)
 {
-	unsigned long start, end, flags = 0;
-	int alrm = 0, vtalrm = 0;
+	unsigned long start, end;
 
 	if(!jail || (current == &init_task)) return;
-
-	if(delay_signals){
-		local_irq_save(flags);
-		alrm = change_sig(SIGALRM, 0);
-		vtalrm = change_sig(SIGVTALRM, 0);
-	}
 
 	start = (unsigned long) current + PAGE_SIZE;
 	end = (unsigned long) current + PAGE_SIZE * 4;
@@ -692,22 +694,20 @@ static void mprotect_kernel_mem(int w, int delay_signals)
 	protect(start, end - start, 1, w, 1, 1);
 
 	mprotect_kernel_vm(w);
-
-	if(delay_signals){
-		local_irq_restore(flags);
-		change_sig(SIGALRM, alrm);
-		change_sig(SIGVTALRM, vtalrm);
-	}
 }
 
-void unprotect_kernel_mem(int delay_signals)
+int jail_timer_off = 0;
+
+void unprotect_kernel_mem(void)
 {
-	mprotect_kernel_mem(1, delay_signals);
+	mprotect_kernel_mem(1);
+	jail_timer_off = 0;
 }
 
-void protect_kernel_mem(int delay_signals)
+void protect_kernel_mem(void)
 {
-	mprotect_kernel_mem(0, delay_signals);
+	jail_timer_off = 1;
+	mprotect_kernel_mem(0);
 }
 
 void *get_init_task(void)
@@ -742,6 +742,11 @@ int smp_sigio_handler(void)
 	if (hard_smp_processor_id() != 0) return(1);
 #endif
 	return(0);
+}
+
+int um_in_interrupt(void)
+{
+	return(in_interrupt());
 }
 
 /*
