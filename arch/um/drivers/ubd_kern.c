@@ -698,6 +698,7 @@ static int ubd_open_dev(struct ubd *dev)
 	struct openflags flags;
 	int err, create_cow, *create_ptr;
 
+	dev->openflags = dev->boot_openflags;
 	create_cow = 0;
 	create_ptr = (dev->cow.file != NULL) ? &create_cow : NULL;
 	dev->fd = open_ubd_file(dev->file, &dev->openflags, &dev->cow.file,
@@ -766,8 +767,6 @@ static int ubd_open(struct inode *inode, struct file *filp)
 		goto out;
 
 	if(dev->count == 0){
-		dev->openflags = dev->boot_openflags;
-
 		err = ubd_open_dev(dev);
 		if(err){
 			printk(KERN_ERR "ubd%d: Can't open \"%s\": "
