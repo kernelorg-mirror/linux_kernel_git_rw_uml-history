@@ -243,11 +243,11 @@ int signals(int (*init_proc)(void *), void *sp)
 			case SIGCONT:
 				break;
 			case SIGSEGV:
-				tracing = 0;
-				break;
 			case SIGIO:
 			case SIGALRM:
 			case SIGVTALRM:
+				tracing = 0;
+				break;
 			case SIGFPE:
 			case SIGBUS:
 			case SIGILL:
