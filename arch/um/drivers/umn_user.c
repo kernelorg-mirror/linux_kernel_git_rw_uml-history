@@ -171,10 +171,16 @@ int open_umn_tty(int *orig_disc_out, int *slave_out, int *slipno_out)
   if(set_up_tty(sfd)) return(-1);
   disc = N_SLIP;
   sencap = 0;
-  if((ioctl(sfd, TIOCGETD, &orig_disc_out) < 0) ||
-     ((n = ioctl(sfd, TIOCSETD, &disc)) < 0) ||
-     (ioctl(sfd, SIOCSIFENCAP, &sencap) < 0)){
-    printk("Couldn't set up slip\n");
+  if(ioctl(sfd, TIOCGETD, &orig_disc_out) < 0){
+    printk("Failed to get existing line discipline - errno = %d\n");
+    return(-1);
+  }
+  if((n = ioctl(sfd, TIOCSETD, &disc)) < 0){
+    printk("Failed to set slip line discipline - errno = %d\n");
+    return(-1);
+  }
+  if(ioctl(sfd, SIOCSIFENCAP, &sencap) < 0){
+    printk("Couldn't set slip encapsulation - errno = %d\n");
     return(-1);
   }
   sprintf(slip_name, "sl%d", n);
@@ -187,13 +193,17 @@ int open_umn_tty(int *orig_disc_out, int *slave_out, int *slipno_out)
 static int ifconfig_addr_tramp(void *arg)
 {
   char *args[] = { "um_ifconfig", "-n", NULL, "192.168.0.254",
-		   "pointopoint", NULL, NULL };
+		   "pointopoint", NULL, "up", NULL };
   char **more_args;
 
   more_args = arg;
   args[2] = more_args[0];
   args[5] = more_args[1];
-  execvp("um_ifconfig", args);
+  execvp(args[0], args);
+  if(getuid() == 0){
+    args[0] = "ifconfig";
+    execvp(args[0], args);
+  }
   return(-1);
 }
 
