@@ -4,14 +4,6 @@
 
 extern void panic(char *fmt, ...);
 
-int root_fs_size = 0;
-
-int fhd_fs_size(int fd)
-{
-  if(root_fs_size == 0) panic("root_fs_size is 0");
-  return(root_fs_size);
-}
-
 int open_fhd_fs(char *file)
 {
   return(open(file, O_RDWR, 0));

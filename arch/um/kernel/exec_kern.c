@@ -31,14 +31,11 @@ static void add_kernel_vma(struct task_struct *task)
   }
 }
 
-struct vm_area_struct last_checked_vma;
-
 static void check_vma(unsigned long addr)
 {
   struct vm_area_struct *vma;
 
   vma = find_vma(current->mm, addr);
-  if(vma != NULL) last_checked_vma = *vma;
   if((vma == NULL) || (vma->vm_start > addr)) force_sigbus();
 }
 
@@ -56,7 +53,6 @@ void start_thread(struct pt_regs * regs, unsigned long eip, unsigned long esp)
   current->thread.request.op = OP_EXEC;
   current->thread.request.u.exec.ip = eip;
   current->thread.request.u.exec.sp = esp;
-  usr1_pid(getpid());
 }
 
 void kern_finish_exec(void *task, unsigned long ip, unsigned long sp, int pid)
@@ -80,7 +76,8 @@ static int execve1(char *file, char **argv, char **env)
 
 int um_execve(char *file, char **argv, char **env)
 {
-  execve1(file, argv, env);
+  if(execve1(file, argv, env) == 0)
+    usr1_pid(getpid());
   return(-1);
 }
 
@@ -97,5 +94,6 @@ int sys_execve(char *file, char **argv, char **env)
   putname(filename);
 out:
   unlock_kernel();
+  if(error == 0) usr1_pid(getpid());
   return(error);
 }

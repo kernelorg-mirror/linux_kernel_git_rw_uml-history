@@ -67,8 +67,3 @@ int ssl_thread(unsigned long sp)
   register_pid(pid, 0);
   return(pid);
 }
-
-void set_termios(int fd, int iflag, int oflag, int cflag, int lflag, 
-		 char *cc)
-{
-}

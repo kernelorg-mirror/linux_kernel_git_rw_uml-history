@@ -5,7 +5,6 @@
 
 /* XXX These need to be per-cpu */
 
-static sigset_t all_mask;
 static sigset_t none_mask;
 static sigset_t handled_mask;
 
@@ -30,7 +29,6 @@ void restore_sigmask(unsigned long flags)
 void signal_init(void)
 {
   sigemptyset(&none_mask);
-  sigfillset(&all_mask);
   sigprocmask(SIG_SETMASK, &none_mask, &handled_mask);
 }
 

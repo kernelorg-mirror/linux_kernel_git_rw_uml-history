@@ -16,7 +16,7 @@
 
 static void signal_segv(int sig)
 {
-  printk("Seg fault in signals\n");
+  write(2, "Seg fault in signals\n", strlen("Seg fault in signals\n"));
   stop();
 }
 
@@ -108,8 +108,12 @@ int signals(void *arg)
       gettimeofday(&signal_record[signal_index].time, NULL);
       signal_record[signal_index].addr = 0;
       signal_record[signal_index++].signal = sig;
+#ifdef __SMP__
       proc_id = pid_to_processor_id(pid);
       task = cpu_tasks[proc_id].task;
+#else
+      task = get_current_task();
+#endif
       tracing = is_tracing(task);
       want_tracing = get_want_tracing(task);
       switch(sig){
@@ -143,8 +147,8 @@ int signals(void *arg)
       case SIGVTALRM:
 	/* XXX this causes interrupts to be lost */
 	if(sigs_blocked(task)){
-	  extern int blocked_sigs;
-	  blocked_sigs++;
+	  extern int blocked_timers;
+	  blocked_timers++;
 	  if(tracing != 0) cont_type = PTRACE_SYSCALL;
 	  else cont_type = PTRACE_CONT;
 	  if(ptrace(cont_type, pid, 0, 0) < 0){
@@ -173,11 +177,16 @@ int nsegfaults = 0;
 
 static void segv_handler(struct sigcontext_struct *sc)
 {
-  nsegfaults++;
-  segfault_record[segfault_index].address = sc->cr2;
-  segfault_record[segfault_index].pid = getpid();
-  segfault_record[segfault_index++].is_write = sc->err & 2;
+  int index;
+
+  lock_trap();
+  index = segfault_index++;
   if(segfault_index == 1024) segfault_index = 0;
+  unlock_trap();
+  nsegfaults++;
+  segfault_record[index].address = sc->cr2;
+  segfault_record[index].pid = getpid();
+  segfault_record[index].is_write = sc->err & 2;
   segv(sc->cr2, sc->err & 2);
 }
 

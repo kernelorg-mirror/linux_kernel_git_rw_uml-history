@@ -14,15 +14,6 @@
 
 #define _BLOCKABLE (~(_S(SIGKILL) | _S(SIGSTOP)))
 
-struct {
-  int syscall;
-  int res;
-  int again;
-  struct task_struct *task;
-} deliver_record[1024];
-
-int ndelivers = 0;
-
 void deliver_signals(void *t)
 {
   struct task_struct *task;
@@ -35,10 +26,6 @@ void deliver_signals(void *t)
     signal = task->thread.signals[i].signal;
     handler = task->thread.signals[i].handler;
     task->thread.npending--;
-    deliver_record[ndelivers].syscall = task->thread.syscall.id;
-    deliver_record[ndelivers].res = task->thread.syscall.result;
-    deliver_record[ndelivers].again = task->thread.syscall.again;
-    deliver_record[ndelivers++].task = task;
     signal_handler(task, handler, signal);
   }
   sigdelsetmask(&task->thread.saved_sigs, ~_BLOCKABLE);

@@ -26,12 +26,6 @@ static struct {
   struct tty_struct *tty;
 } private[NR_PORTS];
 
-static char input[1024];
-static int input_index = 0;
-
-static char output[1024];
-static int output_index = 0;
-
 void ssl_receive_char(int fd, char ch)
 {
   struct tty_struct *tty;
@@ -52,8 +46,6 @@ void ssl_receive_char(int fd, char ch)
   tty->flip.count++;
   *tty->flip.flag_buf_ptr++ = 0;
   *tty->flip.char_buf_ptr++ = ch;
-  input[input_index++] = ch;
-  if(input_index == 1024) input_index = 0;
   tty_flip_buffer_push(tty);
 }
 
@@ -102,8 +94,6 @@ static void ssl_put_char(struct tty_struct *tty, unsigned char ch)
 	  panic("Bad tty in ssl_put_char");
 	if(private[line].master_fd == -1)
 	  panic("tty not opened in ssl_put_char");
-	output[output_index++] = ch;
-	if(output_index == 1024) output_index = 0;
 	write(private[line].master_fd, &ch, sizeof(ch));
 }
 
@@ -160,26 +150,9 @@ static void ssl_unthrottle(struct tty_struct * tty)
         KERN_UNTESTED();
 }
 
-static int tty_to_fd(struct tty_struct *tty)
-{
-        int i;
-
-	for(i=0;i<NR_PORTS;i++){
-	        if(private[i].tty == tty) return(private[i].master_fd);
-	}
-	panic("tty_to_fd failed");
-	return(-1);
-}
-
 static void ssl_set_termios(struct tty_struct *tty, 
 			    struct termios *old_termios)
 {
-        int fd;
-
-        fd = tty_to_fd(tty);
-        set_termios(fd, tty->termios->c_iflag, tty->termios->c_oflag, 
-		    tty->termios->c_cflag, tty->termios->c_lflag, 
-		    tty->termios->c_cc);
 }
 
 static void ssl_stop(struct tty_struct *tty)
