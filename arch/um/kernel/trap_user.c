@@ -20,6 +20,7 @@
 #include "user_util.h"
 #include "kern_util.h"
 #include "user.h"
+#include "process.h"
 #include "sysdep/sigcontext.h"
 
 static void signal_segv(int sig)
@@ -43,7 +44,7 @@ static int signal_tramp(void *arg)
 	if(ptrace(PTRACE_TRACEME, 0, 0, 0) < 0)
 		panic("ptrace PTRACE_TRACEME failed");
 	signal(SIGUSR1, SIG_IGN);
-	signal(SIGSEGV, sig_handler);
+	signal(SIGSEGV, (__sighandler_t) sig_handler);
 	set_timers(0);
 	set_cmdline("(idle thread)");
 	set_init_pid(getpid());
@@ -314,15 +315,13 @@ static void (*handlers[])(int, void *, int) = {
 	[ SIGALRM ] timer_handler
 };
 
-void irq_handler(int sig)
+void irq_handler(int sig, struct sigcontext sc)
 {
-	struct sigcontext_struct *sc;
 	int user_mode, save_errno = errno;
 
-	sc = (struct sigcontext_struct *) (&sig + 1);
-	user_mode = user_context(SC_SP(sc));
+	user_mode = user_context(SC_SP(&sc));
 	change_sig(SIGUSR1, 1);
-	(*handlers[sig])(sig, sc, user_mode);
+	(*handlers[sig])(sig, &sc, user_mode);
 	if(user_mode) interrupt_end();
 	block_signals();
 	change_sig(SIGUSR1, 0);
@@ -330,16 +329,14 @@ void irq_handler(int sig)
 	errno = save_errno;
 }
 
-void sig_handler(int sig)
+void sig_handler(int sig, struct sigcontext sc)
 {
-	struct sigcontext_struct *sc;
 	int user_mode, save_errno = errno;
 
-	sc = (struct sigcontext_struct *) (&sig + 1);
-	user_mode = user_context(SC_SP(sc));
+	user_mode = user_context(SC_SP(&sc));
 	change_sig(SIGUSR1, 1);
 	unblock_signals();
-	(*handlers[sig])(sig, sc, user_mode);
+	(*handlers[sig])(sig, &sc, user_mode);
 	if(user_mode){
 		interrupt_end();
 		block_signals();

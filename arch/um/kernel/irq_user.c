@@ -14,6 +14,7 @@
 #include "user_util.h"
 #include "kern_util.h"
 #include "user.h"
+#include "process.h"
 
 struct irq_fd {
 	struct irq_fd *next;
@@ -146,10 +147,10 @@ void init_irq_signals(int on_sigstack)
 	int flags;
 
 	flags = on_sigstack ? SA_ONSTACK : 0;
-	set_handler(SIGVTALRM, irq_handler, flags, SIGUSR1, SIGVTALRM, 
-		    SIGALRM, SIGIO, SIGUSR2, -1);
-	set_handler(SIGIO, irq_handler, flags, SIGUSR1, SIGVTALRM,
-		    SIGALRM, SIGIO, SIGUSR2, -1);
+	set_handler(SIGVTALRM, (__sighandler_t) irq_handler, flags, SIGUSR1, 
+		    SIGVTALRM, SIGALRM, SIGIO, SIGUSR2, -1);
+	set_handler(SIGIO, (__sighandler_t) irq_handler, flags, SIGUSR1, 
+		    SIGVTALRM, SIGALRM, SIGIO, SIGUSR2, -1);
 }
 
 /*

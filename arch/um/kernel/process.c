@@ -22,6 +22,7 @@
 #include "user_util.h"
 #include "kern_util.h"
 #include "user.h"
+#include "process.h"
 #include "sysdep/ptrace.h"
 
 void stop_pid(int pid)
@@ -81,12 +82,12 @@ void init_new_thread(void *sig_stack, void (*usr1_handler)(int))
 		set_sigstack(sig_stack);
 		flags = SA_ONSTACK;
 	}
-	set_handler(SIGSEGV, sig_handler, flags, SIGVTALRM, SIGUSR1, 
-		    SIGALRM, SIGIO, -1);
-	set_handler(SIGTRAP, sig_handler, flags, SIGVTALRM, SIGUSR1, 
-		    SIGALRM, SIGIO, -1);
-	set_handler(SIGFPE, sig_handler, flags, SIGVTALRM, SIGUSR1, 
-		    SIGALRM, SIGIO, -1);
+	set_handler(SIGSEGV, (__sighandler_t) sig_handler, flags, SIGVTALRM, 
+		    SIGUSR1, SIGALRM, SIGIO, -1);
+	set_handler(SIGTRAP, (__sighandler_t) sig_handler, flags, SIGVTALRM, 
+		    SIGUSR1, SIGALRM, SIGIO, -1);
+	set_handler(SIGFPE, (__sighandler_t) sig_handler, flags, SIGVTALRM, 
+		    SIGUSR1, SIGALRM, SIGIO, -1);
 	set_handler(SIGUSR2, process_stack_handler, SA_NODEFER, SIGUSR1, -1);
 	change_sig(SIGUSR2, 1);
 	if(usr1_handler) set_handler(SIGUSR1, usr1_handler, flags, -1);
@@ -262,18 +263,16 @@ int get_one_stack(char **stack_out, struct sys_pt_regs *regs_out)
 		perror("get_one_stack : couldn't start thread");
 		exit(1);
 	}
+	wait_for_stop(pid, SIGSTOP, PTRACE_CONT);
 	if(ptrace(PTRACE_ATTACH, pid, 0, 0) < 0){
 		perror("get_one_stack : couldn't attach to child");
 		exit(1);
 	}
-	wait_for_stop(pid, SIGSTOP, PTRACE_CONT);
-	ptrace(PTRACE_CONT, pid, 0, 0);
-	wait_for_stop(pid, SIGSTOP, PTRACE_CONT);
 	if(ptrace_getregs(pid, regs_out) < 0){
 		perror("get_one_stack : couldn't get registers");
 		exit(1);
 	}
-	sp = regs_out->regs[UESP];
+	sp = UM_SP(regs_out);
 	sp &= ~sizeof(unsigned long);
 	while(sp < (unsigned long) stack + page_size()){
 		*((unsigned long *) sp) = ptrace(PTRACE_PEEKDATA, pid, 
@@ -282,7 +281,7 @@ int get_one_stack(char **stack_out, struct sys_pt_regs *regs_out)
 	}
 	ptrace(PTRACE_KILL, pid, 0, 0);
 	waitpid(pid, NULL, 0);
-	n = page_size() - (regs_out->regs[UESP] & ~page_mask());
+	n = page_size() - (UM_SP(regs_out) & ~page_mask());
 	*stack_out = stack;
 	
 	return(n);
