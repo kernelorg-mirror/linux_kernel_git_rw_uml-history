@@ -114,7 +114,7 @@ int activate_fd(int irq, int fd, int type, void *dev_id)
 	struct pollfd *tmp_pfd;
 	struct irq_fd *new_fd, *irq_fd;
 	unsigned long flags;
-	int pid, events, err, n;
+	int pid, events, err, n, size;
 
 	pid = os_getpid();
 	err = os_set_fd_async(fd, pid);
@@ -142,6 +142,15 @@ int activate_fd(int irq, int fd, int type, void *dev_id)
 	 * be changed from interrupt handlers.  The stuff above is done 
 	 * outside the lock because it allocates memory.
 	 */
+
+	/* Actually, it only looks like it can be called from interrupt
+	 * context.  The culprit is reactivate_fd, which calls 
+	 * maybe_sigio_broken, which calls write_sigio_workaround,
+	 * which calls activate_fd.  However, write_sigio_workaround should
+	 * only be called once, at boot time.  That would make it clear that
+	 * this is called only from process context, and can be locked with
+	 * a semaphore.
+	 */
 	flags = irq_lock();
 	for(irq_fd = active_fds; irq_fd != NULL; irq_fd = irq_fd->next){
 		if((irq_fd->fd == fd) && (irq_fd->type == type)){
@@ -152,9 +161,6 @@ int activate_fd(int irq, int fd, int type, void *dev_id)
 		}
 	}
 
-	*last_irq_ptr = new_fd;
-	last_irq_ptr = &new_fd->next;
-
 	n = pollfds_num;
 	if(n == pollfds_size){
 		while(1){
@@ -164,7 +170,8 @@ int activate_fd(int irq, int fd, int type, void *dev_id)
 			 * the buffer and try again.
 			 */
 			irq_unlock(flags);
-			tmp_pfd = um_kmalloc(pollfds_num * sizeof(pollfds[0]));
+			size = (pollfds_num + 1) * sizeof(pollfds[0]);
+			tmp_pfd = um_kmalloc(size);
 			flags = irq_lock();
 			if(tmp_pfd == NULL)
 				goto out_unlock;
@@ -178,15 +185,19 @@ int activate_fd(int irq, int fd, int type, void *dev_id)
 			kfree(pollfds);
 		}
 		pollfds = tmp_pfd;
-		pollfds_num++;
-		pollfds_size = pollfds_num;
+		pollfds_size++;
 	}
 
 	if(type == IRQ_WRITE) events = 0;
 
-	pollfds[pollfds_num - 1] = ((struct pollfd) { fd :	fd,
-						      events :	events,
-						      revents :	0 });
+	pollfds[pollfds_num] = ((struct pollfd) { fd :	fd,
+						  events :	events,
+						  revents :	0 });
+	pollfds_num++;
+
+	*last_irq_ptr = new_fd;
+	last_irq_ptr = &new_fd->next;
+
 	irq_unlock(flags);
 
 	/* This calls activate_fd, so it has to be outside the critical
