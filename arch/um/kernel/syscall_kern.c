@@ -1249,6 +1249,15 @@ int have_syscall_result(void *t, long *result_out, int *again_out)
   else return(0);
 }
 
+void set_have_result(void *t)
+{
+  struct task_struct *task;
+
+  if(t == NULL) task = current;
+  else task = t;
+  task->thread.syscall.have_result = 1;
+}
+
 int current_syscall(void *t, unsigned long *args_out)
 {
   struct task_struct *task;
