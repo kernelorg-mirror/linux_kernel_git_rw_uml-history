@@ -34,23 +34,23 @@ unsigned long segv(unsigned long address, unsigned long ip, int is_write,
 	pmd_t *pmd;
 	pte_t *pte;
 	unsigned long page;
-	int ok;
 
 	if((address >= start_vm) && (address < end_vm)){
 		flush_tlb_kernel_vm();
 		return(0);
 	}
 	if(mm == NULL) panic("Segfault with no mm");
+	si.si_code = SEGV_MAPERR;
 	down_read(&mm->mmap_sem);
 	vma = find_vma(mm, address);
-	ok = 1;
-	if(!vma) ok = 0;
-	else if(is_write && !(vma->vm_flags & VM_WRITE)) ok = 0;
-	else if(vma->vm_start > address){
-		if((vma->vm_flags & VM_STACK_FLAGS) != VM_STACK_FLAGS) ok = 0;
-		else if(expand_stack(vma, address)) ok = 0;
-	}
-	if(!ok) goto bad;
+	if(!vma) goto bad;
+	else if(vma->vm_start <= address) goto good_area;
+	else if(!(vma->vm_flags & VM_GROWSDOWN)) goto bad;
+	else if(expand_stack(vma, address)) goto bad;
+
+ good_area:
+	si.si_code = SEGV_ACCERR;
+	if(is_write && !(vma->vm_flags & VM_WRITE)) goto bad;
 	page = address & PAGE_MASK;
 	if(page == (unsigned long) current + PAGE_SIZE)
 		panic("Kernel stack overflow");
@@ -96,7 +96,6 @@ unsigned long segv(unsigned long address, unsigned long ip, int is_write,
 		panic("Kernel mode fault at addr 0x%lx, ip 0x%lx", 
 		      address, ip);
 	si.si_signo = SIGSEGV;
-	si.si_code = SEGV_ACCERR;
 	si.si_addr = (void *) address;
 	current->thread.cr2 = address;
 	current->thread.err = is_write;
