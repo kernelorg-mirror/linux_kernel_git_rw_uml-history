@@ -110,6 +110,7 @@ extern void write_sigio_workaround(int fd);
 extern void arch_check_bugs(void);
 extern int arch_handle_signal(int sig, struct uml_pt_regs *regs);
 extern int file_size(char *file, long long *size_out);
+extern void user_time_init(void);
 
 #endif
 

@@ -64,6 +64,13 @@ void idle_timer(void)
 	set_interval(ITIMER_REAL);
 }
 
+void user_time_init(void)
+{
+	if(signal(SIGVTALRM, (__sighandler_t) alarm_handler) == SIG_ERR)
+		panic("Couldn't set SIGVTALRM handler");
+	set_interval(ITIMER_VIRTUAL);
+}
+
 void time_init(void)
 {
 	if(signal(SIGVTALRM, boot_timer_handler) == SIG_ERR)
@@ -73,12 +80,8 @@ void time_init(void)
 
 void set_timers(int set_signal)
 {
-	if(set_signal){
-		if(signal(SIGVTALRM, 
-			  (__sighandler_t) alarm_handler) == SIG_ERR)
-			panic("Couldn't set SIGVTALRM handler");
+	if(set_signal)
 		set_interval(ITIMER_VIRTUAL);
-	}
 	if(setitimer(ITIMER_PROF, &profile_interval, NULL) == -1)
 		panic("setitimer ITIMER_PROF failed - errno = %d\n", errno);
 }

@@ -117,6 +117,7 @@ int __init timer_init(void)
 {
 	int err;
 
+	user_time_init();
 	if((err = request_irq(TIMER_IRQ, um_timer, SA_INTERRUPT, "timer", 
 			      NULL)) != 0)
 		printk(KERN_ERR "timer_init : request_irq failed - "
