@@ -32,6 +32,7 @@ struct port_dev {
 	struct port_list *port;
 	int fd;
 	int helper_pid;
+	int telnetd_pid;
 };
 
 struct connection {
@@ -39,6 +40,7 @@ struct connection {
 	int fd;
 	int helper_pid;
 	int socket[2];
+	int telnetd_pid;
 	struct port_list *port;
 };
 
@@ -66,9 +68,9 @@ static void port_interrupt(int irq, void *data, struct pt_regs *regs)
 {
 	struct port_list *port = data;
 	struct connection *conn;
-	int fd, socket[2];
+	int fd, socket[2], pid;
 
-	fd = port_connection(port->fd, socket);
+	fd = port_connection(port->fd, socket, &pid);
 	if(fd < 0){
 		printk("port_connection returned %d\n", -fd);
 		goto out;
@@ -83,6 +85,7 @@ static void port_interrupt(int irq, void *data, struct pt_regs *regs)
 		{ list :	LIST_HEAD_INIT(conn->list),
 		  fd :		fd,
 		  socket : 	{ socket[0], socket[1] },
+		  telnetd_pid :	pid,
 		  port :	port });
 
 	if(um_request_irq(TELNETD_IRQ, socket[0], IRQ_READ, pipe_interrupt, 
@@ -99,6 +102,7 @@ static void port_interrupt(int irq, void *data, struct pt_regs *regs)
 	kfree(conn);
  out_close:
 	os_close_file(fd);
+	if(pid != -1) os_kill_process(pid);
  out:
 	reactivate_fd(port->fd, ACCEPT_IRQ);
 } 
@@ -167,7 +171,9 @@ void port_remove_dev(void *d)
 	struct port_dev *dev = d;
 
 	if(dev->helper_pid != -1)
-		kill(dev->helper_pid, SIGKILL);
+		os_kill_process(dev->helper_pid);
+	if(dev->telnetd_pid != -1)
+		os_kill_process(dev->telnetd_pid);
 	dev->helper_pid = -1;
 }
 
@@ -221,6 +227,7 @@ int port_wait(void *data)
 
 	dev->fd = conn->fd;
 	dev->helper_pid = conn->helper_pid;
+	dev->telnetd_pid = conn->telnetd_pid;
 	kfree(conn);
 
 	return(dev->fd);
@@ -230,7 +237,8 @@ void port_kern_free(void *d)
 {
 	struct port_dev *dev = d;
 
-	if(dev->helper_pid != -1) kill(dev->helper_pid, SIGKILL);
+	if(dev->helper_pid != -1) os_kill_process(dev->telnetd_pid);
+	if(dev->telnetd_pid != -1) os_kill_process(dev->telnetd_pid);
 	kfree(dev);
 }
 

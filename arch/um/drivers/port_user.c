@@ -147,7 +147,7 @@ void port_pre_exec(void *arg)
 	close(data->pipe_fd);
 }
 
-int port_connection(int fd, int *socket)
+int port_connection(int fd, int *socket, int *pid_out)
 {
 	int new, err;
 	char *argv[] = { "/usr/sbin/in.telnetd", "-L", 
@@ -166,6 +166,7 @@ int port_connection(int fd, int *socket)
 	err = run_helper(port_pre_exec, &data, argv, NULL);
 	if(err < 0) goto out_shutdown;
 
+	*pid_out = err;
 	return(new);
 
  out_shutdown:
