@@ -4,4 +4,4 @@
 #
 
 SUBDIRS += $(ARCH_DIR)/os-$(OS)/drivers
-LIBS += $(ARCH_DIR)/os-$(OS)/drivers/drivers.o
+DRIVERS += $(ARCH_DIR)/os-$(OS)/drivers/drivers.o
