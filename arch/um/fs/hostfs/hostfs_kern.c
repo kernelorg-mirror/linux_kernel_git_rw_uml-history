@@ -356,20 +356,21 @@ static struct inode *get_inode(struct super_block *sb, struct dentry *dentry,
 {
 	struct inode *inode;
 	char *name;
-	int type, err = 0, rdev;
+	int type, err = -ENOMEM, rdev;
 
 	inode = get_empty_inode();
-	if(inode == NULL) return(NULL);
+	if(inode == NULL) 
+		goto out;
+
 	inode->u.hostfs_i.host_filename = NULL;
 	inode->u.hostfs_i.fd = -1;
 	inode->u.hostfs_i.mode = 0;
-	if(error) *error = 0;
 	insert_inode_hash(inode);
 	if(dentry){
 		name = dentry_name(dentry, 0);
 		if(name == NULL){
 			err = -ENOMEM;
-			goto out;
+			goto out_put;
 		}
 		type = file_type(name, &rdev);
 		kfree(name);
@@ -377,6 +378,7 @@ static struct inode *get_inode(struct super_block *sb, struct dentry *dentry,
 	else type = HOSTFS_DIR;
 	inode->i_sb = sb;
 
+	err = 0;
 	if(type == HOSTFS_SYMLINK)
 		inode->i_op = &page_symlink_inode_operations;
 	else if(type == HOSTFS_DIR)
@@ -404,9 +406,11 @@ static struct inode *get_inode(struct super_block *sb, struct dentry *dentry,
 		break;
 	}
 	
+	if(error) *error = err;
 	return(inode);
- out:
+ out_put:
 	iput(inode);
+ out:
 	if(error) *error = err;
 	return(NULL);
 }
@@ -720,7 +724,7 @@ static struct address_space_operations hostfs_link_aops = {
 static struct super_block *hostfs_read_super_common(struct super_block *sb, 
 						    char *data)
 {
-	struct inode * root_inode;
+	struct inode *root_inode;
 	char *name;
 
 	sb->s_blocksize = 1024;
@@ -732,17 +736,20 @@ static struct super_block *hostfs_read_super_common(struct super_block *sb,
 	if(name == NULL) return(NULL);
 	strcpy(name, data);
 	root_inode = get_inode(sb, NULL, NULL);
-	if(root_inode == NULL){
-		kfree(name);
-		return(NULL);
-	}
+	if(root_inode == NULL)
+		goto out_free;
+
 	root_inode->u.hostfs_i.host_filename = name;
 	sb->s_root = d_alloc_root(root_inode);
-	if(read_inode(root_inode)){
-		iput(root_inode);
-		return(NULL);
-	}
+	if(read_inode(root_inode))
+		goto out_put;
 	return(sb);
+
+ out_free:
+	kfree(name);
+ out_put:
+	iput(root_inode);
+	return(NULL);
 }
 
 struct super_block *hostfs_read_super(struct super_block *sb, void *data, 
