@@ -11,6 +11,7 @@ extern int printk(char *fmt, ...);
 extern void schedule(void);
 extern void *kmalloc(int size, int flags);
 extern void kfree(void *ptr);
+extern int in_aton(char *str);
 
 #endif
 
