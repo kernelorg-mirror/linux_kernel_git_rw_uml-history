@@ -30,7 +30,6 @@ void segv(unsigned long address, unsigned long ip, int is_write, int is_user)
 	static int last_is_write = 0, last_nsyscalls;
 	static struct task_struct *last_task = NULL;
 
-	if(is_user) current->thread.finishing_trap = 1;
 	down(&mm->mmap_sem);
 	vma = find_vma(mm, address);
 	ok = 1;
@@ -41,6 +40,9 @@ void segv(unsigned long address, unsigned long ip, int is_write, int is_user)
 			ok = 0;
 	}
 	if(!ok){
+		if(!is_user) 
+			panic("Kernel mode fault at addr 0x%lx, ip 0x%lx", 
+			      address, ip);
 		si.si_signo = SIGSEGV;
 		si.si_code = SEGV_ACCERR;
 		si.si_addr = (void *) address;
@@ -53,8 +55,8 @@ void segv(unsigned long address, unsigned long ip, int is_write, int is_user)
 	if((address != ip) && (address == last_address) && 
 	   (last_is_write == is_write) && (last_task == current) &&
 	   (last_nsyscalls == nsyscalls)){
-		panic("Double fault on 0x%lx - panicing because it wasn't fixed the first "
-		      "time\n", address);
+		panic("Double fault on 0x%lx - panicing because it wasn't "
+		      "fixed the first time\n", address);
 	}
 	last_address = address;
 	last_is_write = is_write;
