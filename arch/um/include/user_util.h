@@ -30,7 +30,6 @@ struct cpu_task {
 
 extern struct cpu_task cpu_tasks[];
 
-extern int physmem_fd;
 extern int brk_fd;
 
 extern unsigned long low_physmem;
@@ -41,8 +40,6 @@ extern unsigned long start_vm;
 
 extern void *last_brk;
 extern void *brk_start;
-
-extern int physmem_inode;
 
 extern int tracing_pid;
 
@@ -65,9 +62,6 @@ extern int proc_start_thread(unsigned long ip, unsigned long sp);
 extern void stack_protections(unsigned long address, int len);
 extern void abandon_proc_space(int (*proc)(void *), unsigned long sp);
 extern int signals(int (*init_proc)(void *), void *sp);
-extern unsigned long setup_memory(unsigned long total_size,
-				  unsigned long physmem_size, int *fd_out,
-				  int *inode_out);
 extern void map(unsigned long virt, void *p, unsigned long len, 
 		int r, int w, int x);
 extern int unmap(unsigned long address, unsigned long len);
@@ -122,7 +116,6 @@ extern void *um_kmalloc(int size);
 extern int raw(int fd, int complain);
 extern void cooked(int fd);
 extern int switcheroo(int fd, int prot, void *from, void *to, int size);
-extern int create_vm_file(unsigned long len);
 extern void *update_brk(void);
 extern void check_brk(void *process_brk);
 extern void idle_sleep(int secs);

@@ -8,6 +8,7 @@
 #include <sys/stat.h>
 #include <sys/vfs.h>
 #include "user_util.h"
+#include "mem_user.h"
 
 /* XXX All the __CONFIG_* stuff is broken because this file can't include
  * config.h
@@ -97,3 +98,5 @@ EXPORT_SYMBOL(statfs64);
 
 EXPORT_SYMBOL(memcpy);
 EXPORT_SYMBOL(getuid);
+
+EXPORT_SYMBOL(find_iomem);

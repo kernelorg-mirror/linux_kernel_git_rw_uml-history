@@ -24,6 +24,7 @@
 #include "user_util.h"
 #include "kern_util.h"
 #include "user.h"
+#include "mem_user.h"
 
 #define COMMAND_LINE_SIZE _POSIX_ARG_MAX
 
@@ -83,39 +84,6 @@ void close_maps(void *maps)
 	fclose(maps);
 }
 
-int create_vm_file(unsigned long len)
-{
-	char tempname[32];
-	int fd;
-	char zero;
-
-	strcpy(tempname, "/tmp/vm_file-XXXXXX");
-	if ((fd = mkstemp(tempname)) < 0) {
-		perror("open - cannot create /tmp/vm_file-XXXXXX");
-		exit(1);
-	}
-	if(unlink(tempname) < 0){
-		perror("unlink");
-		exit(1);
-	}
-	if (fchmod(fd, 0777) < 0){
-		perror("fchmod");
-		exit(1);
-	}
-	if(len > 0){
-		if(lseek(fd, len, SEEK_SET) < 0){
-			perror("lseek");
-			exit(1);
-		}
-		zero = 0;
-		if(write(fd, &zero, 1) != 1){
-			perror("write");
-			exit(1);
-		}
-	}
-	return(fd);
-}
-
 void remap_data(void *segment_start, void *segment_end)
 {
 	void *addr;
@@ -131,7 +99,7 @@ void remap_data(void *segment_start, void *segment_end)
 			prot = PROT_READ | PROT_WRITE | PROT_EXEC;
 			size = (unsigned long) segment_end - 
 				(unsigned long) segment_start;
-			data = create_vm_file(size);
+			data = create_mem_file(size);
 			if((addr = mmap(NULL, size, PROT_WRITE | PROT_READ, 
 					MAP_SHARED, data, 0)) < 0){
 				perror("mapping new data segment");
@@ -207,53 +175,6 @@ void stop(void)
 void stack_protections(unsigned long address, int len)
 {
 	mprotect((void *) address, len, PROT_READ | PROT_WRITE | PROT_EXEC);
-}
-
-static unsigned long physmem_start = 0x50000000 + NESTING * 0x10000000;
-
-unsigned long setup_memory(unsigned long total_size, 
-			   unsigned long physmem_size, int *fd_out,
-			   int *inode_out)
-{
-	void *mem;
-	struct stat buf;
-
-	mem = mmap((void *) physmem_start, total_size, PROT_NONE, 
-		   MAP_ANONYMOUS | MAP_PRIVATE, -1, 0);
-	if(mem < 0){
-		perror("Mapping all of memory");
-		exit(1);
-	}
-	munmap(mem, total_size);
-	*fd_out = create_vm_file(physmem_size);
-	if(mmap(mem, physmem_size, PROT_READ | PROT_WRITE, 
-		MAP_SHARED | MAP_FIXED, *fd_out, 0) != mem){
-		perror("Mapping physical memory");
-		exit(1);
-	}
-	if(fstat(*fd_out, &buf) < 0){
-		perror("Stat-ing phymem_fd");
-		exit(1);
-	}
-	*inode_out = buf.st_ino;
-	return((unsigned long) mem);
-}
-
-void map(unsigned long virt, void *p, unsigned long len, int r,
-	 int w, int x)
-{
-	unsigned long phys = (unsigned long) p;
-	int prot;
-
-	prot = (r ? PROT_READ : 0) | (w ? PROT_WRITE : 0) | 
-		(x ? PROT_EXEC : 0);
-	if((phys < physmem) || (phys > high_physmem))
-		panic("map : physmem out of range");
-	phys -= physmem;
-	if(mmap((void *) virt, len, prot, MAP_SHARED | MAP_FIXED, physmem_fd,
-		phys) != (void *) virt){
-		panic("Error mapping a page - errno = %d", errno);
-	}
 }
 
 void protect(unsigned long addr, unsigned long len, int r, int w, int x)

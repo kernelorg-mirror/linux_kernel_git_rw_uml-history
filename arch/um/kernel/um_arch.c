@@ -27,6 +27,7 @@
 #include "kern_util.h"
 #include "kern.h"
 #include "mprot.h"
+#include "mem_user.h"
 
 unsigned long _stext;
 
@@ -81,14 +82,12 @@ static int start_kernel_proc(void *unused)
 #define XSTRING(s) #s
 #define STRING(s) XSTRING(s)
 
-int physmem_fd = -1;
-
 extern unsigned long high_physmem;
 
-unsigned long physmem;
+unsigned long physmem = 0x50000000 + NESTING * 0x10000000;
+
 unsigned long start_vm;
 unsigned long end_vm;
-int physmem_inode;
 
 int ncpus = 1;
 
@@ -202,7 +201,7 @@ int linux_main(int argc, char **argv)
 	brk_start = sbrk(0);
 	remap_data(ROUND_DOWN(&__bss_start), ROUND_UP(brk_start));
 	last_brk = (void *) brk_start;
-	brk_fd = create_vm_file(0);
+	brk_fd = create_mem_file(0);
 #ifdef CONFIG_GPROF
 	remap_profiling_buffers();
 #endif
@@ -243,6 +242,9 @@ int linux_main(int argc, char **argv)
 		else if(!strncmp(argv[i], "umid=", strlen("umid="))){
 			create_pid_file(&argv[i][strlen("umid=")]);
 		}
+		else if(!strncmp(argv[i], "iomem=",strlen("iomem="))){
+			parse_iomem(&argv[i][strlen("iomem=")]);
+		} 
 		else if(!strcmp(argv[i], "--version")){
                         printf("%s\n", system_utsname.release);
 			exit(0);
@@ -265,8 +267,9 @@ int linux_main(int argc, char **argv)
   
 	add_process_vmas();
 	unblock_shlib_mem();
-	physmem = setup_memory(physmem_size + VMALLOC_OFFSET + virtmem_size,
-			       physmem_size, &physmem_fd, &physmem_inode);
+	setup_range(-1, NULL, physmem, physmem_size, 
+		    physmem_size + VMALLOC_OFFSET + virtmem_size);
+	setup_memory();
 	high_physmem = physmem + physmem_size;
 	start_vm = physmem + physmem_size + VMALLOC_OFFSET;
 	end_vm = start_vm + virtmem_size;
