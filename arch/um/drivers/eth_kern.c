@@ -171,6 +171,35 @@ static int uml_net_set_mac(struct net_device *dev, void *addr)
 	return 0;
 }
 
+#ifdef notdef
+static int uml_net_start_xmit(struct sk_buff *skb, struct net_device *dev)
+{
+        struct uml_net_private *lp = (struct uml_net_private *)dev->priv;
+        unsigned long flags;
+        int size;
+
+        netif_stop_queue(dev);
+
+        spin_lock_irqsave(&lp->lock, flags);
+
+        size = uml_net_user_tx(lp->socket, skb->data, skb->len);
+        if (size == skb->len) {
+                lp->stats.tx_packets++;
+                lp->stats.tx_bytes += skb->len;
+                dev->trans_start = jiffies;
+                netif_start_queue(dev);
+                netif_wake_queue(dev);
+        } else {
+                printk("uml_net_start_xmit: failed(%d)\n", size);
+        }
+
+        spin_unlock_irqrestore(&lp->lock, flags);
+
+        dev_kfree_skb(skb);
+
+        return 0;
+}
+#endif
 static int uml_net_start_xmit(struct sk_buff *skb, struct net_device *dev)
 {
 	struct uml_net_private *lp = (struct uml_net_private *)dev->priv;
