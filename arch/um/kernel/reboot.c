@@ -33,7 +33,7 @@ void machine_power_off(void)
 	kill_off_processes();
 	do_exitcalls();
 	tracing_halt();
-	exit(0);
+	kill_pid(getpid());
 }
 
 void machine_halt(void)
