@@ -40,6 +40,7 @@
 #include "sigcontext.h"
 #include "2_5compat.h"
 #include "os.h"
+#include "mode.h"
 #include "mode_kern.h"
 #include "choose-mode.h"
 
@@ -66,26 +67,11 @@ struct task_struct *get_task(int pid, int require)
         return(ret);
 }
 
-int is_valid_pid(int pid)
-{
-	struct task_struct *task;
-
-        read_lock(&tasklist_lock);
-        for_each_task(task){
-                if(task->thread.extern_pid == pid){
-			read_unlock(&tasklist_lock);
-			return(1);
-                }
-        }
-	read_unlock(&tasklist_lock);
-	return(0);
-}
-
 int external_pid(void *t)
 {
 	struct task_struct *task = t ? t : current;
 
-	return(task->thread.extern_pid);
+	return(CHOOSE_MODE_PROC(external_pid_tt, external_pid_skas, task));
 }
 
 int pid_to_processor_id(int pid)
@@ -139,7 +125,7 @@ void set_current(void *t)
 	struct task_struct *task = t;
 
 	cpu_tasks[task->processor] = ((struct cpu_task) 
-		{ task->thread.extern_pid, task });
+		{ external_pid(task), task });
 }
 
 void *_switch_to(void *prev, void *next)
