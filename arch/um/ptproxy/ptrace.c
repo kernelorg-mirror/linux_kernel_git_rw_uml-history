@@ -24,6 +24,7 @@ Jeff Dike (jdike@karaya.com) : Modified for integration into uml
 long proxy_ptrace(struct debugger *debugger, int arg1, pid_t arg2,
 		  long arg3, long arg4, pid_t child, int *ret)
 {
+	sigset_t relay;
 	long result;
 	int status;
 
@@ -181,10 +182,15 @@ long proxy_ptrace(struct debugger *debugger, int arg1, pid_t arg2,
 #endif
 
 	case PTRACE_SINGLESTEP:
+		sigemptyset(&relay);
+		sigaddset(&relay, SIGSEGV);
+		sigaddset(&relay, SIGILL);
+		sigaddset(&relay, SIGBUS);
 		result = ptrace(PTRACE_SINGLESTEP, child, arg3, arg4);
 		if(result == -1) return(-errno);
 		
-		status = wait_for_stop(child, SIGTRAP, PTRACE_SINGLESTEP);
+		status = wait_for_stop(child, SIGTRAP, PTRACE_SINGLESTEP,
+				       &relay);
 		child_proxy(child, status);
 		return(result);
 

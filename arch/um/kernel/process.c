@@ -101,7 +101,7 @@ int outer_tramp(void *arg)
 	t = arg;
 	t->pid = clone(t->tramp, (void *) t->temp_stack + page_size()/2,
 		       t->flags, t->tramp_data);
-	if(t->pid > 0) wait_for_stop(t->pid, SIGSTOP, PTRACE_CONT);
+	if(t->pid > 0) wait_for_stop(t->pid, SIGSTOP, PTRACE_CONT, NULL);
 	kill(getpid(), sig);
 	exit(0);
 }
@@ -146,7 +146,7 @@ void attach_process(int pid)
 	if((ptrace(PTRACE_ATTACH, pid, 0, 0) < 0) ||
 	   (ptrace(PTRACE_CONT, pid, 0, 0) < 0))
 		tracer_panic("OP_FORK failed to attach pid");
-	wait_for_stop(pid, SIGSTOP, PTRACE_CONT);
+	wait_for_stop(pid, SIGSTOP, PTRACE_CONT, NULL);
 	if(ptrace(PTRACE_CONT, pid, 0, 0) < 0)
 		tracer_panic("OP_FORK failed to continue process");
 }

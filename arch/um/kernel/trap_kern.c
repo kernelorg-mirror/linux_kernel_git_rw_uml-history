@@ -294,7 +294,7 @@ int init_ptrace_proxy(int idle_pid, int startup, int stop)
 	int pid, status;
 
 	pid = start_debugger(linux_prog, startup, stop, &debugger_fd);
-	status = wait_for_stop(idle_pid, SIGSTOP, PTRACE_CONT);
+	status = wait_for_stop(idle_pid, SIGSTOP, PTRACE_CONT, NULL);
  	if(pid < 0){
 		cont(idle_pid);
 		return(-1);
@@ -312,7 +312,7 @@ int attach_debugger(int idle_pid, int pid, int stop)
 		printf("Failed to attach pid %d, errno = %d\n", pid, -err);
 		return(-1);
 	}
-	if(stop) status = wait_for_stop(idle_pid, SIGSTOP, PTRACE_CONT);
+	if(stop) status = wait_for_stop(idle_pid, SIGSTOP, PTRACE_CONT, NULL);
 	init_proxy(pid, 1, status);
 	return(pid);
 }
@@ -349,7 +349,7 @@ void child_signal(pid_t pid, int status){ }
 int init_ptrace_proxy(int idle_pid, int startup, int stop)
 {
 	printk(KERN_ERR "debug requested when CONFIG_PT_PROXY is off\n");
-	wait_for_stop(idle_pid, SIGSTOP, PTRACE_CONT);
+	wait_for_stop(idle_pid, SIGSTOP, PTRACE_CONT, NULL);
 	cont(idle_pid);
 	return(-1);
 }

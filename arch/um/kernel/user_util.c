@@ -125,8 +125,9 @@ void task_protections(unsigned long address)
 		panic("protecting stack failed, errno = %d", errno);
 }
 
-int wait_for_stop(int pid, int sig, int cont_type)
+int wait_for_stop(int pid, int sig, int cont_type, void *relay)
 {
+	sigset_t *relay_signals = relay;
 	int status, ret;
 
 	while(1){
@@ -153,6 +154,11 @@ int wait_for_stop(int pid, int sig, int cont_type)
 				ptrace(cont_type, pid, 0, WSTOPSIG(status));
 				continue;
 			}
+			else if((relay_signals != NULL) &&
+				sigismember(relay_signals, WSTOPSIG(status))){
+				ptrace(cont_type, pid, 0, WSTOPSIG(status));
+				continue;
+			}
 			else printk("process stopped with signal %d\n", 
 				    WSTOPSIG(status));
 			panic("wait_for_stop failed to wait for %d to stop "
@@ -168,7 +174,7 @@ int clone_and_wait(int (*fn)(void *), void *arg, void *sp, int flags)
 
 	pid = clone(fn, sp, flags, arg);
  	if(pid < 0) return(-1);
-	wait_for_stop(pid, SIGSTOP, PTRACE_CONT);
+	wait_for_stop(pid, SIGSTOP, PTRACE_CONT, NULL);
 	ptrace(PTRACE_CONT, pid, 0, 0);
 	return(pid);
 }

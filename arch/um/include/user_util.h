@@ -58,7 +58,7 @@ extern void stop_pid(int pid);
 extern void kill_pid(int pid);
 extern void usr1_pid(int pid);
 extern int __personality(int);
-extern int wait_for_stop(int pid, int sig, int cont_type);
+extern int wait_for_stop(int pid, int sig, int cont_type, void *relay);
 extern void *add_signal_handler(int sig, void (*handler)(int));
 extern void signal_init(void);
 extern int start_fork_tramp(void *arg, unsigned long temp_stack, 

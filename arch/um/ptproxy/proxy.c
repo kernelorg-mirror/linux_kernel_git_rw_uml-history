@@ -62,7 +62,8 @@ int debugger_syscall (debugger_state *debugger, pid_t child)
 		debugger->wait_options = arg3;
 		if(debugger->debugee->event){
 			syscall_continue(debugger->pid);
-			wait_for_stop(debugger->pid, SIGTRAP, PTRACE_SYSCALL);
+			wait_for_stop(debugger->pid, SIGTRAP, PTRACE_SYSCALL,
+				      NULL);
 			proxy_wait_return(debugger, -1);
 			return(0);
 		}
