@@ -40,7 +40,7 @@ static int xmit(struct sk_buff *skb, struct net_device *dev)
 	spin_lock_irqsave(&umn.lock, flags);
 	ret = umn_send_packet(umn.tty_fd, skb->data, skb->len);
 	dev_kfree_skb(skb);
-	spin_unlock_irqrestore(&lp->lock, flags);
+	spin_unlock_irqrestore(&umn.lock, flags);
 	return(ret);
 }
 
