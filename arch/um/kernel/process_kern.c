@@ -466,12 +466,14 @@ void set_forced_fault(void *task, unsigned long addr)
   ((struct task_struct *) task)->thread.forced_fault = addr;
 }
 
-unsigned long virt_to_phys(struct task_struct *task, unsigned long addr)
+unsigned long um_virt_to_phys(void *t, unsigned long addr)
 {
+  struct task_struct *task;
   pgd_t *pgd;
   pmd_t *pmd;
   pte_t *pte;
 
+  task = t;
   pgd = pgd_offset(task->mm, addr);
   pmd = pmd_offset(pgd, addr);
   if(!pmd_present(*pmd)) return(0xffffffff);
@@ -487,7 +489,7 @@ char *current_cmd(void)
 #else
   unsigned long addr;
 
-  if((addr = virt_to_phys(current, current->mm->arg_start)) == 0xffffffff) 
+  if((addr = um_virt_to_phys(current, current->mm->arg_start)) == 0xffffffff) 
     return("(Unknown)");
   else return((char *) addr);
 #endif
