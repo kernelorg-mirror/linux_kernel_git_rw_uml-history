@@ -25,7 +25,7 @@ ifneq ($(MAKEFILE-y),)
   include $(addprefix $(ARCH_DIR)/,$(MAKEFILE-y))
 endif
 
-EXTRAVERSION := $(EXTRAVERSION)-41um
+EXTRAVERSION := $(EXTRAVERSION)-42um
 
 include/linux/version.h: arch/$(ARCH)/Makefile
 
@@ -81,11 +81,12 @@ endif
 endif
 
 LD_SCRIPT-y := $(ARCH_DIR)/$(LD_SCRIPT-y)
+M4_MODE_TT := $(shell [ "$(CONFIG_MODE_TT)" = "y" ] && echo -DMODE_TT)
 
 $(LD_SCRIPT-y): $(LD_SCRIPT-y).in
 	pages=$$(( 1 << $(CONFIG_KERNEL_STACK_ORDER) )) ; \
 	m4 -DSTART=$$(($(TOP_ADDR) - $(SIZE))) -DELF_ARCH=$(ELF_ARCH) \
-		-DELF_FORMAT=$(ELF_FORMAT) \
+		-DELF_FORMAT=$(ELF_FORMAT) $(M4_MODE_TT) \
 		-DKERNEL_STACK_SIZE=$$(( 4096 * $$pages )) $< > $@
 
 SYMLINK_HEADERS = include/asm-um/archparam.h include/asm-um/system.h \

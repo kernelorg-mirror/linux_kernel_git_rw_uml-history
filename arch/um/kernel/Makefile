@@ -31,9 +31,6 @@ obj-y += $(join $(subdir-y),$(subdir-y:%=/%.o))
 USER_OBJS = $(filter %_user.o,$(obj-y)) $(user-objs-y) config.o helper.o \
 	process.o tempfile.o time.o umid.o user_util.o 
 
-UNMAP_CFLAGS := $(patsubst -pg -DPROFILING,,$(USER_CFLAGS))
-UNMAP_CFLAGS := $(patsubst -fprofile-arcs -ftest-coverage,,$(UNMAP_CFLAGS))
-
 DMODULES-$(CONFIG_MODULES) = -D__CONFIG_MODULES__
 DMODVERSIONS-$(CONFIG_MODVERSIONS) = -D__CONFIG_MODVERSIONS__
 
@@ -48,14 +45,6 @@ CFLAGS_user_syms.o = -D__AUTOCONF_INCLUDED__ $(DMODULES-y) $(DMODVERSIONS-y) \
 CFLAGS_frame.o := $(patsubst -fomit-frame-pointer,,$(USER_CFLAGS))
 
 include $(TOPDIR)/Rules.make
-
-$(O_TARGET) : unmap_fin.o
-
-unmap.o: unmap.c
-	$(CC) $(UNMAP_CFLAGS) -c -o $@ $<
-
-unmap_fin.o : unmap.o
-	ld -r -o $@ $< -lc -L/usr/lib
 
 $(USER_OBJS) : %.o: %.c
 	$(CC) $(CFLAGS_$@) $(USER_CFLAGS) -c -o $@ $<
