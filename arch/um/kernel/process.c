@@ -103,11 +103,15 @@ void init_new_thread(void *sig_stack, void (*usr1_handler)(int))
 	init_irq_signals(sig_stack != NULL);
 }
 
+static int sigstop = SIGSTOP;
+
 int fork_tramp(void *sig_stack)
 {
+	int sig = sigstop;
+
 	block_signals();
 	init_new_thread(sig_stack, finish_fork_handler);
-	kill(getpid(), SIGSTOP);
+	kill(getpid(), sig);
 	return(0);
 }
 
@@ -119,15 +123,18 @@ struct tramp {
 	int pid;
 };
 
+int sigkill = SIGKILL;
+
 int outer_tramp(void *arg)
 {
 	struct tramp *t;
+	int sig = sigkill;
 
 	t = arg;
 	t->pid = clone(t->tramp, (void *) t->temp_stack + page_size()/2,
 		       t->flags, (void *) t->stack);
 	if(t->pid > 0) wait_for_stop(t->pid, SIGSTOP, PTRACE_CONT);
-	kill(getpid(), SIGKILL);
+	kill(getpid(), sig);
 	exit(0);
 }
 
@@ -156,7 +163,7 @@ int start_fork_tramp(unsigned long sig_stack, unsigned long temp_stack,
 	if(err < 0) panic("Waiting for outer trampoline failed - errno = %d", 
 			  errno);
 	if(!WIFSIGNALED(status) || (WTERMSIG(status) != SIGKILL))
-		panic("outer trampoline didn't exit 0");
+		panic("outer trampoline didn't exit with SIGKILL");
 
 	return(arg.pid);
 }

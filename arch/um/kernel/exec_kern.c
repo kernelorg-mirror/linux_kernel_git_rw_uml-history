@@ -45,11 +45,15 @@ static void check_vma(unsigned long addr)
 	if((vma == NULL) || (vma->vm_start > addr)) force_sigbus();
 }
 
+static int sigstop = SIGSTOP;
+
 static int exec_tramp(void *sig_stack)
 {
+	int sig = sigstop;
+
 	block_signals();
 	init_new_thread(sig_stack, NULL);
-	kill(getpid(), SIGSTOP);
+	kill(getpid(), sig);
 	return(0);
 }
 
@@ -76,9 +80,7 @@ void flush_thread(void)
         current->thread.extern_pid = new_pid;
 	free_page(stack);
 	protect(physmem, high_physmem - physmem, 1, 1, 0);
-	stack = (unsigned long) current;
-	protect(stack + PAGE_SIZE, PAGE_SIZE, 0, 0, 0);
-	stack_protections(stack + 2 * PAGE_SIZE, 2 * PAGE_SIZE);
+	task_protections((unsigned long) current);
 	force_flush_all();
 	check_brk(brk_start);
 	unblock_signals();
