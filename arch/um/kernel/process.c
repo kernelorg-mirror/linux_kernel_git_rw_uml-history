@@ -134,7 +134,8 @@ static fd_set input_fds;
 static int max_fd;
 static int input_pipe[2];
 
-void setup_input(void){
+void setup_input(void)
+{
   FD_ZERO(&input_fds);
   if(pipe(input_pipe) < 0){
     perror("pipe");
