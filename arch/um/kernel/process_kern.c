@@ -30,6 +30,7 @@
 #include "kern.h"
 #include "signal_kern.h"
 #include "signal_user.h"
+#include "init.h"
 
 struct cpu_task cpu_tasks[NR_CPUS] = { [0 ... NR_CPUS - 1] = { -1, NULL } };
 
@@ -745,10 +746,25 @@ char *uml_strdup(char *string)
 	return(new);
 }
 
+static int jail = 0;
+
+static int __init jail_setup(char *line, int *add)
+{
+	jail = 1;
+	*add = 1;
+	return(0);
+}
+
+__uml_setup("jail", jail_setup,
+"jail\n"
+"    Enables the protection of kernel memory from processes\n\n"
+);
+
 void unprotect_kernel_mem(void)
 {
 	unsigned long start_stack, end_stack;
 
+	if(!jail) return;
 	if(current_task == &init_task) return;
 	start_stack = (unsigned long) current + PAGE_SIZE;
 	end_stack = (unsigned long) current + PAGE_SIZE * 4;
@@ -760,6 +776,7 @@ void protect_kernel_mem(void)
 {
 	unsigned long start_stack, end_stack;
 
+	if(!jail) return;
 	if(current_task == &init_task) return;
 	start_stack = (unsigned long) current + PAGE_SIZE;
 	end_stack = (unsigned long) current + PAGE_SIZE * 4;
