@@ -1,5 +1,5 @@
 /* 
- * Copyright (C) 2000, 2001 Jeff Dike (jdike@karaya.com)
+ * Copyright (C) 2000, 2001, 2002 Jeff Dike (jdike@karaya.com)
  * Licensed under the GPL
  */
 
@@ -92,6 +92,55 @@ static void last_ditch_exit(int sig)
 	exit(1);
 }
 
+static void sleeping_process_signal(int pid, int sig)
+{
+	switch(sig){
+	/* These two result from UML being ^Z-ed and bg-ed.  PTRACE_CONT is
+	 * right because the process must be in the kernel already.
+	 */
+	case SIGCONT:
+	case SIGTSTP:
+		if(ptrace(PTRACE_CONT, pid, 0, sig) < 0)
+			tracer_panic("sleeping_process_signal : Failed to "
+				     "continue pid %d, errno = %d\n", pid,
+				     sig);
+		break;
+
+	/* If an xterm changes size and the process handling SIGWINCH is
+	 * asleep, its signal needs to be annulled and the SIGWINCH needs 
+	 * to be passed to the current running process.
+	 * XXX if the current process is switching out, then the SIGWINCH
+	 * might hit the wrong process.
+	 */
+	case SIGWINCH:
+		if(ptrace(PTRACE_CONT, pid, 0, 0) < 0)
+			tracer_panic("sleeping_process_signal : Failed to "
+				     "annull SIGWINCH pid %d, errno = %d\n",
+				     pid, sig);
+		kill(external_pid(cpu_tasks[0].task), SIGWINCH);
+		break;
+
+	/* This happens when the debugger (e.g. strace) is doing system call 
+	 * tracing on the kernel.  During a context switch, the current task
+	 * will be set to the incoming process and the outgoing process will
+	 * hop into write and then read.  Since it's not the current process
+	 * any more, the trace of those will land here.  So, we need to just 
+	 * PTRACE_SYSCALL it.
+	 */
+	case SIGTRAP:
+		if(ptrace(PTRACE_SYSCALL, pid, 0, 0) < 0)
+			tracer_panic("sleeping_process_signal : Failed to "
+				     "PTRACE_SYSCALL pid %d, errno = %d\n",
+				     pid, sig);
+		break;
+	default:
+		tracer_panic("sleeping process %d got unexpected "
+			     "signal : %d\n", sig);
+		break;
+	}
+}
+
+
 #ifdef CONFIG_SMP
 #error need to make these arrays
 #endif
@@ -131,7 +180,7 @@ int signals(int (*init_proc)(void *), void *sp)
 	void *task = NULL;
 	unsigned long eip = 0;
 	int status, pid = 0, sig, cont_type, tracing = 0, op = 0;
-	int last_index, proc_id;
+	int last_index, proc_id, strace = 0;
 
 	setup_kernel_stack();
 	setup_signal_stack();
@@ -163,11 +212,13 @@ int signals(int (*init_proc)(void *), void *sp)
 			continue;
 		}
 		if(pid == debugger_pid){
+			int cont = 0;
+
 			if(WIFEXITED(status) || WIFSIGNALED(status))
 				debugger_pid = -1;
-
 			/* XXX Figure out how to deal with gdb and SMP */
-			debugger_signal(status, cpu_tasks[0].pid);
+			else cont = debugger_signal(status, cpu_tasks[0].pid);
+			if(cont == PTRACE_SYSCALL) strace = 1;
 			continue;
 		}
 		nsignals++;
@@ -204,21 +255,21 @@ int signals(int (*init_proc)(void *), void *sp)
 			signal_record[signal_index++].signal = sig;
 			
 			proc_id = pid_to_processor_id(pid);
-			task = cpu_tasks[proc_id].task;
+			if(proc_id == -1){
+				sleeping_process_signal(pid, sig);
+				continue;
+			}
 
+			task = cpu_tasks[proc_id].task;
 			tracing = is_tracing(task);
+
 			switch(sig){
 			case SIGUSR1:
 				sig = 0;
 				op = do_proc_op(task, proc_id);
 				switch(op){
-				case OP_EXEC:
-					continue;
 				case OP_TRACE_ON:
 					tracing = exit_kernel(pid, task);
-					break;
-				case OP_TRACE_OFF:
-					tracing = 0;
 					break;
 				case OP_REBOOT:
 				case OP_HALT:
@@ -232,26 +283,29 @@ int signals(int (*init_proc)(void *), void *sp)
 				default:
 					break;
 				}
+				/* OP_EXEC switches host processes on us,
+				 * we want to continue the new one.
+				 */
+				pid = cpu_tasks[proc_id].pid;
 				break;
-			case SIGSTOP:
-				if(debugger_pid != -1)
-					child_signal(pid, status);
-				continue;
 			case SIGTRAP:
-				sig = 0;
-				if(switching_modes(task)) tracing = 0;
-				else {
-					if(!tracing && (debugger_pid != -1))
-						child_signal(pid, status);
-					else if(!do_syscall(task, pid)){
-						tracing = 0;
-						sig = SIGTRAP;
-						break;
-					}
+				if(!tracing && (debugger_pid != -1)){
+					child_signal(pid, status);
 					continue;
 				}
+				else if(!do_syscall(task, pid))
+					tracing = 0;
+				else {
+					tracing = 0;
+					sig = 0;
+				}
 				break;
-			case SIGCONT:
+			case SIGPROF:
+				if(tracing) sig = 0;
+				break;
+			case SIGCHLD:
+			case SIGHUP:
+				sig = 0;
 				break;
 			case SIGSEGV:
 			case SIGIO:
@@ -260,48 +314,30 @@ int signals(int (*init_proc)(void *), void *sp)
 			case SIGFPE:
 			case SIGBUS:
 			case SIGILL:
-				if(!tracing && (debugger_pid != -1)){
-					child_signal(pid, status);
-					continue;
-				}
-				tracing = 0;
-				break;
-			case SIGPROF:
-				if(tracing) sig = 0;
-				break;
-			case SIGCHLD:
-				sig = 0;
-				break;
 			case SIGWINCH:
-				if(pid != external_pid(task)){
-					ptrace(PTRACE_CONT, pid, 0, sig);
-					continue;
-				}
-				if(!tracing && (debugger_pid != -1)){
-					child_signal(pid, status);
-					continue;
-				}
-				tracing = 0;
-				break;
-			case SIGHUP:
-				if(pid != external_pid(task)) continue;
-				sig = 0;
-				break;
 			default:
-				if(debugger_pid != -1){
-					child_signal(pid, status);
-					continue;
-				}
 				tracing = 0;
 				break;
 			}
 			set_tracing(task, tracing);
-			if(tracing != 0){
+
+			if(!tracing && (debugger_pid != -1) && (sig != 0) &&
+				(sig != SIGALRM) && (sig != SIGVTALRM) &&
+				(sig != SIGSEGV)){
+				child_signal(pid, status);
+				continue;
+			}
+
+			if(tracing){
 				if(singlestepping(task))
 					cont_type = PTRACE_SINGLESTEP;
 				else cont_type = PTRACE_SYSCALL;
 			}
 			else cont_type = PTRACE_CONT;
+
+			if((cont_type == PTRACE_CONT) && 
+			   (debugger_pid != -1) && strace)
+				cont_type = PTRACE_SYSCALL;
 
 			if(ptrace(cont_type, pid, 0, sig) != 0){
 				tracer_panic("ptrace failed to continue "
@@ -385,61 +421,61 @@ static void (*handlers[])(int, void *, int) = {
 
 void irq_handler(int sig, struct sigcontext sc)
 {
-	int user_mode, save_errno = errno, save_timer = timer_on;
+	int user, save_errno = errno, save_timer = timer_on;
 
 	unprotect_kernel_mem();
 	timer_on = 0;
-	user_mode = user_context(SC_SP(&sc));
-	if(user_mode){
+	user = user_context(SC_SP(&sc));
+	if(user){
 		fill_in_regs(process_state(NULL), &sc);
 		timer_ready = 1;
 	}
 	change_sig(SIGUSR1, 1);
-	(*handlers[sig])(sig, &sc, user_mode);
-	if(user_mode) interrupt_end();
+	(*handlers[sig])(sig, &sc, user);
+	if(user) interrupt_end();
 	block_signals();
 	change_sig(SIGUSR1, 0);
-	set_user_thread(NULL, user_mode, 1, 0);
+	if(user) set_user_mode(NULL, 1, 0);
 	errno = save_errno;
-	if(user_mode) timer_ready = 0;
+	if(user) timer_ready = 0;
 	timer_on = save_timer;
-	if(user_mode) protect_kernel_mem();
+	if(user) protect_kernel_mem();
 }
 
 void sig_handler(int sig, struct sigcontext sc)
 {
-	int user_mode, save_errno = errno, save_timer = timer_on;
+	int user, save_errno = errno, save_timer = timer_on;
 
 	unprotect_kernel_mem();
 	timer_on = 0;
-	user_mode = user_context(SC_SP(&sc));
-	if(user_mode){
+	user = user_context(SC_SP(&sc));
+	if(user){
 		fill_in_regs(process_state(NULL), &sc);
 		timer_ready = 1;
 	}
 	change_sig(SIGUSR1, 1);
 	unblock_signals();
-	(*handlers[sig])(sig, &sc, user_mode);
-	if(user_mode) interrupt_end();
+	(*handlers[sig])(sig, &sc, user);
+	if(user) interrupt_end();
 	block_signals();
 	change_sig(SIGUSR1, 0);
-	set_user_thread(NULL, user_mode, 1, 0);
+	if(user) set_user_mode(NULL, 1, 0);
 	errno = save_errno;
-	if(user_mode) timer_ready = 0;
+	if(user) timer_ready = 0;
 	timer_on = save_timer;
-	if(user_mode) protect_kernel_mem();
+	if(user) protect_kernel_mem();
 }
 
 extern int timer_irq_inited, missed_ticks;
 
 void alarm_handler(int sig, struct sigcontext sc)
 {
-	int user_mode;
+	int user;
 
 	if(!timer_irq_inited) return;
 	missed_ticks++;
-	user_mode = user_context(SC_SP(&sc));
-	if(!user_mode && !timer_ready) return;
+	user = user_context(SC_SP(&sc));
+	if(!user && !timer_ready) return;
 	if(!timer_on) return;
 	irq_handler(sig, sc);
 	timer_ready = 1;

@@ -17,13 +17,13 @@ terms and conditions.
 #include <asm/ptrace.h>
 #include "sysdep/ptrace.h"
 
-void proxy_wait_return (struct debugger *debugger, pid_t unused)
+int proxy_wait_return (struct debugger *debugger, pid_t unused)
 {
 	debugger->waiting = 0;
 
 	if(debugger->debugee->died || (debugger->wait_options & __WCLONE)){
 		debugger_cancelled_return(debugger, -ECHILD);
-		return;
+		return(0);
 	}
 
 	if(debugger->debugee->zombie && debugger->debugee->event)
@@ -37,11 +37,12 @@ void proxy_wait_return (struct debugger *debugger, pid_t unused)
 		/* if (wait4)
 		   ptrace (PTRACE_POKEDATA, pid, rusage_ptr, ...); */
 		debugger_cancelled_return(debugger, debugger->debugee->pid);
-		return;
+		return(0);
 	}
 
 	/* pause will return -EINTR, which happens to be right for wait */
 	debugger_normal_return(debugger, -1);
+	return(0);
 }
 
 /*

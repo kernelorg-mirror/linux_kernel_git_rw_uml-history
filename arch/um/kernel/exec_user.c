@@ -29,8 +29,7 @@ void do_exec(int old_pid, int new_pid)
 
 	kill(old_pid, SIGKILL);
 
-	if((ptrace_setregs(new_pid, &regs) < 0) ||
-	   (ptrace(PTRACE_CONT, new_pid, 0, 0) < 0))
+	if(ptrace_setregs(new_pid, &regs) < 0)
 		tracer_panic("do_exec failed to start new proc");
 }
 

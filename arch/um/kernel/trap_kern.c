@@ -143,9 +143,9 @@ extern int debugger_fd;
 
 #ifdef CONFIG_PT_PROXY
 
-void debugger_signal(int status, pid_t pid)
+int debugger_signal(int status, pid_t pid)
 {
-	debugger_proxy(status, pid);
+	return(debugger_proxy(status, pid));
 }
 
 void child_signal(pid_t pid, int status)
@@ -330,7 +330,7 @@ __uml_setup("gdb-pid=", uml_gdb_pid_setup,
 
 #else
 
-void debugger_signal(int status, pid_t pid){ }
+int debugger_signal(int status, pid_t pid){ return(0); }
 void child_signal(pid_t pid, int status){ }
 int init_ptrace_proxy(int idle_pid, int startup, int stop)
 {

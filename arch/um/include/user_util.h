@@ -1,5 +1,5 @@
 /* 
- * Copyright (C) 2000 Jeff Dike (jdike@karaya.com)
+ * Copyright (C) 2000, 2001, 2002 Jeff Dike (jdike@karaya.com)
  * Licensed under the GPL
  */
 
@@ -12,8 +12,8 @@ extern int grantpt(int __fd);
 extern int unlockpt(int __fd);
 extern char *ptsname(int __fd);
 
-enum { OP_NONE, OP_EXEC, OP_THREAD, OP_FORK, OP_TRACE_ON, OP_TRACE_OFF,
-       OP_REBOOT, OP_HALT, OP_CB };
+enum { OP_NONE, OP_EXEC, OP_THREAD, OP_FORK, OP_TRACE_ON, OP_REBOOT, 
+       OP_HALT, OP_CB };
 
 struct cpu_task {
 	int pid;
@@ -58,7 +58,6 @@ extern void protect(unsigned long addr, unsigned long len, int r, int w,
 extern void stop_pid(int pid);
 extern void kill_pid(int pid);
 extern void usr1_pid(int pid);
-extern void cont_pid(int pid);
 extern int __personality(int);
 extern int syscall_handler(void *unused);
 extern int do_syscall(void *task, int pid);

@@ -1,5 +1,5 @@
 /* 
- * Copyright (C) 2000 Jeff Dike (jdike@karaya.com)
+ * Copyright (C) 2000, 2001 Jeff Dike (jdike@karaya.com)
  * Licensed under the GPL
  */
 
@@ -60,8 +60,6 @@ void flush_thread(void)
 	unprotect_stack((unsigned long) current);
 	usr1_pid(getpid());
 
-        current->thread.extern_pid = new_pid;
-	cpu_tasks[current->processor].pid = new_pid;
 	free_page(stack);
 	protect(uml_physmem, high_physmem - uml_physmem, 1, 1, 0);
 	task_protections((unsigned long) current);
@@ -97,7 +95,7 @@ static int execve1(char *file, char **argv, char **env)
 
 int um_execve(char *file, char **argv, char **env)
 {
-	if(execve1(file, argv, env) == 0) set_user_thread(current, 1, 1, 1);
+	if(execve1(file, argv, env) == 0) set_user_mode(current, 1, 1);
 	return(-1);
 }
 

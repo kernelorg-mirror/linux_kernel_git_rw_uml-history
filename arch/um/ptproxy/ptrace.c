@@ -20,11 +20,12 @@ Jeff Dike (jdike@karaya.com) : Modified for integration into uml
 #include "user_util.h"
 
 long proxy_ptrace(struct debugger *debugger, int arg1, pid_t arg2,
-		  long arg3, long arg4, pid_t child)
+		  long arg3, long arg4, pid_t child, int *ret)
 {
 	long result;
 	int status;
 
+	*ret = 0;
 	if(debugger->debugee->died) return(-ESRCH);
 
 	switch(arg1){
@@ -39,6 +40,7 @@ long proxy_ptrace(struct debugger *debugger, int arg1, pid_t arg2,
 		return(0);
 
 	case PTRACE_CONT:
+		*ret = PTRACE_CONT;
 		return(ptrace(PTRACE_CONT, child, arg3, arg4));
 
 	case PTRACE_DETACH:
@@ -156,6 +158,7 @@ long proxy_ptrace(struct debugger *debugger, int arg1, pid_t arg2,
 		result = ptrace(PTRACE_SYSCALL, child, arg3, arg4);
 		if(result == -1) return(-errno);
 
+		*ret = PTRACE_SYSCALL;
 		return(result);
 
 	case PTRACE_TRACEME:

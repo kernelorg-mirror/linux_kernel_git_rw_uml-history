@@ -1,5 +1,5 @@
 /* 
- * Copyright (C) 2000 Jeff Dike (jdike@karaya.com)
+ * Copyright (C) 2000, 2001, 2002 Jeff Dike (jdike@karaya.com)
  * Licensed under the GPL
  */
 
@@ -44,11 +44,6 @@ void kill_pid(int pid)
 void usr1_pid(int pid)
 {
 	kill(pid, SIGUSR1);
-}
-
-void cont_pid(int pid)
-{
-	kill(pid, SIGCONT);
 }
 
 void init_new_thread(void *sig_stack, void (*usr1_handler)(int))

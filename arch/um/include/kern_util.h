@@ -28,8 +28,7 @@ extern int do_signal(unsigned long *error, int *again_out);
 extern int is_stack_fault(unsigned long sp);
 extern unsigned long segv(unsigned long address, unsigned long ip, 
 			  int is_write, int is_user);
-extern int set_user_thread(void *task, int on, int restore_regs, 
-			   int protect_mem);
+extern int set_user_mode(void *task, int restore_regs, int protect_mem);
 extern void syscall_ready(void);
 extern void set_tracing(void *t, int tracing);
 extern int is_tracing(void *task);
@@ -67,7 +66,6 @@ extern struct sys_pt_regs *syscall_state(void *t, void **stack_out,
 					 int *size_out);
 extern void syscall_trace(void);
 extern int hz(void);
-extern int switching_modes(void *t);
 extern void idle_timer(void);
 extern unsigned int do_IRQ(int irq, int user_mode);
 extern int external_pid(void *t);
@@ -77,7 +75,7 @@ extern void interrupt_end(void);
 extern void tracing_reboot(void);
 extern void tracing_halt(void);
 extern void tracing_cb(void (*proc)(void *), void *arg);
-extern void debugger_signal(int status, int pid);
+extern int debugger_signal(int status, int pid);
 extern void child_signal(int pid, int status);
 extern int init_ptrace_proxy(int idle_pid, int startup, int stop);
 extern void check_stack_overflow(void *ptr);

@@ -80,10 +80,10 @@ int syscall_handler(void *unused)
 	ret_from_sys_call();
 
 	/* XXX 
-	 * This is a race, set_user_thread has to be called with signals off
+	 * This is a race, set_user_mode has to be called with signals off
 	 */
 	timer_ready = 0;
-	set_user_thread(NULL, 1, 1, 1);
+	set_user_mode(NULL, 1, 1);
 	return(0);
 }
 
@@ -146,14 +146,12 @@ int do_syscall(void *task, int pid)
 		tracer_panic("Couldn't set system call state");
 	memcpy((void *) UM_SP(regs), stack, n);
 
-	if((ptrace(PTRACE_POKEUSER, pid, UM_SYSCALL_NR_OFFSET, 
-		   __NR_getpid) < 0) ||
-	   (ptrace(PTRACE_CONT, pid, 0, 0) < 0)){
+	if(ptrace(PTRACE_POKEUSER, pid, UM_SYSCALL_NR_OFFSET, 
+		  __NR_getpid) < 0){
 		printk("Failed to change syscall number to __NR_getpid\n");
-		if(errno == EIO){
+		if(errno == EIO)
 			printk("You probably didn't apply the ptrace patch "
 			       "to your hosting kernel\n");
-		}
 		else printk("errno = %d\n", errno);
 		tracer_panic("do_syscall : Couldn't force getpid");
 	}

@@ -34,10 +34,10 @@ Jeff Dike (jdike@karaya.com) : Modified for integration into uml
  * Handle debugger trap, i.e. syscall.
  */
 
-void debugger_syscall (debugger_state *debugger, pid_t child)
+int debugger_syscall (debugger_state *debugger, pid_t child)
 {
 	long arg1, arg2, arg3, arg4, arg5, result;
-	int syscall;
+	int syscall, ret = 0;
 
 	syscall = get_syscall(debugger->pid, &arg1, &arg2, &arg3, &arg4, 
 			      &arg5);
@@ -50,10 +50,11 @@ void debugger_syscall (debugger_state *debugger, pid_t child)
 
 	case __NR_ptrace:
 		if(debugger->debugee->pid != 0) arg2 = debugger->debugee->pid;
-		result = proxy_ptrace(debugger, arg1, arg2, arg3, arg4, child);
+		result = proxy_ptrace(debugger, arg1, arg2, arg3, arg4, child,
+				      &ret);
 		syscall_cancel(debugger->pid, result);
 		debugger->handle_trace = debugger_syscall;
-		return;
+		return(ret);
 
 	case __NR_waitpid:
 	case __NR_wait4:
@@ -63,12 +64,12 @@ void debugger_syscall (debugger_state *debugger, pid_t child)
 			syscall_continue(debugger->pid);
 			wait_for_stop(debugger->pid, SIGTRAP, PTRACE_SYSCALL);
 			proxy_wait_return(debugger, -1);
-			return;
+			return(0);
 		}
 		else if(debugger->wait_options & WNOHANG){
 			syscall_cancel(debugger->pid, 0);
 			debugger->handle_trace = debugger_syscall;
-			return;
+			return(0);
 		}
 		else {
 			syscall_pause(debugger->pid);
@@ -82,7 +83,7 @@ void debugger_syscall (debugger_state *debugger, pid_t child)
 			result = kill(child, arg2);
 			syscall_cancel(debugger->pid, result);
 			debugger->handle_trace = debugger_syscall;
-			return;
+			return(0);
 		}
 		else debugger->handle_trace = debugger_normal_return;
 		break;
@@ -92,12 +93,14 @@ void debugger_syscall (debugger_state *debugger, pid_t child)
 	}
 
 	syscall_continue (debugger->pid);
+	return(ret);
 }
 
-void debugger_normal_return(debugger_state *debugger, pid_t unused)
+int debugger_normal_return(debugger_state *debugger, pid_t unused)
 {
 	debugger->handle_trace = debugger_syscall;
 	syscall_continue(debugger->pid);
+	return(0);
 }
 
 void debugger_cancelled_return(debugger_state *debugger, int result)
@@ -130,25 +133,28 @@ void init_proxy (pid_t debugger_pid, int stopped, int status)
 	debugee.wait_status = status;
 }
 
-void debugger_proxy(int status, int pid)
+int debugger_proxy(int status, int pid)
 {
+	int ret = 0;
+
 	if(WIFSTOPPED(status)){
 		if (WSTOPSIG (status) == SIGTRAP)
-			(*debugger.handle_trace)(&debugger, pid);
+			ret = (*debugger.handle_trace)(&debugger, pid);
 		else ptrace(PTRACE_SYSCALL, debugger.pid, 0, WSTOPSIG(status));
 	}
 	else if(WIFEXITED(status)){
-		panic("debugger (pid %d) exited with status %d", 
-		      debugger.pid, WEXITSTATUS(status));
+		tracer_panic("debugger (pid %d) exited with status %d", 
+			     debugger.pid, WEXITSTATUS(status));
 	}
 	else if(WIFSIGNALED(status)){
-		panic("debugger (pid %d) exited with signal %d", 
-		      debugger.pid, WTERMSIG(status));
+		tracer_panic("debugger (pid %d) exited with signal %d", 
+			     debugger.pid, WTERMSIG(status));
 	}
 	else {
-		panic("proxy got unknown status (0x%x) on debugger "
-		      "(pid %d)", status, debugger.pid);
+		tracer_panic("proxy got unknown status (0x%x) on debugger "
+			     "(pid %d)", status, debugger.pid);
 	}
+	return(ret);
 }
 
 void child_proxy(pid_t pid, int status)
