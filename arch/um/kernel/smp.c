@@ -130,7 +130,8 @@ static int idle_proc(void *unused)
 		panic("CPU#%d failed to create IPI pipe, errno = %d", cpu, 
 		      -err);
 
-	activate_ipi(cpu_data[cpu].ipi_pipe[0], current->thread.extern_pid);
+	activate_ipi(cpu_data[cpu].ipi_pipe[0], 
+		     current->thread.mode.tt.extern_pid);
  
 	wmb();
 	if (test_and_set_bit(current->processor, &smp_callin_map)) {
@@ -158,7 +159,7 @@ static int idle_thread(int (*fn)(void *), int cpu)
 	if(pid < 0) panic("do_fork failed in idle_thread");
 	new_task = get_task(pid, 1);
 
-	cpu_tasks[cpu].pid = new_task->thread.extern_pid;
+	cpu_tasks[cpu].pid = new_task->thread.mode.tt.extern_pid;
 	cpu_tasks[cpu].task = new_task;
 	init_tasks[cpu] = new_task;
 	new_task->processor = cpu;
@@ -166,8 +167,8 @@ static int idle_thread(int (*fn)(void *), int cpu)
 	new_task->cpus_runnable = new_task->cpus_allowed;
 	CHOOSE_MODE(write(new_task->thread.mode.tt.switch_pipe[1], &c, 
 			  sizeof(c)),
-		    ({ panic("skas mode doesn't support SMP") }));
-	return(new_task->thread.extern_pid);
+		    ({ panic("skas mode doesn't support SMP"); }));
+	return(new_task->thread.mode.tt.extern_pid);
 }
 
 void smp_boot_cpus(void)
@@ -180,7 +181,8 @@ void smp_boot_cpus(void)
 	err = os_pipe(cpu_data[0].ipi_pipe, 1, 1);
 	if(err)	panic("CPU#0 failed to create IPI pipe, errno = %d", -err);
 
-	activate_ipi(cpu_data[0].ipi_pipe[0], current->thread.extern_pid);
+	activate_ipi(cpu_data[0].ipi_pipe[0], 
+		     current->thread.mode.tt.extern_pid);
 
 	if(ncpus < 1){
 		printk(KERN_INFO "ncpus set to 1\n");
