@@ -14,7 +14,7 @@ LIBS += $(foreach dir,$(subdir-y),$(ARCH_DIR)/$(dir)/built-in.o)
 include $(ARCH_DIR)/Makefile-$(SUBARCH)
 include $(ARCH_DIR)/Makefile-os-$(OS)
 
-EXTRAVERSION := $(EXTRAVERSION)-21um
+EXTRAVERSION := $(EXTRAVERSION)-22um
 
 include/linux/version.h: arch/$(ARCH)/Makefile
 
@@ -35,6 +35,9 @@ CFLAGS-$(CONFIG_DEBUGSYM) += -g
 CFLAGS-$(CONFIG_GCOV) += -fprofile-arcs -ftest-coverage
 CFLAGS-$(CONFIG_GPROF) += $(PROFILE)
 LINK-$(CONFIG_GPROF) += $(PROFILE) -Wl,--wrap,__monstartup
+
+#LINK-$(CONFIG_MODE_TT) += -static
+#LINK-$(CONFIG_MODE_SKAS) += -Wl,-rpath,/lib 
 
 ARCH_INCLUDE = -I$(TOPDIR)/$(ARCH_DIR)/include
 MODE_INCLUDE = -I$(TOPDIR)/$(ARCH_DIR)/kernel/tt/include \
@@ -77,8 +80,8 @@ GEN_HEADERS += $(ARCH_DIR)/include/task.h $(ARCH_DIR)/include/kern_constants.h
 linux: $(ARCH_SYMLINKS) $(SYS_HEADERS) $(GEN_HEADERS) $(ARCH_DIR)/main.o \
 	vmlinux $(ARCH_DIR)/link.ld
 	mv vmlinux vmlinux.o
-	$(CC) -Wl,-T,$(ARCH_DIR)/link.ld $(LINK-y) $(LINK_WRAPS) \
-		-o linux -static $(ARCH_DIR)/main.o vmlinux.o -L/usr/lib -lutil
+	$(CC) -Wl,-T,$(ARCH_DIR)/link.ld -static $(LINK-y) $(LINK_WRAPS) \
+		-o linux $(ARCH_DIR)/main.o vmlinux.o -L/usr/lib -lutil
 
 USER_CFLAGS := $(patsubst -I%,,$(CFLAGS))
 USER_CFLAGS := $(patsubst -Derrno=kernel_errno,,$(USER_CFLAGS))
