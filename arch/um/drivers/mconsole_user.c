@@ -68,27 +68,14 @@ static struct mconsole_command *mconsole_parse(struct mc_request *req)
 
 int mconsole_get_request(int fd, struct mc_request *req)
 {
-	char anc[64];
-	struct iovec iov;
-	struct msghdr msg;
 	int len;
 
-	iov.iov_base = &req->request;
-	iov.iov_len = sizeof(req->request);
-
-	msg.msg_name = &(req->origin);
-	msg.msg_namelen = sizeof(req->origin);
-	msg.msg_iov = &iov;
-	msg.msg_iovlen = 1;
-	msg.msg_control = anc;
-	msg.msg_controllen = sizeof(anc);
-	msg.msg_flags = 0;
-
-	req->len = recvmsg(fd, &msg, 0);
+	req->originlen = sizeof(req->origin);
+	req->len = recvfrom(fd, &req->request, sizeof(req->request), 0,
+			    (struct sockaddr *) req->origin, &req->originlen);
 	if (req->len < 0)
 		return 0;
 
-	req->originlen = msg.msg_namelen;
 	req->originating_fd = fd;
 
 	if(req->request.magic != MCONSOLE_MAGIC){
@@ -107,6 +94,13 @@ int mconsole_get_request(int fd, struct mc_request *req)
 		return(0);
 	}
 
+	if(req->request.len >= MCONSOLE_MAX_DATA){
+		printk("mconsole_get_request : truncating request from "
+		       "%d to %dbytes\n", req->request.len, 
+		       MCONSOLE_MAX_DATA - 1);
+		req->request.len = MCONSOLE_MAX_DATA - 1;
+	}
+	req->request.data[req->request.len] = '\0';
 	req->cmd = mconsole_parse(req);
 	if(req->cmd == NULL){
 		mconsole_reply(req, "Unknown command", 1, 0);
@@ -118,18 +112,8 @@ int mconsole_get_request(int fd, struct mc_request *req)
 
 int mconsole_reply(struct mc_request *req, char *str, int err, int more)
 {
-	struct iovec iov;
-	struct msghdr msg;
 	struct mconsole_reply reply;
 	int total, len, n;
-
-	msg.msg_name = &(req->origin);
-	msg.msg_namelen = req->originlen;
-	msg.msg_iov = &iov;
-	msg.msg_iovlen = 1;
-	msg.msg_control = NULL;
-	msg.msg_controllen = 0;
-	msg.msg_flags = 0;
 
 	total = strlen(str);
 	do {
@@ -148,9 +132,11 @@ int mconsole_reply(struct mc_request *req, char *str, int err, int more)
 		total -= len;
 		reply.len = len + 1;
 
-		iov.iov_base = &reply;
-		iov.iov_len = sizeof(reply) + reply.len - sizeof(reply.data);
-		n = sendmsg(req->originating_fd, &msg, 0);
+		len = sizeof(reply) + reply.len - sizeof(reply.data);
+
+		n = sendto(req->originating_fd, &reply, len, 0,
+			   (struct sockaddr *) req->origin, req->originlen);
+
 		if(n < 0) return(-errno);
 	} while(total > 0);
 	return(0);
@@ -194,6 +180,28 @@ int mconsole_create_listening_socket(void)
 	setsockopt(sock, SOL_SOCKET, SO_PASSCRED, &yes, sizeof(yes));
 
 	return sock;
+}
+
+void mconsole_open_for_business(char *name)
+{
+	struct sockaddr_un addr;
+	int sock, n;
+
+	sock = socket(PF_UNIX, SOCK_DGRAM, 0);
+	if(sock < 0){
+		printk("mconsole_open_for_business - socket failed, "
+		       "errno = %d\n", errno);
+		return;
+	}
+
+	addr.sun_family = AF_UNIX;
+	strcpy(addr.sun_path, name);
+	n = sendto(sock, mconsole_socket_name, strlen(mconsole_socket_name), 
+		   0, (struct sockaddr *) &addr, sizeof(addr));
+	if(n < 0)
+		printk("mconsole_open_for_business - sendto failed, "
+		       "errno = %d\n", errno);
+	close(sock);
 }
 
 /*
