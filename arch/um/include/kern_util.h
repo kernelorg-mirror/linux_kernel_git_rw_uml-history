@@ -38,9 +38,7 @@ extern int current_pid(void *t);
 extern void do_bh(void);
 extern void set_extern_pid(int task_pid, int pid);
 extern unsigned long alloc_stack(void);
-/* XXX this shouldn't use sigset_t */
-extern int do_signal(void *t, sigset_t *oldset, unsigned long *error, 
-		     int *again_out);
+extern int do_signal(void *t, unsigned long *error, int *again_out);
 extern int current_external_pid(void);
 extern void store_syscall(void *t, int syscall, unsigned long arg1, 
 			  unsigned long arg2, unsigned long arg3,

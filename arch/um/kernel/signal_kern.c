@@ -9,14 +9,11 @@
 #include "linux/wait.h"
 #include "linux/kernel.h"
 #include "linux/smp_lock.h"
-#include "linux/module.h"
 #include "asm/signal.h"
 #include "asm/uaccess.h"
 #include "user_util.h"
 #include "kern_util.h"
 #include "kern.h"
-
-EXPORT_SYMBOL(set_signals);
 
 int copy_siginfo_to_user(siginfo_t *to, siginfo_t *from)
 {
@@ -150,7 +147,9 @@ extern int sys_wait4(pid_t pid,unsigned int * stat_addr, int options,
  * the kernel can handle, and then we build all the user-level signal handling
  * stack-frames in one go after that.
  */
-int do_signal(void *t, sigset_t *oldset, unsigned long *error, int *again_out)
+
+static int kern_do_signal(void *t, sigset_t *oldset, unsigned long *error, 
+			  int *again_out)
 {
         struct task_struct *task;
 	siginfo_t info;
@@ -268,6 +267,11 @@ int do_signal(void *t, sigset_t *oldset, unsigned long *error, int *again_out)
 	return(0);
 }
 
+int do_signal(void *t, unsigned long *error, int *again_out)
+{
+	return(kern_do_signal(t, NULL, error, again_out));
+}
+
 /*
  * Atomically swap in the new signal mask, and wait for a signal.
  */
@@ -286,7 +290,7 @@ sys_sigsuspend(int history0, int history1, old_sigset_t mask)
 	while (1) {
 		current->state = TASK_INTERRUPTIBLE;
 		schedule();
-		if (do_signal(current, &saveset, NULL, NULL))
+		if (kern_do_signal(current, &saveset, NULL, NULL))
 			return -EINTR;
 	}
 }
@@ -313,7 +317,7 @@ sys_rt_sigsuspend(sigset_t *unewset, size_t sigsetsize)
 	while (1) {
 		current->state = TASK_INTERRUPTIBLE;
 		schedule();
-		if (do_signal(current, &saveset, NULL, NULL))
+		if (kern_do_signal(current, &saveset, NULL, NULL))
 			return -EINTR;
 	}
 }

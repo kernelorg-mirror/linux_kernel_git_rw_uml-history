@@ -90,7 +90,7 @@ void syscall_handler(int unused)
 	kill(getpid(), SIGSTOP);
 	if(checking_sigs()){
 		set_checking_sigs(NULL, 0);
-		do_signal(NULL, NULL, NULL, NULL);
+		do_signal(NULL, NULL, NULL);
 		set_user_thread(NULL, 1, 1);
 		printk("pid = %d\n", getpid());
 		panic("Aggghhh!!!");
@@ -110,7 +110,7 @@ void syscall_handler(int unused)
 	again = 0;
 	if((result == -ERESTARTNOHAND) || (result == -ERESTARTSYS) || 
 	   (result == -ERESTARTNOINTR))
-		do_signal(NULL, NULL, &result, &again);
+		do_signal(NULL, &result, &again);
 	regs = process_state(NULL, NULL, NULL);
 	UM_SYSCALL_RET(regs) = result;
 	syscall_trace();
