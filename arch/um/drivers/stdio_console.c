@@ -264,6 +264,17 @@ static int console_chan_setup(char *str)
 
 __setup("con", console_chan_setup);
 
+static void console_exit(void)
+{
+	int i;
+
+	for(i=0;i<sizeof(vts)/sizeof(vts[0]);i++){
+		close_chan_pair(&vts[i].chan);
+	}
+}
+
+__exitcall(console_exit);
+
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.
  * Emacs will notice this stuff at the end of the file and automatically
