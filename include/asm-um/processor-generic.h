@@ -81,26 +81,6 @@ struct thread_struct {
 	} request;
 };
 
-#define INIT_MMAP \
-{ \
-	vm_mm:		&init_mm, \
-        vm_start:	0, \
-	vm_end:		0, \
-        vm_next:	NULL, \
-        vm_page_prot:	PAGE_SHARED, \
-        vm_flags: 	VM_READ | VM_WRITE | VM_EXEC, \
-        vm_avl_height:	0, \
-        vm_avl_left:	NULL, \
-        vm_avl_right:	NULL, \
-        vm_next_share:	NULL, \
-	vm_pprev_share:	NULL, \
-	vm_ops:		NULL, \
-	vm_pgoff:	0, \
-	vm_file:	NULL, \
-	vm_raend:	0, \
-	vm_private_data:NULL \
-}
-
 #define INIT_THREAD \
 { \
 	extern_pid:	-1, \
