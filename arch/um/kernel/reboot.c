@@ -21,18 +21,22 @@ static void kill_off_processes(void)
 		kill_pid(init_task.thread.extern_pid);
 }
 
-void machine_restart(char * __unused)
+void uml_cleanup(void)
 {
 	kill_off_processes();
 	do_exitcalls();
+}
+
+void machine_restart(char * __unused)
+{
+	uml_cleanup();
 	tracing_reboot();
 	kill_pid(getpid());
 }
 
 void machine_power_off(void)
 {
-	kill_off_processes();
-	do_exitcalls();
+	uml_cleanup();
 	tracing_halt();
 	kill_pid(getpid());
 }

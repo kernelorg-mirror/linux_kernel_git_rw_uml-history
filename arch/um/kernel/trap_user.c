@@ -4,6 +4,7 @@
  */
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <unistd.h>
 #include <signal.h>
 #include <errno.h>
@@ -83,6 +84,12 @@ static int signal_tramp(void *arg)
 	return((*proc)(NULL));
 }
 
+static void last_ditch_exit(int sig)
+{
+	uml_cleanup();
+	exit(1);
+}
+
 #ifdef CONFIG_SMP
 #error need to make these arrays
 #endif
@@ -133,6 +140,9 @@ int signals(int (*init_proc)(void *), void *sp)
 	tracing_pid = getpid();
 	printk("tracing thread pid = %d\n", tracing_pid);
 	pid = clone(signal_tramp, sp, CLONE_FILES | SIGCHLD, init_proc);
+	signal(SIGINT, last_ditch_exit);
+	signal(SIGTERM, last_ditch_exit);
+	signal(SIGHUP, last_ditch_exit);
 	if(debug){
 		if(gdb_pid != -1) 
 			debugger_pid = attach_debugger(pid, gdb_pid, 1);
