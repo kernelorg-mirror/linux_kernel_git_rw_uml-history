@@ -16,8 +16,6 @@ Jeff Dike (jdike@karaya.com) : Modified for integration into uml
 
 #include "ptproxy.h"
 
-extern unsigned long _stext, _etext;
-
 struct {
 	int op;
 	pid_t pid;
@@ -138,16 +136,9 @@ proxy_ptrace (struct debugger *debugger, int arg1, pid_t arg2,
 	case PTRACE_POKEDATA:
 	case PTRACE_POKETEXT:
 	case PTRACE_POKEUSER:
-		if((arg1 == PTRACE_POKEDATA) && (arg3 >= &_stext) && 
-		   (arg3 <= &_etext)){
-			*((unsigned long *) arg3) = arg4;
-			debugger->result = 0;
-		}
-		else {
-			debugger->result = ptrace (arg1, child, arg3, arg4);
-			if (debugger->result == -1)
-				debugger->result = -errno;
-		}
+		debugger->result = ptrace (arg1, child, arg3, arg4);
+		if (debugger->result == -1)
+			debugger->result = -errno;
 		break;
 
 	case PTRACE_SETFPREGS:
