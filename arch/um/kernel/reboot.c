@@ -17,7 +17,8 @@ static void kill_off_processes(void)
 	for_each_task(p){
 		if(p->thread.extern_pid != me) kill_pid(p->thread.extern_pid);
 	}
-	kill_pid(init_task.thread.extern_pid);
+	if(init_task.thread.extern_pid != me) 
+		kill_pid(init_task.thread.extern_pid);
 }
 
 void machine_restart(char * __unused)
