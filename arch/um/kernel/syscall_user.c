@@ -19,7 +19,7 @@ struct {
 int record_syscall_start(int syscall)
 {
 	int max, index;
-	
+
 	max = sizeof(syscall_record)/sizeof(syscall_record[0]);
 	index = next_syscall_index(max);
 

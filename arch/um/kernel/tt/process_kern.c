@@ -263,14 +263,12 @@ void reboot_tt(void)
 {
 	current->thread.request.op = OP_REBOOT;
 	os_usr1_process(os_getpid());
-	os_kill_process(os_getpid(), 0);
 }
 
 void halt_tt(void)
 {
 	current->thread.request.op = OP_HALT;
 	os_usr1_process(os_getpid());
-	os_kill_process(os_getpid(), 0);
 }
 
 void kill_off_processes_tt(void)

@@ -155,7 +155,7 @@ int os_set_slip(int fd)
 	sencap = 0;
 	if(ioctl(fd, SIOCSIFENCAP, &sencap) < 0){
 		printk("Failed to set slip encapsulation - "
-        	       "errno = %d\n", errno);
+		       "errno = %d\n", errno);
 		return(-errno);
 	}
 
@@ -167,10 +167,9 @@ int os_set_owner(int fd, int pid)
 	if(fcntl(fd, F_SETOWN, pid) < 0){
 		int save_errno = errno;
 
-		if(fcntl(fd, F_GETOWN, 0) != pid){
+		if(fcntl(fd, F_GETOWN, 0) != pid)
 			return(-save_errno);
-                }
-        }
+	}
 
 	return(0);
 }
@@ -186,14 +185,14 @@ int os_sigio_async(int master, int slave)
 		return(-errno);
 	}
 
-        if((fcntl(master, F_SETFL, flags | O_NONBLOCK | O_ASYNC) < 0) ||
-           (fcntl(master, F_SETOWN, os_getpid()) < 0)){
-                printk("fcntl F_SETFL or F_SETOWN failed, errno = %d\n", errno);
+	if((fcntl(master, F_SETFL, flags | O_NONBLOCK | O_ASYNC) < 0) ||
+	   (fcntl(master, F_SETOWN, os_getpid()) < 0)){
+		printk("fcntl F_SETFL or F_SETOWN failed, errno = %d\n", errno);
 		return(-errno);
 	}
 
-        if((fcntl(slave, F_SETFL, flags | O_NONBLOCK) < 0)){
-                printk("fcntl F_SETFL failed, errno = %d\n", errno);
+	if((fcntl(slave, F_SETFL, flags | O_NONBLOCK) < 0)){
+		printk("fcntl F_SETFL failed, errno = %d\n", errno);
 		return(-errno);
 	}
 
@@ -410,7 +409,7 @@ int os_file_modtime(char *file, unsigned long *modtime)
 	*modtime = buf.ust_mtime;
 	return(0);
 }
- 
+
 int os_get_exec_close(int fd, int* close_on_exec)
 {
 	int ret;
@@ -650,7 +649,7 @@ int os_lock_file(int fd, int excl)
 		err = -errno;
 		goto out;
 	}
-		
+
 	printk("F_SETLK failed, file already locked by pid %d\n", lock.l_pid);
 	err = save;
  out:

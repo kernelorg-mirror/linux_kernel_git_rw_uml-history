@@ -230,12 +230,6 @@ static void ssl_console_write(struct console *c, const char *string,
 
 static kdev_t ssl_console_device(struct console *c)
 {
-#if 0 /* This is the 2.5 implementation */
-static struct tty_driver *ssl_console_device(struct console *c, int *index)
-	*index = c->index;
-	return ssl_driver;
-#endif
-
 	return mk_kdev(TTY_MAJOR, c->index);
 }
 

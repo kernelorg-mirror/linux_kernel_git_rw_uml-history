@@ -126,7 +126,7 @@ int copy_to_user_skas(void *to, const void *from, int n)
 
 static int strncpy_chunk_from_user(unsigned long from, int len, void *arg)
 {
-        char **to_ptr = arg, *to = *to_ptr;
+	char **to_ptr = arg, *to = *to_ptr;
 	int n;
 
 	strncpy(to, (void *) from, len);

@@ -161,7 +161,7 @@ static int absolutize(char *to, int size, char *from)
 int write_cow_header(char *cow_file, int fd, char *backing_file, 
 		     int sectorsize, int alignment, long long *size)
 {
-        struct cow_header_v3 *header;
+	struct cow_header_v3 *header;
 	unsigned long modtime;
 	int err;
 

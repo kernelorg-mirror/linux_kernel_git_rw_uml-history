@@ -13,7 +13,6 @@
 #include <netinet/in.h>
 #include <sys/time.h>
 #include <sys/socket.h>
-#include <string.h>
 #include <sys/mman.h>
 #include <sys/param.h>
 #include "asm/types.h"
@@ -61,7 +60,7 @@ static int backing_file_mismatch(char *file, __u64 size, time_t mtime)
 	int err;
 
 	err = os_file_modtime(file, &modtime);
-  	if(err < 0){
+	if(err < 0){
 		printk("Failed to get modification time of backing file "
 		       "\"%s\", err = %d\n", file, -err);
 		return(err);
@@ -111,17 +110,17 @@ int open_ubd_file(char *file, struct openflags *openflags,
 	__u64 size;
 	__u32 version, align;
 	char *backing_file;
-        int fd, err, sectorsize, same, mode = 0644;
+	int fd, err, sectorsize, same, mode = 0644;
 
-        fd = os_open_file(file, *openflags, mode);
-        if(fd < 0){
+	fd = os_open_file(file, *openflags, mode);
+	if(fd < 0){
 		if((fd == -ENOENT) && (create_cow_out != NULL))
 			*create_cow_out = 1;
                 if(!openflags->w ||
                    ((errno != EROFS) && (errno != EACCES))) return(-errno);
 		openflags->w = 0;
-                fd = os_open_file(file, *openflags, mode); 
-                if(fd < 0) 
+		fd = os_open_file(file, *openflags, mode); 
+		if(fd < 0) 
 			return(fd);
         }
 

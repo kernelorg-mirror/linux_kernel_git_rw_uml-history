@@ -81,7 +81,7 @@ void mem_init(void)
 	start = (unsigned long) &__binary_start;
 	if(uml_physmem != start){
 		map_memory(uml_physmem, __pa(uml_physmem), start - uml_physmem,
-		    1, 1, 0);
+			   1, 1, 0);
 	}
 
 	/* this will put all low memory onto the freelists */
@@ -127,7 +127,7 @@ static void __init fixrange_init(unsigned long start, unsigned long end,
 	}
 }
 
-#if CONFIG_HIGHMEM
+#ifdef CONFIG_HIGHMEM
 pte_t *kmap_pte;
 pgprot_t kmap_prot;
 

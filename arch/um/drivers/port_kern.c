@@ -221,7 +221,7 @@ int port_wait(void *data)
 	int fd;
 
 	while(1){
-		if(down_interruptible(&port->sem)) 
+		if(down_interruptible(&port->sem))
 			return(-ERESTARTSYS);
 
 		spin_lock(&port->lock);

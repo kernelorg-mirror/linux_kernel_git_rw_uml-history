@@ -160,6 +160,8 @@ static ssize_t read_proc(struct file *file, char *buf, ssize_t count,
 	ssize_t n;
 
 	read = file->f_dentry->d_inode->i_fop->read;
+	if(read == NULL)
+		return(-EOPNOTSUPP);
 
 	if(!is_user)
 		set_fs(KERNEL_DS);
@@ -258,6 +260,8 @@ static ssize_t hppfs_write(struct file *file, const char *buf, size_t len,
 	int err;
 
 	write = proc_file->f_dentry->d_inode->i_fop->write;
+	if(write == NULL)
+		return(-EOPNOTSUPP);
 
 	proc_file->f_pos = file->f_pos;
 	err = (*write)(proc_file, buf, len, &proc_file->f_pos);
@@ -510,6 +514,8 @@ static int hppfs_readdir(struct file *file, void *ent, filldir_t filldir)
 	int err;
 
 	readdir = proc_file->f_dentry->d_inode->i_fop->readdir;
+	if(readdir == NULL)
+		return(-EOPNOTSUPP);
 
 	proc_file->f_pos = file->f_pos;
 	err = (*readdir)(proc_file, &dirent, hppfs_filldir);
@@ -568,6 +574,8 @@ static int hppfs_readlink(struct dentry *dentry, char *buffer, int buflen)
 		return(err);
 
 	readlink = proc_dentry->d_inode->i_op->readlink;
+	if(readlink == NULL)
+		return(-EOPNOTSUPP);
 	n = (*readlink)(proc_dentry, buffer, buflen);
 
 	if(proc_file.f_op->release)
@@ -589,6 +597,8 @@ static int hppfs_follow_link(struct dentry *dentry, struct nameidata *nd)
 		return(err);
 
 	follow_link = proc_dentry->d_inode->i_op->follow_link;
+	if(follow_link == NULL)
+		return(-EOPNOTSUPP);
 	n = (*follow_link)(proc_dentry, nd);
 
 	if(proc_file.f_op->release)

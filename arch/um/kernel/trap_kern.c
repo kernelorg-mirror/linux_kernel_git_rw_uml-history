@@ -57,7 +57,7 @@ unsigned long handle_page_fault(unsigned long address, unsigned long ip,
 	pgd = pgd_offset(mm, page);
 	pmd = pmd_offset(pgd, page);
 	do {
-	survive:
+ survive:
 		switch (handle_mm_fault(mm, vma, address, is_write)) {
 		case 1:
 			current->min_flt++;

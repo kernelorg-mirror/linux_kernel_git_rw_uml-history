@@ -30,7 +30,7 @@ struct cow {
 	unsigned long *bitmap;
 	unsigned long bitmap_len;
 	int bitmap_offset;
-        int data_offset;
+	int data_offset;
 	devfs_handle_t devfs;
 	struct semaphore sem;
 	struct semaphore io_sem;
@@ -81,10 +81,10 @@ static int cow_ioctl(struct inode * inode, struct file * file,
 static int cow_revalidate(kdev_t rdev);
 
 static struct block_device_operations cow_blops = {
-        .open		= cow_open,
-        .release	= cow_release,
-        .ioctl		= cow_ioctl,
-        .revalidate	= cow_revalidate,
+	.open		= cow_open,
+	.release	= cow_release,
+	.ioctl		= cow_ioctl,
+	.revalidate	= cow_revalidate,
 };
 
 /* Initialized in an initcall, and unchanged thereafter */

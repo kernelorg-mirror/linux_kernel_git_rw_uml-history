@@ -45,17 +45,17 @@ void timer_irq(union uml_pt_regs *regs)
 {
 	unsigned long long ticks = 0;
 
-        if(!timer_irq_inited){
+	if(!timer_irq_inited){
 		/* This is to ensure that ticks don't pile up when
 		 * the timer handler is suspended */
 		first_tick = 0;
 		return;
 	}
-	
+
 	if(first_tick){
 #if defined(CONFIG_UML_REAL_TIME_CLOCK)
 		unsigned long long tsc;
-		 /* We've had 1 tick */
+		/* We've had 1 tick */
 		tsc = time_stamp();
 
 		delta += tsc - prev_tsc;
