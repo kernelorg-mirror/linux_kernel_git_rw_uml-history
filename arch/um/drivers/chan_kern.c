@@ -64,6 +64,20 @@ int open_chan(struct list_head *chans)
 	return(err);
 }
 
+void chan_enable_winch(struct list_head *chans, void *line)
+{
+	struct list_head *ele;
+	struct chan *chan;
+
+	list_for_each(ele, chans){
+		chan = list_entry(ele, struct chan, list);
+		if(chan->primary && chan->output && chan->ops->winch){
+			register_winch(chan->fd, line);
+			return;
+		}
+	}
+}
+
 void enable_chan(struct list_head *chans, 
 		 int (*irq_setup)(int fd, int input, int output, void *data), 
 		 void *data)
@@ -107,6 +121,7 @@ void close_chan(struct list_head *chans)
 		if(chan->ops->close != NULL)
 			(*chan->ops->close)(chan->fd, chan->data);
 		free_irq_by_fd(chan->fd);
+		chan->opened = 0;
 	}
 }
 
@@ -204,7 +219,7 @@ struct chan_type chan_table[] = {
 };
 
 static struct chan *parse_chan(char *str, int pri, int device, 
-			       struct chan_opts *opts, void *dev_data)
+			       struct chan_opts *opts)
 {
 	struct chan_type *entry;
 	struct chan_ops *ops;
@@ -227,7 +242,7 @@ static struct chan *parse_chan(char *str, int pri, int device,
 		       str);
 		return(NULL);
 	}
-	data = (*ops->init)(str, device, opts, dev_data);
+	data = (*ops->init)(str, device, opts);
 	if(data == NULL) return(NULL);
 
 	chan = kmalloc(sizeof(*chan), GFP_KERNEL);
@@ -245,7 +260,7 @@ static struct chan *parse_chan(char *str, int pri, int device,
 }
 
 int parse_chan_pair(char *str, struct list_head *chans, int pri, int device,
-		    struct chan_opts *opts, void *data)
+		    struct chan_opts *opts)
 {
 	struct chan *new, *chan;
 	char *in, *out;
@@ -261,18 +276,18 @@ int parse_chan_pair(char *str, struct list_head *chans, int pri, int device,
 		in = str;
 		*out = '\0';
 		out++;
-		new = parse_chan(in, pri, device, opts, data);
+		new = parse_chan(in, pri, device, opts);
 		if(new == NULL) return(-1);
 		new->input = 1;
 		list_add(&new->list, chans);
 
-		new = parse_chan(out, pri, device, opts, data);
+		new = parse_chan(out, pri, device, opts);
 		if(new == NULL) return(-1);
 		list_add(&new->list, chans);
 		new->output = 1;
 	}
 	else {
-		new = parse_chan(str, pri, device, opts, data);
+		new = parse_chan(str, pri, device, opts);
 		if(new == NULL) return(-1);
 		list_add(&new->list, chans);
 		new->input = 1;
@@ -296,11 +311,11 @@ int chan_out_fd(struct list_head *chans)
 
 void chan_interrupt(struct list_head *chans, struct tty_struct *tty)
 {
-	struct list_head *ele;
+	struct list_head *ele, *next;
 	struct chan *chan;
 	char c;
 
-	list_for_each(ele, chans){
+	list_for_each_safe(ele, next, chans){
 		chan = list_entry(ele, struct chan, list);
 		if(!chan->input) continue;
 		do {
@@ -309,14 +324,16 @@ void chan_interrupt(struct list_head *chans, struct tty_struct *tty)
 		} while(c > 0);
 		if(c == 0) reactivate_fd(chan->fd);
 		if(c == -EIO){
-			chan->ops->close(chan->fd, chan->data);
-			chan->opened = 0;
 			if(chan->primary){
 				if(tty != NULL) tty_hangup(tty);
+				close_chan(chans);
 				free_chan(chans);
 				return;
 			}
-			else free_one_chan(chan);
+			else {
+				chan->ops->close(chan->fd, chan->data);
+				free_one_chan(chan);
+			}
 		}
 	}
 	if(tty) tty_flip_buffer_push(tty);

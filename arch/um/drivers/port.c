@@ -24,10 +24,9 @@ struct port_chan {
 	int socket[2];
 	struct termios tt;
 	void *kernel_data;
-	void *data;
 };
 
-void *port_init(char *str, int device, struct chan_opts *opts, void *dev_data)
+void *port_init(char *str, int device, struct chan_opts *opts)
 {
 	struct port_chan *data;
 	void *kern_data;
@@ -52,8 +51,7 @@ void *port_init(char *str, int device, struct chan_opts *opts, void *dev_data)
 	*data = ((struct port_chan) { fd : 		-1,
 				      raw : 		opts->raw,
 				      socket : 		{ -1, -1 },
-				      kernel_data :	kern_data,
-				      data :		dev_data });
+				      kernel_data :	kern_data });
 	
 	return(data);
 }
@@ -67,7 +65,6 @@ int port_open(int input, int output, int primary, void *d)
 	if((fd >= 0) && data->raw){
 		tcgetattr(fd, &data->tt);
 		raw(fd, 0);
-		if(output && primary) register_winch(fd, data->data);
 	}
 	data->fd = fd;
 	return(fd);
@@ -106,6 +103,7 @@ struct chan_ops port_ops = {
 	console_write:	port_console_write,
 	window_size:	generic_window_size,
 	free:		port_free,
+	winch:		1,
 };
 
 int port_listen_fd(int port)

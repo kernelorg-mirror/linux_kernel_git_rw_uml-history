@@ -1,5 +1,5 @@
 /* 
- * Copyright (C) 2001 Jeff Dike (jdike@karaya.com)
+ * Copyright (C) 2001, 2002 Jeff Dike (jdike@karaya.com)
  * Licensed under the GPL
  */
 
@@ -34,18 +34,23 @@ int line_open(struct line *lines, int n, struct tty_struct *tty,
 		}
 		if(list_empty(&line->chan_list)){
 			err = parse_chan_pair(line->init_str, &line->chan_list,
-					      line->init_pri, n, opts, line);
+					      line->init_pri, n, opts);
 			if(err) goto out;
 			err = open_chan(&line->chan_list);
 			if(err) goto out;
 		}
 		enable_chan(&line->chan_list, setup_irq, line);
 	}
+
+	if((tty != NULL) && (line->tty == NULL))
+		chan_enable_winch(&line->chan_list, line);
+
 	/* This is outside the if because the initial console is opened
 	 * with tty == NULL
 	 */
 	line->tty = tty;
-	if(tty != NULL) tty->driver_data = line;
+
+	if(tty != NULL)	tty->driver_data = line;
 
 	line->count++;
  out:

@@ -18,8 +18,7 @@ struct tty_chan {
 	struct termios tt;
 };
 
-void *tty_chan_init(char *str, int device, struct chan_opts *opts,
-		    void *unused)
+void *tty_chan_init(char *str, int device, struct chan_opts *opts)
 {
 	struct tty_chan *data;
 
@@ -71,6 +70,7 @@ struct chan_ops tty_ops = {
 	console_write:	tty_console_write,
 	window_size:	generic_window_size,
 	free:		generic_free,
+	winch:		0,
 };
 
 /*

@@ -24,11 +24,9 @@ struct xterm_chan {
 	int device;
 	int raw;
 	struct termios tt;
-	int winch;
-	void *data;
 };
 
-void *xterm_init(char *str, int device, struct chan_opts *opts, void *dev_data)
+void *xterm_init(char *str, int device, struct chan_opts *opts)
 {
 	struct xterm_chan *data;
 
@@ -36,9 +34,7 @@ void *xterm_init(char *str, int device, struct chan_opts *opts, void *dev_data)
 	*data = ((struct xterm_chan) { pid :		-1, 
 				       device :		device, 
 				       title :		opts->xterm_title,
-				       raw : 		opts->raw,
-				       winch :		opts->winch,
-				       data : 		dev_data });
+				       raw : 		opts->raw });
 	return(data);
 }
 
@@ -101,8 +97,6 @@ int xterm_open(int input, int output, int primary, void *d)
 	if(data->raw) raw(slave, 0);
 	data->fd = slave;
 
-	if(data->winch && output && primary) register_winch(slave, data->data);
-
 	return(slave);
 }
 
@@ -135,6 +129,7 @@ struct chan_ops xterm_ops = {
 	console_write:	xterm_console_write,
 	window_size:	generic_window_size,
 	free:		xterm_free,
+	winch:		1,
 };
 
 /*

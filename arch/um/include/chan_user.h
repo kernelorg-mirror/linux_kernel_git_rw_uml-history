@@ -12,13 +12,12 @@ struct chan_opts {
 	void (*announce)(char *dev_name, int dev);
 	char *xterm_title;
 	int raw;
-	int winch;
 };
 
 enum chan_init_pri { INIT_STATIC, INIT_ALL, INIT_ONE };
 
 struct chan_ops {
-	void *(*init)(char *, int, struct chan_opts *, void *data);
+	void *(*init)(char *, int, struct chan_opts *);
 	int (*open)(int, int, int, void *);
 	void (*close)(int, void *);
 	int (*read)(int, void *);
@@ -26,6 +25,7 @@ struct chan_ops {
 	int (*console_write)(int, const char *, int, void *);
 	int (*window_size)(int, void *, unsigned short *, unsigned short *);
 	void (*free)(void *);
+	int winch;
 };
 
 extern struct chan_ops fd_ops, null_ops, port_ops, pts_ops, pty_ops,

@@ -44,7 +44,8 @@ static struct chan_ops init_console_ops = {
 	write :		NULL,
 	console_write :	generic_write,
 	window_size :	NULL,
-	free : 		NULL
+	free : 		NULL,
+	winch:		0,
 };
 
 static struct chan init_console_chan = {
@@ -69,7 +70,6 @@ static struct chan_opts opts = {
 	announce: 	stdio_announce,
 	xterm_title:	"Virtual Console #%d",
 	raw:		1,
-	winch:		1,
 };
 
 struct line vts[MAX_TTYS] = { LINE_INIT(CONFIG_CON_ZERO_CHAN),

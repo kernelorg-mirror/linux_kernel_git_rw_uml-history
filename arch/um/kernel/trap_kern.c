@@ -172,8 +172,7 @@ static void gdb_announce(char *dev_name, int dev)
 static struct chan_opts opts = {
 	announce : 	gdb_announce,
 	xterm_title :	"UML kernel debugger",
-	raw :		0,
-	winch :		0
+	raw :		0
 };
 
 static void *xterm_data;

@@ -9,7 +9,7 @@
 
 static int null_chan;
 
-void *null_init(char *str, int device, struct chan_opts *opts, void *unused)
+void *null_init(char *str, int device, struct chan_opts *opts)
 {
 	return(&null_chan);
 }
@@ -37,6 +37,7 @@ struct chan_ops null_ops = {
 	console_write:	generic_console_write,
 	window_size:	generic_window_size,
 	free:		null_free,
+	winch:		0,
 };
 
 /*

@@ -18,8 +18,7 @@ struct pty_chan {
 	struct termios tt;
 };
 
-void *pty_chan_init(char *str, int device, struct chan_opts *opts, 
-		    void *unused)
+void *pty_chan_init(char *str, int device, struct chan_opts *opts)
 {
 	struct pty_chan *data;
 
@@ -76,6 +75,7 @@ struct chan_ops pty_ops = {
 	console_write:	pty_console_write,
 	window_size:	generic_window_size,
 	free:		generic_free,
+	winch:		0,
 };
 
 struct chan_ops pts_ops = {
@@ -87,6 +87,7 @@ struct chan_ops pts_ops = {
 	console_write:	pty_console_write,
 	window_size:	generic_window_size,
 	free:		generic_free,
+	winch:		0,
 };
 
 /*

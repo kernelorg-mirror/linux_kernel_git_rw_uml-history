@@ -15,10 +15,9 @@ struct fd_chan {
 	int fd;
 	int raw;
 	struct termios tt;
-	void *data;
 };
 
-void *fd_init(char *str, int device, struct chan_opts *opts, void *dev_data)
+void *fd_init(char *str, int device, struct chan_opts *opts)
 {
 	struct fd_chan *data;
 	char *end;
@@ -37,8 +36,7 @@ void *fd_init(char *str, int device, struct chan_opts *opts, void *dev_data)
 	}
 	if((data = um_kmalloc(sizeof(*data))) == NULL) return(NULL);
 	*data = ((struct fd_chan) { fd : 	n,
-				    raw : 	opts->raw,
-				    data :	dev_data });
+				    raw : 	opts->raw });
 	return(data);
 }
 
@@ -49,7 +47,6 @@ int fd_open(int input, int output, int primary, void *d)
 	if(data->raw && isatty(data->fd)){
 		tcgetattr(data->fd, &data->tt);
 		raw(data->fd, 0);
-		if(primary && output) register_winch(data->fd, data->data);
 	}
 	return(data->fd);
 }
@@ -80,6 +77,7 @@ struct chan_ops fd_ops = {
 	console_write:	fd_console_write,
 	window_size:	generic_window_size,
 	free:		generic_free,
+	winch:		1,
 };
 
 /*
