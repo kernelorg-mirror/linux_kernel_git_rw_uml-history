@@ -104,8 +104,10 @@ static int new_thread_proc(void *t)
 
   task = t;
   trace_myself();
-  set_sigstack(t, SIGSEGV, kern_segv_handler, 1, 0, SIGVTALRM);
-  set_sigstack(NULL, SIGVTALRM, timer_handler, 0, 0, -1);
+  set_sigstack(NULL, SIGUSR1, syscall_handler, 1, SIGVTALRM);
+  set_sigstack(NULL, SIGUSR2, signal_deliverer, 1, -1);
+  set_sigstack(NULL, SIGSEGV, kern_segv_handler, 0, SIGVTALRM);
+  set_sigstack(NULL, SIGVTALRM, timer_handler, 0, -1);
   set_timers();
   pid = getpid();
   fn = task->thread.request.u.thread.proc;
@@ -309,7 +311,7 @@ int do_proc_op(void *t, int proc_id)
 #endif
     if(to->thread.request.op == OP_FORK_FINISH){
       to->thread.request.u.fork_finish.from = task;
-      continue_fork(to->thread.extern_pid, 
+      continue_fork(to, to->thread.extern_pid, 
 		    to->thread.request.u.fork_finish.regs);
       to->thread.request.op = OP_NONE;
       set_tracing(to, 1);
@@ -327,7 +329,7 @@ int do_proc_op(void *t, int proc_id)
     break;
   case OP_FORK:
     new = task->thread.request.u.fork.task;
-    new_pid = start_fork_tramp(task->thread.request.u.fork.regs,
+    new_pid = start_fork_tramp(task->thread.process_regs,
 			       new->thread.kernel_stack,
 			       task->thread.request.u.fork.tramp_stack);
     new->thread.extern_pid = new_pid;
@@ -335,8 +337,7 @@ int do_proc_op(void *t, int proc_id)
     new->thread.request.u.fork_finish.stack = 
       task->thread.request.u.fork.tramp_stack;
     memcpy(new->thread.request.u.fork_finish.regs,
-	   task->thread.request.u.fork.regs,
-	   sizeof(task->thread.request.u.fork.regs));
+	   task->thread.process_regs, sizeof(task->thread.process_regs));
     break;
   default:
     panic("Bad op in do_proc_op");
@@ -402,11 +403,6 @@ int cpu_idle(void)
   }
   do_idle();
   return(0);
-}
-
-unsigned long *fork_regs(void *task)
-{
-  return(((struct task_struct *) task)->thread.request.u.fork.regs);
 }
 
 int page_size(void)
@@ -520,4 +516,34 @@ void finish_fork(void)
 void *get_current_task(void)
 {
   return(current);
+}
+
+unsigned long *process_state(void *t)
+{
+  struct task_struct *task;
+
+  task = t;
+  return(task->thread.process_regs);
+}
+
+unsigned long *syscall_state(void *t, void **stack_out, int *size_out)
+{
+  struct task_struct *task;
+
+  task = t;
+  if(stack_out != NULL) *stack_out = task->thread.syscall_stack;
+  if(size_out != NULL) *size_out = task->thread.syscall_stack_size;
+  return(task->thread.syscall_regs);
+}
+
+void save_syscall_stack(void *t, unsigned long sp)
+{
+  struct task_struct *task;
+  int n;
+
+  task = t;
+  n = PAGE_SIZE - (sp & ~PAGE_MASK);
+  task->thread.syscall_stack = kmalloc(n, GFP_KERNEL);
+  task->thread.syscall_stack_size = n;
+  memcpy(task->thread.syscall_stack, (void *) sp, n);
 }
