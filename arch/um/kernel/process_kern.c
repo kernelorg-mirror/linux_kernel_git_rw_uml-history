@@ -12,6 +12,7 @@
 #include "linux/utime.h"
 #include "linux/smp_lock.h"
 #include "linux/module.h"
+#include "linux/init.h"
 #include "asm/unistd.h"
 #include "asm/mman.h"
 #include "asm/segment.h"
@@ -108,7 +109,7 @@ static int new_thread_proc(void *t)
 
 	task = t;
 	trace_myself();
-	init_new_thread(NULL, exit_handler);
+	init_new_thread(NULL, NULL);
 	pid = getpid();
 	fn = task->thread.request.u.thread.proc;
 	arg = task->thread.request.u.thread.arg;
@@ -255,6 +256,7 @@ void release_thread(struct task_struct *task)
 
 void exit_thread(void)
 {
+	unprotect_stack((unsigned long) current);
 }
 
 char *generic_stack = NULL;
@@ -540,24 +542,20 @@ void force_sigbus(void)
 	do_exit(SIGBUS | 0x80);
 }
 
-void exit_handler(int sig)
-{
-	exit(0);
-}
-
 void finish_fork_handler(int sig)
 {
 	unsigned long stack;
 
 	init_flush_vm();
 	check_brk(brk_start);
+	if(current->mm != current->p_pptr->mm)
+		protect(physmem, high_physmem - physmem, 1, 1, 0);
 	stack = (unsigned long) current;
 	protect(stack + PAGE_SIZE, PAGE_SIZE, 0, 0, 0);
 	stack_protections(stack + 2 * PAGE_SIZE, 2 * PAGE_SIZE);
 	if(current->thread.request.u.fork_finish.from)
 		schedule_tail(current->thread.request.u.fork_finish.from);
 	free_page(current->thread.request.u.fork_finish.stack);
-	set_signal_handler(SIGUSR1, exit_handler);
 	change_sig(SIGUSR1, 1);
 	unblock_signals();
 	kill(getpid(), SIGSTOP);
@@ -793,6 +791,22 @@ void setup_kernel_stack(void)
 int user_context(unsigned long sp)
 {
 	return((sp & (PAGE_MASK << 1)) != current->thread.kernel_stack);
+}
+
+extern void remove_pid_file(void);
+__exitcall(remove_pid_file);
+
+extern exitcall_t __exitcall_begin, __exitcall_end;
+
+void do_exitcalls(void)
+{
+	exitcall_t *call;
+
+	call = &__exitcall_begin;
+	do {
+		(*call)();
+		call++;
+	} while (call < &__exitcall_end);
 }
 
 /*

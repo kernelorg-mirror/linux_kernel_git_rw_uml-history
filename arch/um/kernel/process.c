@@ -46,12 +46,6 @@ void cont_pid(int pid)
 	kill(pid, SIGCONT);
 }
 
-void ptrace_usr1_pid(int pid)
-{
-	if(ptrace(PTRACE_CONT, pid, 0, SIGUSR1) < 0)
-		tracer_panic("ptrace_usr1_pid failed to finish old proc");
-}
-
 void set_sigstack(void *sig_stack)
 {
 	stack_t stack;
@@ -111,23 +105,53 @@ int fork_tramp(void *sig_stack)
 	return(0);
 }
 
+struct tramp {
+	int (*tramp)(void *);
+	unsigned long temp_stack;
+	unsigned long stack;
+	int flags;
+	int pid;
+};
+
+int outer_tramp(void *arg)
+{
+	struct tramp *t;
+
+	t = arg;
+	t->pid = clone(t->tramp, (void *) t->temp_stack + page_size()/2,
+		       t->flags, (void *) t->stack);
+	if(t->pid > 0) wait_for_stop(t->pid, SIGSTOP, PTRACE_CONT);
+	exit(0);
+}
+
 int start_fork_tramp(unsigned long sig_stack, unsigned long temp_stack,
 		     int clone_vm, int (*tramp)(void *))
 {
+	struct tramp arg;
 	unsigned long sp;
-	int new_pid, flags;
+	int new_pid, flags, status, err;
 
 	/* The trampoline will run on the temporary stack */
 	sp = stack_sp(temp_stack);
 
-	/* Start the process and wait for it to stop itself */
 	flags = CLONE_FILES | SIGCHLD;
 	if(clone_vm) flags |= CLONE_VM;
-	new_pid = clone(tramp, (void *) sp, flags, (void *) sig_stack);
-	if(new_pid < 0) return(-errno);
-	wait_for_stop(new_pid, SIGSTOP, PTRACE_CONT);
 
-	return(new_pid);
+	arg.tramp = tramp;
+	arg.temp_stack = temp_stack;
+	arg.stack = sig_stack;
+	arg.flags = flags;
+
+	/* Start the process and wait for it to stop itself */
+	new_pid = clone(outer_tramp, (void *) sp, flags, &arg);
+	if(new_pid < 0) return(-errno);
+	while((err = waitpid(new_pid, &status, 0) < 0) && (errno == EINTR)) ;
+	if(err < 0) panic("Waiting for outer trampoline failed - errno = %d", 
+			  errno);
+	if(!WIFEXITED(status) || (WEXITSTATUS(status) != 0))
+		panic("outer trampoline didn't exit 0");
+
+	return(arg.pid);
 }
 
 void trace_myself(void)

@@ -28,10 +28,7 @@ void do_exec(int old_pid, int new_pid)
 	if(ptrace(PTRACE_GETREGS, old_pid, 0, &regs) < 0)
 		tracer_panic("do_exec failed to get registers");
 
-	if(ptrace(PTRACE_CONT, old_pid, 0, SIGUSR1) < 0)
-		tracer_panic("do_exec failed to finish old proc");
-	if(waitpid(old_pid, &status, 0) < 0)
-		tracer_panic("do_exec failed to wait for old proc");
+	kill(old_pid, SIGKILL);
 
 	if((ptrace(PTRACE_SETREGS, new_pid, 0, &regs) < 0) ||
 	   (ptrace(PTRACE_CONT, new_pid, 0, 0) < 0))
