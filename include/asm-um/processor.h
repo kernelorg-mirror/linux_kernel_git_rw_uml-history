@@ -84,7 +84,6 @@ struct thread_struct {
 	mm_users:	{ 0 },  \
 	mm_count:	{ 0 },  \
 	map_count:	0,  \
-	mmap_sem:	{ { 0 }, 0, { { } } },  \
 	page_table_lock:{ },  \
 	mmlist:		{ }, \
 	start_code:	0,  \
@@ -203,6 +202,7 @@ extern void start_thread(struct pt_regs *regs, unsigned long entry,
 struct cpuinfo_um {
 	unsigned long loops_per_sec;
 	unsigned long *pgd_quick;
+	unsigned long *pmd_quick;
 	unsigned long *pte_quick;
 	unsigned long pgtable_cache_sz;  
 };

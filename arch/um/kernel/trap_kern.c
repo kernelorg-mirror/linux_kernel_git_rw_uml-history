@@ -34,7 +34,7 @@ unsigned long segv(unsigned long address, unsigned long ip, int is_write,
 	int ok;
 
 	if(mm == NULL) panic("Segfault with no mm");
-	down(&mm->mmap_sem);
+	down_read(&mm->mmap_sem);
 	vma = find_vma(mm, address);
 	ok = 1;
 	if(!vma) ok = 0;
@@ -47,7 +47,7 @@ unsigned long segv(unsigned long address, unsigned long ip, int is_write,
 			unsigned long new_ip = 
 				(unsigned long) current->thread.fault_addr;
 			current->thread.fault_addr = (void *) address;
-			up(&mm->mmap_sem);
+			up_read(&mm->mmap_sem);
 			return(new_ip);
 		}
 		if(!is_user) 
@@ -59,7 +59,7 @@ unsigned long segv(unsigned long address, unsigned long ip, int is_write,
 		current->thread.cr2 = address;
 		current->thread.err = is_write;
 		force_sig_info(SIGSEGV, &si, current);
-		up(&mm->mmap_sem);
+		up_read(&mm->mmap_sem);
 		return(0);
 	}
 	page = address & PAGE_MASK;
@@ -69,7 +69,7 @@ unsigned long segv(unsigned long address, unsigned long ip, int is_write,
 	pmd = pmd_offset(pgd, page);
 	if(current->thread.starting_exec && pmd_present(*pmd) && 
 	   pte_present(*pte_offset(pmd, page))){
-		up(&mm->mmap_sem);
+		up_read(&mm->mmap_sem);
 		flush_tlb_range(mm, page, page + PAGE_SIZE);
 		return(0);
 	}
@@ -82,11 +82,11 @@ unsigned long segv(unsigned long address, unsigned long ip, int is_write,
 			current->maj_flt++;
 			break;
 		case 0:
-			up(&mm->mmap_sem);
+			up_read(&mm->mmap_sem);
 			force_sigbus();
 			return(0);
 		default:
-			up(&mm->mmap_sem);
+			up_read(&mm->mmap_sem);
 			force_sig(SIGBUS, current);
 			return(0);
 		}
@@ -100,7 +100,7 @@ unsigned long segv(unsigned long address, unsigned long ip, int is_write,
 		force_sigbus();
 	}
 	flush_tlb_page(vma, page);
-	up(&mm->mmap_sem);
+	up_read(&mm->mmap_sem);
 	return(0);
 }
 
