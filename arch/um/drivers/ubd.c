@@ -291,6 +291,7 @@ int ubd_init(void)
 	elevator_init(&q->elevator, ELEVATOR_NOOP);
 	read_ahead[MAJOR_NR] = 8;		/* 8 sector (4kB) read-ahead */
 	blksize_size[MAJOR_NR] = blk_sizes;
+	blk_size[MAJOR_NR] = sizes;
 	hardsect_size[MAJOR_NR] = hardsect_sizes;
 	ubd_gendisk.next = gendisk_head;
 	gendisk_head = &ubd_gendisk;	
@@ -303,17 +304,12 @@ int ubd_init(void)
 		blk_init_queue(BLK_DEFAULT_QUEUE(fake_major), DEVICE_REQUEST);
 		read_ahead[fake_major] = 8;	/* 8 sector (4kB) read-ahead */
 		blksize_size[fake_major] = blk_sizes;
+		hardsect_size[fake_major] = hardsect_sizes;
 		fake_gendisk.next = gendisk_head;
 		gendisk_head = &fake_gendisk;	
 	}
 	for(i=0;i<MAX_DEV;i++){
   	        if(ubd_dev[i].file == NULL) continue;
-		ubd_dev[i].size = file_size(ubd_dev[i].file);
-		if(ubd_dev[i].size != -1){
-			ubd_part[i].start_sect = 0;
-			ubd_part[i].nr_sects = ubd_dev[i].size / blk_sizes[i];
-			sizes[i] = ubd_part[i].nr_sects;
-		}
 		sprintf(name, "%d", i);
 		devfs_register (devfs_handle, name, DEVFS_FL_DEFAULT, 
 				MAJOR_NR, i,
@@ -367,6 +363,11 @@ static int ubd_open(struct inode * inode, struct file * filp)
 		ubd_dev[n].is_dir = 1;
 		return(0);
 	}
+	ubd_dev[n].size = file_size(ubd_dev[n].file);
+	if(ubd_dev[n].size < 0) return(ubd_dev[n].size);
+	ubd_part[n].start_sect = 0;
+	ubd_part[n].nr_sects = ubd_dev[n].size / blk_sizes[n];
+	sizes[n] = ubd_dev[n].size / BLOCK_SIZE;
 	ubd_dev[n].openflags = ubd_dev[n].boot_openflags;
 	if(ubd_dev[n].count == 0){
 		if((ubd_dev[n].fd = open_ubd_fs(ubd_dev[n].file,
@@ -401,34 +402,26 @@ static int ubd_release(struct inode * inode, struct file * file)
 static void do_one_request(void)
 {
 	struct io_thread_req req;
-	int block, nsect, dev, again;
+	int block, nsect, dev;
 
 	if(CURRENT->rq_status == RQ_INACTIVE) return;
 	if (DEVICE_INTR) return;
-	do {
-		again = 0;
-		INIT_REQUEST;
-		block = CURRENT->sector;
-		nsect = CURRENT->current_nr_sectors;
-		dev = MINOR(CURRENT->rq_dev);
-		if(ubd_dev[dev].is_dir){
-			strcpy(CURRENT->buffer, "HOSTFS:");
-			strcat(CURRENT->buffer, ubd_dev[dev].file);
-			end_request(1);
-			return;
-		}
-		req.read = (CURRENT->cmd == READ);
-		req.fd = ubd_dev[dev].fd;
-		req.offset = ((__u64) block) << 9;
-		req.length = nsect << 9;
-		req.buffer = CURRENT->buffer;
-		req.req = CURRENT;
-		if((req.offset >= ubd_dev[dev].size) && 
-		   (ubd_dev[dev].size != -1)){
-			end_request(0);
-			again = 1;
-		}
-	} while(again);
+	INIT_REQUEST;
+	block = CURRENT->sector;
+	nsect = CURRENT->current_nr_sectors;
+	dev = MINOR(CURRENT->rq_dev);
+	if(ubd_dev[dev].is_dir){
+		strcpy(CURRENT->buffer, "HOSTFS:");
+		strcat(CURRENT->buffer, ubd_dev[dev].file);
+		end_request(1);
+		return;
+	}
+	req.read = (CURRENT->cmd == READ);
+	req.fd = ubd_dev[dev].fd;
+	req.offset = ((__u64) block) << 9;
+	req.length = nsect << 9;
+	req.buffer = CURRENT->buffer;
+	req.req = CURRENT;
 	if(thread_fds[0] == -1){
 		do_io(&req);
 		ubd_finish();
