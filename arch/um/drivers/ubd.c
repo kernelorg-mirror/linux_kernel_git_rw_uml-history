@@ -136,6 +136,8 @@ static int fake_ide_setup(char *str)
 
 __setup("fake_ide", fake_ide_setup);
 
+int sync = 0;
+
 static int ubd_setup(char *str)
 {
 	int n;
@@ -144,7 +146,13 @@ static int ubd_setup(char *str)
 	n = *str++;
 	if(n == '='){
 		char *end;
-		int major = simple_strtoul(str, &end, 0);
+		int major;
+
+		if(!strcmp(str, "sync")){
+			sync = 1;
+			return(1);
+		}
+		major = simple_strtoul(str, &end, 0);
 		if(*end != '\0'){
 			printk("ubd_setup : didn't parse major number\n");
 			return(1);
@@ -284,6 +292,10 @@ int ubd_init(void)
 				i + 'a');
 		}
 		make_ide_entries(dev_name);
+	}
+	if(sync){
+		printk("ubd : Synchronous mode\n");
+		return(0);
 	}
 	stack = alloc_stack();
 	if(start_io_thread(stack + PAGE_SIZE - sizeof(void *), 
