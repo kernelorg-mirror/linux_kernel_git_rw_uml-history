@@ -23,75 +23,33 @@
 #include "kern_util.h"
 #include "user.h"
 
-int open_maps(void)
+void *open_maps(void)
 {
-	int fd;
-	char proc_map[sizeof("/proc/#####/maps")];
+	void *maps;
 
-	sprintf(proc_map, "/proc/%d/maps", getpid());
-	fd = open(proc_map, O_RDONLY, 0);
-	if(fd < 0){
+	maps = fopen("/proc/self/maps", "r");
+	if(!maps){
 		perror("open_maps");
 		exit(1);
 	}
-	return(fd);
+	return(maps);
 }
 
-static char *read_one_map(int fd, char *buf, int fixed, int var)
-{
-	int i, res;
-	char *ptr, c;
-
-	res = read(fd, buf, fixed);
-	if(res == 0) return(NULL);
-	else if(res < fixed){
-		perror("Reading fixed portion of map");
-		exit(1);
-	}
-	ptr = &buf[fixed];
-	for(i=0;i<var;i++){
-		res = read(fd, ptr, 1);
-		if(res < 1){
-			perror("Reading fixed portion of map");
-			exit(1);
-		}
-		if(*ptr == ' '){
-			*ptr = '\0';
-			break;
-		}
-		else if(*ptr == '\n'){
-			*ptr = '\0';
-			return(buf);
-		}
-		ptr++;
-	}
-	do {
-		res = read(fd, &c, 1);
-		if(res < 1){
-			perror("Reading variable portion of map");
-			exit(1);
-		}
-	} while(c != '\n');
-	return(buf);
-}
-
-#define MAP_FIXED_LEN (LONG_LEN + 1 + LONG_LEN + 1 + PERM_LEN + 1 + \
-			   LONG_LEN + 1 + DEV_LEN + 1 + DEV_LEN + 1)
-#define MAP_VAR_LEN (LONG_DEC_LEN)
-
-int read_map(int fd, unsigned long *start_out, unsigned long *end_out,
+int read_map(void *maps, unsigned long *start_out, unsigned long *end_out,
 	     char *r_out, char *w_out, char *x_out, char *p_out, 
-	     unsigned long *offset_out, unsigned long *major_out, 
-	     unsigned long *minor_out, unsigned int *inode_out)
+	     unsigned long long *offset_out)
 {
 	unsigned int inode;
-	unsigned long start, end, major, minor, offset;
-	char map_buf[MAP_FIXED_LEN + MAP_VAR_LEN], r, w, x, p;
+	unsigned long long offset;
+	unsigned long start, end, major, minor;
+	int ret;
+	char r, w, x, p;
 
-	if(read_one_map(fd, map_buf, MAP_FIXED_LEN, MAP_VAR_LEN) == NULL)
-		return(0);
-	if(sscanf(map_buf, "%lx-%lx %c%c%c%c %lx %lx:%lx %d", &start, &end, &r, &w,
-		  &x, &p, &offset, &major, &minor, &inode) != 10){
+	ret = fscanf(maps, "%lx-%lx %c%c%c%c %Lx %lx:%lx %d %*[^\n]", &start,
+		     &end, &r, &w, &x, &p, &offset, &major, &minor,
+		     &inode);
+	if (ret == EOF)	return 0;
+	else if (ret != 10){
 		perror("Scanning a map line");
 		exit(1);
 	}
@@ -102,15 +60,12 @@ int read_map(int fd, unsigned long *start_out, unsigned long *end_out,
 	if(x_out != NULL) *x_out = x;
 	if(p_out != NULL) *p_out = p;
 	if(offset_out != NULL) *offset_out = offset;
-	if(major_out != NULL) *major_out = major;
-	if(minor_out != NULL) *minor_out = minor;
-	if(inode_out != NULL) *inode_out = inode;
 	return(1);
 }
 
-void close_maps(int fd)
+void close_maps(void *maps)
 {
-	close(fd);
+	fclose(maps);
 }
 
 static int create_vm_file(unsigned long len)
@@ -142,12 +97,12 @@ void remap_data(void *segment_start, void *segment_end)
 {
 	void *addr;
 	unsigned long start, end, size;
-	int fd, data, prot;
+	void *maps;
+	int data, prot;
 	char r, w, x;
 
-	fd = open_maps();
-	while(read_map(fd, &start, &end, &r, &w, &x, NULL, NULL, NULL, NULL, 
-		       NULL) != 0){
+	maps= open_maps();
+	while(read_map(maps, &start, &end, &r, &w, &x, NULL, NULL) != 0){
 		if(((unsigned long) segment_start >= start) && 
 		   ((unsigned long) segment_end <= end)){
 			prot = PROT_READ | PROT_WRITE | PROT_EXEC;
@@ -165,7 +120,7 @@ void remap_data(void *segment_start, void *segment_end)
 				printf("switcheroo failed\n");
 				exit(1);
 			}
-			close_maps(fd);
+			close_maps(maps);
 			return;
 		}
 	}

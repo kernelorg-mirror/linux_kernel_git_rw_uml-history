@@ -66,9 +66,7 @@ static int start_kernel_proc(void *unused)
 #else
 	current_task = &init_task_union.task;
 #endif
-	if(debug){
-		kill(getpid(), SIGSTOP);
-	}
+	if(debug) stop_pid(getpid());
 	start_kernel();
 	return(0);
 }
@@ -89,7 +87,6 @@ __setup("fake_arch", fake_arch);
 int physmem_fd = -1;
 
 extern unsigned long high_physmem;
-extern void *high_memory;
 
 unsigned long physmem;
 unsigned long start_vm;
@@ -141,7 +138,6 @@ int linux_main(int argc, char **argv)
 	remap_data(ROUND_DOWN(&_stext), ROUND_UP(&_etext));
 	remap_data(ROUND_DOWN(&_sdata), ROUND_UP(&_edata));
 	remap_data(ROUND_DOWN(&__bss_start), ROUND_UP(&_end));
-	block_shlib_mem();
 
 	/* Create fake command line from argv[]. */
 	have_root = 0;
@@ -168,13 +164,14 @@ int linux_main(int argc, char **argv)
 	argv1_begin = argv[1];
 	argv1_end = &argv[argc - 1][strlen(argv[argc - 1])];
   
+	add_process_vmas();
 	unblock_shlib_mem();
 	physmem = setup_memory(physmem_size + VMALLOC_OFFSET + virtmem_size,
 			       physmem_size, &physmem_fd, &physmem_inode);
-	high_memory = (void *) (physmem + physmem_size);
-	high_physmem = (unsigned long) high_memory;
+	high_physmem = physmem + physmem_size;
 	start_vm = physmem + physmem_size + VMALLOC_OFFSET;
 	end_vm = start_vm + virtmem_size;
+	add_perm_vma(physmem, end_vm, 'r', 'w', 'x', '-', 0);
 
 	start_pfn = PFN_UP(__pa(physmem));
 	end_pfn = PFN_DOWN(__pa(high_physmem));

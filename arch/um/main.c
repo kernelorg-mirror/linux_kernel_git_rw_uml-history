@@ -35,6 +35,7 @@ int main(int argc, char **argv, char **envp)
 		perror("Failed to exec with padded args");
 		exit(1);
 	}
+	block_shlib_mem();
 	if(getrlimit(RLIMIT_STACK, &lim) < 0){
 		perror("getrlimit");
 		exit(1);

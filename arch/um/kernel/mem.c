@@ -36,21 +36,6 @@ const char bad_pmd_string[] = "Bad pmd in pte_alloc: %08lx\n";
 
 static unsigned long totalram_pages = 0;
 
-static void add_process_vmas(void)
-{
-	unsigned long start, end, offset, major, minor;
-	int fd, inode;
-	char rperm, wperm, xperm, private;
-
-	fd = open_maps();
-	while(read_map(fd, &start, &end, &rperm, &wperm, &xperm, &private, 
-		       &offset, &major, &minor, &inode)){
-		add_perm_vma(start, end, rperm, wperm, xperm, private, offset);
-	}
-	add_perm_vma(high_physmem, end_vm, 'r', 'w', 'x', '-', 0);
-	close_maps(fd);
-}
-
 void mem_init(void)
 {
 	max_mapnr = num_physpages = max_low_pfn;
@@ -70,7 +55,6 @@ void paging_init(void)
 	unsigned long zones_size[MAX_NR_ZONES];
 	int i;
 
-	add_process_vmas();
 	empty_zero_page = (unsigned long *) alloc_bootmem_low_pages(PAGE_SIZE);
 	empty_bad_page = (unsigned long *) alloc_bootmem_low_pages(PAGE_SIZE);
 	for(i=0;i<sizeof(zones_size)/sizeof(zones_size[0]);i++) 

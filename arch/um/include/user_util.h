@@ -12,12 +12,6 @@ extern int grantpt(int __fd);
 extern int unlockpt(int __fd);
 extern char *ptsname(int __fd);
 
-#define LONG_LEN (8)
-#define PERM_LEN (4)
-#define DEV_LEN (2)
-#define LONG_DEC_LEN (10)
-#define SIG_LEN (2)
-
 #ifndef	_UNISTD_H
 extern int write(int, const char *, int);
 #endif
@@ -56,12 +50,11 @@ extern unsigned long start_vm;
 
 extern int physmem_inode;
 
-extern int open_maps(void);
-extern int read_map(int fd, unsigned long *start_out, unsigned long *end_out,
+extern void *open_maps(void);
+extern int read_map(void *fd, unsigned long *start_out, unsigned long *end_out,
 		    char *r_out, char *w_out, char *x_out, char *p_out, 
-		    unsigned long *offset_out, unsigned long *major_out, 
-		    unsigned long *minor_out, unsigned int *inode_out);
-extern void close_maps(int fd);
+		    unsigned long long *offset_out);
+extern void close_maps(void *fd);
 extern unsigned long get_brk(void);
 extern int file_size(char *file);
 extern void stop(void);

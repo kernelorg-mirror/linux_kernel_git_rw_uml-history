@@ -58,7 +58,7 @@ extern int segv_syscall(void);
 extern void ret_from_sys_call(void *t);
 extern void add_perm_vma(unsigned long start, unsigned long end, char rperm,
 			 char wperm, char xperm, char private, 
-			 unsigned long offset);
+			 unsigned long long offset);
 extern void kern_finish_exec(void *task, unsigned long ip, unsigned long sp, 
 			     int pid);
 extern int page_size(void);
@@ -119,6 +119,7 @@ extern void probe_stack(unsigned long sp);
 extern void debugger_signal(int status, int pid);
 extern void child_signal(int pid, int status);
 extern int init_ptrace_proxy(int idle_pid, int *xterm_pid_out, int startup);
+extern void add_process_vmas(void);
 #endif
 
 /*
