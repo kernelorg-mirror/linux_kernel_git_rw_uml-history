@@ -119,7 +119,7 @@ static int execve1(char *file, char **argv, char **env)
 
 int um_execve(char *file, char **argv, char **env)
 {
-	if(execve1(file, argv, env) == 0) set_user_thread(current, 1, 1);
+	if(execve1(file, argv, env) == 0) set_user_thread(current, 1, 1, 1);
 	return(-1);
 }
 

@@ -65,7 +65,7 @@ void set_init_pid(int pid)
 	init_task.thread.extern_pid = pid;
 }
 
-int set_user_thread(void *t, int on, int restore_regs)
+int set_user_thread(void *t, int on, int restore_regs, int protect_mem)
 {
 	struct task_struct *task;
 	int ret;
@@ -76,6 +76,7 @@ int set_user_thread(void *t, int on, int restore_regs)
 	ret = task->thread.tracing;
 	task->thread.request.op = on ? OP_TRACE_ON : OP_TRACE_OFF;
 	task->thread.request.u.tracing.restore_regs = restore_regs;
+	if(on && protect_mem) protect_kernel_mem();
 	usr1_pid(getpid());
 	return(ret);
 }
@@ -807,36 +808,66 @@ char *uml_strdup(char *string)
 
 extern int _stext, _etext;
 
+ /*
+  * If the address is either in the .text section of the
+  * kernel, or in the vmalloc'ed module regions, it *may* 
+  * be the address of a calling routine
+  */
+ 
+#ifdef CONFIG_MODULES
+
+extern struct module *module_list;
+extern struct module kernel_module;
+
+static inline int kernel_text_address(unsigned long addr)
+{
+	int retval = 0;
+	struct module *mod;
+
+	if (addr >= (unsigned long) &_stext &&
+	    addr <= (unsigned long) &_etext)
+		return 1;
+
+	for (mod = module_list; mod != &kernel_module; mod = mod->next) {
+		/* mod_bound tests for addr being inside the vmalloc'ed
+		 * module area. Of course it'd be better to test only
+		 * for the .text subset... */
+		if (mod_bound(addr, 0, mod)) {
+			retval = 1;
+			break;
+		}
+	}
+
+	return retval;
+}
+
+#else
+
+static inline int kernel_text_address(unsigned long addr)
+{
+	return (addr >= (unsigned long) &_stext &&
+		addr <= (unsigned long) &_etext);
+}
+
+#endif
+
 static void show_trace(unsigned long * stack)
 {
         int i;
-        unsigned long addr, module_start, module_end;
+        unsigned long addr;
 
         if (!stack)
                 stack = (unsigned long*)&stack;
 
         printk("Call Trace: ");
         i = 1;
-        module_start = VMALLOC_START;
-        module_end = VMALLOC_END;
-        module_end = 0;
         while (((long) stack & (THREAD_SIZE-1)) != 0) {
                 addr = *stack++;
-                /*
-                 * If the address is either in the text segment of the
-                 * kernel, or in the region which contains vmalloc'ed
-                 * memory, it *may* be the address of a calling
-                 * routine; if so, print it so that someone tracing
-                 * down the cause of the crash will be able to figure
-                 * out the call path that was taken.
-                 */
-                if (((addr >= (unsigned long) &_stext) &&
-                     (addr <= (unsigned long) &_etext)) ||
-                    ((addr >= module_start) && (addr <= module_end))) {
-                        if (i && ((i % 8) == 0))
-                                printk("\n       ");
-                        printk("[<%08lx>] ", addr);
-                        i++;
+		if (kernel_text_address(addr)) {
+			if (i && ((i % 6) == 0))
+				printk("\n   ");
+			printk("[<%08lx>] ", addr);
+			i++;
                 }
         }
         printk("\n");
@@ -858,6 +889,30 @@ void show_regs(struct pt_regs_subarch *regs)
                 0xffff & regs->xds,0xffff & regs->xes);
 
         show_trace(&regs->esp);
+}
+
+void unprotect_kernel_mem(void)
+{
+#ifdef notdef
+	unsigned long start_stack, end_stack;
+
+	start_stack = (unsigned long) current;
+	end_stack = start_stack + PAGE_SIZE * 4;
+	protect(physmem, start_stack - physmem, 1, 1, 1);
+	protect(end_stack, high_physmem - end_stack, 1, 1, 1);
+#endif
+}
+
+void protect_kernel_mem(void)
+{
+#ifdef notdef
+	unsigned long start_stack, end_stack;
+
+	start_stack = (unsigned long) current;
+	end_stack = start_stack + PAGE_SIZE * 4;
+	protect(physmem, start_stack - physmem, 1, 1, 1);
+	protect(end_stack, high_physmem - end_stack, 1, 1, 1);
+#endif
 }
 
 /*

@@ -331,10 +331,11 @@ void irq_handler(int sig, struct sigcontext sc)
 	if(user_mode) interrupt_end();
 	block_signals();
 	change_sig(SIGUSR1, 0);
-	set_user_thread(NULL, user_mode, 0);
+	set_user_thread(NULL, user_mode, 0, 0);
 	errno = save_errno;
 	if(user_mode) timer_ready = 0;
 	timer_on = save_timer;
+	if(user_mode) protect_kernel_mem();
 }
 
 void sig_handler(int sig, struct sigcontext sc)
@@ -350,10 +351,11 @@ void sig_handler(int sig, struct sigcontext sc)
 	if(user_mode) interrupt_end();
 	block_signals();
 	change_sig(SIGUSR1, 0);
-	set_user_thread(NULL, user_mode, 0);
+	set_user_thread(NULL, user_mode, 0, 0);
 	errno = save_errno;
 	if(user_mode) timer_ready = 0;
 	timer_on = save_timer;
+	if(user_mode) protect_kernel_mem();
 }
 
 extern int timer_irq_inited, missed_ticks;

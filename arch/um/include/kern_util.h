@@ -35,7 +35,8 @@ extern int do_signal(unsigned long *error, int *again_out);
 extern int is_stack_fault(unsigned long sp);
 extern unsigned long segv(unsigned long address, unsigned long ip, 
 			  int is_write, int is_user);
-extern int set_user_thread(void *task, int on, int restore_regs);
+extern int set_user_thread(void *task, int on, int restore_regs, 
+			   int protect_mem);
 extern void syscall_ready(void);
 extern void set_tracing(void *t, int tracing);
 extern int is_tracing(void *task);
@@ -120,6 +121,8 @@ extern void handling_signal(void *t);
 extern int config_gdb(char *str);
 extern int remove_gdb(void);
 extern char *uml_strdup(char *string);
+extern void unprotect_kernel_mem(void);
+extern void protect_kernel_mem(void);
 #endif
 
 /*

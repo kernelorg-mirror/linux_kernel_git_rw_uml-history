@@ -65,6 +65,7 @@ int syscall_handler(void *unused)
 	int index, syscall, again;
 
 	kill(getpid(), SIGSTOP);
+	unprotect_kernel_mem();
 	timer_ready = 1;
 	syscall_trace();
 	lock_syscall();
@@ -94,9 +95,11 @@ int syscall_handler(void *unused)
 	 * This is a race, set_user_thread has to be called with signals off
 	 */
 	timer_ready = 0;
-	set_user_thread(NULL, 1, 1);
+	set_user_thread(NULL, 1, 1, 1);
 	return(0);
 }
+
+struct timeval last_handle_start;
 
 int exit_kernel(int pid, void *task, int *signal_out)
 {
@@ -117,11 +120,13 @@ int exit_kernel(int pid, void *task, int *signal_out)
 	}
 	if(have_signals(task, 0)){
 		handling_signal(task);
+		gettimeofday(&last_handle_start, NULL);
 		if(!restore) ptrace_getregs(pid, regs);
 		*signal_out = SIGUSR2;
 	}
 	else if(have_signals(task, 1)){
 		handling_signal(task);
+		gettimeofday(&last_handle_start, NULL);
 		if(!restore) ptrace_getregs(pid, regs);
 		regs = altstack_state(task, &stack, &n);
 		if(ptrace_setregs(pid, regs) < 0)
