@@ -83,6 +83,7 @@ static void umn_read(int fd)
       close(fd);
       return;
     }
+    else if(errno == EBADF) return;
     printk("umn_read had error, errno = %d\n", errno);
   }
   else {
@@ -210,6 +211,7 @@ void close_umn_tty(int master, int slave, int orig_disc)
 {
   ioctl(slave, TIOCSETD, &orig_disc);
   close(slave);
+  input_forget_fd(master);
   close(master);
 }
 
