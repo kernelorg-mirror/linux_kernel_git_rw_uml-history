@@ -67,7 +67,6 @@ static int capture_stack(int (*child)(void *arg), void *arg, void *sp,
 	if(!WIFSTOPPED(status) || (WSTOPSIG(status) != SIGSTOP)){
 		fprintf(stderr, "capture_stack : Expected SIGSTOP, "
 			"got status = 0x%x\n", status);
-		abort();
 		exit(1);
 	}
 	if(ptrace(PTRACE_GETREGS, pid, 0, regs) < 0){
@@ -108,7 +107,9 @@ static void child_common(void *sp, int size, sighandler_t handler, int flags)
 	stack_t ss;
 	struct sigaction sa;
 
-	ptrace(PTRACE_TRACEME, 0, 0, 0);
+	if(ptrace(PTRACE_TRACEME, 0, 0, 0) < 0){
+		printf("PTRACE_TRACEME failed, errno = %d\n", errno);
+	}
 	ss.ss_sp = sp;
 	ss.ss_flags = 0;
 	ss.ss_size = size;
@@ -158,7 +159,7 @@ static int sc_child(void *arg)
 	raw_sc = arg;
 	child_common(raw_sc->stack, raw_sc->size, (sighandler_t) sc_handler, 
 		     0);
-	return(0);
+	return(-1);
 }
 
 struct si_frame signal_frame_si;
@@ -191,7 +192,7 @@ static int si_child(void *arg)
 	raw_si = arg;
 	child_common(raw_si->stack, raw_si->size, (sighandler_t) si_handler,
 		     SA_SIGINFO);
-	return(0);
+	return(-1);
 }
 
 void capture_signal_stack(void)
