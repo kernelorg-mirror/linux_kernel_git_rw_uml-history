@@ -36,11 +36,6 @@ static void handle_trap(int pid, struct uml_pt_regs *regs)
 {
 	int err, syscall_nr, status;
 
-	err = ptrace_getregs(pid, regs->mode.skas.regs);
-	if(err)
-		panic("handle_trap - couldn't read registers, errno = %d\n",
-		      -err);
-
 	syscall_nr = PT_SYSCALL_NR(regs->mode.skas.regs);
 	if(syscall_nr < 1){
 	        printk("Non-syscall SIGTRAP\n");
@@ -66,10 +61,6 @@ static void handle_trap(int pid, struct uml_pt_regs *regs)
 	regs->is_user = 1;
 	handle_syscall(regs);
 	
-	err = ptrace_setregs(pid, regs->mode.skas.regs);
-	if(err)
-		panic("handle_trap - couldn't set registers, errno = %d\n",
-		      -err);
 }
 
 void userspace(int pid, struct uml_pt_regs *regs)
@@ -90,6 +81,12 @@ void userspace(int pid, struct uml_pt_regs *regs)
 		if(err < 0)
 			panic("userspace - waitpid failed, errno = %d\n", 
 			      errno);
+
+		err = ptrace_getregs(pid, regs->mode.skas.regs);
+		if(err)
+			panic("userspace - couldn't read registers, "
+			      "errno = %d\n", -err);
+
 		if(WIFSTOPPED(status)){
 		  	switch(WSTOPSIG(status)){
 			case SIGSEGV:
@@ -98,12 +95,22 @@ void userspace(int pid, struct uml_pt_regs *regs)
 			case SIGTRAP:
 			        handle_trap(pid, regs);
 				break;
+			case SIGIO:
+			case SIGVTALRM:
+				user_signal(WSTOPSIG(status), regs);
+				break;
 			default:
 			        printk("userspace - child stopped with signal "
 				       "%d\n", WSTOPSIG(status));
 			}
 			interrupt_end();
 		}
+
+		err = ptrace_setregs(pid, regs->mode.skas.regs);
+		if(err)
+			panic("userspace - couldn't set registers, "
+			      "errno = %d\n", -err);
+
 		err = ptrace(PTRACE_SYSCALL, pid, 0, 0);
 		if(err)
 			panic("userspace - PTRACE_SYSCALL failed, "
