@@ -48,6 +48,7 @@ int set_signals(int enable)
 	sigset_t mask;
 	int ret;
 
+	sigemptyset(&mask);
 	if(enable & (1 << SIGIO_BIT)) sigaddset(&mask, SIGIO);
 	if(enable & (1 << SIGVTALRM_BIT)){
 		sigaddset(&mask, SIGVTALRM);
