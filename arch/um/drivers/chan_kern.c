@@ -62,37 +62,58 @@ void chan_interrupt(struct list_head *chans, struct tty_struct *tty)
 	if(tty) tty_flip_buffer_push(tty);
 }
 
-static void open_one_chan(struct chan *chan, 
-			  int (*irq_setup)(int fd, int input, int output,
-					   void *data),
-			  int input, int output, void *data)
+static int open_one_chan(struct chan *chan, int input, int output)
 {
-	int fd, err;
+	int fd;
 
-	if(chan->opened) return;
+	if(chan->opened) return(0);
 	fd = (*chan->ops->open)(input, output, chan->data);
-	if(fd < 0) return;
+	if(fd < 0) return(-fd);
 	chan->fd = fd;
 
-	if(irq_setup){
-		err = (*irq_setup)(chan->fd, input, output, data);
-		if(err) return;
-	}
 	chan->opened = 1;
-	return;
+	return(0);
 }
 
-void open_chan(struct list_head *chans, 
-	       int (*irq_setup)(int fd, int input, int output, void *data), 
-	       void *data)
+int open_chan(struct list_head *chans)
+{
+	struct list_head *ele;
+	struct chan *chan;
+	int ret, err = 0;
+
+	list_for_each(ele, chans){
+		chan = list_entry(ele, struct chan, list);
+		ret = open_one_chan(chan, chan->input, chan->output);
+		if(chan->primary) err = ret;
+	}
+	return(err);
+}
+
+void enable_chan(struct list_head *chans, 
+		 int (*irq_setup)(int fd, int input, int output, void *data), 
+		 void *data)
 {
 	struct list_head *ele;
 	struct chan *chan;
 
 	list_for_each(ele, chans){
 		chan = list_entry(ele, struct chan, list);
-		open_one_chan(chan, irq_setup, chan->input, chan->output,
-			      data);
+		if(!chan->opened) continue;
+
+		(*irq_setup)(chan->fd, chan->input, chan->output, data);
+	}
+}
+
+void disable_chan(struct list_head *chans)
+{
+	struct list_head *ele;
+	struct chan *chan;
+
+	list_for_each(ele, chans){
+		chan = list_entry(ele, struct chan, list);
+		if(!chan->opened) continue;
+
+		free_irq_by_fd(chan->fd);
 	}
 }
 

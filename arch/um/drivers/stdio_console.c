@@ -103,23 +103,31 @@ static int setup_console_irq(int fd, int input, int output, void *data)
 
 static int open_console_nocount(int line)
 {
-	if(vts[line].init_str != NULL){
-		INIT_LIST_HEAD(&vts[line].chan_list);
-		parse_chan_pair(vts[line].init_str, &vts[line].chan_list, 
-				vts[line].init_pri, line, &opts);
-		vts[line].init_str = NULL;
+	int err;
+
+	if(list_empty(&vts[line].chan_list)){
+		err = parse_chan_pair(vts[line].init_str, 
+				      &vts[line].chan_list, 
+				      vts[line].init_pri, line, &opts);
+		if(err) return(err);
+
+		err = open_chan(&vts[line].chan_list);
+		if(err) return(err);
 	}
-	open_chan(&vts[line].chan_list, setup_console_irq, &vts[line]);
+
+	enable_chan(&vts[line].chan_list, setup_console_irq, &vts[line]);
 	return(0);
 }
 
 static int open_console(int line, struct tty_struct *tty)
 {
-	int err;
+	int err = 0;
 
 	down(&vts[line].sem);
-	err = open_console_nocount(line);
-	if(err) goto out;
+	if(vts[line].count == 0){
+		err = open_console_nocount(line);
+		if(err) goto out;
+	}
 	vts[line].count++;
 	vts[line].tty = tty;
  out:
@@ -138,13 +146,19 @@ static int con_open(struct tty_struct * tty, struct file * filp)
 	return(ret);
 }
 
+static void close_console(int line)
+{
+	vts[line].count--;
+	if(vts[line].count == 0){
+		disable_chan(&vts[line].chan_list);
+		vts[line].tty = NULL;
+	}
+
+}
+
 static void con_close(struct tty_struct * tty, struct file * filp)
 {
-	int line;
-
-	line = MINOR(tty->device) - tty->driver.minor_start;
-	vts[line].count--;
-	if(vts[line].count == 0) vts[line].tty = NULL;
+	close_console(MINOR(tty->device) - tty->driver.minor_start);
 }
 
 static int con_write(struct tty_struct * tty, int from_user, 
@@ -239,17 +253,15 @@ int stdio_init(void)
 		tty_register_devfs(&console_driver, 0, i);
 	}
 
-	for(i = 0; i < sizeof(vts)/sizeof(vts[0]); i++)
+	for(i = 0; i < sizeof(vts)/sizeof(vts[0]); i++){
+		INIT_LIST_HEAD(&vts[i].chan_list);
 		sema_init(&vts[i].sem, 1);
+	}
 	
-	INIT_LIST_HEAD(&vts[0].chan_list);
-	parse_chan_pair(vts[0].init_str, &vts[0].chan_list, INIT_STATIC, 0,
-			&opts);
-	vts[0].init_str = NULL;
 	/* Called without holding the semaphore, but there is nothing else
 	 * running now.
 	 */
-	open_console_nocount(0);
+	open_console(0, NULL);
 	add_winch_handler(&winch);
 	return(0);
 }
@@ -331,11 +343,9 @@ static void console_exit(void)
 {
 	int i;
 
+	close_console(0);
 	for(i=0;i<sizeof(vts)/sizeof(vts[0]);i++){
-		if(vts[i].init_str == NULL){
-			free_irq(CONSOLE_IRQ, &vts[i]);
-			close_chan(&vts[i].chan_list);
-		}
+		close_chan(&vts[i].chan_list);
 	}
 }
 

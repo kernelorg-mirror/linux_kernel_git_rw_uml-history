@@ -74,26 +74,36 @@ static struct chan_opts opts = {
 
 int ssl_open(struct tty_struct *tty, struct file *filp)
 {
-	int line;
+	int line, err;
 
 	line = MINOR(tty->device) - tty->driver.minor_start;
 	if ((line < 0) || (line >= NR_PORTS))
 		return -ENODEV;
-	if(private[line].init_str != NULL){
-		INIT_LIST_HEAD(&private[line].chan_list);
-		parse_chan_pair(private[line].init_str, 
-				&private[line].chan_list, 
-				private[line].init_pri, line, &opts);
-		private[line].init_str = NULL;
-	}
+
 	down(&private[line].sem);
 	if(tty == NULL) panic("NULL tty in ssl_open");
-	private[line].tty = tty;
-	tty->driver_data = &private[line];
-	open_chan(&private[line].chan_list, setup_ssl_irq, &private[line]);
+
+	err = 0;
+	if(private[line].count == 0){
+		if(list_empty(&private[line].chan_list)){
+			err = parse_chan_pair(private[line].init_str, 
+					      &private[line].chan_list, 
+					      private[line].init_pri, line, 
+					      &opts);
+			if(err) goto out;
+
+			err = open_chan(&private[line].chan_list);
+			if(err) goto out;
+		}
+		enable_chan(&private[line].chan_list, setup_ssl_irq,
+			    &private[line]);
+		private[line].tty = tty;
+		tty->driver_data = &private[line];
+	}
 	private[line].count++;
+ out:
 	up(&private[line].sem);
-	return(0);
+	return(err);
 }
 
 static void ssl_close(struct tty_struct *tty, struct file * filp)
@@ -103,7 +113,7 @@ static void ssl_close(struct tty_struct *tty, struct file * filp)
 	line = MINOR(tty->device) - tty->driver.minor_start;
 	private[line].count--;
 	if(private[line].count == 0){
-		close_chan(&private[line].chan_list);
+		disable_chan(&private[line].chan_list);
 		private[line].tty = NULL;
 	}
 }
@@ -266,8 +276,10 @@ int ssl_init(void)
 	if (tty_register_driver(&ssl_driver))
 		panic("Couldn't register ssl driver\n");
 
-	for(i = 0; i < sizeof(private)/sizeof(private[0]); i++)
+	for(i = 0; i < sizeof(private)/sizeof(private[0]); i++){
+		INIT_LIST_HEAD(&private[i].chan_list);
 		sema_init(&private[i].sem, 1);
+	}
 
 	add_winch_handler(&winch);
 	return(0);
@@ -312,16 +324,11 @@ __channel_help(ssl_chan_setup, "ssl");
 
 static void ssl_exit(void)
 {
-#ifdef notdef
 	int i;
 
 	for(i=0;i<sizeof(private)/sizeof(private[0]);i++){
-		if(private[i].init_str == NULL){
-			free_irq(SSL_IRQ, &private[i]);
-			close_chan(&private[i].chan_list);
-		}
+		close_chan(&private[i].chan_list);
 	}
-#endif
 }
 
 __exitcall(ssl_exit);

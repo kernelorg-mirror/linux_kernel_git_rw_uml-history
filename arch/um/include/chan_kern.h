@@ -29,14 +29,16 @@ struct winch_handler {
 extern void chan_interrupt(struct list_head *chans, struct tty_struct *tty);
 extern int parse_chan_pair(char *str, struct list_head *chans, int pri, 
 			   int device, struct chan_opts *opts);
-extern void open_chan(struct list_head *chans, 
-		      int (*irq_setup)(int fd, int input, int output, 
-				       void *data), 
-		      void *data);
+extern int open_chan(struct list_head *chans);
 extern int write_chan(struct list_head *chans, const char *buf, int len);
 extern int console_write_chan(struct list_head *chans, const char *buf, 
 			      int len);
 extern void close_chan(struct list_head *chans);
+extern void enable_chan(struct list_head *chans, 
+			int (*irq_setup)(int fd, int input, int output, 
+					 void *data), 
+			void *data);
+extern void disable_chan(struct list_head *chans);
 extern int chan_window_size(struct list_head *chans, 
 			     unsigned short *rows_out, 
 			     unsigned short *cols_out);
