@@ -57,7 +57,7 @@ int copy_sc_from_user_skas(struct uml_pt_regs *regs, void *from_ptr)
 	return(0);
 }
 
-int copy_sc_to_user_skas(void *to_ptr, struct uml_pt_regs *regs, 
+int copy_sc_to_user_skas(void *to_ptr, void *fp, struct uml_pt_regs *regs, 
 			 unsigned long fault_addr, int fault_type)
 {
   	struct sigcontext sc, *to = to_ptr;
@@ -92,7 +92,8 @@ int copy_sc_to_user_skas(void *to_ptr, struct uml_pt_regs *regs,
 		       "errno = %d\n", errno);
 		return(1);
 	}
-	to_fp = (struct _fpstate *)((unsigned long) to + sizeof(*to));
+	to_fp = (struct _fpstate *) 
+		(fp ? (unsigned long) fp : ((unsigned long) to + sizeof(*to)));
 	sc.fpstate = to_fp;
 
 	if(err)

@@ -14,6 +14,7 @@
 #include "linux/slab.h"
 #include "asm/signal.h"
 #include "asm/uaccess.h"
+#include "asm/ucontext.h"
 #include "user_util.h"
 #include "kern_util.h"
 #include "signal_kern.h"
@@ -325,7 +326,7 @@ static int copy_sc_from_user(struct pt_regs *to, void *from)
 {
 	int ret;
 
-	ret = CHOOSE_MODE(copy_sc_from_user_tt(to->regs.mode.tt, from, 
+	ret = CHOOSE_MODE(copy_sc_from_user_tt(to->regs.mode.tt, from,
 					       &signal_frame_sc.arch),
 			  copy_sc_from_user_skas(&to->regs, from));
 	return(ret);
@@ -350,16 +351,17 @@ int sys_sigreturn(struct pt_regs regs)
 
 int sys_rt_sigreturn(struct pt_regs regs)
 {
-	void *sc = sp_to_rt_sc(PT_REGS_SP(&regs));
-	void *mask = sp_to_rt_mask(PT_REGS_SP(&regs));
+	struct ucontext *uc = sp_to_uc(PT_REGS_SP(&regs));
+	void *fp;
 	int sig_size = _NSIG_WORDS * sizeof(unsigned long);
 
 	spin_lock_irq(&current->sigmask_lock);
-	copy_from_user(&current->blocked, mask, sig_size);
+	copy_from_user(&current->blocked, &uc->uc_sigmask, sig_size);
 	sigdelsetmask(&current->blocked, ~_BLOCKABLE);
 	recalc_sigpending(current);
 	spin_unlock_irq(&current->sigmask_lock);
-	copy_sc_from_user(&current->thread.regs, sc);
+	fp = (void *) (((unsigned long) uc) + sizeof(struct ucontext));
+	copy_sc_from_user(&current->thread.regs, &uc->uc_mcontext);
 	return(PT_REGS_SYSCALL_RET(&current->thread.regs));
 }
 
