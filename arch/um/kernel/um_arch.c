@@ -37,6 +37,15 @@
 
 #define DEFAULT_COMMAND_LINE "root=/dev/ubd0"
 
+struct cpuinfo_um boot_cpu_data = { 
+	.loops_per_jiffy = 	0,
+	.pgd_quick = 		NULL,
+	.pmd_quick = 		NULL,
+	.pte_quick = 		NULL,
+	.pgtable_cache_sz = 	0,
+	.ipi_pipe = 		{ -1, -1 }
+};
+
 unsigned long thread_saved_pc(struct thread_struct *thread)
 {
 	return(os_process_pc(thread->extern_pid));
