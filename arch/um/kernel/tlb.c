@@ -166,9 +166,7 @@ void flush_tlb_mm(struct mm_struct *mm)
 	fix_range(mm, 0, STACK_TOP, 0);
 
 	seq = atomic_read(&vmchange_seq);
-#ifdef notdef
 	if(current->thread.vm_seq == seq) return;
-#endif
 	current->thread.vm_seq = seq;
 	flush_kernel_vm_range(start_vm, end_vm, 0);
 }
