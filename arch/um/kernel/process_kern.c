@@ -154,9 +154,8 @@ static int start_kernel_thread(struct task_struct *task, int (*fn)(void *),
 	extern_pid = clone_and_wait(new_thread_proc, task, (void *) sp, 
 				    CLONE_FILES | SIGCHLD);
 	if(task->thread.extern_pid == -1) panic("task didn't set its pid");
-	atomic_inc(&init_mm.mm_count);
-	task->mm = &init_mm;
-	task->active_mm = &init_mm;
+	task->mm = NULL;
+	task->active_mm = NULL;
 #ifdef __SMP__
 	if(cpu != -1){
 		cpu_tasks[cpu].pid = extern_pid;
