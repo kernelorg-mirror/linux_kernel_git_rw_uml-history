@@ -64,7 +64,8 @@ int signals(void *arg)
 {
   struct init_thread *init_info;
   void *task;
-  int status, pid, sig, cont_type, tracing, want_tracing, op;
+  long result;
+  int status, pid, sig, cont_type, tracing, want_tracing, op, again;
   int last_index, proc_id;
 
   signal(SIGSEGV, signal_segv);
@@ -112,6 +113,7 @@ int signals(void *arg)
       proc_id = pid_to_processor_id(pid);
       task = cpu_tasks[proc_id].task;
 #else
+      proc_id = 0;
       task = get_current_task();
 #endif
       tracing = is_tracing(task);
@@ -129,6 +131,8 @@ int signals(void *arg)
 	}
 	break;
       case SIGSTOP:
+	if(have_syscall_result(task, &result, &again))
+	  finish_syscall(pid, task, result, again);
 	continue;
       case SIGBUS:
       case SIGILL:
