@@ -18,6 +18,9 @@ endmenu
 mainmenu_option next_comment
 comment 'General Setup'
 bool 'Tracing thread support' CONFIG_MODE_TT
+if [ "$CONFIG_MODE_TT" != "y" ]; then
+   bool 'Statically linked binary when CONFIG_MODE_TT is disabled' CONFIG_STATIC_LINK
+fi
 bool 'Separate kernel address space support' CONFIG_MODE_SKAS
 bool 'Networking support' CONFIG_NET
 bool 'System V IPC' CONFIG_SYSVIPC

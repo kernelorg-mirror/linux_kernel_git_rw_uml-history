@@ -18,7 +18,7 @@ DRIVERS += $(foreach dir,$(drivers-y),$(ARCH_DIR)/$(dir)/built-in.o)
 include $(ARCH_DIR)/Makefile-$(SUBARCH)
 include $(ARCH_DIR)/Makefile-os-$(OS)
 
-EXTRAVERSION := $(EXTRAVERSION)-37um
+EXTRAVERSION := $(EXTRAVERSION)-38um
 
 include/linux/version.h: arch/$(ARCH)/Makefile
 
@@ -38,7 +38,7 @@ PROFILE += -pg
 CFLAGS-$(CONFIG_DEBUGSYM) += -g
 CFLAGS-$(CONFIG_GCOV) += -fprofile-arcs -ftest-coverage
 CFLAGS-$(CONFIG_GPROF) += $(PROFILE)
-LINK-$(CONFIG_GPROF) += $(PROFILE) -Wl,--wrap,__monstartup
+LINK-$(CONFIG_GPROF) += $(PROFILE)
 
 ARCH_INCLUDE = -I$(TOPDIR)/$(ARCH_DIR)/include
 MODE_INCLUDE = -I$(TOPDIR)/$(ARCH_DIR)/kernel/tt/include \
@@ -62,8 +62,16 @@ SIZE = (($(CONFIG_NEST_LEVEL) + $(CONFIG_KERNEL_HALF_GIGS)) * 0x20000000)
 LINK-$(CONFIG_MODE_TT) += -static
 LINK-$(CONFIG_MODE_SKAS) += -Wl,-rpath,/lib 
 
-LD_SCRIPT-$(CONFIG_MODE_SKAS) := dyn_link.ld
 LD_SCRIPT-$(CONFIG_MODE_TT) := link.ld
+LD_SCRIPT-$(CONFIG_MODE_SKAS) := dyn_link.ld
+
+ifneq ($(CONFIG_MODE_TT),y)
+  ifeq ($(CONFIG_STATIC_LINK),y)
+    LINK-y := $(LINK-$(CONFIG_MODE_TT))
+    LD_SCRIPT-y := $(LD_SCRIPT-$(CONFIG_MODE_TT))
+  endif
+endif
+
 LD_SCRIPT-y := $(ARCH_DIR)/$(LD_SCRIPT-y)
 
 $(LD_SCRIPT-y): $(LD_SCRIPT-y).in
