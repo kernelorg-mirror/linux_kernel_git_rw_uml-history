@@ -171,6 +171,7 @@ static void change_signals(int type)
 	}
 	sigaddset(&mask, SIGIO);
 	sigaddset(&mask, SIGWINCH);
+	sigaddset(&mask, SIGPROF);
 	if(sigprocmask(type, &mask, NULL) < 0)
 		panic("Failed to change signal mask - errno = %d", errno);
 }
