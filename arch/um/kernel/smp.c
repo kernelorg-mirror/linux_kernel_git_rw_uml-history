@@ -129,11 +129,13 @@ static int idle_proc(void *unused)
 	return(0);
 }
 
-static int idle_thread(int (*fn)(void *), void *arg, int cpu)
+static int idle_thread(int (*fn)(void *), int cpu)
 {
 	struct task_struct *new_task;
 	unsigned char c;
 
+        current->thread.request.u.thread.proc = fn;
+        current->thread.request.u.thread.arg = NULL;
 	pid = do_fork(CLONE_VM | CLONE_PID, 0, NULL, 0);
 	if(pid < 0) panic("do_fork failed in idle_thread");
 	new_task = get_task(pid, 1);
@@ -181,7 +183,7 @@ void smp_boot_cpus(void)
 			set_bit(i, &cpu_online_map);
 			smp_num_cpus++;
 
-			pid = kernel_thread1(idle_proc, NULL, CLONE_PID, i);
+			pid = kernel_thread1(idle_proc, i);
 			printk(KERN_INFO "\t#%d - idle thread pid = %d.. ",
 			       i, pid);
 

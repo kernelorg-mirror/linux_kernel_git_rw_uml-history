@@ -112,6 +112,7 @@ extern void bus_handler(int sig, struct uml_pt_regs *regs);
 extern long execute_syscall(void *r);
 extern int smp_sigio_handler(void);
 extern void *get_current(void);
+extern struct task_struct *get_task(int pid, int require);
 
 #endif
 
