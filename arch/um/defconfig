@@ -96,8 +96,15 @@ CONFIG_INET=y
 # CONFIG_NET_SCHED is not set
 
 #
-# Network drivers
+# Network device support
 #
+CONFIG_UML_NET=y
+CONFIG_UML_NET_ETHERTAP=y
+CONFIG_UML_NET_TUNTAP=y
+CONFIG_UML_NET_SLIP=y
+CONFIG_UML_NET_DAEMON=y
+CONFIG_UML_NET_MCAST=y
+CONFIG_NETDEVICES=y
 
 #
 # ARCnet devices
@@ -157,16 +164,6 @@ CONFIG_SLIP=y
 # Wan interfaces
 #
 # CONFIG_WAN is not set
-
-#
-# Network device support
-#
-CONFIG_UML_NET=y
-CONFIG_UML_NET_ETHERTAP=y
-CONFIG_UML_NET_TUNTAP=y
-CONFIG_UML_NET_SLIP=y
-CONFIG_UML_NET_DAEMON=y
-CONFIG_UML_NET_MCAST=y
 
 #
 # File systems

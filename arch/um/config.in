@@ -70,18 +70,11 @@ if [ "$CONFIG_NET" = "y" ]; then
    source net/Config.in
 fi
 
-mainmenu_option next_comment
-comment 'Network drivers'
-if [ "$CONFIG_NET" = "y" ]; then
-   source drivers/net/Config.in
-fi
-endmenu
-
 if [ "$CONFIG_NET" = "y" ]; then
    mainmenu_option next_comment
    comment 'Network device support'
 
-   bool '  Virtual network device support' CONFIG_UML_NET
+   bool 'Virtual network device support' CONFIG_UML_NET
    if [ "$CONFIG_UML_NET" != "n" ]; then
       bool '    Ethertap transport' CONFIG_UML_NET_ETHERTAP
       bool '    TUN/TAP transport' CONFIG_UML_NET_TUNTAP
@@ -89,6 +82,12 @@ if [ "$CONFIG_NET" = "y" ]; then
       bool '    Daemon transport' CONFIG_UML_NET_DAEMON
       bool '    Multicast transport' CONFIG_UML_NET_MCAST
    fi
+
+   bool 'Software network device support' CONFIG_NETDEVICES
+   if [ "$CONFIG_NETDEVICES" = "y" ]; then
+      source drivers/net/Config.in
+   fi
+
    endmenu
 fi
 
