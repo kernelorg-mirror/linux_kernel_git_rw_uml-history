@@ -13,7 +13,8 @@
 #include "linux/bootmem.h"
 #include "linux/spinlock.h"
 #include "linux/utsname.h"
-#include <linux/seq_file.h>
+#include "linux/sysrq.h"
+#include "linux/seq_file.h"
 #include "linux/delay.h"
 #include "asm/page.h"
 #include "asm/pgtable.h"
@@ -36,8 +37,7 @@
 
 unsigned long thread_saved_pc(struct thread_struct *thread)
 {
-	panic("Someone should implement thread_saved_pc");
-	return(0);
+	return(pid_pc(thread->extern_pid));
 }
 
 /*
@@ -343,11 +343,12 @@ int linux_main(int argc, char **argv)
 	return(signals(start_kernel_proc, sp));
 }
 
-#ifndef CONFIG_PT_PROXY
 static int panic_exit(struct notifier_block *self, unsigned long unused1,
 		      void *unused2)
 {
+	handle_sysrq('p', &current->thread.regs, NULL, NULL);
 	machine_halt();
+	return(0);
 }
 
 static struct notifier_block panic_exit_notifier = {
@@ -355,13 +356,10 @@ static struct notifier_block panic_exit_notifier = {
 	next :			NULL,
 	priority :		0
 };
-#endif
 
 void __init setup_arch(char **cmdline_p)
 {
-#ifndef CONFIG_PT_PROXY
 	notifier_chain_register(&panic_notifier_list, &panic_exit_notifier);
-#endif
 	paging_init();
  	strcpy(command_line, saved_command_line);
  	*cmdline_p = command_line;
