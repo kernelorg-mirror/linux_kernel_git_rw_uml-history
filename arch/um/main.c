@@ -56,11 +56,23 @@ static __init void do_uml_initcalls(void)
 		call++;
 	}
 }
+
 int main(int argc, char **argv, char **envp)
 {
+	sigset_t mask;
 	int ret, i;
 	char **new_argv;
-	
+
+	/* Enable all signals - in some environments, we can enter with
+	 * some signals blocked
+	 */
+
+	sigemptyset(&mask);
+	if(sigprocmask(SIG_SETMASK, &mask, NULL) < 0){
+		perror("sigprocmask");
+		exit(1);
+	}
+
 	/* Allocate memory for thread command lines */
 	if(argc < 2 || strlen(argv[1]) < THREAD_NAME_LEN - 1){
 		new_argv = malloc((argc + 2) * sizeof(char*));
