@@ -204,7 +204,6 @@ char gdb_init_string[] =
 b panic
 b stop
 handle SIGWINCH nostop noprint pass
-handle SIGSEGV nostop noprint pass
 ";
 
 int start_debugger(char *prog, int startup, int stop, int *fd_out)
