@@ -16,7 +16,7 @@
 #include "asm/ptrace.h"
 #include "asm/elf.h"
 #include "asm/user.h"
-#include "asm/fhd_user.h"
+#include "ubd_user.h"
 #include "asm/current.h"
 #include "proc_arch.h"
 #include "user_util.h"

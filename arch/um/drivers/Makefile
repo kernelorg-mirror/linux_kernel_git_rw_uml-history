@@ -20,8 +20,8 @@ ifeq ($(CONFIG_SSL), y)
   OBJS += ssl.o ssl_user.o
 endif
 
-ifeq ($(CONFIG_BLK_DEV_FHD),y)
-  OBJS += ubd.o fhd.o fhd_user.o
+ifeq ($(CONFIG_BLK_DEV_UBD),y)
+  OBJS += ubd.o ubd_user.o
 endif
 
 ifeq ($(CONFIG_NET_UMN), y)
@@ -34,7 +34,7 @@ $(OBJ): $(OBJS)
 	rm -f $@
 	$(LD) $(LINKFLAGS) --start-group $^ --end-group -o $@
 
-fhd_user.o : fhd_user.c
+ubd_user.o : ubd_user.c
 	gcc -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
 
 ssl_user.o : ssl_user.c

@@ -4,7 +4,7 @@ define_bool CONFIG_BSD_PROCESS_ACCT y
 define_bool CONFIG_BINFMT_ELF y
 define_bool CONFIG_BINFMT_MISC y
 define_bool CONFIG_BINFMT_AOUT y
-define_bool CONFIG_BLK_DEV_FHD y
+define_bool CONFIG_BLK_DEV_UBD y
 define_bool CONFIG_STDIO_CONSOLE y
 define_bool CONFIG_SSL y
 define_bool CONFIG_INET y
@@ -19,6 +19,7 @@ define_bool CONFIG_SYSCTL y
 define_bool CONFIG_BLK_DEV_RAM y
 define_bool CONFIG_MODULES y
 define_bool CONFIG_BLK_DEV_LOOP y
+define_bool CONFIG_IA64_PAGE_SIZE_16KB y
 mainmenu_name 'Main Menu'
 
 mainmenu_option next_comment

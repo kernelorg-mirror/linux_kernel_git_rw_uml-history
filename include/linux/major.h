@@ -83,8 +83,6 @@
 #define IDE4_MAJOR	56
 #define IDE5_MAJOR	57
 
-#define FHD_MAJOR      62
-
 #define LVM_BLK_MAJOR	58	/* Logical Volume Manager */
 
 #define SCSI_DISK1_MAJOR	65

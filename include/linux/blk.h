@@ -393,17 +393,10 @@ static void floppy_off(unsigned int nr);
 #define DEVICE_ON(device)
 #define DEVICE_OFF(device)
 
-#elif (MAJOR_NR == FHD_MAJOR)
-
-#define DEVICE_NAME "Fake disk in a Linux file"
-#define DEVICE_REQUEST do_fhd_request
-#define DEVICE_NR(device) (MINOR(device))
-#define DEVICE_ON(device)
-#define DEVICE_OFF(device)
-
 #elif (MAJOR_NR == UBD_MAJOR)
 
 #define DEVICE_NAME "User-mode block device"
+#define DEVICE_INTR do_ubd
 #define DEVICE_REQUEST do_ubd_request
 #define DEVICE_NR(device) (MINOR(device))
 #define DEVICE_ON(device)
