@@ -33,12 +33,19 @@ struct ptrace_mprotect {
 	unsigned long prot;	
 };
 
+struct ptrace_ldt {
+	int func;
+  	void *ptr;
+	unsigned long bytecount;
+};
+
 #define PTRACE_FAULTINFO 32
 #define PTRACE_SIGPENDING 33
 #define PTRACE_MMAP 34
 #define PTRACE_MUNMAP 35
 #define PTRACE_MPROTECT 36
-#define PTRACE_JOIN_MM 37
+#define PTRACE_LDT 37
+#define PTRACE_JOIN_MM 38
 
 #include "asm/current.h"
 
