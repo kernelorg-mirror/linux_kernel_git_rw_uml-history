@@ -108,7 +108,8 @@ void set_cmdline(char *cmd)
   strcpy(argv1_begin, "[");
   strncat(argv1_begin, cmd, argv1_end - argv1_begin - strlen("[]"));
   strcat(argv1_begin, "]");
-  memset(argv1_begin + strlen(argv1_begin), '\0', argv1_end - argv1_begin);  
+  memset(argv1_begin + strlen(argv1_begin), '\0', 
+	 argv1_end - argv1_begin - strlen(argv1_begin));  
 }
 
 int linux_main(int argc, char **argv)
@@ -125,7 +126,7 @@ int linux_main(int argc, char **argv)
 
   /* Create fake command line from argv[]. */
   have_root = 0;
-  physmem_size = 8 * 1024 * 1024;
+  physmem_size = 16 * 1024 * 1024;
   virtmem_size = physmem_size;
   for (i = 1; i < argc; i++){
           if((i == argc - 1) && (argv[i][0] == ' ')) break;
