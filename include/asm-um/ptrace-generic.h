@@ -8,15 +8,36 @@
 
 #ifndef __ASSEMBLY__
 
-struct faultinfo {
+struct ptrace_faultinfo {
 	int is_write;
 	unsigned long addr;
 };
 
-#define PTRACE_FAULTINFO 10
-#define PTRACE_SIGPENDING 11
-#define PTRACE_MMAP 20
-#define PTRACE_MUNMAP 21
+struct ptrace_mmap {
+	unsigned long addr;
+	unsigned long len;
+	unsigned long prot;
+	unsigned long flags;
+	unsigned long fd;
+	unsigned long offset;
+};
+
+struct ptrace_munmap {
+	unsigned long addr;
+	unsigned long len;	
+};
+
+struct ptrace_mprotect {
+	unsigned long addr;
+	unsigned long len;	
+	unsigned long prot;	
+};
+
+#define PTRACE_FAULTINFO 32
+#define PTRACE_SIGPENDING 33
+#define PTRACE_MMAP 34
+#define PTRACE_MUNMAP 35
+#define PTRACE_MPROTECT 36
 
 #include "asm/current.h"
 
