@@ -129,9 +129,12 @@ static int idle_proc(void *unused)
 	return(0);
 }
 
+int inited_cpus = 1;
+
 static int idle_thread(int (*fn)(void *), int cpu)
 {
 	struct task_struct *new_task;
+	int pid;
 	unsigned char c;
 
         current->thread.request.u.thread.proc = fn;
@@ -183,7 +186,7 @@ void smp_boot_cpus(void)
 			set_bit(i, &cpu_online_map);
 			smp_num_cpus++;
 
-			pid = kernel_thread1(idle_proc, i);
+			pid = idle_thread1(idle_proc, i);
 			printk(KERN_INFO "\t#%d - idle thread pid = %d.. ",
 			       i, pid);
 
@@ -231,8 +234,6 @@ void IPI_handler(int cpu)
 		}
 	}
 }
-
-int inited_cpus = 1;
 
 int hard_smp_processor_id(void)
 {
