@@ -119,7 +119,7 @@ extern void free_irq_fd(void *dev_id);
 extern void forward_interrupts(int pid);
 extern void init_irq_signals(int on_sigstack);
 extern void *um_kmalloc(int size);
-extern void raw(int fd, int complain);
+extern int raw(int fd, int complain);
 extern void cooked(int fd);
 extern int switcheroo(int fd, int prot, void *from, void *to, int size);
 extern int create_vm_file(unsigned long len);

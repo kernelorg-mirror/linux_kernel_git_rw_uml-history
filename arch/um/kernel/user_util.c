@@ -216,7 +216,8 @@ int wait_for_stop(int pid, int sig, int cont_type)
 	while(1){
 		if(((ret = waitpid(pid, &status, WUNTRACED)) < 0) ||
 		   !WIFSTOPPED(status) || (WSTOPSIG(status) != sig)){
-			if(ret < 0) printk("wait failed, errno = %d\n", errno);
+			if(ret < 0) 
+				printk("wait failed, errno = %d\n", errno);
 			else if(WIFEXITED(status)) 
 				printk("process exited with status %d\n", 
 				       WEXITSTATUS(status));
@@ -350,14 +351,19 @@ int get_pty(void)
 	return(fd);
 }
 
-void raw(int fd, int complain)
+int raw(int fd, int complain)
 {
 	struct termios tt;
+	int err;
 
 	tcgetattr(fd, &tt);
 	cfmakeraw(&tt);
-	if((tcsetattr(fd, TCSADRAIN, &tt) < 0) && complain)
+	err = tcsetattr(fd, TCSADRAIN, &tt);
+	if((err < 0) && complain){
 		printk("tcsetattr failed, errno = %d\n", errno);
+		return(-errno);
+	}
+	return(0);
 }
 
 int identity(int n)
