@@ -44,7 +44,7 @@ void flush_thread(void)
 	int new_pid;
 
 	stack = alloc_stack();
-	new_pid = start_fork_tramp(current->thread.kernel_stack,
+	new_pid = start_fork_tramp((void *) current->thread.kernel_stack,
 				   stack, 0, exec_tramp);
 	if(new_pid < 0){
 		printk(KERN_ERR 
@@ -60,6 +60,7 @@ void flush_thread(void)
 	usr1_pid(getpid());
 
         current->thread.extern_pid = new_pid;
+	cpu_tasks[current->processor].pid = new_pid;
 	free_page(stack);
 	protect(uml_physmem, high_physmem - uml_physmem, 1, 1, 0);
 	task_protections((unsigned long) current);

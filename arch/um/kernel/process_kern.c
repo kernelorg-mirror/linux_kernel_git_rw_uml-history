@@ -52,14 +52,22 @@ static struct task_struct *get_task(int pid, int require)
 	return(ret);
 }
 
-int external_pid(void)
+int external_pid(void *t)
 {
-	return(current->thread.extern_pid);
+	struct task_struct *task = t ? t : current;
+
+	return(task->thread.extern_pid);
 }
 
-void set_current(void *t)
+int pid_to_processor_id(int pid)
 {
-	current = t;
+	int i;
+
+	for(i = 0; i < smp_num_cpus; i++){
+		if(cpu_tasks[i].pid == pid) return(i);
+	}
+	tracer_panic("Couldn't find pid %d in cpu_tasks", pid);
+	return(-1);
 }
 
 void free_stack(unsigned long stack)
@@ -209,6 +217,14 @@ void switch_mm(struct mm_struct *prev, struct mm_struct *next,
 	set_bit(cpu, &next->cpu_vm_mask);
 }
 
+void set_current(void *t)
+{
+	struct task_struct *task = t;
+
+	cpu_tasks[task->processor] = 
+		((struct cpu_task) { task->thread.extern_pid, task });
+}
+
 void *_switch_to(void *prev, void *next)
 {
 	struct task_struct *from, *to;
@@ -227,7 +243,7 @@ void *_switch_to(void *prev, void *next)
 	alrm = change_sig(SIGALRM, 0);
 
 	c = 0;
-	current = to;
+	set_current(to);
 	if(write(to->thread.switch_pipe[1], &c, sizeof(c)) != sizeof(c))
 		panic("write of switch_pipe failed");
 
@@ -283,10 +299,47 @@ void set_syscall_regs(void *t)
 	}
 }
 
+struct new_thread_data {
+	unsigned long stack;
+	struct task_struct *task;
+	int fd;
+};
+
+/* This sigusr1 business works around a bug in gcc's -pg support.  
+ * Normally a procedure's mcount call comes after esp has been copied to 
+ * ebp and the new frame is constructed.  With procedures with no locals,
+ * the mcount comes before, as the first thing that the procedure does.
+ * When that procedure is main for a thread, ebp comes in as NULL.  So,
+ * when mcount dereferences it, it segfaults.  So, UML works around this
+ * by adding a non-optimizable local to the various trampolines, fork_tramp
+ * and outer_tramp below, and exec_tramp.
+ */
+
+static int sigusr1 = SIGUSR1;
+
+static int finish_fork_fd = -1;
+static spinlock_t fork_fd_lock = SPIN_LOCK_UNLOCKED;
+
+int fork_tramp(void *data)
+{
+	struct new_thread_data *arg = data;
+	int sig = sigusr1;
+
+	block_signals();
+	init_new_thread((void *) arg->stack, finish_fork_handler);
+
+	spin_lock(&fork_fd_lock);
+	finish_fork_fd = arg->task->thread.switch_pipe[0];
+
+	kill(getpid(), sig);
+	return(0);
+}
+
 int copy_thread(int nr, unsigned long clone_flags, unsigned long sp,
 		unsigned long stack_top, struct task_struct * p, 
-		struct pt_regs * regs)
+		struct pt_regs *regs)
 {
+	struct new_thread_data arg;
 	int new_pid, clone_vm;
 	unsigned long stack;
 
@@ -300,8 +353,10 @@ int copy_thread(int nr, unsigned long clone_flags, unsigned long sp,
 		stack = alloc_stack();
 		clone_vm = (p->mm == current->mm);
 		p->thread.temp_stack = stack;
-		new_pid = start_fork_tramp(p->thread.kernel_stack, stack,
-					   clone_vm, fork_tramp);
+		arg.stack = p->thread.kernel_stack;
+		arg.task = p;
+		arg.fd = p->thread.switch_pipe[0];
+		new_pid = start_fork_tramp(&arg, stack, clone_vm, fork_tramp);
 		if(new_pid < 0){
 			printk(KERN_ERR "copy_thread : clone failed - "
 			       "errno = %d", -new_pid);
@@ -421,6 +476,7 @@ static void do_idle(void)
 
 static int idle_proc(void *unused)
 {
+	set_current(current);
 	del_from_runqueue(current);
 	init_idle();
 #ifdef CONFIG_SMP
@@ -498,14 +554,11 @@ void force_sigbus(void)
 	do_exit(SIGBUS | 0x80);
 }
 
-static int finish_fork_fd = -1;
-static spinlock_t fork_fd_lock = SPIN_LOCK_UNLOCKED;
-
 void finish_fork_handler(int sig)
 {
 	int fd = finish_fork_fd;
 
-	spin_unlock(fork_fd_lock);
+	spin_unlock(&fork_fd_lock);
 	suspend_new_thread(fd);
 	
 	force_flush_all();
@@ -520,21 +573,6 @@ void finish_fork_handler(int sig)
 	change_sig(SIGUSR1, 1);
 	unblock_signals();
 	set_user_thread(current, 1, 1, 1);
-}
-
-void lock_fork_fd(void *stack)
-{
-	/* Convert kernel stack into task struct */
-	struct task_struct *task = 
-		((void *) ((unsigned long) stack & (PAGE_MASK << 2)));
-
-	spin_lock(&fork_fd_lock);
-	finish_fork_fd = task->thread.switch_pipe[0];
-}
-
-void *get_current_task(void)
-{
-	return(current);
 }
 
 void *process_state(void *t)
@@ -561,9 +599,12 @@ int get_repeat_syscall(void *t)
 	return(task->thread.repeat_syscall);
 }
 
-void set_repeat_syscall(int again)
+void set_repeat_syscall(void *t, int again)
 {
-	current->thread.repeat_syscall = again;
+	struct task_struct *task;
+
+	task = t ? t : current;
+	task->thread.repeat_syscall = again;
 }
 
 void dump_thread(struct pt_regs *regs, struct user *u)

@@ -59,7 +59,6 @@ extern void lock_pid(void);
 extern void unlock_pid(void);
 extern int cpu_idle(void);
 extern void finish_fork(void);
-extern void *get_current_task(void);
 extern void paging_init(void);
 extern unsigned long um_virt_to_phys(void *t, unsigned long addr);
 extern void init_flush_vm(void);
@@ -71,7 +70,7 @@ extern int hz(void);
 extern int switching_modes(void *t);
 extern void idle_timer(void);
 extern unsigned int do_IRQ(int irq, int user_mode);
-extern int external_pid(void);
+extern int external_pid(void *t);
 extern void boot_timer_handler(int sig);
 extern void interrupt_end(void);
 extern void tracing_reboot(void);
@@ -89,7 +88,7 @@ extern void set_syscall_regs(void *t);
 extern void finish_fork_handler(int sig);
 extern int user_context(unsigned long sp);
 extern void timer_irq(int user_mode);
-extern void set_repeat_syscall(int again);
+extern void set_repeat_syscall(void *task, int again);
 extern int get_repeat_syscall(void *t);
 extern void force_flush_all(void);
 extern void unprotect_stack(unsigned long stack);
@@ -113,7 +112,9 @@ extern void *diff_stacks(int size, char *stack1, struct sys_pt_regs *regs1,
 			 struct sys_pt_regs *regs_out_mask);
 extern void set_task_sizes(int arg);
 extern void uml_cleanup(void);
-extern void lock_fork_fd(void *stack);
+extern int pid_to_processor_id(int pid);
+extern void set_current(void *t);
+extern void lock_signalled_task(void *t);
 
 #endif
 

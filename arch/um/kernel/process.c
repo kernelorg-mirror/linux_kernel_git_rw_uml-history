@@ -51,10 +51,6 @@ void cont_pid(int pid)
 	kill(pid, SIGCONT);
 }
 
-void term_handler(int sig)
-{
-}
-
 void init_new_thread(void *sig_stack, void (*usr1_handler)(int))
 {
 	int flags = 0;
@@ -76,42 +72,16 @@ void init_new_thread(void *sig_stack, void (*usr1_handler)(int))
 	set_handler(SIGWINCH, (__sighandler_t) sig_handler, flags, 
 		    SIGUSR1, SIGIO, SIGWINCH, -1);
 	if(usr1_handler) set_handler(SIGUSR1, usr1_handler, flags, -1);
-	signal(SIGTERM, term_handler);
 	signal(SIGCHLD, SIG_IGN);
 	signal(SIGHUP, SIG_IGN);
 	set_timers(1);  /* XXX A bit of a race here */
 	init_irq_signals(sig_stack != NULL);
 }
 
-/* This sigusr1 business works around a bug in gcc's -pg support.  
- * Normally a procedure's mcount call comes after esp has been copied to 
- * ebp and the new frame is constructed.  With procedures with no locals,
- * the mcount comes before, as the first thing that the procedure does.
- * When that procedure is main for a thread, ebp comes in as NULL.  So,
- * when mcount dereferences it, it segfaults.  So, UML works around this
- * by adding a non-optimizable local to the various trampolines, fork_tramp
- * and outer_tramp below, and exec_tramp.
- */
-
-static int sigusr1 = SIGUSR1;
-
-int fork_tramp(void *sig_stack)
-{
-	int sig = sigusr1;
-
-	block_signals();
-	init_new_thread(sig_stack, finish_fork_handler);
-
-	lock_fork_fd(sig_stack);
-
-	kill(getpid(), sig);
-	return(0);
-}
-
 struct tramp {
 	int (*tramp)(void *);
+	void *tramp_data;
 	unsigned long temp_stack;
-	unsigned long stack;
 	int flags;
 	int pid;
 };
@@ -127,14 +97,14 @@ int outer_tramp(void *arg)
 
 	t = arg;
 	t->pid = clone(t->tramp, (void *) t->temp_stack + page_size()/2,
-		       t->flags, (void *) t->stack);
+		       t->flags, t->tramp_data);
 	if(t->pid > 0) wait_for_stop(t->pid, SIGSTOP, PTRACE_CONT);
 	kill(getpid(), sig);
 	exit(0);
 }
 
-int start_fork_tramp(unsigned long sig_stack, unsigned long temp_stack,
-		     int clone_vm, int (*tramp)(void *))
+int start_fork_tramp(void *thread_arg, unsigned long temp_stack, int clone_vm,
+		     int (*tramp)(void *))
 {
 	struct tramp arg;
 	unsigned long sp;
@@ -147,8 +117,8 @@ int start_fork_tramp(unsigned long sig_stack, unsigned long temp_stack,
 	if(clone_vm) flags |= CLONE_VM;
 
 	arg.tramp = tramp;
+	arg.tramp_data = thread_arg;
 	arg.temp_stack = temp_stack;
-	arg.stack = sig_stack;
 	arg.flags = flags;
 
 	/* Start the process and wait for it to stop itself */

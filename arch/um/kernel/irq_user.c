@@ -83,7 +83,7 @@ int activate_fd(int irq, int fd, void *dev_id)
 		       "errno = %d\n", fd, errno);
 		return(-retval);
 	}
-	pid = external_pid();
+	pid = external_pid(NULL);
 	if(((retval = fcntl(fd, F_SETSIG, 0)) < 0) ||
 	   ((retval = fcntl(fd, F_SETOWN, pid)) < 0)){
 		printk("Failed to fcntl F_SETOWN (or F_SETSIG) "
@@ -113,7 +113,7 @@ int activate_fd(int irq, int fd, void *dev_id)
 	new_fd->id = dev_id;
 	new_fd->irq = irq;
 	new_fd->fd = fd;
-	new_fd->pid = external_pid();
+	new_fd->pid = pid;
 	new_fd->events = events;
 	*last_irq_ptr = new_fd;
 	last_irq_ptr = &new_fd->next;
@@ -202,7 +202,7 @@ void reactivate_fd(int fd)
 	int i;
 
 	irq = find_irq_by_fd(fd, &i);
-	if(i == -1) return;
+	if(irq == NULL) return;
 	pollfds[i].events = irq->events;
 }
 

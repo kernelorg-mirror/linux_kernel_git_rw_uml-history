@@ -209,6 +209,7 @@ struct gdb_data {
 static void config_gdb_cb(void *arg)
 {
 	struct gdb_data *data = arg;
+	struct task_struct *task;
 	int pid;
 
 	data->err = -1;
@@ -216,7 +217,8 @@ static void config_gdb_cb(void *arg)
 	if(!strncmp(data->str, "pid,", strlen("pid,"))){
 		data->str += strlen("pid,");
 		pid = simple_strtoul(data->str, NULL, 0);
-		debugger_pid = attach_debugger(current->thread.extern_pid,
+		task = cpu_tasks[0].task;
+		debugger_pid = attach_debugger(task->thread.extern_pid,
 					       pid, 0);
 		if(debugger_pid != -1){
 			data->err = 0;

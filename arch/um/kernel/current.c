@@ -3,15 +3,6 @@
  * Licensed under the GPL
  */
 
-#include "linux/config.h"
-#include "linux/sched.h"
-
-#ifndef CONFIG_SMP
-
-struct task_struct *current_task;
-
-#endif
-
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.
  * Emacs will notice this stuff at the end of the file and automatically

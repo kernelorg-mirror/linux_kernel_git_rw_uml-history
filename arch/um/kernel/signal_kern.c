@@ -44,11 +44,9 @@ int probe_stack(unsigned long sp, int delta)
 
 int have_signals(void *t)
 {
-	struct task_struct *task;
+	struct task_struct *task = t;
 	int ret;
 
-	if(t == NULL) task = current;
-	else task = t;
 	ret = (task->thread.signal.state == SIGNAL_PENDING);
 	task->thread.signal.state = SIGNAL_NONE;
 	return(ret);
@@ -309,8 +307,7 @@ int do_signal(unsigned long *error, int *again_out)
 /*
  * Atomically swap in the new signal mask, and wait for a signal.
  */
-int
-sys_sigsuspend(int history0, int history1, old_sigset_t mask)
+int sys_sigsuspend(int history0, int history1, old_sigset_t mask)
 {
 	sigset_t saveset;
 
@@ -336,8 +333,7 @@ sys_sigsuspend(int history0, int history1, old_sigset_t mask)
 	}
 }
 
-int
-sys_rt_sigsuspend(sigset_t *unewset, size_t sigsetsize)
+int sys_rt_sigsuspend(sigset_t *unewset, size_t sigsetsize)
 {
 	sigset_t saveset, newset;
 
@@ -364,22 +360,37 @@ sys_rt_sigsuspend(sigset_t *unewset, size_t sigsetsize)
 	}
 }
 
+struct task_struct *signalled_task;
+static spinlock_t signalled_task_lock = SPIN_LOCK_UNLOCKED;
+
+void lock_signalled_task(void *t)
+{
+	struct task_struct *task;
+
+	task = t;
+	spin_lock(&signalled_task_lock);
+	signalled_task = t;
+}
+
 void signal_deliverer(int sig)
 {
+	struct task_struct *task;
 	unsigned long handler;
 	int signal;
 	siginfo_t info, *pinfo;
 
 	stop_pid(getpid());
-	signal = current->thread.signal.signal;
-	handler = current->thread.signal.handler;
-	if(current->thread.signal.info.si_signo == 0)
+	task = signalled_task;
+	spin_unlock(&signalled_task_lock);
+	signal = task->thread.signal.signal;
+	handler = task->thread.signal.handler;
+	if(task->thread.signal.info.si_signo == 0)
 		pinfo = NULL;
 	else {
-		info = current->thread.signal.info;
+		info = task->thread.signal.info;
 		pinfo = &info;
 	}
-	signal_handler(current, handler, signal, pinfo);
+	signal_handler(task, handler, signal, pinfo);
 }
 
 int sys_sigreturn(struct sys_pt_regs regs)

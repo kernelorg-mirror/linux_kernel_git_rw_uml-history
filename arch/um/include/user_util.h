@@ -68,8 +68,8 @@ extern int wait_for_stop(int pid, int sig, int cont_type);
 extern void *add_signal_handler(int sig, void (*handler)(int));
 extern void signal_init(void);
 extern void finish_exec(int old_pid, int new_pid, struct sys_pt_regs *regs);
-extern int start_fork_tramp(unsigned long sig_stack, unsigned long temp_stack,
-			    int clone_vm, int (*tramp)(void *));
+extern int start_fork_tramp(void *arg, unsigned long temp_stack, int clone_vm,
+			    int (*tramp)(void *));
 extern void trace_myself(void);
 extern void timer(void);
 extern void get_profile_timer(void);

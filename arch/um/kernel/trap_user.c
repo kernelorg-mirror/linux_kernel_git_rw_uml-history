@@ -74,7 +74,6 @@ static int signal_tramp(void *arg)
 		panic("Unmapping stack failed");
 	if(ptrace(PTRACE_TRACEME, 0, 0, 0) < 0)
 		panic("ptrace PTRACE_TRACEME failed");
-	signal(SIGTERM, term_handler);
 	signal(SIGUSR1, SIG_IGN);
 	signal(SIGSEGV, (__sighandler_t) sig_handler);
 	set_timers(0);
@@ -134,12 +133,12 @@ int signals(int (*init_proc)(void *), void *sp)
 	setup_kernel_stack();
 	setup_signal_stack();
 	calc_sigframe_size();
-	signal(SIGSEGV, signal_segv);
-	signal(SIGUSR1, signal_usr1);
 	signal(SIGPIPE, SIG_IGN);
 	tracing_pid = getpid();
 	printk("tracing thread pid = %d\n", tracing_pid);
 	pid = clone(signal_tramp, sp, CLONE_FILES | SIGCHLD, init_proc);
+	signal(SIGSEGV, signal_segv);
+	signal(SIGUSR1, signal_usr1);
 	signal(SIGINT, last_ditch_exit);
 	signal(SIGTERM, last_ditch_exit);
 	signal(SIGHUP, last_ditch_exit);
@@ -163,7 +162,9 @@ int signals(int (*init_proc)(void *), void *sp)
 		if(pid == debugger_pid){
 			if(WIFEXITED(status) || WIFSIGNALED(status))
 				debugger_pid = -1;
-			debugger_signal(status, external_pid());
+
+			/* XXX Figure out how to deal with gdb and SMP */
+			debugger_signal(status, cpu_tasks[0].pid);
 			continue;
 		}
 		nsignals++;
@@ -198,13 +199,10 @@ int signals(int (*init_proc)(void *), void *sp)
 			eip = ptrace(PTRACE_PEEKUSER, pid, UM_IP_OFFSET, 0);
 			signal_record[signal_index].addr = eip;
 			signal_record[signal_index++].signal = sig;
-#ifdef CONFIG_SMP /* XXX user code can't refer to CONFIG_* */
+			
 			proc_id = pid_to_processor_id(pid);
 			task = cpu_tasks[proc_id].task;
-#else
-			proc_id = 0;
-			task = get_current_task();
-#endif
+
 			tracing = is_tracing(task);
 			switch(sig){
 			case SIGUSR1:
@@ -274,7 +272,7 @@ int signals(int (*init_proc)(void *), void *sp)
 				sig = 0;
 				break;
 			case SIGWINCH:
-				if(pid != external_pid()){
+				if(pid != external_pid(task)){
 					ptrace(PTRACE_CONT, pid, 0, sig);
 					continue;
 				}
@@ -285,10 +283,8 @@ int signals(int (*init_proc)(void *), void *sp)
 				tracing = 0;
 				break;
 			case SIGHUP:
-				if(pid != external_pid()) continue;
+				if(pid != external_pid(task)) continue;
 				sig = 0;
-				break;
-			case SIGTERM:
 				break;
 			default:
 				if(debugger_pid != -1){

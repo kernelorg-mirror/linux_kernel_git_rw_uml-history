@@ -73,7 +73,7 @@ int syscall_handler(void *unused)
 	   (result == -ERESTARTNOINTR))
 		do_signal(&result, &again);
 	UM_SET_SYSCALL_RETURN(regs, result);
-	set_repeat_syscall(again);
+	set_repeat_syscall(NULL, again);
 	syscall_trace();
 	syscall_record[index].result = result;
 	gettimeofday(&syscall_record[index].end, NULL);
@@ -95,7 +95,7 @@ int exit_kernel(int pid, void *task)
 
 	tracing = 1;
 	again = get_repeat_syscall(task);
-	set_repeat_syscall(0);
+	set_repeat_syscall(task, 0);
 	restore = get_restore_regs(task);
 	regs = process_state(task);
 	if(restore){
@@ -107,6 +107,7 @@ int exit_kernel(int pid, void *task)
 		regs = signal_state(task);
 		if(ptrace_setregs(pid, regs) < 0)
 			panic("Couldn't set alternate stack state");
+		lock_signalled_task(task);
 	}
 	else if(again){
 		regs = syscall_state(task, &stack, &n);

@@ -120,13 +120,9 @@ static int start_kernel_proc(void *unused)
 
 	block_signals();
 	pid = getpid();
-#ifdef CONFIG_SMP
+
 	cpu_tasks[0].pid = pid;
 	cpu_tasks[0].task = current;
-	smp_num_cpus = 1;
-#else
-	current_task = &init_task_union.task;
-#endif
 	if(debug) stop_pid(pid);
 	start_kernel();
 	return(0);
@@ -326,9 +322,7 @@ int linux_main(int argc, char **argv)
 
 	init_task.thread.kernel_stack = (unsigned long) &init_task + 
 		2 * PAGE_SIZE;
-#ifndef CONFIG_SMP
-	current = &init_task;
-#endif
+
 	task_protections((unsigned long) &init_task);
 	sp = (void *) init_task.thread.kernel_stack + 2 * PAGE_SIZE - 
 		sizeof(unsigned long);
