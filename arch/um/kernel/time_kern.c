@@ -5,6 +5,7 @@
 #include "asm/param.h"
 #include "asm/current.h"
 #include "kern_util.h"
+#include "user_util.h"
 
 extern rwlock_t xtime_lock;
 
@@ -19,18 +20,27 @@ void timer_handler(int signal)
 
   ntimers++;
   block_signals(current);
-  regs.user_mode = set_user_thread(NULL, 0);
+  regs.user_mode = set_user_thread(NULL, 0, 0);
+  if(regs.user_mode){
+    current->thread.finishing_trap = 1;
+    fill_in_regs(process_state(current, NULL, NULL), (void *) (&signal + 1));
+  }
+  while(blocked_timers){
+    do_timer(&regs);
+    blocked_timers--;
+  }
   do_timer(&regs);
   do_bh();
   write_lock(&xtime_lock);
   gettimeofday(&xtime, NULL);
   write_unlock(&xtime_lock);
   unblock_signals(current);
+  change_sig(SIGUSR1, 1);
   if(regs.user_mode && current->need_resched) schedule();
-  block_signals(current);
-  do_signal(current, NULL, NULL, NULL);
-  set_user_thread(NULL, regs.user_mode);
-  unblock_signals(current);
+  if((current->thread.npending == 0) && regs.user_mode)
+    do_signal(current, NULL, NULL, NULL);
+  change_sig(SIGUSR1, 0);
+  set_user_thread(current, regs.user_mode, 0);
 }
 
 void block_signals(void *t)
