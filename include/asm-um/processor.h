@@ -46,6 +46,7 @@ struct thread_struct {
 	int restore_state;
 	int mm_changes;
 	void *fault_addr;
+	void *brk;
 	struct {
 		int id;
 		unsigned long args[6];
@@ -101,7 +102,7 @@ struct thread_struct {
 #define INIT_THREAD { -1, 0, 0, 0, NULL, 0, \
                       { 0, 0, 0 }, 0, { { 0 } }, 0, \
                       EMPTY_REGS, EMPTY_REGS, NULL, 0, \
-                      EMPTY_REGS, NULL, 0, 0, 0, 0, 0, 0, NULL, \
+                      EMPTY_REGS, NULL, 0, 0, 0, 0, 0, 0, NULL, NULL, \
                       { -1, { [ 0 ... 5 ] = -1 }, 0, -1, 0 }, { 0 } }
 
 #define THREAD_SIZE (2*PAGE_SIZE)

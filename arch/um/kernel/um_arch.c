@@ -127,6 +127,9 @@ void set_cmdline(char *cmd)
 extern unsigned long _stext, _etext, _sdata, _edata, __bss_start, _end;
 extern int debug_trace;
 
+void *brk_start;
+int brk_fd;
+
 int linux_main(int argc, char **argv)
 {
 	unsigned long start_pfn, end_pfn, bootmap_size;
@@ -138,6 +141,9 @@ int linux_main(int argc, char **argv)
 	remap_data(ROUND_DOWN(&_stext), ROUND_UP(&_etext));
 	remap_data(ROUND_DOWN(&_sdata), ROUND_UP(&_edata));
 	remap_data(ROUND_DOWN(&__bss_start), ROUND_UP(&_end));
+	brk_start = sbrk(0);
+	last_brk = (void *) brk_start;
+	brk_fd = create_vm_file(0);
 
 	/* Create fake command line from argv[]. */
 	have_root = 0;

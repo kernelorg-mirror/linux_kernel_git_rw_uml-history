@@ -41,12 +41,16 @@ struct cpu_task {
 extern struct cpu_task cpu_tasks[];
 
 extern int physmem_fd;
+extern int brk_fd;
 
 extern unsigned long low_physmem;
 extern unsigned long high_physmem;
 extern unsigned long physmem;
 extern unsigned long end_vm;
 extern unsigned long start_vm;
+
+extern void *last_brk;
+extern void *brk_start;
 
 extern int physmem_inode;
 
@@ -129,6 +133,9 @@ extern void *um_kmalloc(int size);
 extern void raw(int fd, int complain);
 extern void cooked(int fd);
 extern int switcheroo(int fd, int prot, void *from, void *to, int size);
+extern int create_vm_file(unsigned long len);
+extern void *update_brk(void);
+extern void check_brk(void *process_brk);
 #endif
 
 /*

@@ -13,6 +13,7 @@
 #include <sys/time.h>
 #include <sys/ptrace.h>
 #include <sys/wait.h>
+#include <sys/mman.h>
 #include <asm/ptrace.h>
 #include <asm/sigcontext.h>
 #include "user_util.h"
@@ -212,6 +213,37 @@ void change_sig(int signal, int on)
 	sigemptyset(&sigset);
 	sigaddset(&sigset, signal);
 	sigprocmask(on ? SIG_UNBLOCK : SIG_BLOCK, &sigset, NULL);
+}
+
+void *last_brk;
+
+void *update_brk(void)
+{
+	void *current_brk;
+	int len, off;
+
+	current_brk = sbrk(0);
+	if(current_brk == last_brk) return(current_brk);
+	off = last_brk - brk_start;
+	if(lseek(brk_fd, SEEK_SET, off) != off){
+		panic("update_brk : lseek failed - errno = %d", errno);
+	}
+	len = current_brk - last_brk;
+	if(write(brk_fd, last_brk, len) != len){
+		panic("update_brk : write failed - errno = %d", errno);
+	}
+	last_brk = current_brk;
+	return(current_brk);
+}
+
+void check_brk(void *process_brk)
+{
+	if(last_brk == process_brk) return;
+	if(mmap(process_brk, last_brk - process_brk,
+		PROT_READ | PROT_WRITE, MAP_SHARED | MAP_FIXED,
+		brk_fd, process_brk - brk_start) != process_brk){
+		panic("check_brk : mmap failed - errno = %d", errno);
+	}
 }
 
 /*

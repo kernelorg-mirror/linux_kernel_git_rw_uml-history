@@ -66,7 +66,7 @@ void close_maps(void *maps)
 	fclose(maps);
 }
 
-static int create_vm_file(unsigned long len)
+int create_vm_file(unsigned long len)
 {
 	int fd;
 	char zero;
@@ -79,14 +79,16 @@ static int create_vm_file(unsigned long len)
 		perror("unlink");
 		exit(1);
 	}
-	if(lseek(fd, len, SEEK_SET) < 0){
-		perror("lseek");
-		exit(1);
-	}
-	zero = 0;
-	if(write(fd, &zero, 1) != 1){
-		perror("write");
-		exit(1);
+	if(len > 0){
+		if(lseek(fd, len, SEEK_SET) < 0){
+			perror("lseek");
+			exit(1);
+		}
+		zero = 0;
+		if(write(fd, &zero, 1) != 1){
+			perror("write");
+			exit(1);
+		}
 	}
 	return(fd);
 }
@@ -124,11 +126,6 @@ void remap_data(void *segment_start, void *segment_end)
 	}
 	fprintf(stderr, "remap_data couldn't find data segment\n");
 	exit(1);
-}
-
-unsigned long get_brk(void)
-{
-	return((unsigned long) sbrk(0));
 }
 
 int file_size(char *file)
@@ -170,8 +167,8 @@ unsigned long setup_memory(unsigned long total_size,
 	}
 	munmap(mem, total_size);
 	*fd_out = create_vm_file(physmem_size);
-	if(mmap(mem, physmem_size, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_FIXED,
-		*fd_out, 0) != mem){
+	if(mmap(mem, physmem_size, PROT_READ | PROT_WRITE, 
+		MAP_SHARED | MAP_FIXED, *fd_out, 0) != mem){
 		perror("Mapping physical memory");
 		exit(1);
 	}
