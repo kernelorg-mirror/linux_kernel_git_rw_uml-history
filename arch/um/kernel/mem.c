@@ -75,7 +75,8 @@ void paging_init(void)
 	empty_bad_page = (unsigned long *) alloc_bootmem_low_pages(PAGE_SIZE);
 	for(i=0;i<sizeof(zones_size)/sizeof(zones_size[0]);i++) 
 		zones_size[i] = 0;
-	zones_size[1] = (high_physmem >> PAGE_SHIFT) - (physmem >> PAGE_SHIFT);
+	zones_size[1] = (high_physmem >> PAGE_SHIFT) - 
+		(physmem >> PAGE_SHIFT) - zones_size[0];
 	free_area_init(zones_size);
 }
 
