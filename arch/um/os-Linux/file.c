@@ -49,6 +49,16 @@ int os_seek_file(int fd, __u64 offset)
 	return(0);
 }
 
+int os_read_file(int fd, char *buf, int len)
+{
+	int n;
+
+	n = read(fd, buf, len);
+	if(n < 0)
+		return(-errno);
+	return(n);
+}
+
 int os_file_size(char *file, long long *size_out)
 {
 	struct stat64 buf;

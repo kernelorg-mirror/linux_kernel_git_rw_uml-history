@@ -68,6 +68,7 @@ static inline struct openflags of_excl(struct openflags flags){
  
 extern int os_seek_file(int fd, __u64 offset);
 extern int os_open_file(char *file, struct openflags flags, int mode);
+extern int os_read_file(int fd, char *buf, int len);
 extern int os_file_size(char *file, long long *size_out);
 extern int os_pipe(int *fd, int stream);
 extern int os_set_fd_async(int fd, int owner);
