@@ -80,9 +80,6 @@ static int start_kernel_proc(void *unused)
 	return(0);
 }
 
-#define XSTRING(s) #s
-#define STRING(s) XSTRING(s)
-
 extern unsigned long high_physmem;
 
 unsigned long physmem = 0x50000000 + NESTING * 0x10000000;
