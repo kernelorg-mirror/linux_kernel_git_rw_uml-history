@@ -94,12 +94,12 @@ int create_vm_file(unsigned long len)
 		perror("open - cannot create /tmp/vm_file-XXXXXX");
 		exit(1);
 	}
-	if (fchmod(fd, 0777) < 0){
-		perror("fchmod");
-		exit(1);
-	}
 	if(unlink(tempname) < 0){
 		perror("unlink");
+		exit(1);
+	}
+	if (fchmod(fd, 0777) < 0){
+		perror("fchmod");
 		exit(1);
 	}
 	if(len > 0){
@@ -284,26 +284,6 @@ int wait_for_stop(int pid, int sig, int cont_type)
 	}
 }
 
-static int aux_pids[16];
-static int aux_pid_index = 0;
-
-void register_pid(int pid)
-{
-	if(aux_pid_index == sizeof(aux_pids)/sizeof(aux_pids[0]))
-		panic("Too many auxiliary pids");
-	lock_pid();
-	aux_pids[aux_pid_index++] = pid;
-	unlock_pid();
-}
-
-void kill_aux_pids(void)
-{
-	int i;
-
-	for(i=0;i<aux_pid_index;i++) kill_pid(aux_pids[i]);
-	aux_pid_index = 0;
-}
-
 static int mem_blocked = 0;
 
 void block_shlib_mem(void)
@@ -418,17 +398,45 @@ char umid[UMID_LEN] = { 0 };
 
 void create_pid_file(char *name)
 {
+	char tmp[sizeof("/tmp/uml/") + UMID_LEN + 1];
+	int fd;
 	static int umid_inited = 0;
 
 	if(umid_inited){
 		printk("Unique machine name can't be set twice\n");
 		return;
 	}
+	if((mkdir("/tmp/uml", 0777) < 0) &&
+	   (errno != EEXIST)){
+		printk("Failed to create /tmp/uml - errno = %s\n", errno);
+		return;
+	}
+	umid_inited = 1;
 	if(strlen(name) > UMID_LEN - 1)
 		printk("Unique machine name is being truncated to %s "
 		       "characters\n", UMID_LEN);
 	strncpy(umid, name, UMID_LEN - 1);
 	umid[UMID_LEN - 1] = '\0';
+	sprintf(tmp, "/tmp/uml/%s", umid);
+	if((fd = open(tmp, O_RDWR | O_CREAT | O_EXCL, 0644)) < 0){
+		printk("Open of machine pid file \"%s\" failed - "
+		       "errno = %d\n", umid, errno);
+		return;
+	}
+	sprintf(tmp, "%d\n", getpid());
+	if(write(fd, tmp, strlen(tmp)) != strlen(tmp))
+		printk("Write of pid file failed - errno = %d\n", errno);
+	close(fd);
+}
+
+void remove_pid_file(void)
+{
+	char tmp[sizeof("/tmp/uml/") + UMID_LEN + 1];
+
+	if(umid[0] == '\0') return;
+	sprintf(tmp, "/tmp/uml/%s", umid);
+	unlink(tmp);
+	return;
 }
 
 char *get_umid(void)
