@@ -1,0 +1,145 @@
+/* 
+ * Copyright (C) 2000 Jeff Dike (jdike@karaya.com)
+ * Licensed under the GPL
+ */
+
+#include <stdlib.h>
+#include <unistd.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <signal.h>
+#include <sys/types.h>
+#include <sys/time.h>
+#include "user_util.h"
+#include "kern_util.h"
+#include "user.h"
+
+struct irq_fd {
+	struct irq_fd *next;
+	void *id;
+	int fd;
+	int irq;
+	int pid;
+};
+
+static struct irq_fd *active_fds = NULL;
+static fd_set active_fd_mask;
+static int max_fd = -1;
+
+void sigio_handler(int sig)
+{
+	struct irq_fd *irq_fd;
+	struct timeval tv;
+	fd_set fds;
+	int n, user_mode;
+
+	user_mode = set_user_thread(NULL, 0, 0);
+	if(user_mode) change_sig(SIGUSR1, 1);
+	unblock_signals();
+	fds = active_fd_mask;
+	tv.tv_sec = 0;
+	tv.tv_usec = 0;
+	do {
+		if((n = select(max_fd + 1, &fds, NULL, NULL, &tv)) < 0){
+			printk("sigio_handler : select returned %d, "
+			       "errno = %d\n", n, errno);
+			if(errno != EINTR) return;
+		}
+	} while(n < 0);
+	for(irq_fd=active_fds;irq_fd != NULL;irq_fd = irq_fd->next){
+		if(FD_ISSET(irq_fd->fd, &fds)){
+			FD_CLR(irq_fd->fd, &active_fd_mask);
+			do_IRQ(irq_fd->irq, user_mode);
+		}
+	}
+	if(user_mode){
+		interrupt_end();
+		change_sig(SIGUSR1, 0);
+	}
+	set_user_thread(NULL, user_mode, 0);
+}
+
+int activate_fd(int irq, int fd, void *dev_id)
+{
+	struct irq_fd *new_fd;
+	int pid, retval;
+
+	if((retval = fcntl(fd, F_SETFL, O_ASYNC | O_NONBLOCK)) < 0){
+		printk("Failed to set O_ASYNC and O_NONBLOCK on fd # %d, "
+		       "errno = %d\n", fd, errno);
+		return(retval);
+	}
+	pid = external_pid(NULL);
+	if((retval = fcntl(fd, F_SETOWN, pid)) < 0){
+		printk("Failed to fcntl F_SETOWN fd %d to pid %d, "
+		       "errno = %d\n", pid, errno);
+		return(retval);
+	}
+	new_fd = um_kmalloc(sizeof(*new_fd));
+	if(new_fd == NULL) return(-ENOMEM);
+	new_fd->next = active_fds;
+	new_fd->id = dev_id;
+	new_fd->irq = irq;
+	new_fd->fd = fd;
+	new_fd->pid = current_external_pid();
+	active_fds = new_fd;
+	if(fd > max_fd) max_fd = fd;
+	FD_SET(fd, &active_fd_mask);
+	return(0);
+}
+
+void free_irq_fd(void *dev_id)
+{
+	struct irq_fd **prev;
+
+	prev = &active_fds;
+	while(*prev != NULL){
+		if((*prev)->id == dev_id){
+			struct irq_fd *old_fd = *prev;
+			*prev = (*prev)->next;
+			FD_CLR(old_fd->fd, &active_fd_mask);
+			kfree(old_fd);
+			return;
+		}
+		prev = &(*prev)->next;
+	}
+}
+
+void reactivate_fd(int fd)
+{
+	FD_SET(fd, &active_fd_mask);
+}
+
+void forward_interrupts(int pid)
+{
+	struct irq_fd *irq;
+
+	for(irq=active_fds;irq != NULL;irq = irq->next){
+		if(fcntl(irq->fd, F_SETOWN, pid) < 0)
+			printk("Failed to forward %d to pid %d, "
+			       "errno = %d\n", irq->fd, pid, errno);
+		irq->pid = pid;
+	}
+}
+
+void init_irq_signals(int on_sigstack)
+{
+	int flags;
+
+	flags = on_sigstack ? SA_ONSTACK : 0;
+	set_handler(SIGVTALRM, timer_handler, flags, SIGUSR1, SIGVTALRM, 
+		    SIGIO, -1);
+	set_handler(SIGIO, sigio_handler, flags, SIGUSR1, SIGVTALRM, SIGIO,
+		    -1);
+}
+
+/*
+ * Overrides for Emacs so that we follow Linus's tabbing style.
+ * Emacs will notice this stuff at the end of the file and automatically
+ * adjust the settings for this buffer only.  This must remain at the end
+ * of the file.
+ * ---------------------------------------------------------------------------
+ * Local variables:
+ * c-file-style: "linux"
+ * End:
+ */
