@@ -223,20 +223,20 @@ int start_debugger(char *prog, int startup, int stop, int *fd_out)
 			exit(1);
 		}
 		if(ioctl(0, TIOCSCTTY, 0) < 0){
-			printk("start_debugger : TIOCSCTTY failed, errno = %d",
-			       errno);
+			printk("start_debugger : TIOCSCTTY failed, "
+			       "errno = %d\n", errno);
 			exit(1);
 		}
 		if(tcsetpgrp (1, getpid()) < 0){
-			printk("start_debugger : tcsetpgrp failed, errno = %d",
-			       errno);
+			printk("start_debugger : tcsetpgrp failed, "
+			       "errno = %d\n", errno);
 #ifdef notdef
 			exit(1);
 #endif
 		}
 		strcpy(tempname, "/tmp/gdb_init-XXXXXX");
 		if((fd = mkstemp(tempname)) < 0){
-			printk("start_debugger : mkstmp failed, errno = %d",
+			printk("start_debugger : mkstmp failed, errno = %d\n",
 			       errno);
 			exit(1);
 		}
