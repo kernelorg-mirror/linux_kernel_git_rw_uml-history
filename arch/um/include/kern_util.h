@@ -13,7 +13,7 @@ extern int write(int, const char *, int);
        static int stop_here = 1; \
        if(stop_here){ \
          sprintf(buf, "Untested (%d) [0x%p]: " __FILE__ " line " xx(__LINE__) \
-                 "\n", linux_getpid(), &stop_here); \
+                 "\n", getpid(), &stop_here); \
          write(1, buf, strlen(buf)); \
          stop(); \
        } \
@@ -39,13 +39,13 @@ extern void store_syscall(void *t, int syscall, unsigned long arg1,
 			  unsigned long arg6);
 extern int current_syscall(void *t, unsigned long *args_out);
 extern int is_stack_fault(unsigned long sp);
-extern void segv(unsigned long address, unsigned long ip, int is_write);
-extern int set_user_thread(void *task, int on);
+extern void segv(unsigned long address, unsigned long ip, int is_write, 
+		 int is_user);
+extern int set_user_thread(void *task, int on, int restore_state);
 extern void syscall_ready(void);
 extern void set_syscall_result(void *t, int result, int again);
 extern void set_tracing(void *t, int tracing);
 extern int is_tracing(void *task);
-extern int get_want_tracing(void *task);
 extern int segv_syscall(void);
 extern void ret_from_sys_call(void *t);
 extern void add_perm_vma(unsigned long start, unsigned long end, char rperm,
@@ -61,8 +61,6 @@ extern void add_input_request(int op, void (*proc)(int), void *arg);
 extern char *current_comm(void);
 extern int sys_execve(char *file, char **argv, char **env);
 extern void *current_sigstack(void *t);
-extern void set_forced_fault(void *task, unsigned long addr);
-extern unsigned long forced_fault(void);
 extern char *current_cmd(void);
 extern void timer_handler(int signal);
 extern int sigs_blocked(void *task);
@@ -88,7 +86,8 @@ extern void *get_current_task(void);
 extern void paging_init(void);
 extern unsigned long um_virt_to_phys(void *t, unsigned long addr);
 extern void init_flush_vm(void);
-extern unsigned long *process_state(void *t);
+extern unsigned long *process_state(void *t, unsigned long *cr2_out, 
+				    int *err_out);
 extern unsigned long *syscall_state(void *t, void **stack_out, 
 				    int *size_out);
 extern int have_signals(void *t, int altstack);
@@ -99,4 +98,11 @@ extern void syscall_trace(void);
 extern void save_altstack(void *t, unsigned long sp);
 extern unsigned long *altstack_state(void *t, void **stack_out, int *size_out);
 extern int hz(void);
+extern int switching_modes(void *t);
+extern int finishing_trap(void *t);
+extern void set_checking_sigs(void *t, int val);
+extern int checking_sigs(void);
+extern void set_have_result(void *t);
+extern int restore_state(void *t);
+extern void idle_timer(void);
 #endif
