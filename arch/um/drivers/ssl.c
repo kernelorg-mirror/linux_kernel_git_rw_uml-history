@@ -10,12 +10,13 @@
 #include "linux/mm.h"
 #include "linux/init.h"
 #include "asm/termbits.h"
+#include "asm/irq.h"
 #include "ssl.h"
 #include "user_util.h"
 #include "kern_util.h"
 #include "kern.h"
 
-static int ssl_version = 0;
+static int ssl_version = 1;
 
 static struct tty_driver ssl_driver;
 
@@ -27,23 +28,18 @@ static struct tty_struct *ssl_table[NR_PORTS];
 static struct termios *ssl_termios[NR_PORTS];
 static struct termios *ssl_termios_locked[NR_PORTS];
 
-static struct {
+static struct ssl {
 	int master_fd;
+	int count;
+	int hung_up;
 	struct tty_struct *tty;
-} private[NR_PORTS];
+} private[NR_PORTS] = { [0 ... NR_PORTS - 1] = { -1, 0, 1, NULL } };
 
-void ssl_receive_char(int fd, char ch)
+void ssl_receive_char(int line, char ch)
 {
 	struct tty_struct *tty;
-	int i;
 
-	for(i=0;i<NR_PORTS;i++){
-		if(private[i].master_fd == fd)
-			break;
-	}
-	if(i == NR_PORTS)
-		panic("ssl_receive_chars couldn't find fd %d\n", fd);
-	tty = private[i].tty;
+	tty = private[line].tty;
 	if(tty == NULL) return;
 	if (tty->flip.count >= TTY_FLIPBUF_SIZE)
 		return;
@@ -51,23 +47,62 @@ void ssl_receive_char(int fd, char ch)
 	   (tty->flip.char_buf_ptr == NULL))
 		return;
 	tty->flip.count++;
-	*tty->flip.flag_buf_ptr++ = 0;
+	*tty->flip.flag_buf_ptr++ = TTY_NORMAL;
 	*tty->flip.char_buf_ptr++ = ch;
 	tty_flip_buffer_push(tty);
 }
 
+void ssl_eof(int line)
+{
+	struct tty_struct *tty;
+
+	tty = private[line].tty;
+	if(tty == NULL) return;
+	if(!private[line].hung_up) tty_hangup(tty);
+	private[line].hung_up = 1;
+}
+
+static void ssl_interrupt(int irq, void *dev, struct pt_regs *unused)
+{
+	struct ssl *line = dev;
+	int n;
+
+	if(line->count == 0) return;
+	n = ssl_read(line->master_fd, line - private);
+	if(n > 0) line->hung_up = 0;
+	if(n >= 0) reactivate_fd(line->master_fd);
+}
+
+DECLARE_MUTEX(ssl_sem);
+
 int ssl_open(struct tty_struct *tty, struct file * filp)
 {
-	int line;
+	char dev[sizeof("/dev/ptyxx\0")] = "/dev/ptyxx";
+	int line, err;
 
 	line = MINOR(tty->device) - tty->driver.minor_start;
 	if ((line < 0) || (line >= NR_PORTS))
 		return -ENODEV;
-	if(private[line].master_fd == -1){
-		panic("serial line %d hasn't been assigned a pty", line);
-	}
+	down(&ssl_sem);
 	if(tty == NULL) panic("NULL tty in ssl_open");
 	private[line].tty = tty;
+	tty->driver_data = &private[line];
+	if(private[line].master_fd == -1){
+		private[line].master_fd = getmaster(dev, 1);
+		printk("Serial line %d assigned device '%s'\n", line, dev);
+		if(private[line].master_fd == -1){
+			printk("serial line %d failed to allocate a pty\n", 
+			       line);
+			return(-ENODEV);
+		}
+		if((err = um_request_irq(SSL_IRQ, private[line].master_fd,
+					 ssl_interrupt, 
+					 SA_INTERRUPT | SA_SHIRQ,
+					 "ssl", &private[line])) != 0)
+			return(err);
+	}
+	private[line].count++;
+	up(&ssl_sem);	
 	return(0);
 }
 
@@ -76,7 +111,8 @@ static void ssl_close(struct tty_struct *tty, struct file * filp)
 	int line;
 
 	line = MINOR(tty->device) - tty->driver.minor_start;
-	return;
+	private[line].count--;
+	if(private[line].count == 0) private[line].tty = NULL;
 }
 
 static int ssl_write(struct tty_struct * tty, int from_user,
@@ -88,7 +124,7 @@ static int ssl_write(struct tty_struct * tty, int from_user,
 	if ((line < 0) || (line >= NR_PORTS))
 		panic("Bad tty in ssl_put_char");
 	if(private[line].master_fd == -1)
-		panic("tty not opened in ssl_put_char");
+		return(-ENODEV);
 	return(write(private[line].master_fd, buf, count));
 }
 
@@ -100,7 +136,7 @@ static void ssl_put_char(struct tty_struct *tty, unsigned char ch)
 	if ((line < 0) || (line >= NR_PORTS))
 		panic("Bad tty in ssl_put_char");
 	if(private[line].master_fd == -1)
-		panic("tty not opened in ssl_put_char");
+		return;
 	write(private[line].master_fd, &ch, sizeof(ch));
 }
 
@@ -149,12 +185,12 @@ static int ssl_ioctl(struct tty_struct *tty, struct file * file,
 
 static void ssl_throttle(struct tty_struct * tty)
 {
-	printk("Someone should implement ssl_throttle");
+	printk("Someone should implement ssl_throttle\n");
 }
 
 static void ssl_unthrottle(struct tty_struct * tty)
 {
-	printk("Someone should implement ssl_unthrottle");
+	printk("Someone should implement ssl_unthrottle\n");
 }
 
 static void ssl_set_termios(struct tty_struct *tty, 
@@ -164,17 +200,16 @@ static void ssl_set_termios(struct tty_struct *tty,
 
 static void ssl_stop(struct tty_struct *tty)
 {
-	printk("Someone should implement ssl_stop");
+	printk("Someone should implement ssl_stop\n");
 }
 
 static void ssl_start(struct tty_struct *tty)
 {
-	printk("Someone should implement ssl_start");
+	printk("Someone should implement ssl_start\n");
 }
 
 void ssl_hangup(struct tty_struct *tty)
 {
-	return;
 }
 
 extern void tty_register_devfs  (struct tty_driver *driver, unsigned int flags,
@@ -183,10 +218,6 @@ extern void tty_unregister_devfs (struct tty_driver *driver, unsigned minor);
 
 int ssl_init(void)
 {
-	unsigned long stack, sp;
-	int i, pid;
-	char dev[sizeof("/dev/ptyxx\0")] = "/dev/ptyxx";
-
 	printk(KERN_INFO "Initializing software serial port version %d\n", 
 	       ssl_version);
   
@@ -226,22 +257,6 @@ int ssl_init(void)
 	ssl_driver.hangup = ssl_hangup;
 	if (tty_register_driver(&ssl_driver))
 		panic("Couldn't register ssl driver\n");
-	for(i=0;i<NR_PORTS;i++){
-		private[i].master_fd = -1;
-	}
-	private[0].master_fd = getmaster(dev, 1);
-	if(private[0].master_fd == -1){
-		printk("serial line %d failed to allocate a pty\n", 0);
-		return(-1);
-	}
-	printk("serial line %d assigned pty %s\n", 0, dev);
-	ssl_add_fd(private[0].master_fd);
-	stack = __get_free_page(GFP_KERNEL);
-	if(stack == 0)
-		panic("Out of memory in ssl_init");
-	sp = stack + PAGE_SIZE - sizeof(void *);
-	pid = ssl_thread(sp);
-	printk("ssl receive thread is pid %d\n", pid);
 	return(0);
 }
 
