@@ -39,6 +39,14 @@ int write_ubd_fs(int fd, char *buffer, int len)
 	return(write(fd, buffer, len));
 }
 
+int ubd_is_dir(char *file)
+{
+	struct stat buf;
+
+	if(stat(file, &buf) < 0) return(0);
+	return(S_ISDIR(buf.st_mode));
+}
+
 int do_io(struct io_thread_req *req)
 {
 	int n;

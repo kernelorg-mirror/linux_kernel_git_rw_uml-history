@@ -75,12 +75,15 @@ static struct gendisk fake_gendisk = {
 
 struct {
 	char *file;
+	int is_dir;
 	int count;
 	int fd;
 	__u64 size;
+	int boot_openflags;
 	int openflags;
-} ubd_dev[MAX_DEV] = { { "root_fs", 0, -1, 0, OPEN_FLAGS }, 
-		       [ 1 ... MAX_DEV - 1 ] = { NULL, 0, -1, -1, OPEN_FLAGS } };
+} ubd_dev[MAX_DEV] = { { "root_fs", 0, 0, -1, 0, OPEN_FLAGS, OPEN_FLAGS }, 
+		       [ 1 ... MAX_DEV - 1 ] = 
+		       { NULL, 0, 0, -1, -1, OPEN_FLAGS, OPEN_FLAGS } };
 
 static struct hd_driveid ubd_id = {
         cyls:		0,
@@ -177,7 +180,7 @@ static int ubd_setup(char *str)
 		printk("ubd_setup : index out of range\n");
 		return(1);
 	}
-	sync = ubd_dev[n].openflags & O_SYNC;
+	sync = ubd_dev[n].boot_openflags & O_SYNC;
 	if (*str == 'r') {
 		perm = O_RDONLY;
 		str++;
@@ -191,7 +194,7 @@ static int ubd_setup(char *str)
 		return(1);
 	}
 	ubd_dev[n].file = str;
-	ubd_dev[n].openflags = perm | sync;
+	ubd_dev[n].boot_openflags = perm | sync;
 	return(1);
 }
 
@@ -337,9 +340,14 @@ static int ubd_open(struct inode * inode, struct file * filp)
 {
 	int n;
 
-	n =  DEVICE_NR(inode->i_rdev);
+	n = DEVICE_NR(inode->i_rdev);
 	if(n > MAX_DEV)
 		return -ENODEV;
+	if(ubd_is_dir(ubd_dev[n].file)){
+		ubd_dev[n].is_dir = 1;
+		return(0);
+	}
+	ubd_dev[n].openflags = ubd_dev[n].boot_openflags;
 	if(ubd_dev[n].count == 0){
 		if((ubd_dev[n].fd = open_ubd_fs(ubd_dev[n].file,
 						&ubd_dev[n].openflags)) < 0){
@@ -352,7 +360,7 @@ static int ubd_open(struct inode * inode, struct file * filp)
 	ubd_dev[n].count++;
 	if ((filp->f_mode & FMODE_WRITE) && 
 	    ((ubd_dev[n].openflags & ~O_SYNC) == O_RDONLY)){
-	        if(--ubd_dev[n].count == 0) close(ubd_dev[n].fd);
+	        if(--ubd_dev[n].count == 0) close_fd(ubd_dev[n].fd);
 	        return -EROFS;
 	}
 	return(0);
@@ -365,7 +373,7 @@ static int ubd_release(struct inode * inode, struct file * file)
 	n =  DEVICE_NR(inode->i_rdev);
 	if(n > MAX_DEV)
 		return -ENODEV;
-	if(--ubd_dev[n].count == 0) close(ubd_dev[n].fd);
+	if(--ubd_dev[n].count == 0) close_fd(ubd_dev[n].fd);
 	return(0);
 }
 
@@ -382,6 +390,12 @@ static void do_one_request(void)
 		block = CURRENT->sector;
 		nsect = CURRENT->current_nr_sectors;
 		dev = MINOR(CURRENT->rq_dev);
+		if(ubd_dev[dev].is_dir){
+			strcpy(CURRENT->buffer, "HOSTFS:");
+			strcat(CURRENT->buffer, ubd_dev[dev].file);
+			end_request(1);
+			return;
+		}
 		req.read = (CURRENT->cmd == READ);
 		req.fd = ubd_dev[dev].fd;
 		req.offset = ((__u64) block) << 9;
