@@ -753,7 +753,7 @@ struct super_block *hostfs_root_read_super(struct super_block *sb, void *data,
 }
 
 DECLARE_FSTYPE(hostfs_type, "hostfs", hostfs_read_super, 0);
-DECLARE_FSTYPE_DEV(hostfs_root_type, "root hostfs", hostfs_root_read_super);
+DECLARE_FSTYPE_DEV(hostfs_root_type, "root-hostfs", hostfs_root_read_super);
 
 static int __init init_hostfs(void)
 {
