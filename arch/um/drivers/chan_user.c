@@ -46,14 +46,16 @@ int generic_write(int fd, const char *buf, int n, void *unused)
 	return(count);
 }
 
-int generic_console_write(int fd, const char *buf, int n, void *state)
+int generic_console_write(int fd, const char *buf, int n, void *unused)
 {
-	struct termios save, *orig = state;
+	struct termios save, new;
 	int err;
 
 	if(isatty(fd)){
 		tcgetattr(fd, &save);
-		tcsetattr(fd, TCSADRAIN, orig);
+		new = save;
+		new.c_oflag |= OPOST;
+		tcsetattr(fd, TCSADRAIN, &new);
 	}
 	err = generic_write(fd, buf, n, NULL);
 	if(isatty(fd)) tcsetattr(fd, TCSADRAIN, &save);
