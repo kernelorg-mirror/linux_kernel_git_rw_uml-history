@@ -145,6 +145,13 @@ static inline int strncpy_from_user(char *dst, const char *src, int count)
 extern int __do_clear_user(void *mem, size_t len, void **fault_addr,
 			   void **fault_catcher);
 
+static inline int __clear_user(void *mem, int len)
+{
+	return(__do_clear_user(mem, len,
+			       &current->thread.fault_addr,
+			       &current->thread.fault_catcher));
+}
+
 static inline int clear_user(void *mem, int len)
 {
 	return(access_ok(VERIFY_WRITE, mem, len) ? 
