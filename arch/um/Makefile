@@ -24,8 +24,9 @@ endif
 SUBDIRS += $(ARCH_DIR)/fs $(ARCH_DIR)/drivers $(ARCH_DIR)/kernel \
 	$(ARCH_DIR)/sys-$(SUBARCH)
 
-LIBS += $(ARCH_DIR)/fs/fs.o $(ARCH_DIR)/kernel/um.o \
-	$(ARCH_DIR)/drivers/um_drivers.o $(ARCH_DIR)/sys-$(SUBARCH)/sys.o 
+LIBS += $(shell [ -e $(ARCH_DIR)/fs/fs.o ] && echo $(ARCH_DIR)/fs/fs.o) \
+	$(ARCH_DIR)/kernel/um.o $(ARCH_DIR)/drivers/um_drivers.o \
+	$(ARCH_DIR)/sys-$(SUBARCH)/sys.o 
 
 ifeq ($(CONFIG_PT_PROXY), y)
 SUBDIRS += $(ARCH_DIR)/ptproxy
@@ -47,7 +48,7 @@ ARCH_SYMLINKS = include/asm-um/arch arch/um/include/sysdep
 
 linux: $(ARCH_SYMLINKS) $(ARCH_DIR)/main.o vmlinux $(ARCH_DIR)/link.ld
 	mv vmlinux vmlinux.o
-	gcc -Wl,-T,$(ARCH_DIR)/link.ld $(LINK_PROFILE) -o linux -static \
+	$(CC) -Wl,-T,$(ARCH_DIR)/link.ld $(LINK_PROFILE) -o linux -static \
 		$(ARCH_DIR)/main.o vmlinux.o -L/usr/lib
 	rm -f $(ARCH_DIR)/link.ld
 
@@ -55,7 +56,7 @@ USER_CFLAGS = $(patsubst -I%,,$(CFLAGS))
 USER_CFLAGS += -I../include
 
 $(ARCH_DIR)/main.o: $(ARCH_DIR)/main.c
-	gcc -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
+	$(CC) -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
 
 archmrproper:
 	$(MAKE) -C $(ARCH_DIR)/sys-$(SUBARCH) archmrproper
