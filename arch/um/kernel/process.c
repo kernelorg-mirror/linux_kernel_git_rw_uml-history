@@ -216,6 +216,8 @@ int setup_altstack(unsigned long stack, int stack_size)
 	int pid;
 
 	sp = stack + stack_size - sizeof(void *);
+
+	/* XXX probe the new stack to fault it in if necessary */
 	pid = clone(alt_stack_handler, (void *) sp, 
 		    CLONE_VM | CLONE_FILES | SIGCHLD, NULL);
 	if(pid < 0) return(-errno);
