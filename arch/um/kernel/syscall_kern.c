@@ -379,8 +379,8 @@ int have_syscall_result(void *t, long *result_out, int *again_out)
 	task = t;
 	if(task->thread.syscall.have_result){
 		task->thread.syscall.have_result = 0;
-		*result_out = task->thread.syscall.result;
-		*again_out = task->thread.syscall.again;
+		if(result_out) *result_out = task->thread.syscall.result;
+		if(again_out) *again_out = task->thread.syscall.again;
 		return(1);
 	}
 	else return(0);

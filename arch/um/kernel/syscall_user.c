@@ -43,19 +43,22 @@ static void signal_deliverer(int altstack)
 	void *task;
 	unsigned long args[6], regs[17];
 	long result;
-	int syscall, again;
+	int syscall, again, have_result;
 
 #ifdef __SMP__
 	task = cpu_tasks[pid_to_processor_id(getpid())].task;
 #else
 	task = get_current_task();
 #endif
+	have_result = have_syscall_result(task, NULL, NULL);
 	syscall = current_syscall(task, args, &again, &result);
 	memcpy(regs, process_state(task, NULL, NULL), sizeof(regs));
+	change_sig(SIGUSR1, 1);
 	if(deliver_signals(task, altstack)) set_checking_sigs(task, 1);
+	change_sig(SIGUSR1, 0);
 	store_syscall(task, syscall, args[0], args[1], args[2], 
 		      args[3], args[4], args[5]);
-	set_syscall_result(task, result, again);
+	if(have_result) set_syscall_result(task, result, again);
 	memcpy(process_state(task, NULL, NULL), regs, sizeof(regs));
 	set_user_thread(task, 1, 0);
 }
