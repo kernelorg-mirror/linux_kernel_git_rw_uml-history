@@ -88,3 +88,7 @@ int probe_irq_off(unsigned long n)
 {
   return(1);
 }
+
+void init_irq_proc (void)
+{
+}
