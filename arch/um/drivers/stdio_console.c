@@ -51,11 +51,18 @@ static int open_console(int line)
 	down(&stdio_sem);
 	if(vts[line].count == 0){
 		vts[line].fd = open_vt(line, &vts[line].xterm_pid);
+		if(vts[line].fd < 0){
+			printk("Failed to open virtual console %d, "
+			       "errno = %d\n", line, -vts[line].fd);
+			return(vts[line].fd);
+		}
 		if((err = um_request_irq(CONSOLE_IRQ, vts[line].fd, 
 					 con_handler, SA_SHIRQ | SA_INTERRUPT, 
-					 "console", &vts[line])) != 0)
+					 "console", &vts[line])) != 0){
 			printk("stdio_init : request_irq failed - "
 			       "errno = %d\n", -err);
+			return(err);
+		}
 	}
 	vts[line].count++;
 	up(&stdio_sem);
@@ -84,7 +91,7 @@ static void con_close(struct tty_struct * tty, struct file * filp)
 		if(vts[line].xterm_pid != -1) kill_pid(vts[line].xterm_pid);
 		if(line != 0) close(vts[line].fd);
 		vts[line] = ((struct vt) { -1, 0, -1 });
-		if(line == 0) printk("Closing the console\n");
+		if(line == 0) printk("Closing the main console\n");
 	}
 }
 
@@ -225,6 +232,17 @@ void stdio_receive_char(int fd, char ch)
 	*tty->flip.char_buf_ptr++ = ch;
 	tty_flip_buffer_push(tty);
 }
+
+int stdio_xterm = 1;
+
+static int no_xterm_setup(char *str)
+{
+	stdio_xterm = 0;
+	return(1);
+}
+
+__setup("no-xterm", no_xterm_setup);
+
 
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.

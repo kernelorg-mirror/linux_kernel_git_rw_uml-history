@@ -70,6 +70,8 @@ static void xterm_tramp(void *arg)
 	}
 }
 
+extern int stdio_xterm;
+
 int open_vt(int n, int *pid_out)
 {
 	struct xterm_info info;
@@ -79,17 +81,23 @@ int open_vt(int n, int *pid_out)
 	if(n == 0) slave = 0;
 	else {
 		master = getmaster(dev);
-		dev[strlen("/dev/")] = 't';
-		slave = open(dev, O_RDWR);
-		if(slave != -1){
+		if(!stdio_xterm){
+			printk("Virtual console #%d opened on %s\n",
+			       n, dev);
+			slave = master;
+		}
+		else {
+			dev[strlen("/dev/")] = 't';
+			slave = open(dev, O_RDWR);
+			if(slave == -1) return(-errno);
 			info.tty[0] = dev[strlen("/dev/pty")];
 			info.tty[1] = dev[strlen("/dev/ptyX")];
 			info.fd = master;
 			info.console_num = n;
 			info.pid_out = pid_out;
 			tracing_cb(xterm_tramp, &info);
-			while((read(slave, &c, sizeof(c)) == sizeof(c)) && 
-			      (c != '\n')) ;
+			while((read(slave, &c, sizeof(c)) == 
+			       sizeof(c)) && (c != '\n')) ;
 		}
 	}
 	raw(slave);
