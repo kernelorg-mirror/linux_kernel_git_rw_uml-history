@@ -11,6 +11,7 @@
 #include "asm/processor.h"
 #include "asm/errno.h"
 #include "asm/current.h"
+#include "asm/a.out.h"
 
 #define VERIFY_READ 0
 #define VERIFY_WRITE 1

@@ -4,8 +4,9 @@
  */
 
 #include "linux/unistd.h"
-#include "asm/signal.h"
+#include "linux/version.h"
 #include "linux/sys.h"
+#include "asm/signal.h"
 #include "sysdep/syscalls.h"
 #include "kern_util.h"
 
@@ -154,7 +155,9 @@ extern syscall_handler_t sys_sched_setparam;
 extern syscall_handler_t sys_sched_getparam;
 extern syscall_handler_t sys_sched_setscheduler;
 extern syscall_handler_t sys_sched_getscheduler;
+#if LINUX_VERSION_CODE < KERNEL_VERSION(2, 5, 0)
 extern syscall_handler_t sys_sched_yield;
+#endif
 extern syscall_handler_t sys_sched_get_priority_max;
 extern syscall_handler_t sys_sched_get_priority_min;
 extern syscall_handler_t sys_sched_rr_get_interval;

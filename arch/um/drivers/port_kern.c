@@ -7,6 +7,7 @@
 #include "linux/slab.h"
 #include "linux/irq.h"
 #include "linux/spinlock.h"
+#include "linux/errno.h"
 #include "asm/semaphore.h"
 #include "asm/errno.h"
 #include "kern_util.h"

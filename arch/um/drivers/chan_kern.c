@@ -101,8 +101,8 @@ void close_chan(struct list_head *chans)
 	 * state.  Then, the first one opened will have the original state,
 	 * so it must be the last closed.
 	 */
-	list_for_each_prev(ele, chans){
-		chan = list_entry(ele, struct chan, list);
+        for(ele = chans->prev; ele != chans; ele = ele->prev){
+                chan = list_entry(ele, struct chan, list);
 		if(chan->ops->close != NULL)
 			(*chan->ops->close)(chan->fd, chan->data);
 		free_irq_by_fd(chan->fd);

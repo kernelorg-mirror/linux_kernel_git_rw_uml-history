@@ -204,7 +204,7 @@ static void console_write(struct console *console, const char *string,
 
 static kdev_t console_device(struct console *c)
 {
-	return MKDEV(TTY_MAJOR, c->index);
+	return mk_kdev(TTY_MAJOR, c->index);
 }
 
 static int console_setup(struct console *co, char *options)
@@ -212,19 +212,9 @@ static int console_setup(struct console *co, char *options)
 	return(0);
 }
 
-static struct console stdiocons = {
-	"tty",
-	console_write,
-	NULL,
-	console_device,
-	NULL,
-	NULL,
-	console_setup,
-	CON_PRINTBUFFER,
-	-1,
-	0,
-	NULL
-};
+static struct console stdiocons = INIT_CONSOLE("tty", console_write, 
+					       console_device, console_setup,
+					       CON_PRINTBUFFER);
 
 void stdio_console_init(void)
 {

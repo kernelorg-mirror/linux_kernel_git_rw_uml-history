@@ -14,6 +14,7 @@
 #include "kern.h"
 #include "irq_user.h"
 #include "tlb.h"
+#include "2_5compat.h"
 
 static void check_vma(unsigned long addr)
 {
@@ -54,7 +55,7 @@ void flush_thread(void)
 		do_exit(SIGKILL);
 	}
 
-	if (current->processor == 0)
+	if(CPU(current) == 0)
 		forward_interrupts(new_pid);
 	current->thread.request.op = OP_EXEC;
 	current->thread.request.u.exec.pid = new_pid;
@@ -62,7 +63,7 @@ void flush_thread(void)
 	usr1_pid(getpid());
 
 	free_page(stack);
-	protect(uml_physmem, high_physmem - uml_physmem, 1, 1, 0);
+	protect(uml_physmem, high_physmem - uml_physmem, 1, 1, 0, 1);
 	task_protections((unsigned long) current);
 	force_flush_all();
 	unblock_signals();

@@ -5,13 +5,16 @@
 
 #include "linux/mm.h"
 #include "linux/sched.h"
+#include "linux/version.h"
 #include "asm/uaccess.h"
 #include "asm/pgtable.h"
 #include "user_util.h"
 
 static struct fs_struct init_fs = INIT_FS;
+#if LINUX_VERSION_CODE < KERNEL_VERSION(2, 5, 0)
 static struct files_struct init_files = INIT_FILES;
 static struct signal_struct init_signals = INIT_SIGNALS;
+#endif
 struct mm_struct init_mm = INIT_MM(init_mm);
 
 /*
@@ -29,14 +32,14 @@ __attribute__((__section__(".data.init_task"))) =
 struct task_struct *alloc_task_struct(void){
 	struct task_struct *task;
 
-	task = (struct task_struct *) __get_free_pages(GFP_KERNEL,2);
+	task = (struct task_struct *) __get_free_pages(GFP_KERNEL, 2);
 	if(task == NULL) return(NULL);
 	return(task);
 }
 
 void unprotect_stack(unsigned long stack)
 {
-	protect(stack, 4 * PAGE_SIZE, 1, 1, 0);
+	protect(stack, 4 * PAGE_SIZE, 1, 1, 0, 1);
 }
 
 void free_task_struct(struct task_struct *task)

@@ -20,6 +20,7 @@
 #include "chan_kern.h"
 #include "debug.h"
 #include "mconsole_kern.h"
+#include "2_5compat.h"
 
 extern int nsyscalls;
 
@@ -66,8 +67,9 @@ unsigned long segv(unsigned long address, unsigned long ip, int is_write,
 			break;
 		default:
 			if (current->pid == 1) {
-				current->policy |= SCHED_YIELD;
-				schedule();
+				up_read(&mm->mmap_sem);
+				yield();
+				down_read(&mm->mmap_sem);
 				goto survive;
 			}
 			/* Fall through to bad area case */
