@@ -4,6 +4,7 @@
 #include "asm/delay.h"
 #include "asm/processor.h"
 #include "asm/unistd.h"
+#include "asm/pgalloc.h"
 #include "kern_util.h"
 #include "user_util.h"
 
@@ -18,3 +19,5 @@ EXPORT_SYMBOL(sys_waitpid);
 EXPORT_SYMBOL(task_size);
 EXPORT_SYMBOL(__do_copy_from_user);
 EXPORT_SYMBOL(__do_strncpy_from_user);
+EXPORT_SYMBOL(flush_tlb_range);
+EXPORT_SYMBOL(__do_clear_user);
