@@ -74,11 +74,12 @@ int main(int argc, char **argv, char **envp)
 	int ret, i;
 	char **new_argv;
 
-	/* Enable all signals - in some environments, we can enter with
-	 * some signals blocked
+	/* Enable all signals except SIGIO - in some environments, we can 
+	 * enter with some signals blocked
 	 */
 
 	sigemptyset(&mask);
+	sigaddset(&mask, SIGIO);
 	if(sigprocmask(SIG_SETMASK, &mask, NULL) < 0){
 		perror("sigprocmask");
 		exit(1);
