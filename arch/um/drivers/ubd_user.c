@@ -346,6 +346,13 @@ int open_ubd_file(char *file, struct openflags *openflags,
                 if((fd = os_open_file(file, *openflags, mode)) < 0) 
 			return(fd);
         }
+
+	err = os_lock_file(fd, openflags->w);
+	if(err){
+		printk("Failed to lock '%s', errno = %d\n", file, -err);
+		goto error;
+	}
+	
 	if(backing_file_out == NULL) return(fd);
 
 	err = read_cow_header(fd, &magic, &backing_file, &mtime, &size, 
@@ -381,7 +388,7 @@ int open_ubd_file(char *file, struct openflags *openflags,
 
         return(fd);
  error:
-	close(fd);
+	os_close_file(fd);
 	return(err);
 }
 
