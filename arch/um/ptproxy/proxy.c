@@ -242,6 +242,8 @@ int start_debugger(char *prog, int startup, int stop, int *fd_out)
 		}
 		sprintf(arg, "--command=%s", tempname);
 		write(fd, "att 1\n", strlen("att 1\n"));
+		write(fd, "b panic\n", strlen("b panic\n"));
+		write(fd, "b stop\n", strlen("b stop\n"));
 		if(startup){
 			if(stop){
 				write(fd, "b start_kernel\n",
