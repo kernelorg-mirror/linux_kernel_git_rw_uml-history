@@ -246,7 +246,10 @@ static inline int pte_dirty(pte_t pte)	{ return pte_val(pte) & _PAGE_DIRTY; }
 static inline int pte_young(pte_t pte)	{ return pte_val(pte) & _PAGE_ACCESSED; }
 static inline int pte_write(pte_t pte)	{ return pte_val(pte) & _PAGE_RW; }
 static inline int pte_newpage(pte_t pte) { return pte_val(pte) & _PAGE_NEWPAGE; }
-static inline int pte_newprot(pte_t pte) { return pte_val(pte) & _PAGE_NEWPROT; }
+static inline int pte_newprot(pte_t pte)
+{ 
+	return(pte_present(pte) && (pte_val(pte) & _PAGE_NEWPROT)); 
+}
 
 static inline pte_t pte_rdprotect(pte_t pte)
 { 
@@ -310,7 +313,8 @@ static inline pte_t pte_mkwrite(pte_t pte)
 
 static inline pte_t pte_mkuptodate(pte_t pte)	
 {
-	pte_val(pte) &= ~(_PAGE_NEWPROT | _PAGE_NEWPAGE);
+	pte_val(pte) &= ~_PAGE_NEWPAGE;
+	if(pte_present(pte)) pte_val(pte) &= ~_PAGE_NEWPROT;
 	return(pte); 
 }
 
