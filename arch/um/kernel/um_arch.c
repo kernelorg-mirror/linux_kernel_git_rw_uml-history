@@ -140,7 +140,7 @@ int linux_main(int argc, char **argv)
 	physmem_size = 16 * 1024 * 1024;
 	virtmem_size = physmem_size;
 	for (i = 1; i < argc; i++){
-		if((i == argc - 1) && (argv[i][0] == ' ')) break;
+		if((i == 1) && (argv[i][0] == ' ')) continue;
 		add = 1;
 		if(!strncmp(argv[i], "root=", strlen("root="))) have_root = 1;
 		else if(!strncmp(argv[i], "mem=", strlen("mem="))) 
@@ -167,7 +167,7 @@ int linux_main(int argc, char **argv)
 	strcpy(system_utsname.machine, STRING(SUBARCH));
 
 	argv1_begin = argv[1];
-	argv1_end = &argv[argc - 1][strlen(argv[argc - 1])];
+	argv1_end = &argv[1][strlen(argv[1])];
   
 	add_process_vmas();
 	unblock_shlib_mem();

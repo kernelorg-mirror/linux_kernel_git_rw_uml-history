@@ -12,7 +12,6 @@
 #include <linux/personality.h>
 #include "include/user_util.h"
 
-char padding[256] = { [ 0 ... 127 ] = ' ', '\0' };
 
 unsigned long stacksizelim;
 
@@ -20,25 +19,37 @@ char *linux_prog;
 
 #define PGD_BOUND (4 * 1024 * 1024)
 #define STACKSIZE (8 * 1024 * 1024)
+#define THREAD_NAME_LEN (256)
+
+char padding[THREAD_NAME_LEN] = { [ 0 ...  THREAD_NAME_LEN - 2] = ' ', '\0' };
 
 int main(int argc, char **argv, char **envp)
 {
 	struct termios tt;
 	struct rlimit lim;
-	int ret, i, n;
+	int ret, i;
 	char **new_argv;
-
-	n = 0;
-	for(i=1;i<argc;i++) n += strlen(argv[i]);
-	if(n < 128){
-		new_argv = malloc((argc + 2) * sizeof(char *));
-		for(i=0;i<argc;i++) new_argv[i] = argv[i];
-		new_argv[argc] = padding;
+	
+	/* Allocate memory for thread command lines */
+	if(argc < 2 || strlen(argv[1]) < THREAD_NAME_LEN - 1){
+		new_argv = malloc((argc + 2) * sizeof(char*));
+		if(!new_argv) {
+			perror("Allocating extended argv");
+			exit(1);
+		}	
+		
+		new_argv[0] = argv[0];
+		new_argv[1] = padding;
+		
+		for(i = 2; i <= argc; i++)
+			new_argv[i] = argv[i - 1];
 		new_argv[argc + 1] = NULL;
+		
 		execve(new_argv[0], new_argv, envp);
-		perror("Failed to exec with padded args");
+		perror("execing with extended args");
 		exit(1);
-	}
+	}	
+
 	linux_prog = argv[0];
 	block_shlib_mem();
 	if(getrlimit(RLIMIT_STACK, &lim) < 0){
@@ -57,7 +68,7 @@ int main(int argc, char **argv, char **envp)
 	if(isatty(0)) tcgetattr(0, &tt);
 	else if(isatty(1)) tcgetattr(1, &tt);
 	else tcgetattr(2, &tt);
-	ret = 0;
+
 	if((new_argv = malloc((argc + 1) * sizeof(char *))) == NULL){
 		perror("Mallocing argv");
 		exit(1);
@@ -69,7 +80,11 @@ int main(int argc, char **argv, char **envp)
 		}
 	}
 	new_argv[argc] = NULL;
-	if(linux_main(argc, argv)){
+
+	ret = linux_main(argc, argv);
+	
+	/* Reboot  */
+	if(ret){
 		printf("\n");
 		tcsetattr(0, TCSADRAIN, &tt);
 		execve(new_argv[0], new_argv, envp);
