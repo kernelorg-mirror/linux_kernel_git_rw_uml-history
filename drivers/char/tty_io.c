@@ -680,7 +680,7 @@ static ssize_t tty_read(struct file * file, char * buf, size_t count,
 	if (i > 0){
 		inode->i_atime = CURRENT_TIME;
 #ifdef CONFIG_TTY_LOG
-		if(tty->log_fd > 0) write_tty_log(tty->log_fd, buf, i, tty);
+		if(tty->log_fd >= 0) write_tty_log(tty->log_fd, buf, i, tty);
 #endif
 	}
 	return i;
@@ -737,7 +737,7 @@ static inline ssize_t do_tty_write(
 		file->f_dentry->d_inode->i_mtime = CURRENT_TIME;
 		ret = written;
 #ifdef CONFIG_TTY_LOG
-		if(tty->log_fd > 0) 
+		if(tty->log_fd >= 0) 
 		  write_tty_log(tty->log_fd, buf - ret, ret, tty);
 #endif
 	}
@@ -1281,7 +1281,7 @@ static void release_dev(struct file * filp)
 	flush_scheduled_tasks();
 
 #ifdef CONFIG_TTY_LOG
-	if(tty->log_fd > 0) close_tty_log(tty->log_fd, tty);
+	if(tty->log_fd >= 0) close_tty_log(tty->log_fd, tty);
 #endif
 
 	/* 
@@ -1446,7 +1446,7 @@ init_dev_done:
 	}
 
 #ifdef CONFIG_TTY_LOG
-	if(tty->log_fd <= 0)
+	if(tty->log_fd < 0)
 	       tty->log_fd = open_tty_log(tty);
 #endif
 	return 0;
