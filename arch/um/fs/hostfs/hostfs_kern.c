@@ -83,11 +83,6 @@ void hostfs_read_inode(struct inode *ino)
 	read_inode(ino);
 }
 
-void hostfs_write_inode(struct inode *ino, int wait)
-{
-	not_implemented();
-}
-
 void hostfs_delete_inode(struct inode *ino)
 {
 	if(ino->u.generic_ip) kfree(ino->u.generic_ip);
@@ -116,7 +111,6 @@ int hostfs_remount_fs(struct super_block *sb, int *flag, char *data)
 
 static struct super_operations hostfs_sbops = { 
 	read_inode:	hostfs_read_inode,
-	write_inode:    hostfs_write_inode,
 	put_inode:	force_delete,
 	delete_inode:	hostfs_delete_inode,
 	statfs:		hostfs_statfs,
@@ -191,6 +185,7 @@ int hostfs_readdir(struct file *file, void *ent, filldir_t filldir)
 {
 	void *dir;
 	char *name;
+	unsigned long long next;
 	int error, len;
 
 	name = inode_name(file->f_dentry->d_inode, 0);
@@ -198,11 +193,12 @@ int hostfs_readdir(struct file *file, void *ent, filldir_t filldir)
 	dir = open_dir(name, &error);
 	kfree(name);
 	if(dir == NULL) return(-error);
-	while((name = read_dir(dir, &file->f_pos, &len)) != NULL){
+	next = file->f_pos;
+	while((name = read_dir(dir, &next, &len)) != NULL){
 		error = (*filldir)(ent, name, len, file->f_pos, 
-				   (unsigned long) file->f_dentry->d_inode,
-				   DT_UNKNOWN);
+				   file->f_dentry->d_inode->i_ino, DT_UNKNOWN);
 		if(error) break;
+		file->f_pos = next;
 	}
 	close_dir(dir);
 	return(0);
@@ -303,9 +299,6 @@ static struct file_operations hostfs_file_fops = {
 
 static struct file_operations hostfs_dir_fops = {
 	owner:		NULL,
-	llseek:		hostfs_llseek,
-	read:		hostfs_read,
-	write:		hostfs_write,
 	readdir:	hostfs_readdir,
 	poll:		hostfs_poll,
 	ioctl:		hostfs_ioctl,
