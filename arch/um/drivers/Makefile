@@ -26,33 +26,13 @@ CFLAGS_umn_user.o := $(USER_CFLAGS)
 CFLAGS_eth_kern.o := $(CFLAGS)
 CFLAGS_eth_user.o := $(USER_CFLAGS)
 
-ifeq ($(CONFIG_STDIO_CONSOLE), y)
-  obj-y += stdio_console.o stdio_console_user.o
-endif
-
-ifeq ($(CONFIG_SSL), y)
-  obj-y += ssl.o
-endif
-
-ifeq ($(CONFIG_SSL), y)
-  obj-y += chan_user.o chan_kern.o
-else
-ifeq ($(CONFIG_STDIO_CONSOLE), y)
-  obj-y += chan_user.o chan_kern.o
-endif
-endif
-
-ifeq ($(CONFIG_BLK_DEV_UBD),y)
-  obj-y += ubd.o ubd_user.o
-endif
-
-ifeq ($(CONFIG_NET_UMN), y)
-  obj-y += umn_user.o umn_kern.o
-endif
-
-ifeq ($(CONFIG_NET_UM_ETH), y)
-  obj-y += eth_kern.o eth_user.o
-endif
+obj-$(CONFIG_STDIO_CONSOLE) += stdio_console.o stdio_console_user.o
+obj-$(CONFIG_SSL) += ssl.o
+obj-$(CONFIG_SSL) += chan_user.o chan_kern.o
+obj-$(CONFIG_STDIO_CONSOLE) += chan_user.o chan_kern.o
+obj-$(CONFIG_BLK_DEV_UBD) += ubd.o ubd_user.o
+obj-$(CONFIG_NET_UMN) += umn_user.o umn_kern.o
+obj-$(CONFIG_NET_UM_ETH) += eth_kern.o eth_user.o
 
 override CFLAGS =
 
