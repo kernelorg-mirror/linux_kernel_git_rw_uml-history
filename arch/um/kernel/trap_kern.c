@@ -39,11 +39,26 @@ unsigned long segv(unsigned long address, unsigned long ip, int is_write,
 	vma = find_vma(mm, address);
 	ok = 1;
 	if(!vma) ok = 0;
+	else if(is_write && !(vma->vm_flags & VM_WRITE)) ok = 0;
 	else if(vma->vm_start > address){
 		if((vma->vm_flags & VM_STACK_FLAGS) != VM_STACK_FLAGS) ok = 0;
 		else if(expand_stack(vma, address)) ok = 0;
 	}
 	if(!ok){
+		if(current->thread.signal.state == SIGNAL_HANDLING){
+			/* The signal delivery failed because the SIGUSR2
+			 * frame couldn't be constructed
+			 */
+			current->thread.signal.state = SIGNAL_NONE;
+			if(current->thread.signal.signal == SIGSEGV){
+				struct k_sigaction *ka;
+
+				ka = &current->sig->action[SIGSEGV - 1];
+				ka->sa.sa_handler = SIG_DFL;
+			}
+			force_sig(SIGSEGV, current);
+			return(0);
+		}
 		if (current->thread.fault_catcher != NULL) {
 			current->thread.fault_addr = (void *) address;
 			up_read(&mm->mmap_sem);
