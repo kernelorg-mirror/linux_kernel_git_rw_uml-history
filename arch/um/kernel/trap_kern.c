@@ -51,9 +51,6 @@ unsigned long segv(unsigned long address, unsigned long ip, int is_write,
 		if(current->thread.fault_addr != NULL){
 			unsigned long new_ip = 
 				(unsigned long) current->thread.fault_addr;
-			printk("pid %d (%s) - segv changing ip to 0x%lx for "
-			       "address 0x%lx\n", current->pid, current->comm,
-			       new_ip, address);
 			current->thread.fault_addr = (void *) address;
 			up(&mm->mmap_sem);
 			return(new_ip);
