@@ -257,8 +257,6 @@ int signals(int (*init_proc)(void *), void *sp)
 			case SIGIO:
 			case SIGALRM:
 			case SIGVTALRM:
-				tracing = 0;
-				break;
 			case SIGFPE:
 			case SIGBUS:
 			case SIGILL:
@@ -306,13 +304,9 @@ int signals(int (*init_proc)(void *), void *sp)
 			else cont_type = PTRACE_CONT;
 
 			if(ptrace(cont_type, pid, 0, sig) != 0){
-				sleep(1);
-				if(ptrace(cont_type, pid, 0, sig) != 0){
-					tracer_panic("ptrace failed to "
-						     "continue process - "
-						     "errno = %d\n", 
-						     errno);
-				}
+				tracer_panic("ptrace failed to continue "
+					     "process - errno = %d\n", 
+					     errno);
 			}
 		}
 	}
@@ -324,7 +318,7 @@ static int __init uml_debugtrace_setup(char *line, int *add)
 	debug_trace = 1;
 	return 0;
 }
-__uml_setup("debugtrace=",uml_debugtrace_setup,
+__uml_setup("debugtrace=", uml_debugtrace_setup,
 "debugtrace\n"
 "    Causes the tracing thread to pause until it is attached by a\n"
 "    debugger and continued.  This is mostly for debugging crashes\n"
