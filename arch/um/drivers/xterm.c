@@ -1,5 +1,5 @@
 /* 
- * Copyright (C) 2001 Jeff Dike (jdike@karaya.com)
+ * Copyright (C) 2001, 2002 Jeff Dike (jdike@karaya.com)
  * Licensed under the GPL
  */
 
@@ -12,6 +12,7 @@
 #include <termios.h>
 #include <signal.h>
 #include <sched.h>
+#include <sys/socket.h>
 #include "kern_util.h"
 #include "chan_user.h"
 #include "helper.h"
@@ -41,6 +42,7 @@ void *xterm_init(char *str, int device, struct chan_opts *opts)
 	return(data);
 }
 
+#ifdef notdef
 int xterm_open(int input, int output, int primary, void *d)
 {
 	struct xterm_chan *data = d;
@@ -79,6 +81,94 @@ int xterm_open(int input, int output, int primary, void *d)
 	data->pid = pid;
 
 	return(slave);
+}
+#endif
+
+static char *terminal_emulator = "xterm";
+static char *title_switch = "-T";
+static char *exec_switch = "-e";
+
+static int __init xterm_setup(char *line, int *add)
+{
+	*add = 0;
+	terminal_emulator = line;
+
+	line = strchr(line, ',');
+	if(line == NULL) return(0);
+	*line++ = '\0';
+	if(*line) title_switch = line;
+
+	line = strchr(line, ',');
+	if(line == NULL) return(0);
+	*line++ = '\0';
+	if(*line) exec_switch = line;
+
+	return(0);
+}
+
+__uml_setup("xterm=", xterm_setup,
+"xterm=<terminal emulator>,<title switch>,<exec switch>\n"
+"    Specifies an alternate terminal emulator to use for the debugger,\n"
+"    consoles, and serial lines when they are attached to the xterm channel.\n"
+"    The values are the terminal emulator binary, the switch it uses to set\n"
+"    its title, and the switch it uses to execute a subprocess,\n"
+"    respectively.  The title switch must have the form '<switch> title',\n"
+"    not '<switch>=title'.  Similarly, the exec switch must have the form\n"
+"    '<switch> command arg1 arg2 ...'.\n"
+"    The default values are 'xterm=xterm,-T,-e'.  Values for gnome-terminal\n"
+"    are 'xterm=gnome-terminal,-t,-x'.\n\n"
+);
+
+int xterm_open(int input, int output, int primary, void *d)
+{
+	struct xterm_chan *data = d;
+	unsigned long stack;
+	int pid, fd, new;
+	char title[256], file[] = "/tmp/xterm-pipeXXXXXX";
+	char *argv[] = { terminal_emulator, title_switch, title, exec_switch, 
+			 "/home/jdike/linux/cvs/tools/port-helper/port-helper",
+			 file, NULL };
+
+	fd = mkstemp(file);
+	if(fd < 0){
+		printk("xterm_open : mkstemp failed, errno = %d\n", errno);
+		return(-errno);
+	}
+
+	if(unlink(file)){
+		printk("xterm_open : unlink failed, errno = %d\n", errno);
+		return(-errno);
+	}
+	close(fd);
+
+	fd = create_unix_socket(file, sizeof(file));
+	if(fd < 0){
+		printk("xterm_open : create_unix_socket failed, errno = %d\n", 
+		       errno);
+		return(-errno);
+	}
+
+	sprintf(title, data->title, data->device);
+	stack = data->stack;
+	pid = run_helper(NULL, NULL, argv, &stack);
+	if(pid < 0){
+		printk("xterm_open : run_helper failed\n");
+		return(-1);
+	}
+
+	if(data->stack == 0) free_stack(stack, 0);
+
+	new = os_rcv_fd(fd);
+	if(new < 0){
+		printk("xterm_open : os_rcv_fd failed, errno = %d\n", -new);
+		return(new);
+	}
+
+	tcgetattr(new, &data->tt);
+	if(data->raw) raw(new, 0);
+
+	data->pid = pid;
+	return(new);
 }
 
 void xterm_close(int fd, void *d)

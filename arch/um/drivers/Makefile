@@ -22,7 +22,7 @@ obj-$(CONFIG_NULL_CHAN) += null.o
 obj-$(CONFIG_PORT_CHAN) += port.o port_kern.o
 obj-$(CONFIG_PTY_CHAN) += pty.o
 obj-$(CONFIG_TTY_CHAN) += tty.o 
-obj-$(CONFIG_XTERM_CHAN) += xterm.o 
+obj-$(CONFIG_XTERM_CHAN) += xterm.o
 obj-$(CONFIG_UML_WATCHDOG) += harddog.o harddog_user.o
 
 obj-y += stdio_console.o $(CHAN_OBJS)
