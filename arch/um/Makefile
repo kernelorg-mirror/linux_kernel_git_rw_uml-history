@@ -11,34 +11,36 @@ DEBUG = -g
 CFLAGS := $(subst -fomit-frame-pointer,,$(CFLAGS))
 endif
 
-#COVER = -fprofile-arcs -ftest-coverage
+ifeq ($(CONFIG_GCOV),y)
+CFLAGS += -fprofile-arcs -ftest-coverage
+endif
 
-#PROFILE = -pg -DPROFILING
+ifeq ($(CONFIG_GPROF), y)
+PROFILE += -pg -DPROFILING
+CFLAGS += $(PROFILE)
+LINK_PROFILE = $(PROFILE) -Wl,--wrap,__monstartup
+endif
 
-#LINK_PROFILE = $(PROFILE) -Wl,--wrap,__monstartup
+SUBDIRS += $(ARCH_DIR)/drivers $(ARCH_DIR)/kernel $(ARCH_DIR)/sys-$(SUBARCH)
+
+LIBS += $(ARCH_DIR)/kernel/um.a $(ARCH_DIR)/drivers/um_drivers.o \
+	$(ARCH_DIR)/sys-$(SUBARCH)/sys.o 
+
+ifeq ($(CONFIG_PT_PROXY), y)
+SUBDIRS += $(ARCH_DIR)/ptproxy
+LIBS += $(ARCH_DIR)/ptproxy/ptproxy.a
+endif
 
 NESTING = 0
 
-CFLAGS += $(DEBUG) $(PROFILE) $(COVER) $(ARCH_CFLAGS) -D__arch_um__ \
+CFLAGS += $(DEBUG) $(PROFILE) $(ARCH_CFLAGS) -D__arch_um__ \
 	-DSUBARCH=\"$(SUBARCH)\" -DNESTING=$(NESTING)
 
 LINKFLAGS += -r
 
-SUBDIRS += $(ARCH_DIR)/drivers $(ARCH_DIR)/kernel $(ARCH_DIR)/sys-$(SUBARCH) \
-	$(ARCH_DIR)/ptproxy
-
-LIBS += $(ARCH_DIR)/kernel/um.a $(ARCH_DIR)/drivers/um_drivers.o \
-	$(ARCH_DIR)/sys-$(SUBARCH)/sys.o $(ARCH_DIR)/ptproxy/ptproxy.a
-
 $(ARCH_DIR)/link.ld:
 	m4 -DSTART=$(shell echo $$((($(NESTING) + 1) * $(START_ADDR)))) \
 	   -DSUBARCH=$(SUBARCH)	$(ARCH_DIR)/link.ld.in > $(ARCH_DIR)/link.ld
-
-FLOAT_USERS = __mktime_internal __strtold_internal _IO_vfprintf __printf_fp \
-	__printf_fphex isinfl __isnanl __strtof_internal __strtod_internal \
-	__mpn_extract_long_double __mpn_construct_double
-
-FLOAT_WRAPS = $(FLOAT_USERS:%=-Wl,--wrap,_%)
 
 ARCH_SYMLINKS = include/asm-um/arch arch/um/include/sysdep
 
@@ -47,25 +49,6 @@ linux: $(ARCH_SYMLINKS) $(ARCH_DIR)/main.o vmlinux $(ARCH_DIR)/link.ld
 	gcc -Wl,-T,$(ARCH_DIR)/link.ld $(LINK_PROFILE) -o linux -static \
 		$(ARCH_DIR)/main.o vmlinux.o
 	rm -f $(ARCH_DIR)/link.ld
-
-fcheck: linux
-	objdump -d linux | \
-	grep -E '[0-9]+:' | \
-	awk '{ x = $$1; \
-	       $$1 = ""; \
-	       for(i = 2;i <= NF;i++){ \
-	           if($$i ~ /^[0-9a-f][0-9a-f]$$/) $$i = ""; \
-		   else break; \
-	       } \
-	       if($$0 ~ /^[ ]*f/) printf "i sym 0x%s\n", x; \
-	     }' | \
-	sed 's/://' | \
-	(echo set prompt ; echo set height 0 ; cat) | \
-	gdb -x - -batch linux | \
-	sed 's/.gdb.//' | \
-	awk '{print $$1}' | \
-	sort | \
-	uniq
 
 USER_CFLAGS = $(patsubst -I%,,$(CFLAGS))
 USER_CFLAGS += -I../include
