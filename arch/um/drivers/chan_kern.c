@@ -17,7 +17,7 @@ void tty_interrupt(struct io_chan *chan, void *tty_ptr, int count)
 
 	if(count == 0) return;
 	n = tty_read(&chan->in, tty);
-	tty_flip_buffer_push(tty);
+	if(tty) tty_flip_buffer_push(tty);
 	if(n > 0) chan->in.hung_up = 0;
 	if(n >= 0) reactivate_fd(chan->in.fd);
 }
