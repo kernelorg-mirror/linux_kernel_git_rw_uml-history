@@ -177,13 +177,12 @@ int get_one_stack(int (*proc)(void *), void *arg, char **stack_out,
 
 	if((stack = mmap(NULL, page_size(), 
 			 PROT_READ | PROT_WRITE | PROT_EXEC,
-			 MAP_SHARED | MAP_ANONYMOUS, -1, 0)) == MAP_FAILED){
+			 MAP_PRIVATE | MAP_ANONYMOUS, -1, 0)) == MAP_FAILED){
 		perror("get_one_stack : couldn't mmap stack");
 		exit(1);		
 	}
-	printk("get_one_stack - stack = %p\n", stack);
 	sp = stack_sp((unsigned long) stack);
-	pid = clone(proc, (void *) sp, SIGCHLD, arg);
+	pid = clone(proc, (void *) sp, SIGCHLD | CLONE_VM, arg);
 	if(pid < 0){
 		perror("get_one_stack : couldn't start thread");
 		exit(1);
