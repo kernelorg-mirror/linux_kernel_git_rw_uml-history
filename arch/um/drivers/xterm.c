@@ -22,6 +22,7 @@
 
 struct xterm_chan {
 	int pid;
+	int helper_pid;
 	char *title;
 	int device;
 	int raw;
@@ -35,54 +36,13 @@ void *xterm_init(char *str, int device, struct chan_opts *opts)
 
 	if((data = malloc(sizeof(*data))) == NULL) return(NULL);
 	*data = ((struct xterm_chan) { pid :		-1, 
+				       helper_pid :	-1,
 				       device :		device, 
 				       title :		opts->xterm_title,
 				       raw : 		opts->raw,
 				       stack :		opts->tramp_stack } );
 	return(data);
 }
-
-#ifdef notdef
-int xterm_open(int input, int output, int primary, void *d)
-{
-	struct xterm_chan *data = d;
-	unsigned long stack;
-	int master, slave, pid;
-	char dev[] = "/dev/ptyXX", title[256], flag[sizeof("Sxxnn\0")], c;
-	char *argv[] = { "xterm", flag, "-T", title, NULL };
-
-	master = getmaster(dev);
-	if(master == -1){
-		printk("No unused host ptys found\n");
-		return(-ENODEV);
-	}
-	dev[strlen("/dev/")] = 't';
-	slave = os_open_file(dev, of_rdwr(OPENFLAGS()), 0);
-	if(slave < 0) return(slave);
-	tcgetattr(slave, &data->tt);
-	raw(slave, 0);
-
-	sprintf(flag, "-S%c%c%d", dev[strlen("/dev/pty")], 
-		dev[strlen("/dev/ptyX")], master);
-	sprintf(title, data->title, data->device);
-	stack = data->stack;
-	pid = run_helper(NULL, NULL, argv, &stack);
-	if(pid < 0){
-		printk("xterm_open : run_helper failed\n");
-		return(-1);
-	}
-
-	if(data->stack == 0) free_stack(stack, 0);
-	close(master);
-	while((read(slave, &c, sizeof(c)) == sizeof(c)) && (c != '\n')) ;
-
-	tcsetattr(slave, TCSANOW, &data->tt);
-	if(data->raw) raw(slave, 0);
-	data->pid = pid;
-
-	return(slave);
-}
-#endif
 
 static char *terminal_emulator = "xterm";
 static char *title_switch = "-T";
@@ -158,7 +118,7 @@ int xterm_open(int input, int output, int primary, void *d)
 
 	if(data->stack == 0) free_stack(stack, 0);
 
-	new = os_rcv_fd(fd);
+	new = os_rcv_fd(fd, &data->helper_pid);
 	if(new < 0){
 		printk("xterm_open : os_rcv_fd failed, errno = %d\n", -new);
 		return(new);
@@ -176,6 +136,9 @@ void xterm_close(int fd, void *d)
 	struct xterm_chan *data = d;
 	
 	if(data->pid != -1) kill(data->pid, SIGKILL);
+	data->pid = -1;
+	if(data->helper_pid != -1) kill(data->helper_pid, SIGKILL);
+	data->helper_pid = -1;
 	close(fd);
 }
 

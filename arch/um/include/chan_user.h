@@ -39,7 +39,6 @@ extern int generic_console_write(int fd, const char *buf, int n, void *state);
 extern int generic_window_size(int fd, void *unused, unsigned short *rows_out,
 			       unsigned short *cols_out);
 extern void generic_free(void *data);
-extern int getmaster(char *line);
 
 extern void register_winch(int fd, void *device_data);
 extern void register_winch_irq(int fd, int tty_fd, int pid, void *line);

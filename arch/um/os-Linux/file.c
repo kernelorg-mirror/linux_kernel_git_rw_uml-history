@@ -148,17 +148,20 @@ void os_shutdown_socket(int fd)
 	shutdown(fd, SHUT_RDWR);
 }
 
-int os_rcv_fd(int fd)
+int os_rcv_fd(int fd, int *helper_pid_out)
 {
 	int new, n;
 	char buf[CMSG_SPACE(sizeof(new))];
 	struct msghdr msg;
 	struct cmsghdr *cmsg;
+	struct iovec iov;
 
 	msg.msg_name = NULL;
 	msg.msg_namelen = 0;
-	msg.msg_iov = NULL;
-	msg.msg_iovlen = 0;
+	iov = ((struct iovec) { iov_base : helper_pid_out,
+				iov_len :  sizeof(*helper_pid_out) });
+	msg.msg_iov = &iov;
+	msg.msg_iovlen = 1;
 	msg.msg_control = buf;
 	msg.msg_controllen = sizeof(buf);
 	msg.msg_flags = 0;
@@ -168,6 +171,8 @@ int os_rcv_fd(int fd)
 		printk("rcv_fd : recvmsg failed - errno = %d\n", errno);
 		return(-1);
 	}
+	else if(n != sizeof(iov.iov_len))
+		*helper_pid_out = -1;
   
 	cmsg = CMSG_FIRSTHDR(&msg);
 	if(cmsg == NULL){

@@ -31,11 +31,13 @@ struct port_list {
 struct port_dev {
 	struct port_list *port;
 	int fd;
+	int helper_pid;
 };
 
 struct connection {
 	struct list_head list;
 	int fd;
+	int helper_pid;
 	int socket[2];
 	struct port_list *port;
 };
@@ -47,7 +49,7 @@ static void pipe_interrupt(int irq, void *data, struct pt_regs *regs)
 
 	list_del(&conn->list);
 
-	fd = os_rcv_fd(conn->socket[0]);
+	fd = os_rcv_fd(conn->socket[0], &conn->helper_pid);
 	if(fd < 0){
 		printk("os_accept_connection returned %d\n", -fd);
 		os_close_file(conn->fd);
@@ -148,8 +150,9 @@ void *port_data(int port_num)
 		return(NULL);
 	}
 
-	*dev = ((struct port_dev) { port : 	port,
-				    fd :	-1 });
+	*dev = ((struct port_dev) { port : 		port,
+				    fd :		-1,
+				    helper_pid : 	-1 });
 	return(dev);
 
  out_free:
@@ -163,7 +166,9 @@ void port_remove_dev(void *d)
 {
 	struct port_dev *dev = d;
 
-	kfree(dev);
+	if(dev->helper_pid != -1)
+		kill(dev->helper_pid, SIGKILL);
+	dev->helper_pid = -1;
 }
 
 static void free_port(void)
@@ -173,6 +178,7 @@ static void free_port(void)
 
 	list_for_each(ele, &ports){
 		port = list_entry(ele, struct port_list, list);
+		free_irq(ACCEPT_IRQ, port);
 		os_close_file(port->fd);
 	}
 }
@@ -214,6 +220,7 @@ int port_wait(void *data)
 	}
 
 	dev->fd = conn->fd;
+	dev->helper_pid = conn->helper_pid;
 	kfree(conn);
 
 	return(dev->fd);
@@ -223,6 +230,7 @@ void port_kern_free(void *d)
 {
 	struct port_dev *dev = d;
 
+	if(dev->helper_pid != -1) kill(dev->helper_pid, SIGKILL);
 	kfree(dev);
 }
 

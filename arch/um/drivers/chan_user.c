@@ -83,37 +83,6 @@ void generic_free(void *data)
 	kfree(data);
 }
 
-int getmaster(char *line)
-{
-	struct stat stb;
-	char *pty, *bank, *cp;
-	int master;
-
-	pty = &line[strlen("/dev/ptyp")];
-	for (bank = "pqrs"; *bank; bank++) {
-		line[strlen("/dev/pty")] = *bank;
-		*pty = '0';
-		if (stat(line, &stb) < 0)
-			break;
-		for (cp = "0123456789abcdef"; *cp; cp++) {
-			*pty = *cp;
-			master = open(line, O_RDWR);
-			if (master >= 0) {
-				char *tp = &line[strlen("/dev/")];
-				int ok;
-
-				/* verify slave side is usable */
-				*tp = 't';
-				ok = access(line, R_OK|W_OK) == 0;
-				*tp = 'p';
-				if (ok) return(master);
-				(void) close(master);
-			}
-		}
-	}
-	return(-1);
-}
-
 static void winch_handler(int sig)
 {
 }

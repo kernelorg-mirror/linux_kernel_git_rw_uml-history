@@ -4,12 +4,15 @@
  */
 
 #include <stdio.h>
+#include <unistd.h>
+#include <string.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <termios.h>
 #include "chan_user.h"
 #include "user.h"
 #include "user_util.h"
+#include "kern_util.h"
 
 struct pty_chan {
 	void (*announce)(char *dev_name, int dev);
@@ -46,14 +49,65 @@ int pts_open(int input, int output, int primary, void *d)
 	return(fd);
 }
 
+int getmaster(char *line)
+{
+	struct stat stb;
+	char *pty, *bank, *cp;
+	int master;
+
+	pty = &line[strlen("/dev/ptyp")];
+	for (bank = "pqrs"; *bank; bank++) {
+		line[strlen("/dev/pty")] = *bank;
+		*pty = '0';
+		if (stat(line, &stb) < 0)
+			break;
+		for (cp = "0123456789abcdef"; *cp; cp++) {
+			*pty = *cp;
+			master = open(line, O_RDWR);
+			if (master >= 0) {
+				char *tp = &line[strlen("/dev/")];
+				int ok;
+
+				/* verify slave side is usable */
+				*tp = 't';
+				ok = access(line, R_OK|W_OK) == 0;
+				*tp = 'p';
+				if (ok) return(master);
+				(void) close(master);
+			}
+		}
+	}
+	return(-1);
+}
+
+struct grantpt_info {
+	int fd;
+	int res;
+	int err;
+};
+
+static void grantpt_cb(void *arg)
+{
+	struct grantpt_info *info = arg;
+
+	info->res = grantpt(info->fd);
+	info->err = errno;
+}
+
 int pty_open(int input, int output, int primary, void *d)
 {
 	struct pty_chan *data = d;
 	int fd;
 	char dev[sizeof("/dev/ptyxx\0")] = "/dev/ptyxx";
+	struct grantpt_info info;
 
 	fd = getmaster(dev);
 	if(fd < 0) return(-errno);
+	
+	info.fd = fd;
+	tracing_cb(grantpt_cb, &info);
+	unlockpt(fd);
+
 	if(data->raw) raw(fd, 0);
 	if(data->announce) (*data->announce)(dev, data->dev);
 	return(fd);

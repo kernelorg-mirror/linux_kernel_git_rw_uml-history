@@ -75,7 +75,7 @@ extern int os_set_fd_block(int fd, int blocking);
 extern int os_accept_connection(int fd);
 extern void os_shutdown_socket(int fd);
 extern void os_close_file(int fd);
-extern int os_rcv_fd(int fd);
+extern int os_rcv_fd(int fd, int *helper_pid_out);
 extern int create_unix_socket(char *file, int len);
 
 extern unsigned long os_process_pc(int pid);

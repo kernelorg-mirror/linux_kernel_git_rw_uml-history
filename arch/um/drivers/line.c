@@ -259,7 +259,8 @@ void close_lines(struct line *lines, int nlines)
 {
 	int i;
 
-	for(i = 0; i < nlines; i++) close_chan(&lines[i].chan_list);
+	for(i = 0; i < nlines; i++)
+		close_chan(&lines[i].chan_list);
 }
 
 void line_setup(struct line *lines, int num, char *init)
