@@ -15,7 +15,7 @@ LIBS += $(foreach dir,$(subdir-y),$(ARCH_DIR)/$(dir)/built-in.o)
 include $(ARCH_DIR)/Makefile-$(SUBARCH)
 include $(ARCH_DIR)/Makefile-os-$(OS)
 
-EXTRAVERSION := $(EXTRAVERSION)-16um
+EXTRAVERSION := $(EXTRAVERSION)-17um
 
 include/linux/version.h: arch/$(ARCH)/Makefile
 
