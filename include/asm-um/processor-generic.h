@@ -22,9 +22,6 @@ struct mm_struct;
 
 #define cpu_relax()	do ; while (0)
 
-#define SIGNAL_NONE 0
-#define SIGNAL_PENDING 1
-
 struct thread_struct {
 	int extern_pid;
 	int tracing;
@@ -41,6 +38,8 @@ struct thread_struct {
 	unsigned long temp_stack;
 	int switch_pipe[2];
 	void *jmp;
+	struct arch_thread arch;
+	int singlestep_syscall;
 	struct {
 		int op;
 		union {
@@ -75,6 +74,8 @@ struct thread_struct {
 	temp_stack:		0, \
 	switch_pipe:		{ -1, -1 }, \
 	jmp:			NULL, \
+	arch:			INIT_ARCH_THREAD, \
+	singlestep_syscall:	0, \
 	request:		{ 0 } \
 }
 

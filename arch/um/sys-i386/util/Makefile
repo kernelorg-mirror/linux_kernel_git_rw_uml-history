@@ -1,6 +1,17 @@
-all : mk_sc
+all : mk_sc mk_thread
 
 mk_sc : mk_sc.c
 
+mk_thread : mk_thread_user.o mk_thread_kern.o
+	$(CC) -o mk_thread mk_thread_user.o mk_thread_kern.o
+
+mk_thread_user.o : mk_thread_user.c
+	$(CC) -c $< 
+
+mk_thread_kern.o : mk_thread_kern.c
+	$(CC) $(CFLAGS) -c $< 
+
 clean :
-	$(RM) mk_sc
+	$(RM) mk_sc mk_thread
+
+archmrproper : clean

@@ -83,8 +83,14 @@ int sys_ptrace(long request, long pid, long addr, long data)
 		tmp = 0;  /* Default return condition */
 		if(addr < FRAME_SIZE_OFFSET){
 			tmp = getreg(child, addr);
-			ret = put_user(tmp,(unsigned long *) data);
 		}
+		else if((addr >= offsetof(struct user, u_debugreg[0])) &&
+			(addr <= offsetof(struct user, u_debugreg[7]))){
+			addr -= offsetof(struct user, u_debugreg[0]);
+			addr = addr >> 2;
+			tmp = child->thread.arch.debugregs[addr];
+		}
+		ret = put_user(tmp, (unsigned long *) data);
 		break;
 	}
 
@@ -106,6 +112,14 @@ int sys_ptrace(long request, long pid, long addr, long data)
 		if (addr < FRAME_SIZE_OFFSET) {
 			ret = putreg(child, addr, data);
 			break;
+		}
+		else if((addr >= offsetof(struct user, u_debugreg[0])) &&
+			(addr <= offsetof(struct user, u_debugreg[7]))){
+			  addr -= offsetof(struct user, u_debugreg[0]);
+			  addr = addr >> 2;
+			  if((addr == 4) || (addr == 5)) break;
+			  child->thread.arch.debugregs[addr] = data;
+			  ret = 0;
 		}
 
 		break;

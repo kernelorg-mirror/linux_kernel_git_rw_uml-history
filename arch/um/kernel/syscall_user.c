@@ -32,6 +32,7 @@
 #include "sysdep/ptrace.h"
 #include "ptrace_user.h"
 #include "task.h"
+#include "sysdep/thread.h"
 
 /* XXX Bogus */
 #define ERESTARTSYS	512
@@ -97,6 +98,7 @@ void syscall_handler(int sig, struct sigcontext sc)
 	timer_on = 1;
 }
 
+
 int do_syscall(void *task, int pid)
 {
 	unsigned long proc_regs[FRAME_SIZE];
@@ -111,6 +113,8 @@ int do_syscall(void *task, int pid)
 	UPT_SYSCALL_NR(regs) = syscall;
 
 	if(syscall < 1) return(0);
+
+	arch_enter_kernel(task, pid);
 
 	if((syscall != __NR_sigreturn) &&
 	   ((unsigned long *) PT_IP(proc_regs) >= &_stext) && 

@@ -1,5 +1,15 @@
+/* 
+ * Copyright (C) 2002 Jeff Dike (jdike@karaya.com)
+ * Licensed under the GPL
+ */
+
+#include <stdio.h>
+#include <errno.h>
 #include <sys/ptrace.h>
 #include <asm/ptrace.h>
+#include <asm/user.h>
+#include "sysdep/thread.h"
+#include "user.h"
 
 int ptrace_getregs(long pid, unsigned long *regs_out)
 {
@@ -14,6 +24,39 @@ int ptrace_setregs(long pid, unsigned long *regs)
 int ptrace_getfpregs(long pid, unsigned long *regs)
 {
 	return(ptrace(PTRACE_GETFPREGS, pid, 0, regs));
+}
+
+void arch_enter_kernel(void *task, int pid)
+{
+	struct user *dummy;
+	unsigned long *debugregs = NULL;
+	int nregs, i;
+
+	dummy = NULL;
+	nregs = sizeof(dummy->u_debugreg)/sizeof(dummy->u_debugreg[0]);
+	debugregs = TASK_DEBUGREGS(task);
+	for(i = 0; i < nregs; i++){
+		debugregs[i] = ptrace(PTRACE_PEEKUSR, pid, 
+				      &dummy->u_debugreg[i], 0);
+	}
+}
+
+void arch_leave_kernel(void *task, int pid)
+{
+	struct user *dummy;
+	unsigned long *debugregs = NULL;
+	int nregs, i;
+
+	dummy = NULL;
+	nregs = sizeof(dummy->u_debugreg)/sizeof(dummy->u_debugreg[0]);
+	debugregs = TASK_DEBUGREGS(task);
+	for(i = 0; i < nregs; i++){
+		if((i == 4) || (i == 5)) continue;
+		if(ptrace(PTRACE_POKEUSR, pid, &dummy->u_debugreg[i],
+			  debugregs[i]) < 0)
+			printk("arch_leave_kernel - ptrace failed, "
+			       "errno = %d\n", errno);
+	}	
 }
 
 /*
