@@ -31,26 +31,23 @@ void sigio_handler(int sig)
 	struct irq_fd *irq_fd;
 	struct timeval tv;
 	fd_set fds;
-	int n, user_mode;
+	int i, n, user_mode;
 
 	user_mode = set_user_thread(NULL, 0, 0);
 	if(user_mode) change_sig(SIGUSR1, 1);
-	unblock_signals();
 	fds = active_fd_mask;
 	tv.tv_sec = 0;
 	tv.tv_usec = 0;
-	do {
-		if((n = select(max_fd + 1, &fds, NULL, NULL, &tv)) < 0){
-			printk("sigio_handler : select returned %d, "
-			       "errno = %d\n", n, errno);
-			if(errno != EINTR) return;
-		}
-	} while(n < 0);
+	if((n = select(max_fd + 1, &fds, NULL, NULL, &tv)) < 0){
+		printk("sigio_handler : select returned %d, "
+		       "errno = %d\n", n, errno);
+		return;
+	}
+	for(i=0;i<max_fd;i++){
+		if(FD_ISSET(i, &fds)) FD_CLR(i, &active_fd_mask);
+	}
 	for(irq_fd=active_fds;irq_fd != NULL;irq_fd = irq_fd->next){
-		if(FD_ISSET(irq_fd->fd, &fds)){
-			FD_CLR(irq_fd->fd, &active_fd_mask);
-			do_IRQ(irq_fd->irq, user_mode);
-		}
+		if(FD_ISSET(irq_fd->fd, &fds)) do_IRQ(irq_fd->irq, user_mode);
 	}
 	if(user_mode){
 		interrupt_end();
@@ -128,9 +125,9 @@ void init_irq_signals(int on_sigstack)
 
 	flags = on_sigstack ? SA_ONSTACK : 0;
 	set_handler(SIGVTALRM, timer_handler, flags, SIGUSR1, SIGVTALRM, 
-		    SIGIO, -1);
+		    SIGALRM, SIGIO, -1);
 	set_handler(SIGIO, sigio_handler, flags, SIGUSR1, SIGVTALRM, SIGIO,
-		    -1);
+		    SIGALRM, -1);
 }
 
 /*
