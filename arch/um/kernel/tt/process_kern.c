@@ -158,6 +158,7 @@ static void finish_fork_handler(int sig)
 	
 	init_new_thread_signals(1);
 	enable_timer();
+	sti();
 	force_flush_all();
 	if(current->mm != current->p_pptr->mm)
 		protect_memory(uml_reserved, high_physmem - uml_reserved, 1, 
@@ -178,6 +179,7 @@ int fork_tramp(void *stack)
 {
 	int sig = sigusr1;
 
+	cli();
 	init_new_thread_stack(stack, finish_fork_handler);
 
 	kill(os_getpid(), sig);
