@@ -35,6 +35,10 @@ bool 'Management console' CONFIG_MCONSOLE
 dep_bool 'Magic SysRq key' CONFIG_MAGIC_SYSRQ $CONFIG_MCONSOLE
 bool '2G/2G host address space split' CONFIG_HOST_2G_2G
 bool 'Symmetric multi-processing support' CONFIG_SMP
+string 'Main console channel initialization string' CONFIG_CON_ZERO_CHAN \
+	"fd:0,fd:1"
+string 'Console channel initialization string' CONFIG_CON_CHAN "xterm"
+string 'Serial line channel initialization string' CONFIG_SSL_CHAN "pty"
 endmenu
 
 mainmenu_option next_comment
