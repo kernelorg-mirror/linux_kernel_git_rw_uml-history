@@ -549,18 +549,6 @@ void do_uml_exitcalls(void)
 		(*call)();
 }
 
-extern exitcall_t __exitcall_begin, __exitcall_end;
-
-void do_exitcalls(void)
-{
-	exitcall_t *call;
-
-	call = &__exitcall_end;
-	while (--call >= &__exitcall_begin)
-		(*call)();
-	do_uml_exitcalls();
-}
-
 void *round_up(unsigned long addr)
 {
 	return(ROUND_UP(addr));

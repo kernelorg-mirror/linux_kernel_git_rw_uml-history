@@ -166,6 +166,8 @@ void ssl_hangup(struct tty_struct *tty)
 {
 }
 
+static int ssl_init_done = 0;
+
 int ssl_init(void)
 {
 	char *new_title;
@@ -229,6 +231,7 @@ int ssl_init(void)
 	new_title = add_xterm_umid(opts.xterm_title);
 	if(new_title != NULL) opts.xterm_title = new_title;
 
+	ssl_init_done = 1;
 	return(0);
 }
 
@@ -248,6 +251,7 @@ static void ssl_exit(void)
 {
 	int i;
 
+	if(!ssl_init_done) return;
 	for(i=0;i<sizeof(serial_lines)/sizeof(serial_lines[0]);i++){
 		line_close_chan(&serial_lines[i]);
 	}

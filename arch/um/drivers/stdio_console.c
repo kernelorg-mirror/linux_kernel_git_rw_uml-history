@@ -132,6 +132,8 @@ static int chars_in_buffer(struct tty_struct *tty)
 	return(0);
 }
 
+static int con_init_done = 0;
+
 int stdio_init(void)
 {
 	char *new_title;
@@ -195,6 +197,7 @@ int stdio_init(void)
 	if(new_title != NULL) opts.xterm_title = new_title;
 
 	open_console(0, NULL);
+	con_init_done = 1;
 	return(0);
 }
 
@@ -240,6 +243,7 @@ static void console_exit(void)
 {
 	int i;
 
+	if(!con_init_done) return;
 	line_close(&vts[0]);
 	for(i=0;i<sizeof(vts)/sizeof(vts[0]);i++){
 		line_close_chan(&vts[i]);
