@@ -28,7 +28,7 @@ struct uml_net_private {
 	int (*open)(void *);
 	void (*close)(int, void *);
 	int (*read)(int, struct sk_buff **skb, struct uml_net_private *);
-	int (*write)(int, struct sk_buff *skb, struct uml_net_private *);
+	int (*write)(int, struct sk_buff **skb, struct uml_net_private *);
 	
 	void (*add_address)(unsigned char *, void *);
 	void (*delete_address)(unsigned char *, void *);
@@ -41,7 +41,7 @@ struct net_kern_info {
 	unsigned short (*protocol)(struct sk_buff *);
 	int (*set_mac)(struct sockaddr *hwaddr, void *);
 	int (*read)(int, struct sk_buff **skb, struct uml_net_private *);
-	int (*write)(int, struct sk_buff *skb, struct uml_net_private *);
+	int (*write)(int, struct sk_buff **skb, struct uml_net_private *);
 };
 
 extern struct net_device *ether_init(int);
@@ -49,6 +49,8 @@ extern unsigned short ether_protocol(struct sk_buff *);
 extern int ether_set_mac(struct sockaddr *hwaddr, void *);
 extern int setup_etheraddr(char *str, unsigned char *addr);
 extern struct sk_buff *ether_adjust_skb(struct sk_buff *skb, int extra);
+extern void tap_setup_common(char *str, char *type, char **dev_name, 
+			     char *hw_addr, int *hw_setup, char **gate_addr);
 
 #endif
 

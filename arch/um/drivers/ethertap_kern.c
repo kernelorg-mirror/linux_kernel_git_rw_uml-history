@@ -21,17 +21,11 @@ struct ethertap_setup {
 };
 
 struct ethertap_setup ethertap_priv[MAX_UML_NETDEV] = { 
-	{
-		dev_name:	"tap0",
-		hw_addr:	{ 0x0, 0x0, 0x0, 0x0, 0x0, 0x0 },
-		hw_setup:	0,
-		gate_addr:	NULL,
-	},
-	[ 1 ... MAX_UML_NETDEV - 1 ] =
+	[ 0 ... MAX_UML_NETDEV - 1 ] =
 	{
 		dev_name:	NULL,
 		hw_addr:	{ 0x0, 0x0, 0x0, 0x0, 0x0, 0x0 },
-		hw_setup:	1,
+		hw_setup:	0,
 		gate_addr:	NULL,
 	}
 };
@@ -51,7 +45,7 @@ struct net_device *etap_init(int private_size, int index)
 	memcpy(dev->dev_addr, ethertap_priv[index].hw_addr, ETH_ALEN);
 	memcpy(epri->hw_addr, ethertap_priv[index].hw_addr, 
 	       sizeof(epri->hw_addr));
-	printk("TAP backend - %s", epri->dev_name);
+	printk("ethertap backend - %s", epri->dev_name);
 	if(epri->gate_addr != NULL) 
 		printk(", IP = %s", epri->gate_addr);
 	epri->hw_setup = ethertap_priv[index].hw_setup;
@@ -95,18 +89,18 @@ static int etap_read(int fd, struct sk_buff **skb, struct uml_net_private *lp)
 	return(len);
 }
 
-static int etap_write(int fd, struct sk_buff *skb, struct uml_net_private *lp)
+static int etap_write(int fd, struct sk_buff **skb, struct uml_net_private *lp)
 {
-	if(skb_headroom(skb) < 2){
+	if(skb_headroom(*skb) < 2){
 	  	struct sk_buff *skb2;
 
-		skb2 = skb_realloc_headroom(skb, 2);
-		dev_kfree_skb(skb);
+		skb2 = skb_realloc_headroom(*skb, 2);
+		dev_kfree_skb(*skb);
 		if (skb2 == NULL) return(-ENOMEM);
-		skb = skb2;
+		*skb = skb2;
 	}
-	skb_push(skb, 2);
-	return(etap_user_write(fd, skb->data, skb->len, 
+	skb_push(*skb, 2);
+	return(etap_user_write(fd, (*skb)->data, (*skb)->len, 
 			       (struct ethertap_data *) &lp->user));
 }
 
@@ -122,30 +116,15 @@ static int ethertap_count = 0;
 
 void ethertap_setup(char *str, struct uml_net *dev)
 {
-	int err, n = ethertap_count;
+	struct ethertap_setup *pri;
 
 	dev->user = &ethertap_user_info;
 	dev->kern = &ethertap_kern_info;
 	dev->private_size = sizeof(struct ethertap_data);
+	pri = &ethertap_priv[ethertap_count];
 	dev->transport_index = ethertap_count++;
-	if(*str != ','){
-		printk(KERN_ERR 
-		       "ethertap_setup: expected ',' after 'ethertap'\n");
-		return;
-	}
-	str++;
-	if(*str != ',') ethertap_priv[n].dev_name = str;
-	str = strchr(str, ',');
-	if(str == NULL) return;
-	*str++ = '\0';
-	if(*str != ','){
-		err = setup_etheraddr(str, ethertap_priv[n].hw_addr);
-		if(!err) ethertap_priv[n].hw_setup = 1;
-	}
-	str = strchr(str, ',');
-	if(str == NULL) return;
-	*str++ = '\0';
-	if(*str != '\0') ethertap_priv[n].gate_addr = str;
+	tap_setup_common(str, "ethertap", &pri->dev_name, pri->hw_addr,  
+			 &pri->hw_setup, &pri->gate_addr);
 }
 
 /*

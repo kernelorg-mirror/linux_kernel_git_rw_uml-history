@@ -64,10 +64,10 @@ static int slip_read(int fd, struct sk_buff **skb,
 			      (struct slip_data *) &lp->user));
 }
 
-static int slip_write(int fd, struct sk_buff *skb,
+static int slip_write(int fd, struct sk_buff **skb,
 		      struct uml_net_private *lp)
 {
-	return(slip_user_write(fd, skb->data, skb->len, 
+	return(slip_user_write(fd, (*skb)->data, (*skb)->len, 
 			       (struct slip_data *) &lp->user));
 }
 

@@ -85,6 +85,7 @@ if [ "$CONFIG_NET" = "y" ]; then
       bool '  Virtual network device' CONFIG_UML_NET
       if [ "$CONFIG_UML_NET" != "n" ]; then
 	 bool '    Ethertap transport' CONFIG_UML_NET_ETHERTAP
+	 bool '    TUN/TAP transport' CONFIG_UML_NET_TUNTAP
 	 bool '    SLIP transport' CONFIG_UML_NET_SLIP
          bool '    Daemon transport' CONFIG_UML_NET_DAEMON
          bool '    Multicast transport' CONFIG_UML_NET_MCAST

@@ -83,10 +83,10 @@ static int mcast_read(int fd, struct sk_buff **skb, struct uml_net_private *lp)
 			       (struct mcast_data *) &lp->user);
 }
 
-static int mcast_write(int fd, struct sk_buff *skb,
+static int mcast_write(int fd, struct sk_buff **skb,
 			struct uml_net_private *lp)
 {
-	return mcast_user_write(fd, skb->data, skb->len, 
+	return mcast_user_write(fd, (*skb)->data, (*skb)->len, 
 				 (struct mcast_data *) &lp->user);
 }
 

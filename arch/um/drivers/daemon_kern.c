@@ -71,10 +71,10 @@ static int daemon_read(int fd, struct sk_buff **skb,
 				(struct daemon_data *) &lp->user));
 }
 
-static int daemon_write(int fd, struct sk_buff *skb,
+static int daemon_write(int fd, struct sk_buff **skb,
 			struct uml_net_private *lp)
 {
-	return(daemon_user_write(fd, skb->data, skb->len, 
+	return(daemon_user_write(fd, (*skb)->data, (*skb)->len, 
 				 (struct daemon_data *) &lp->user));
 }
 

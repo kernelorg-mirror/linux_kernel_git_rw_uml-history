@@ -14,6 +14,7 @@
 #include <sys/socket.h>
 #include <sys/wait.h>
 #include <sys/un.h>
+#include <net/if.h>
 #include "user.h"
 #include "kern_util.h"
 #include "net_user.h"
@@ -31,65 +32,12 @@ void etap_user_init(void *data, void *dev)
 struct etap_open_data {
 	char *name;
 	char *gate;
-	char *addr;
 	int data_remote;
 	int data_me;
 	int control_remote;
 	int control_me;
 	int err;
 };
-
-void etap_tramp(void *arg)
-{
-	struct etap_open_data *data = arg;
-	int pid, status, n;
-	char version_buf[sizeof("nnnnn\0")];
-	char data_fd_buf[sizeof("nnnnnn\0")];
-	char control_fd_buf[sizeof("nnnnnn\0")];
-	char addr_buf[sizeof("nnn.nnn.nnn.nnn\0")];
-	char gate_buf[sizeof("nnn.nnn.nnn.nnn\0")], c;
-	char *setup_args[] = { "uml_net", version_buf, "ethertap", data->name,
-			       data_fd_buf, control_fd_buf, gate_buf, 
-			       addr_buf, NULL };
-	char *nosetup_args[] = { "uml_net", version_buf, "ethertap", 
-				 data->name, data_fd_buf, control_fd_buf, 
-				 NULL };
-	char **args;
-
-	sprintf(data_fd_buf, "%d", data->data_remote);
-	sprintf(control_fd_buf, "%d", data->control_remote);
-	sprintf(version_buf, "%d", UML_NET_VERSION);
-	if(data->gate != NULL){
-		strcpy(addr_buf, data->addr);
-		strcpy(gate_buf, data->gate);
-		args = setup_args;
-	}
-	else args = nosetup_args;
-	data->err = 0;
-	if((pid = fork()) == 0){
-		char zero = 0;
-
-		close(data->data_me);
-		close(data->control_me);
-		execvp(args[0], args);
-		printk("Exec of '%s' failed - errno = %d\n", args[0], errno);
-		write(data->control_remote, &zero, sizeof(zero));
-		exit(errno);
-	}
-	else if(pid < 0) data->err = errno;
-	n = read(data->control_me, &c, sizeof(c));
-	if(n != sizeof(c)){
-		printk("etap_open - failed to read response from helper : "
-		       "return = %d, errno = %d\n", n, errno);
-		if(waitpid(pid, &status, 0) < 0) data->err = errno;
-		else if(!WIFEXITED(status) || (WEXITSTATUS(status) != 1)){
-			printk("uml_net didn't exit with status 1\n");
-			data->err = EINVAL;
-		}
-		else data->err = EINVAL;
-	}
-	else if(c != 1) data->err = EINVAL;
-}
 
 struct addr_change {
 	enum { ADD_ADDR, DEL_ADDR } what;
@@ -120,49 +68,66 @@ static void etap_close_addr(unsigned char *addr, void *arg)
 		       errno);
 }
 
+static void etap_tramp(void *arg)
+{
+	struct etap_open_data *data = arg;
+	int pid, status, n;
+	char version_buf[sizeof("nnnnn\0")];
+	char data_fd_buf[sizeof("nnnnnn\0")];
+	char control_fd_buf[sizeof("nnnnnn\0")];
+	char gate_buf[sizeof("nnn.nnn.nnn.nnn\0")], c;
+	char *setup_args[] = { "uml_net", version_buf, "ethertap", data->name,
+			       data_fd_buf, control_fd_buf, gate_buf, NULL };
+	char *nosetup_args[] = { "uml_net", version_buf, "ethertap", 
+				 data->name, data_fd_buf, control_fd_buf, 
+				 NULL };
+	char **args;
+
+	sprintf(data_fd_buf, "%d", data->data_remote);
+	sprintf(control_fd_buf, "%d", data->control_remote);
+	sprintf(version_buf, "%d", UML_NET_VERSION);
+	if(data->gate != NULL){
+		strcpy(gate_buf, data->gate);
+		args = setup_args;
+	}
+	else args = nosetup_args;
+	data->err = 0;
+	if((pid = fork()) == 0){
+		char zero = 0; /* XXX Not necessary */
+
+		close(data->data_me);
+		close(data->control_me);
+		execvp(args[0], args);
+		printk("Exec of '%s' failed - errno = %d\n", args[0], errno);
+		write(data->control_remote, &zero, sizeof(zero));
+		exit(errno);
+	}
+	else if(pid < 0) data->err = errno;
+	close(data->data_remote);
+	close(data->control_remote);
+	n = read(data->control_me, &c, sizeof(c));
+	if(n != sizeof(c)){
+		printk("etap_open - failed to read response from helper : "
+		       "return = %d, errno = %d\n", n, errno);
+		if(waitpid(pid, &status, 0) < 0) data->err = errno;
+		else if(!WIFEXITED(status) || (WEXITSTATUS(status) != 1)){
+			printk("uml_net didn't exit with status 1\n");
+			data->err = EINVAL;
+		}
+		else data->err = EINVAL;
+	}
+	else if(c != 1) data->err = EINVAL;
+}
+
 static int etap_open(void *data)
 {
 	struct ethertap_data *pri = data;
 	struct etap_open_data tap_data;
-	int data_fds[2], control_fds[2];
-	char addr[sizeof("255.255.255.255\0")], ether[6];
+	int data_fds[2], control_fds[2], err;
 
-	if((pri->gate_addr != NULL) || !pri->hw_setup){
-		ether[0] = 0xfe;
-		ether[1] = 0xfd;
-		ether[2] = 0x0;
-		ether[3] = 0x0;
-		ether[4] = 0x0;
-		ether[5] = 0x0;
-		dev_ip_addr(pri->dev, addr, &ether[2]);
-	}
-	if(pri->gate_addr != NULL){
-		int uml_addr[4], tap_addr[4];
-		if(sscanf(addr, "%d.%d.%d.%d", &uml_addr[0], &uml_addr[1], 
-			  &uml_addr[2], &uml_addr[3]) != 4){
-			printk("Invalid UML IP address - '%s'\n", addr);
-			return(-EINVAL);
-		}
-		if(sscanf(pri->gate_addr, "%d.%d.%d.%d", &tap_addr[0], 
-			  &tap_addr[1], &tap_addr[2], &tap_addr[3]) != 4){
-			printk("Invalid tap IP address - '%s'\n", 
-			       pri->gate_addr);
-			return(-EINVAL);
-		}
-		if((uml_addr[0] == tap_addr[0]) && 
-		   (uml_addr[1] == tap_addr[1]) && 
-		   (uml_addr[2] == tap_addr[2]) && 
-		   (uml_addr[3] == tap_addr[3])){
-			printk("The tap IP address and the UML eth IP address"
-			       " must be different\n");
-			return(-EINVAL);
-		}
-	}
-	if(!pri->hw_setup){
-		ether[0] = 0xfe;
-		ether[1] = 0xfd;
-		set_ether_mac(pri->dev, ether);
-	}
+	err = tap_open_common(pri->dev, pri->hw_setup, pri->gate_addr);
+	if(err) return(err);
+
 	tap_data.name = pri->dev_name;
 
 	if(socketpair(PF_UNIX, SOCK_DGRAM, 0, data_fds) < 0){
@@ -180,7 +145,6 @@ static int etap_open(void *data)
 	tap_data.control_me = control_fds[0];
 	
 	tap_data.gate = pri->gate_addr;
-	tap_data.addr = addr;
 	tracing_cb(etap_tramp, &tap_data);
 	if(tap_data.err != 0){
 		printk("etap_tramp failed - errno = %d\n", tap_data.err);
@@ -209,10 +173,8 @@ int etap_user_read(int fd, void *buf, int len, struct ethertap_data *pri)
 
 	while(((n = recvfrom(fd,  buf,  len, 0, NULL, NULL)) < 0) && 
 	      (errno == EINTR)) ;
-	if(n < 0){
-		if(errno == EAGAIN) return(0);
-		return(-errno);
-	}
+	if(errno == EAGAIN) return(0);
+	if(n < 0) return(-errno);
 	return(n);
 }
 

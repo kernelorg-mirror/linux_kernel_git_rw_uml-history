@@ -25,6 +25,8 @@
 #include "slip_kern.h"
 #include "etap.h"
 #include "etap_kern.h"
+#include "tuntap.h"
+#include "tuntap_kern.h"
 #include "daemon.h"
 #include "daemon_kern.h"
 #include "mcast.h"
@@ -73,6 +75,12 @@ static int eth_setup_common(char *str, int *index_out)
 #ifdef CONFIG_UML_NET_ETHERTAP
 	if(!strncmp(str, "ethertap", strlen("ethertap"))){
 		ethertap_setup(&str[strlen("ethertap")], &devices[n]);
+		return(0);
+	}
+#endif
+#ifdef CONFIG_UML_NET_TUNTAP
+	if(!strncmp(str, "tuntap", strlen("tuntap"))){
+		tuntap_setup(&str[strlen("tuntap")], &devices[n]);
 		return(0);
 	}
 #endif
@@ -224,7 +232,7 @@ static int uml_net_start_xmit(struct sk_buff *skb, struct net_device *dev)
 
 	spin_lock_irqsave(&lp->lock, flags);
 
-	len = (*lp->write)(lp->fd, skb, lp);
+	len = (*lp->write)(lp->fd, &skb, lp);
 
 	if(len == skb->len) {
 		lp->stats.tx_packets++;
@@ -571,6 +579,45 @@ void iter_addresses(void *d, void (*cb)(unsigned char *, void *), void *arg)
 	}
 }
 
+void *get_output_buffer(int *len_out)
+{
+	void *ret;
+
+	ret = (void *) __get_free_pages(GFP_KERNEL, 0);
+	if(ret) *len_out = PAGE_SIZE;
+	else *len_out = 0;
+	return(ret);
+}
+
+void free_output_buffer(void *buffer)
+{
+	free_pages((unsigned long) buffer, 0);
+}
+
+void tap_setup_common(char *str, char *type, char **dev_name, char *hw_addr, 
+		      int *hw_setup, char **gate_addr)
+{
+	int err;
+
+	if(*str != ','){
+		printk(KERN_ERR 
+		       "ethertap_setup: expected ',' after '%s'\n", type);
+		return;
+	}
+	str++;
+	if(*str != ',') *dev_name = str;
+	str = strchr(str, ',');
+	if(str == NULL) return;
+	*str++ = '\0';
+	if(*str != ','){
+		err = setup_etheraddr(str, hw_addr);
+		if(!err) *hw_setup = 1;
+	}
+	str = strchr(str, ',');
+	if(str == NULL) return;
+	*str++ = '\0';
+	if(*str != '\0') *gate_addr = str;
+}
 
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.
