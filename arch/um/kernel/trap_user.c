@@ -78,7 +78,8 @@ int signals(void *arg)
 	signal(SIGUSR1, signal_usr1);
 	register_pid(getpid(), 0);
 	printk("signal thread pid = %d\n", getpid());
-	clone(signal_tramp, init_info.sp, CLONE_FILES | SIGCHLD, init_info.proc);
+	clone(signal_tramp, init_info.sp, CLONE_FILES | SIGCHLD, 
+	      init_info.proc);
 	set_cmdline("(tracing thread)");
 	while(1){
 		if((pid = linux_wait(-1, &status, WUNTRACED)) <= 0){
@@ -91,13 +92,15 @@ int signals(void *arg)
 		if(WIFEXITED(status)) ;
 #ifdef notdef
 		{
-			printk("Child %d exited with status %d\n", pid, WEXITSTATUS(status));
+			printk("Child %d exited with status %d\n", pid, 
+			       WEXITSTATUS(status));
 		}
 #endif
 		else if(WIFSIGNALED(status)){
 			sig = WTERMSIG(status);
 			if(sig != 9){
-				printk("Child %d exited with signal %d\n", pid, sig);
+				printk("Child %d exited with signal %d\n", pid,
+				       sig);
 			}
 		}
 		else if(WIFSTOPPED(status)){
@@ -107,7 +110,8 @@ int signals(void *arg)
 				last_index = 1023;
 			}
 			else last_index = signal_index - 1;
-			if((sig == SIGPROF) && (signal_record[last_index].signal == SIGPROF) &&
+			if((sig == SIGPROF) && 
+			   (signal_record[last_index].signal == SIGPROF) &&
 			   (signal_record[last_index].pid == pid))
 				signal_index = last_index;
 			signal_record[signal_index].pid = pid;
@@ -154,18 +158,7 @@ int signals(void *arg)
 				}
 				break;
 			case SIGUSR2:
-				break;
 			case SIGVTALRM:
-				if(sigs_blocked(task)){
-					extern int blocked_timers;
-					blocked_timers++;
-					if(tracing != 0) cont_type = PTRACE_SYSCALL;
-					else cont_type = PTRACE_CONT;
-					if(ptrace(cont_type, pid, 0, 0) < 0){
-						panic("ptrace after alarm failed");
-					}
-					continue;
-				}
 				break;
 			default:
 				break;
@@ -190,7 +183,7 @@ void segv_handler(int sig)
 
 	sc = (struct sigcontext_struct *) (&sig + 1);
 	is_user = set_user_thread(NULL, 0, 0);
-	if(is_user) fill_in_regs(process_state(NULL, NULL, NULL), (void *) sc);
+	if(is_user) change_sig(SIGUSR1, 1);
 	lock_trap();
 	index = segfault_index++;
 	if(segfault_index == 1024) segfault_index = 0;
@@ -199,9 +192,11 @@ void segv_handler(int sig)
 	segfault_record[index].address = SC_FAULT_ADDR(sc);
 	segfault_record[index].pid = getpid();
 	segfault_record[index].is_write = SC_FAULT_WRITE(sc);
-	change_sig(SIGUSR1, 1);
 	segv(SC_FAULT_ADDR(sc), sc->eip, SC_FAULT_WRITE(sc), is_user);
-	change_sig(SIGUSR1, 0);
+	if(is_user){
+		interrupt_end();
+		change_sig(SIGUSR1, 0);
+	}
 	set_user_thread(NULL, is_user, 0);
 }
 
