@@ -50,7 +50,7 @@ int proxy_wait_return(struct debugger *debugger, pid_t unused)
 
 int parent_wait_return(struct debugger *debugger, pid_t unused)
 {
-	debugger_normal_return(debugger, -1);
+	return(debugger_normal_return(debugger, -1));
 }
 
 int real_wait_return(struct debugger *debugger)
