@@ -213,8 +213,8 @@ int signals(int (*init_proc)(void *), void *sp)
 				continue;
 			case SIGBUS:
 			case SIGILL:
-				panic("Unexpectedly got signal %d in signals",
-				      sig);
+				tracer_panic("Unexpectedly got signal %d in "
+					     "signals", sig);
 				break;
 			case SIGTRAP:
 				sig = 0;
@@ -269,9 +269,10 @@ int signals(int (*init_proc)(void *), void *sp)
 			if(ptrace(cont_type, pid, 0, sig) != 0){
 				sleep(1);
 				if(ptrace(cont_type, pid, 0, sig) != 0){
-					panic("ptrace failed to continue "
-					      "process - errno = %d\n", 
-					      errno);
+					tracer_panic("ptrace failed to "
+						     "continue process - "
+						     "errno = %d\n", 
+						     errno);
 				}
 			}
 		}

@@ -51,7 +51,7 @@ int alt_stack_handler(void *arg)
 	return(0);
 }
 
-void syscall_handler(int unused)
+int syscall_handler(void *unused)
 {
 	struct sys_pt_regs *regs;
 	long result;
@@ -83,6 +83,7 @@ void syscall_handler(int unused)
 	ret_from_sys_call(NULL);
 	if(have_signals(NULL, 0)) probe_stack(UM_SP(regs));
 	set_user_thread(NULL, 1);
+	return(0);
 }
 
 int exit_kernel(int pid, void *task, int *signal_out)
@@ -98,7 +99,7 @@ int exit_kernel(int pid, void *task, int *signal_out)
 	set_repeat_syscall(0);
 	regs = process_state(task, NULL, NULL);
 	if(ptrace(PTRACE_SETREGS, pid, 0, regs) < 0)
-		panic("Couldn't restore registers");
+		tracer_panic("Couldn't restore registers");
 	if(have_signals(task, 0))
 		*signal_out = SIGUSR2;
 	else if(have_signals(task, 1)){
@@ -127,7 +128,7 @@ int do_syscall(void *task, int pid)
 	int syscall, n;
 
 	if(ptrace(PTRACE_GETREGS, pid, 0, &proc_regs) < 0)
-		panic("Couldn't read registers");
+		tracer_panic("Couldn't read registers");
 
 	syscall = UM_SYSCALL_NR(&proc_regs);
 	if(syscall < 1) return(0);
@@ -135,7 +136,7 @@ int do_syscall(void *task, int pid)
 	if((syscall != __NR_sigreturn) &&
 	   ((unsigned long *) proc_regs.regs[EIP] >= &_stext) && 
 	   ((unsigned long *) proc_regs.regs[EIP] <= &_etext))
-		panic("I'm tracing myself and I can't get out");
+		tracer_panic("I'm tracing myself and I can't get out");
 	regs = process_state(task, NULL, NULL);
 	if(syscall == __NR_sigreturn){
 		set_sigreturn_syscall(UM_SYSCALL_NR(regs));
@@ -145,7 +146,7 @@ int do_syscall(void *task, int pid)
 	set_tracing(task, 0);
 	regs = syscall_state(task, &stack, &n);
 	if(ptrace(PTRACE_SETREGS, pid, 0, regs) < 0)
-		panic("Couldn't set system call state");
+		tracer_panic("Couldn't set system call state");
 	memcpy((void *) UM_SP(regs), stack, n);
 
 	if((ptrace(PTRACE_POKEUSER, pid, UM_SYSCALL_NR_OFFSET, 
@@ -157,7 +158,7 @@ int do_syscall(void *task, int pid)
 			       "to your hosting kernel\n");
 		}
 		else printk("errno = %d\n", errno);
-		panic("do_syscall : Couldn't force getpid");
+		tracer_panic("do_syscall : Couldn't force getpid");
 	}
 	return(1);
 }
