@@ -356,7 +356,6 @@ syscall_handler_t *sys_call_table[] = {
 	[ __NR_clone ] = sys_clone,
 	[ __NR_setdomainname ] = sys_setdomainname,
 	[ __NR_uname ] = sys_newuname,
-	[ __NR_modify_ldt ] = sys_ni_syscall,
 	[ __NR_adjtimex ] = sys_adjtimex,
 	[ __NR_mprotect ] = sys_mprotect,
 	[ __NR_sigprocmask ] = sys_sigprocmask,
