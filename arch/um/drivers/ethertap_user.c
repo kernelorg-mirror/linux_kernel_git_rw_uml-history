@@ -58,12 +58,14 @@ static void etap_change(int op, unsigned char *addr, int fd)
 	if(!read_output(fd, &output)) printk("%s", output);
 }
 
-static void etap_open_addr(unsigned char *addr, void *arg)
+static void etap_open_addr(unsigned char *addr, unsigned char *netmask,
+			   void *arg)
 {
 	etap_change(ADD_ADDR, addr, *((int *) arg));
 }
 
-static void etap_close_addr(unsigned char *addr, void *arg)
+static void etap_close_addr(unsigned char *addr, unsigned char *netmask,
+			    void *arg)
 {
 	etap_change(DEL_ADDR, addr, *((int *) arg));
 }
@@ -100,6 +102,7 @@ static void etap_tramp(void *arg)
 	else if(pid < 0) data->err = errno;
 	close(data->data_remote);
 	close(data->control_remote);
+	data->output = NULL;
 	if(read(data->control_me, &c, sizeof(c)) != sizeof(c)){
 		printk("etap_tramp : read of status failed, errno = %d\n",
 		       errno);
@@ -115,7 +118,6 @@ static void etap_tramp(void *arg)
 		}
 		return;
 	}
-	data->output = NULL;
 	if(read_output(data->control_me, &data->output))
 		data->err = EINVAL;
 }
@@ -174,17 +176,6 @@ static void etap_close(int fd, void *data)
 	pri->control_fd = -1;
 }
 
-int etap_user_read(int fd, void *buf, int len, struct ethertap_data *pri)
-{
-	int n;
-
-	while(((n = recvfrom(fd,  buf,  len, 0, NULL, NULL)) < 0) && 
-	      (errno == EINTR)) ;
-	if(errno == EAGAIN) return(0);
-	if(n < 0) return(-errno);
-	return(n);
-}
-
 int etap_user_write(int fd, void *buf, int len, struct ethertap_data *pri)
 {
 	int n;
@@ -205,7 +196,7 @@ static void etap_add_addr(unsigned char *addr, void *data)
 	struct ethertap_data *pri = data;
 
 	if(pri->control_fd == -1) return;
-	etap_open_addr(addr, &pri->control_fd);
+	etap_open_addr(addr, NULL, &pri->control_fd);
 }
 
 static void etap_del_addr(unsigned char *addr, void *data)
@@ -213,7 +204,7 @@ static void etap_del_addr(unsigned char *addr, void *data)
 	struct ethertap_data *pri = data;
 
 	if(pri->control_fd == -1) return;
-	etap_close_addr(addr, &pri->control_fd);
+	etap_close_addr(addr, NULL, &pri->control_fd);
 }
 
 struct net_user_info ethertap_user_info = {

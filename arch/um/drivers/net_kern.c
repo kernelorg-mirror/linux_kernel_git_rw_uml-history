@@ -606,12 +606,14 @@ struct sk_buff *ether_adjust_skb(struct sk_buff *skb, int extra)
 	return(skb);
 }
 
-void iter_addresses(void *d, void (*cb)(unsigned char *, void *), void *arg)
+void iter_addresses(void *d, void (*cb)(unsigned char *, unsigned char *, 
+					void *), 
+		    void *arg)
 {
 	struct net_device *dev = d;
 	struct in_device *ip = dev->ip_ptr;
 	struct in_ifaddr *in;
-	unsigned char address[4];
+	unsigned char address[4], netmask[4];
 
 	if(ip == NULL) return;
 	in = ip->ifa_list;
@@ -620,7 +622,11 @@ void iter_addresses(void *d, void (*cb)(unsigned char *, void *), void *arg)
 		address[1] = (in->ifa_address >> 8) & 0xff;
 		address[2] = (in->ifa_address >> 16) & 0xff;
 		address[3] = in->ifa_address >> 24;
-		(*cb)(address, arg);
+		netmask[0] = in->ifa_mask & 0xff;
+		netmask[1] = (in->ifa_mask >> 8) & 0xff;
+		netmask[2] = (in->ifa_mask >> 16) & 0xff;
+		netmask[3] = in->ifa_mask >> 24;
+		(*cb)(address, NULL, arg);
 		in = in->ifa_next;
 	}
 }

@@ -21,7 +21,8 @@ struct net_user_info {
 extern void ether_user_init(void *data, void *dev);
 extern void dev_ip_addr(void *d, char *buf, char *bin_buf);
 extern void set_ether_mac(void *d, unsigned char *addr);
-extern void iter_addresses(void *d, void (*cb)(unsigned char *, void *), 
+extern void iter_addresses(void *d, void (*cb)(unsigned char *, 
+					       unsigned char *, void *), 
 			   void *arg);
 
 extern void *get_output_buffer(int *len_out);
@@ -30,6 +31,9 @@ extern void free_output_buffer(void *buffer);
 extern int tap_open_common(void *dev, int hw_setup, char *gate_addr);
 
 extern int read_output(int fd, char **output_out);
+
+extern int net_read(int fd, void *buf, int len);
+extern int net_recvfrom(int fd, void *buf, int len);
 
 #endif
 

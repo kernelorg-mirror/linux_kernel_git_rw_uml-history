@@ -151,14 +151,16 @@ static void tuntap_change(char *dev, char *what, unsigned char *addr)
 	}
 }
 
-static void tuntap_open_addr(unsigned char *addr, void *arg)
+static void tuntap_open_addr(unsigned char *addr, unsigned char *netmask, 
+			     void *arg)
 {
 	char *dev = arg;
 
 	tuntap_change(dev, "add", addr);
 }
 
-static void tuntap_close_addr(unsigned char *addr, void *arg)
+static void tuntap_close_addr(unsigned char *addr, unsigned char *netmask,
+			      void *arg)
 {
 	char *dev = arg;
 
@@ -170,7 +172,7 @@ static void tuntap_add_addr(unsigned char *addr, void *data)
 	struct tuntap_data *pri = data;
 
 	if(pri->fd == -1) return;
-	tuntap_open_addr(addr, pri->dev_name);
+	tuntap_open_addr(addr, NULL, pri->dev_name);
 }
 
 static void tuntap_del_addr(unsigned char *addr, void *data)
@@ -178,7 +180,7 @@ static void tuntap_del_addr(unsigned char *addr, void *data)
 	struct tuntap_data *pri = data;
 
 	if(pri->fd == -1) return;
-	tuntap_close_addr(addr, pri->dev_name);
+	tuntap_close_addr(addr, NULL, pri->dev_name);
 }
 
 static int tuntap_open(void *data)
@@ -228,16 +230,6 @@ static void tuntap_close(int fd, void *data)
 
 	iter_addresses(pri->dev, tuntap_close_addr, pri->dev_name);
 	close(fd);
-}
-
-int tuntap_user_read(int fd, void *buf, int len, struct tuntap_data *pri)
-{
-	int n;
-
-	while(((n = read(fd,  buf,  len)) < 0) && (errno == EINTR)) ;
-	if(errno == EAGAIN) return(0);
-	if(n < 0) return(-errno);
-	return(n);
 }
 
 int tuntap_user_write(int fd, void *buf, int len, struct tuntap_data *pri)

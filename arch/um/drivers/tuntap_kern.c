@@ -75,15 +75,10 @@ static int tuntap_set_mac(struct sockaddr *addr, void *data)
 static int tuntap_read(int fd, struct sk_buff **skb, 
 		       struct uml_net_private *lp)
 {
-	int len;
-
 	*skb = ether_adjust_skb(*skb, ETH_HEADER_OTHER);
 	if(*skb == NULL) return(-ENOMEM);
-	len = tuntap_user_read(fd, (*skb)->mac.raw, 
-			       (*skb)->dev->mtu + ETH_HEADER_OTHER, 
-			       (struct tuntap_data *) &lp->user);
-	if(len <= 0) return(len);
-	return(len);
+	return(net_read(fd, (*skb)->mac.raw, 
+			(*skb)->dev->mtu + ETH_HEADER_OTHER));
 }
 
 static int tuntap_write(int fd, struct sk_buff **skb, 

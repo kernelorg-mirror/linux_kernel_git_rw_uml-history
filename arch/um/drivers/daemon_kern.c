@@ -66,9 +66,8 @@ static int daemon_read(int fd, struct sk_buff **skb,
 {
 	*skb = ether_adjust_skb(*skb, ETH_HEADER_OTHER);
 	if(*skb == NULL) return(-ENOMEM);
-	return(daemon_user_read(fd, (*skb)->mac.raw, 
-				(*skb)->dev->mtu + ETH_HEADER_OTHER, 
-				(struct daemon_data *) &lp->user));
+	return(net_recvfrom(fd, (*skb)->mac.raw, 
+			    (*skb)->dev->mtu + ETH_HEADER_OTHER));
 }
 
 static int daemon_write(int fd, struct sk_buff **skb,

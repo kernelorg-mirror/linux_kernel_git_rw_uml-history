@@ -149,23 +149,6 @@ static void mcast_close(int fd, void *data)
 	close(fd);
 }
 
-int mcast_user_read(int fd, void *buf, int len, struct mcast_data *data)
-{
-	int n;
-
-	while (((n = recvfrom(fd, buf, len, 0, NULL, NULL)) < 0) && 
-	       (errno == EINTR)) ;
-
-	if (n < 0) {
-		if (errno == EAGAIN) 
-			return 0;
-		return -errno;
-	} else if (n == 0) 
-		return -ENOTCONN;
-
-	return n;
-}
-
 int mcast_user_write(int fd, void *buf, int len, struct mcast_data *pri)
 {
 	int n;

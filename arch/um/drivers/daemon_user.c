@@ -148,20 +148,6 @@ static void daemon_close(int fd, void *data)
 	close(pri->control);
 }
 
-int daemon_user_read(int fd, void *buf, int len, struct daemon_data *data)
-{
-	int n;
-
-	while(((n = recvfrom(fd, buf, len, 0, NULL, NULL)) < 0) && 
-	      (errno == EINTR)) ;
-	if(n < 0){
-		if(errno == EAGAIN) return(0);
-		return(-errno);
-	}
-	else if(n == 0) return(-ENOTCONN);
-	return(n);
-}
-
 int daemon_user_write(int fd, void *buf, int len, struct daemon_data *pri)
 {
 	int n;

@@ -210,19 +210,15 @@ int slip_user_read(int fd, void *buf, int len, struct slip_data *pri)
 {
 	int i, n, size, start;
 
-	n = read(fd, &pri->buf[pri->pos], sizeof(pri->buf) - pri->pos);
-	if(n < 0){
-		if(errno == EAGAIN) return(0);
-		return(-errno);
-	}
-	else {
-		start = pri->pos;
-		for(i = 0; i < n; i++){
-			size = slip_unesc(pri, pri->buf[start + i]);
-			if(size){
-				memcpy(buf, pri->buf, size);
-				return(size);
-			}
+	n = net_read(fd, &pri->buf[pri->pos], sizeof(pri->buf) - pri->pos);
+	if(n <= 0) return(n);
+
+	start = pri->pos;
+	for(i = 0; i < n; i++){
+		size = slip_unesc(pri, pri->buf[start + i]);
+		if(size){
+			memcpy(buf, pri->buf, size);
+			return(size);
 		}
 	}
 	return(0);
