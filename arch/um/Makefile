@@ -6,7 +6,10 @@ ARCH_DIR = $(TOPDIR)/arch/um
 
 MAKEBOOT = $(MAKE) -C $(ARCH_DIR)/boot
 
+ifeq ($(CONFIG_DEBUGSYM),y)
 DEBUG = -g
+CFLAGS := $(subst -fomit-frame-pointer,,$(CFLAGS))
+endif
 
 #COVER = -fprofile-arcs -ftest-coverage
 
@@ -16,8 +19,6 @@ DEBUG = -g
 
 CFLAGS += $(DEBUG) $(PROFILE) $(COVER) -U__i386__ -D__arch_um__ \
 	-fwritable-strings
-
-CFLAGS := $(subst -fomit-frame-pointer,,$(CFLAGS))
 
 LINKFLAGS += -r
 
@@ -33,6 +34,8 @@ linux: include/asm/arch $(ARCH_DIR)/main.o vmlinux
 		$(ARCH_DIR)/main.o vmlinux.o $(UM_LIBS)
 
 archmrproper:
+	rm -f linux x.i include/asm/arch include/asm \
+		$(addprefix $(ARCH_DIR)/kernel/,$(KERN_SYMLINKS))
 
 archclean:
 	@$(MAKEBOOT) clean
@@ -40,12 +43,9 @@ archclean:
 archdep:
 	@$(MAKEBOOT) dep
 
-patch:
-	rm -f linux x.i include/asm/arch include/asm \
-		$(addprefix $(ARCH_DIR)/kernel/,$(KERN_SYMLINKS))
-	rm -f `find . -name "*.orig" -print` `find . -name "*.rej" -print`
-	-cd .. ; diff -Naur -X ../exclude-files orig um > ../um.diff
-	make symlinks
+patch: distclean
+	cd .. && diff -Naur -X ../exclude-files orig um > ../um.diff || \
+		[ $$? = 1 ]
 
 include/asm/arch:
 	cd $(TOPDIR)/include/asm-um ; ln -sf ../asm-$(SUBARCH) arch;
