@@ -22,13 +22,13 @@
 unsigned long _stext;
 
 #define COMMAND_LINE_SIZE 256
-#define DEFAULT_COMMAND_LINE "root=/dev/fhd0"
+#define DEFAULT_COMMAND_LINE "root=/dev/ubd0"
 
 char saved_command_line[COMMAND_LINE_SIZE];
 
 unsigned long thread_saved_pc(struct thread_struct *thread)
 {
-  KERN_UNTESTED();
+  panic("Someone should implement thread_saved_pc");
   return(0);
 }
 
@@ -42,7 +42,7 @@ UNDEFINED(get_irq_list)
 
 pte_t * __bad_pagetable(void)
 {
-  KERN_UNTESTED();
+  panic("Someone should implement __bad_pagetable");
   return(NULL);
 }
 
@@ -54,7 +54,7 @@ static int start_kernel_proc(void *unused)
 
   pid = getpid();
   set_extern_pid(0, pid);
-  add_signal_handler(SIGSEGV, kern_segv_handler);
+  add_signal_handler(SIGSEGV, segv_handler);
   signal_init();
   printk("idle thread pid = %d\n", pid);
   block_signals(NULL);
@@ -130,7 +130,7 @@ void set_cmdline(char *cmd)
   strncat(argv1_begin, cmd, argv1_end - argv1_begin - strlen("[]"));
   strcat(argv1_begin, "]");
   memset(argv1_begin + strlen(argv1_begin), '\0', 
-	 argv1_end - argv1_begin - strlen(argv1_begin));  
+         argv1_end - argv1_begin - strlen(argv1_begin));  
 }
 
 int linux_main(int argc, char **argv)
@@ -161,6 +161,7 @@ int linux_main(int argc, char **argv)
 #endif
   }
   if(have_root == 0) add_arg(saved_command_line, DEFAULT_COMMAND_LINE);
+
   argv1_begin = argv[1];
   argv1_end = &argv[argc - 1][strlen(argv[argc - 1])];
   
@@ -178,11 +179,6 @@ int linux_main(int argc, char **argv)
   free_bootmem(__pa(physmem) + bootmap_size, 
 	       high_physmem - physmem - bootmap_size);
 
-  /*
-  init_task_ptr = alloc_bootmem_low_pages(2 * PAGE_SIZE);
-  *((struct task_struct *) init_task_ptr) = 
-    ((struct task_struct) INIT_TASK(init_task_u.task));
-  */
   init_task.thread.kernel_stack = (unsigned long) &init_task;
 #ifndef __SMP__
   current = &init_task;
