@@ -134,7 +134,6 @@ int open_xterm(struct chan *chan)
 	while((read(slave, &c, sizeof(c)) == sizeof(c)) && (c != '\n')) ;
 	if(chan->data.xterm.raw) raw(slave, 1);
 	chan->fd = slave;
-	register_pid(chan->data.xterm.pid);
 	return(0);
 }
 

@@ -13,7 +13,6 @@ static void kill_off_processes(void)
 	struct task_struct *p;
 	int me;
 
-	kill_aux_pids();
 	me = getpid();
 	for_each_task(p){
 		if(p->thread.extern_pid != me) kill_pid(p->thread.extern_pid);
@@ -24,6 +23,7 @@ static void kill_off_processes(void)
 void machine_restart(char * __unused)
 {
 	kill_off_processes();
+	do_exitcalls();
 	tracing_reboot();
 	kill_pid(getpid());
 }
@@ -31,6 +31,7 @@ void machine_restart(char * __unused)
 void machine_power_off(void)
 {
 	kill_off_processes();
+	do_exitcalls();
 	tracing_halt();
 	kill_pid(getpid());
 }

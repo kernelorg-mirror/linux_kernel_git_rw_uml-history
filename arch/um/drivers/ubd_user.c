@@ -118,10 +118,9 @@ int start_io_thread(unsigned long sp, int *fds_out)
 		    NULL);
 	if(pid < 0){
 		printk("start_io_thread - clone failed : errno = %d\n", errno);
-		return(-1);
+		return(-errno);
 	}
-	register_pid(pid);
-	return(0);
+	return(pid);
 }
 
 /*

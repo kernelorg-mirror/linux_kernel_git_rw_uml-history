@@ -8,6 +8,7 @@
 #include "linux/mm.h"
 #include "linux/spinlock.h"
 #include "linux/config.h"
+#include "linux/init.h"
 #include "asm/semaphore.h"
 #include "asm/pgtable.h"
 #include "asm/pgalloc.h"
@@ -149,7 +150,7 @@ void child_signal(pid_t pid, int status)
 	child_proxy(pid, status);
 }
 
-struct io_chan gdb_chan;
+struct io_chan gdb_chan = XTERM_IO_CHAN_INIT(0, "", 1, INIT_STATIC);
 char *gdb_init = "xterm";
 
 static void gdb_announce(char *dev_name, int dev)
@@ -181,6 +182,13 @@ int init_ptrace_proxy(int idle_pid, int startup, int stop)
 	init_proxy(pid, 1, status);
 	return(pid);
 }
+
+void exit_debugger(void)
+{
+	close_chan_pair(&gdb_chan);
+}
+
+__exitcall(exit_debugger);
 
 #else
 

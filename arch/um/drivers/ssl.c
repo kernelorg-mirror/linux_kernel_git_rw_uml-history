@@ -284,6 +284,17 @@ static int ssl_chan_setup(char *str)
 
 __setup("ssl", ssl_chan_setup);
 
+static void ssl_exit(void)
+{
+	int i;
+
+	for(i=0;i<sizeof(private)/sizeof(private[0]);i++){
+		close_chan_pair(&private[i].chan);
+	}
+}
+
+__exitcall(ssl_exit);
+
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.
  * Emacs will notice this stuff at the end of the file and automatically

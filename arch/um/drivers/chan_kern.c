@@ -114,6 +114,25 @@ int open_chan_pair(struct io_chan *chan, int (*irq_setup)(int fd, void *data),
 	return(err);
 }
 
+static void close_chan(struct chan *chan)
+{
+	switch(chan->type){
+	case XTERM:
+		if(chan->data.xterm.pid != -1)
+			kill(chan->data.xterm.pid, SIGKILL);
+		break;
+	default:
+		break;
+	}
+}
+
+void close_chan_pair(struct io_chan *chan)
+{
+	close_chan(&chan->in);
+	if(chan->out.type != COPY)
+		close_chan(&chan->out);
+}
+
 int write_chan(struct io_chan *chan, const char *buf, int len)
 {
 	struct chan *c;

@@ -86,8 +86,6 @@ extern void signal_init(void);
 extern void finish_exec(int old_pid, int new_pid, struct sys_pt_regs *regs);
 extern int start_fork_tramp(unsigned long sig_stack, unsigned long temp_stack,
 			    int clone_vm, int (*tramp)(void *));
-extern void register_pid(int pid);
-extern void kill_aux_pids(void);
 extern void trace_myself(void);
 extern void block_shlib_mem(void);
 extern void unblock_shlib_mem(void);
@@ -146,7 +144,7 @@ extern void do_exec(int old_pid, int new_pid);
 extern void tracer_panic(char *msg, ...);
 extern void close_fd(int);
 extern char *get_umid(void);
-extern void ptrace_usr1_pid(int pid);
+extern void ptrace_cont_pid(int pid);
 #endif
 
 /*

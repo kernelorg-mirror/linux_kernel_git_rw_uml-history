@@ -115,7 +115,7 @@ extern void set_sigreturn_syscall(int syscall);
 extern void force_flush_all(void);
 extern void unprotect_stack(unsigned long stack);
 extern void kern_start_exec(int new_pid);
-extern void exit_handler(int sig);
+extern void do_exitcalls(void);
 #endif
 
 /*

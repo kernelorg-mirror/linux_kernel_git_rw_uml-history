@@ -55,6 +55,9 @@ SECTIONS
   __initcall_end = .;
   . = ALIGN(4096);
   __init_end = .;
+  __exitcall_begin = .;
+  .exitcall : { *(.exitcall.exit) }
+  __exitcall_end = .;
 
   _stext = .;
   .text      :

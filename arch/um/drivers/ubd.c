@@ -260,6 +260,15 @@ static void ubd_intr(int irq, void *dev, struct pt_regs *unused)
 	ubd_handler();
 }
 
+static int io_pid = -1;
+
+void kill_io_thread(void)
+{
+	if(io_pid != -1) kill(io_pid, SIGKILL);
+}
+
+__exitcall(kill_io_thread);
+
 int ubd_init(void)
 {
 	unsigned long stack;
@@ -325,10 +334,11 @@ int ubd_init(void)
 		return(0);
 	}
 	stack = alloc_stack();
-	if(start_io_thread(stack + PAGE_SIZE - sizeof(void *), 
-			   thread_fds) != 0){
-		printk("ubd : Failed to start I/O thread - falling back to "
-		       "synchronous I/O\n");
+	io_pid = start_io_thread(stack + PAGE_SIZE - sizeof(void *), 
+				 thread_fds);
+	if(io_pid < 0){
+		printk("ubd : Failed to start I/O thread (errno = %d) - "
+		       "falling back to synchronous I/O\n", -io_pid);
 		return(0);
 	}
 	err = um_request_irq(UBD_IRQ, thread_fds[0], ubd_intr, SA_INTERRUPT, 

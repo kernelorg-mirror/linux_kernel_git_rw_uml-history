@@ -113,6 +113,7 @@ extern int write_chan(struct io_chan *chan, const char *buf, int len);
 extern int parse_chan_pair(char *str, int device, struct io_chan *chan, 
 			   int pri, struct chan_opts *opts);
 extern void accept_connection(struct chan *chan);
+extern void close_chan_pair(struct io_chan *chan);
 
 #endif
 
