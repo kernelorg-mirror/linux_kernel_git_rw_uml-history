@@ -89,9 +89,10 @@ void task_protections(unsigned long address)
 	unsigned long guard = address + page_size();
 	unsigned long stack = guard + page_size();
 	int prot = 0;
-
-	if(mprotect((void *) stack, page_size(), prot) < 0)
+#ifdef notdef
+	if(mprotect((void *) guard, page_size(), prot) < 0)
 		panic("protecting guard page failed, errno = %d", errno);
+#endif
 	prot = PROT_READ | PROT_WRITE | PROT_EXEC;
 	if(mprotect((void *) stack, 2 * page_size(), prot) < 0)
 		panic("protecting stack failed, errno = %d", errno);
