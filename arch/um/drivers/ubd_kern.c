@@ -934,7 +934,7 @@ static int mmap_fd(struct request *req, struct ubd *dev, __u64 offset)
 			return(-1);
 	}
 
-	if(bit)
+	if(bit || (req->cmd == WRITE))
 		offset += dev->cow.data_offset;
 
 	/* The data on disk must be page aligned */
