@@ -283,7 +283,7 @@ int raw(int fd, int complain)
 
 	tcgetattr(fd, &tt);
 	cfmakeraw(&tt);
-	err = tcsetattr(fd, TCSADRAIN, &tt);
+	err = tcsetattr(fd, TCSANOW, &tt);
 	if((err < 0) && complain){
 		printk("tcsetattr failed, errno = %d\n", errno);
 		return(-errno);

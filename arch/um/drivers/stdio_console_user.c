@@ -27,7 +27,7 @@ void save_console_flags(void)
 
 void cooked(int fd)
 {
-	tcsetattr(fd, TCSADRAIN, &cooked_tt);
+	tcsetattr(fd, TCSANOW, &cooked_tt);
 }
 
 /*
