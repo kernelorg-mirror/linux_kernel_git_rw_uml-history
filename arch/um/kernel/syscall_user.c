@@ -54,7 +54,7 @@ void syscall_handler(int sig, struct sigcontext sc)
 {
 	struct uml_pt_regs *regs;
 	long result;
-	int index, syscall, proc;
+	int index, syscall;
 
 	unprotect_kernel_mem(1);
 	timer_ready = 1;
@@ -68,8 +68,7 @@ void syscall_handler(int sig, struct sigcontext sc)
 	syscall_index++;
 	unlock_syscall();
 
-	proc = pid_to_processor_id(getpid());
-	regs = (struct uml_pt_regs *) TASK_REGS(cpu_tasks[proc].task);
+	regs = (struct uml_pt_regs *) TASK_REGS(get_current());
 	syscall = regs->syscall;
 	regs->sc = &sc;
 	sc_to_regs(regs, &sc, syscall);

@@ -34,6 +34,7 @@
 #include "frame.h"
 #include "syscall_user.h"
 #include "ptrace_user.h"
+#include "task.h"
 
 static void signal_segv(int sig)
 {
@@ -432,30 +433,31 @@ static void (*handlers[])(int, struct uml_pt_regs *) = {
 
 void irq_handler_common(int sig, struct sigcontext *sc)
 {
-	struct uml_pt_regs regs;
-	int user, save_errno = errno, save_timer = timer_on;
+	struct uml_pt_regs save_regs, *r;
+	int save_errno = errno, save_timer = timer_on, save_user;
 
-	user = user_context(SC_SP(sc));
 	unprotect_kernel_mem(0);
 	timer_on = 0;
-	if(user){
-		set_thread_sc(sc);
-		timer_ready = 1;
-	}
+	r = (struct uml_pt_regs *) TASK_REGS(get_current());
+	save_regs = *r;
+	r->is_user = user_context(SC_SP(sc));
+	r->syscall = -1;
+	r->sc = sc;
+	save_user = r->is_user;
+	if(save_user) timer_ready = 1;
 	change_sig(SIGUSR1, 1);
-	regs.is_user = user;
-	regs.sc = sc;
-	(*handlers[sig])(sig, &regs);
-	if(user){
+	(*handlers[sig])(sig, r);
+	if(save_user){
 		interrupt_end();
 		block_signals();
 		change_sig(SIGUSR1, 0);
 		set_user_mode(NULL, 0);
 	}
+	if(save_user) timer_ready = 0;
+	*r = save_regs;
 	errno = save_errno;
-	if(user) timer_ready = 0;
 	timer_on = save_timer;
-	if(user) protect_kernel_mem(0);
+	if(save_user) protect_kernel_mem(0);
 }
 
 void irq_handler(int sig, struct sigcontext sc)
@@ -465,31 +467,32 @@ void irq_handler(int sig, struct sigcontext sc)
 
 void sig_handler(int sig, struct sigcontext sc)
 {
-	struct uml_pt_regs regs;
-	int user, save_errno = errno, save_timer = timer_on;
+	struct uml_pt_regs save_regs, *r;
+	int save_errno = errno, save_timer = timer_on, save_user;
 
-	user = user_context(SC_SP(&sc));
 	unprotect_kernel_mem(0);
 	timer_on = 0;
-	if(user){
-		set_thread_sc(&sc);
-		timer_ready = 1;
-	}
+	r = (struct uml_pt_regs *) TASK_REGS(get_current());
+	save_regs = *r;
+	r->is_user = user_context(SC_SP(&sc));
+	r->syscall = -1;
+	r->sc = &sc;
+	save_user = r->is_user;
+	if(save_user) timer_ready = 1;
 	change_sig(SIGUSR1, 1);
 	unblock_signals();
-	regs.is_user = user;
-	regs.sc = &sc;
-	(*handlers[sig])(sig, &regs);
-	if(user){
+	(*handlers[sig])(sig, r);
+	if(save_user){
 		interrupt_end();
 		block_signals();
 		change_sig(SIGUSR1, 0);
 		set_user_mode(NULL, 0);
 	}
+	if(save_user) timer_ready = 0;
+	*r = save_regs;
 	errno = save_errno;
-	if(user) timer_ready = 0;
 	timer_on = save_timer;
-	if(user) protect_kernel_mem(0);
+	if(save_user) protect_kernel_mem(0);
 }
 
 extern int timer_irq_inited, missed_ticks;

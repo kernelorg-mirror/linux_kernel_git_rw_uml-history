@@ -10,7 +10,7 @@
 
 struct uml_pt_regs {
 	unsigned long args[6];
-	unsigned long syscall;
+	long syscall;
 	int is_user;
 	void *sc;
 };

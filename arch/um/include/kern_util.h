@@ -109,6 +109,7 @@ extern void set_thread_sc(void *sc);
 extern void bus_handler(int sig, struct uml_pt_regs *regs);
 extern long execute_syscall(void *r);
 extern int smp_sigio_handler(void);
+extern void *get_current(void);
 
 #endif
 

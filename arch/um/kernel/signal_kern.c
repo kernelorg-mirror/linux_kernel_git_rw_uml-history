@@ -56,8 +56,9 @@ static void force_segv(int sig)
 /*
  * OK, we're invoking a handler
  */	
-static int handle_signal(unsigned long signr, struct k_sigaction *ka, 
-			 siginfo_t *info, sigset_t *oldset, int error)
+static int handle_signal(struct pt_regs *regs, unsigned long signr, 
+			 struct k_sigaction *ka, siginfo_t *info, 
+			 sigset_t *oldset, int error)
 {
 	struct signal_context *context;
         __sighandler_t handler;
@@ -79,9 +80,8 @@ static int handle_signal(unsigned long signr, struct k_sigaction *ka,
 		}
 		/* fallthrough */
 	case -ERESTARTNOINTR:
-		PT_REGS_RESTART_SYSCALL(&current->thread.regs);
-		PT_REGS_ORIG_SYSCALL(&current->thread.regs) = 
-			PT_REGS_SYSCALL_NR(&current->thread.regs);
+		PT_REGS_RESTART_SYSCALL(regs);
+		PT_REGS_ORIG_SYSCALL(regs) = PT_REGS_SYSCALL_NR(regs);
 
 		/* This is because of the UM_SET_SYSCALL_RETURN and the fact
 		 * that on i386 the system call number and return value are
@@ -90,7 +90,7 @@ static int handle_signal(unsigned long signr, struct k_sigaction *ka,
 		 * return value doesn't matter (except that it shouldn't be
 		 * -ERESTART*), we'll stick the system call number there.
 		 */
-		ret = PT_REGS_SYSCALL_NR(&current->thread.regs);
+		ret = PT_REGS_SYSCALL_NR(regs);
 		break;
 	}
 
@@ -109,7 +109,7 @@ static int handle_signal(unsigned long signr, struct k_sigaction *ka,
 		spin_unlock_irq(&current->sigmask_lock);
 	}
 
-	sp = PT_REGS_SP(&current->thread.regs);
+	sp = PT_REGS_SP(regs);
 
 	if((ka->sa.sa_flags & SA_ONSTACK) && (sas_ss_flags(sp) == 0))
 		sp = current->sas_ss_sp + current->sas_ss_size;
@@ -117,8 +117,7 @@ static int handle_signal(unsigned long signr, struct k_sigaction *ka,
 	sp -= 4 * sizeof(void *) + sizeof(*context);
 	context = (struct signal_context *) sp;
 
-	if(error != 0)
-		PT_REGS_SET_SYSCALL_RETURN(&current->thread.regs, ret);
+	if(error != 0) PT_REGS_SET_SYSCALL_RETURN(regs, ret);
 
 	if(copy_to_user(&context->sigs, &save, sizeof(save)) ||
 	   copy_to_user(&context->prev, &current->thread.signal_context,
@@ -135,12 +134,11 @@ static int handle_signal(unsigned long signr, struct k_sigaction *ka,
 
 	if(ka->sa.sa_flags & SA_SIGINFO)
 		err = setup_signal_stack_si(sp, signr, (unsigned long) handler,
-					    restorer, &current->thread.regs,
+					    restorer, regs,
 					    &context->sc, info);
 	else 
 		err = setup_signal_stack_sc(sp, signr, (unsigned long) handler,
-					    restorer, &current->thread.regs,
-					    &context->sc);
+					    restorer, regs, &context->sc);
 	if(err) goto segv;
 
 	return(0);
@@ -155,7 +153,7 @@ static int handle_signal(unsigned long signr, struct k_sigaction *ka,
  * mistake.
  */
 
-static int kern_do_signal(sigset_t *oldset, int error)
+static int kern_do_signal(struct pt_regs *regs, sigset_t *oldset, int error)
 {
 	siginfo_t info;
 	struct k_sigaction *ka;
@@ -259,15 +257,26 @@ static int kern_do_signal(sigset_t *oldset, int error)
 		}
 
 		/* Whee!  Actually deliver the signal.  */
-		err = handle_signal(signr, ka, &info, oldset, error);
+		err = handle_signal(regs, signr, ka, &info, oldset, error);
 		if(!err) return(1);
+	}
+
+	/* Did we come from a system call? */
+	if(PT_REGS_SYSCALL_NR(regs) >= 0){
+		/* Restart the system call - no handlers present */
+		if(PT_REGS_SYSCALL_RET(regs) == -ERESTARTNOHAND ||
+		   PT_REGS_SYSCALL_RET(regs) == -ERESTARTSYS ||
+		   PT_REGS_SYSCALL_RET(regs) == -ERESTARTNOINTR){
+			PT_REGS_ORIG_SYSCALL(regs) = PT_REGS_SYSCALL_NR(regs);
+			PT_REGS_RESTART_SYSCALL(regs);
+		}
 	}
 	return(0);
 }
 
 int do_signal(int error)
 {
-	return(kern_do_signal(NULL, error));
+	return(kern_do_signal(&current->thread.regs, NULL, error));
 }
 
 /*
@@ -287,7 +296,7 @@ int sys_sigsuspend(int history0, int history1, old_sigset_t mask)
 	while (1) {
 		current->state = TASK_INTERRUPTIBLE;
 		schedule();
-		if(kern_do_signal(&saveset, -EINTR))
+		if(kern_do_signal(&current->thread.regs, &saveset, -EINTR))
 			return(-EINTR);
 	}
 }
@@ -313,7 +322,7 @@ int sys_rt_sigsuspend(sigset_t *unewset, size_t sigsetsize)
 	while (1) {
 		current->state = TASK_INTERRUPTIBLE;
 		schedule();
-		if (kern_do_signal(&saveset, -EINTR))
+		if (kern_do_signal(&current->thread.regs, &saveset, -EINTR))
 			return(-EINTR);
 	}
 }

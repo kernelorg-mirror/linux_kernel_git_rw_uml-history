@@ -300,6 +300,11 @@ void finish_fork_handler(int sig)
 	set_user_mode(current, 1);
 }
 
+void *get_current(void)
+{
+	return(current);
+}
+
 /* This sigusr1 business works around a bug in gcc's -pg support.  
  * Normally a procedure's mcount call comes after esp has been copied to 
  * ebp and the new frame is constructed.  With procedures with no locals,
