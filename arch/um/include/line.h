@@ -7,8 +7,16 @@
 #define __LINE_H__
 
 #include "linux/list.h"
+#include "linux/tqueue.h"
 #include "asm/semaphore.h"
 #include "chan_user.h"
+
+struct line_driver {
+	int read_irq;
+	char *read_irq_name;
+	int write_irq;
+	char *write_irq_name;
+};
 
 struct line {
 	char *init_str;
@@ -21,11 +29,13 @@ struct line {
 	char *buffer;
 	char *head;
 	char *tail;
-	int write_irq;
 	int sigio;
+	struct tq_struct task;
+	struct line_driver *driver;
+	int have_irq;
 };
 
-#define LINE_INIT(str, irq) \
+#define LINE_INIT(str, d) \
 	{ init_str :	str, \
 	  init_pri :	INIT_STATIC, \
 	  chan_list : 	{ }, \
@@ -36,21 +46,22 @@ struct line {
 	  buffer :	NULL, \
 	  head :	NULL, \
 	  tail :	NULL, \
-	  write_irq :	irq, \
-	  sigio :	0 }
+	  sigio :	0, \
+ 	  driver :	d, \
+          have_irq :	0 }
  
 
 extern void line_interrupt(int irq, void *data, struct pt_regs *unused);
 extern void line_write_interrupt(int irq, void *data, struct pt_regs *unused);
-extern void line_close(struct line *lines, int n, int irq);
+extern void line_close(struct line *line);
 extern int line_open(struct line *lines, int n, struct tty_struct *tty, 
-		     int (*setup_irq)(int fd, int input, int output, 
-				      void *data),
 		     struct chan_opts *opts);
 extern void line_setup(struct line *lines, int num, char *init);
 extern int line_write(struct line *line, const char *buf, int len);
 extern int line_write_room(struct tty_struct *tty);
 extern char *add_xterm_umid(char *base);
+extern int line_setup_irq(int fd, int input, int output, void *data);
+extern void line_close_chan(struct line *line);
 
 #endif
 

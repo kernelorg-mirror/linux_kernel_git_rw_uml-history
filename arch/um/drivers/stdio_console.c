@@ -74,27 +74,20 @@ static struct chan_opts opts = {
 	raw:		1,
 };
 
-struct line vts[MAX_TTYS] = { LINE_INIT(CONFIG_CON_ZERO_CHAN, 
-					CONSOLE_WRITE_IRQ),
+static struct line_driver driver = {
+	read_irq :		CONSOLE_IRQ,
+	read_irq_name :		"console",
+	write_irq :		CONSOLE_WRITE_IRQ,
+	write_irq_name :	"console-write"
+};
+
+struct line vts[MAX_TTYS] = { LINE_INIT(CONFIG_CON_ZERO_CHAN, &driver),
 			      [ 1 ... MAX_TTYS - 1 ] = 
-			      LINE_INIT(CONFIG_CON_CHAN, CONSOLE_WRITE_IRQ) };
-
-static int setup_console_irq(int fd, int input, int output, void *data)
-{
-	int err = 0, flags = SA_INTERRUPT | SA_SHIRQ | SA_SAMPLE_RANDOM;
-
-	if(input) err = um_request_irq(CONSOLE_IRQ, fd, IRQ_READ, 
-				       line_interrupt, flags, "console", data);
-	if(err) return(err);
-	if(output) err = um_request_irq(CONSOLE_WRITE_IRQ, fd, IRQ_WRITE, 
-					line_write_interrupt, flags, 
-					"console-write", data);
-	return(err);
-}
+			      LINE_INIT(CONFIG_CON_CHAN, &driver) };
 
 static int open_console(int line, struct tty_struct *tty)
 {
-	return(line_open(vts, line, tty, setup_console_irq, &opts));
+	return(line_open(vts, line, tty, &opts));
 }
 
 static int con_open(struct tty_struct * tty, struct file * filp)
@@ -110,8 +103,8 @@ static int con_open(struct tty_struct * tty, struct file * filp)
 
 static void con_close(struct tty_struct * tty, struct file * filp)
 {
-	line_close(vts, minor(tty->device) - tty->driver.minor_start, 
-		   CONSOLE_IRQ);
+	int n = minor(tty->device) - tty->driver.minor_start;
+	line_close(&vts[n]);
 }
 
 static int con_write(struct tty_struct * tty, int from_user, 
@@ -244,9 +237,9 @@ static void console_exit(void)
 {
 	int i;
 
-	line_close(vts, 0, CONSOLE_IRQ);
+	line_close(&vts[0]);
 	for(i=0;i<sizeof(vts)/sizeof(vts[0]);i++){
-		close_chan(&vts[i].chan_list);
+		line_close_chan(&vts[i]);
 	}
 }
 

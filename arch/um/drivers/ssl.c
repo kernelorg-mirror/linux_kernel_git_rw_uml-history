@@ -47,21 +47,15 @@ static struct chan_opts opts = {
 	raw:		1,
 };
 
+static struct line_driver driver = {
+	read_irq :		SSL_IRQ,
+	read_irq_name :		"ssl",
+	write_irq :		SSL_WRITE_IRQ,
+	write_irq_name :	"ssl-write"
+};
+
 static struct line serial_lines[NR_PORTS] = 
-	{ [0 ... NR_PORTS - 1] = LINE_INIT(CONFIG_SSL_CHAN, SSL_WRITE_IRQ) };
-
-static int setup_ssl_irq(int fd, int input, int output, void *data)
-{
-	int err = 0, flags = SA_INTERRUPT | SA_SHIRQ | SA_SAMPLE_RANDOM;
-
-	if(input) err = um_request_irq(SSL_IRQ, fd, IRQ_READ, line_interrupt, 
-				       flags, "ssl", data);
-	if(err) return(err);
-	if(output) err = um_request_irq(SSL_WRITE_IRQ, fd, IRQ_WRITE, 
-					line_write_interrupt, flags, "ssl", 
-					data);
-	return(err);
-}
+	{ [0 ... NR_PORTS - 1] = LINE_INIT(CONFIG_SSL_CHAN, &driver) };
 
 int ssl_open(struct tty_struct *tty, struct file *filp)
 {
@@ -70,13 +64,14 @@ int ssl_open(struct tty_struct *tty, struct file *filp)
 	line = minor(tty->device) - tty->driver.minor_start;
 	if ((line < 0) || (line >= NR_PORTS))
 		return -ENODEV;
-	return(line_open(serial_lines, line, tty, setup_ssl_irq, &opts));
+	return(line_open(serial_lines, line, tty, &opts));
 }
 
 static void ssl_close(struct tty_struct *tty, struct file * filp)
 {
-	line_close(serial_lines, minor(tty->device) - tty->driver.minor_start,
-		   SSL_IRQ);
+	int n = minor(tty->device) - tty->driver.minor_start;
+
+	line_close(&serial_lines[n]);
 }
 
 static int ssl_write(struct tty_struct * tty, int from_user,
@@ -253,7 +248,7 @@ static void ssl_exit(void)
 	int i;
 
 	for(i=0;i<sizeof(serial_lines)/sizeof(serial_lines[0]);i++){
-		close_chan(&serial_lines[i].chan_list);
+		line_close_chan(&serial_lines[i]);
 	}
 }
 

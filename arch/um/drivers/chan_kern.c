@@ -15,6 +15,7 @@
 #include "kern.h"
 #include "irq_user.h"
 #include "sigio.h"
+#include "line.h"
 
 static void *not_configged_init(char *str, int device, struct chan_opts *opts)
 {
@@ -147,9 +148,7 @@ void chan_enable_winch(struct list_head *chans, void *line)
 	}
 }
 
-void enable_chan(struct list_head *chans, 
-		 int (*irq_setup)(int fd, int input, int output, void *data), 
-		 void *data)
+void enable_chan(struct list_head *chans, void *data)
 {
 	struct list_head *ele;
 	struct chan *chan;
@@ -158,20 +157,7 @@ void enable_chan(struct list_head *chans,
 		chan = list_entry(ele, struct chan, list);
 		if(!chan->opened) continue;
 
-		(*irq_setup)(chan->fd, chan->input, chan->output, data);
-	}
-}
-
-void disable_chan(struct list_head *chans, int irq, void *dev)
-{
-	struct list_head *ele;
-	struct chan *chan;
-
-	list_for_each(ele, chans){
-		chan = list_entry(ele, struct chan, list);
-		if(!chan->opened) continue;
-
-		if(chan->input) free_irq(irq, dev);
+		line_setup_irq(chan->fd, chan->input, chan->output, data);
 	}
 }
 
@@ -189,7 +175,6 @@ void close_chan(struct list_head *chans)
                 chan = list_entry(ele, struct chan, list);
 		if(chan->ops->close != NULL)
 			(*chan->ops->close)(chan->fd, chan->data);
-		free_irq_by_fd(chan->fd);
 		chan->opened = 0;
 	}
 }
@@ -407,7 +392,8 @@ int chan_out_fd(struct list_head *chans)
 	return(-1);
 }
 
-void chan_interrupt(struct list_head *chans, struct tty_struct *tty, int irq)
+void chan_interrupt(struct list_head *chans, struct tq_struct *task,
+		    struct tty_struct *tty, int irq, void *dev)
 {
 	struct list_head *ele, *next;
 	struct chan *chan;
@@ -418,6 +404,10 @@ void chan_interrupt(struct list_head *chans, struct tty_struct *tty, int irq)
 		chan = list_entry(ele, struct chan, list);
 		if(!chan->input || (chan->ops->read == NULL)) continue;
 		do {
+			if(tty->flip.count >= TTY_FLIPBUF_SIZE){
+				queue_task(task, &tq_timer);
+				goto out;
+			}
 			err = chan->ops->read(chan->fd, &c, chan->data);
 			if(err > 0) tty_receive_char(tty, c);
 		} while(err > 0);
@@ -425,7 +415,7 @@ void chan_interrupt(struct list_head *chans, struct tty_struct *tty, int irq)
 		if(err == -EIO){
 			if(chan->primary){
 				if(tty != NULL) tty_hangup(tty);
-				close_chan(chans);
+				line_close_chan(dev);
 				free_chan(chans);
 				return;
 			}
@@ -436,6 +426,7 @@ void chan_interrupt(struct list_head *chans, struct tty_struct *tty, int irq)
 			}
 		}
 	}
+ out:
 	if(tty) tty_flip_buffer_push(tty);
 }
 

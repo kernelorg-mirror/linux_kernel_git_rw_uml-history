@@ -19,7 +19,16 @@ void line_interrupt(int irq, void *data, struct pt_regs *unused)
 {
 	struct line *dev = data;
 
-	if(dev->count > 0) chan_interrupt(&dev->chan_list, dev->tty, irq);
+	if(dev->count > 0) 
+		chan_interrupt(&dev->chan_list, &dev->task, dev->tty, irq, 
+			       dev);
+}
+
+void line_timer_cb(void *arg)
+{
+	struct line *dev = arg;
+
+	line_interrupt(dev->driver->read_irq, dev, NULL);
 }
 
 void buffer_data(struct line *line, const char *buf, int len)
@@ -58,7 +67,7 @@ static int flush_buffer(struct line *line)
 	if(line->tail < line->head){
 		count = line->buffer + LINE_BUFSIZE - line->head;
 		n = write_chan(&line->chan_list, line->head, count,
-			       line->write_irq);
+			       line->driver->write_irq);
 		if(n < 0) return(n);
 		if(n == count) line->head = line->buffer;
 		else {
@@ -68,7 +77,8 @@ static int flush_buffer(struct line *line)
 	}
 
 	count = line->tail - line->head;
-	n = write_chan(&line->chan_list, line->head, count, line->write_irq);
+	n = write_chan(&line->chan_list, line->head, count, 
+		       line->driver->write_irq);
 	if(n < 0) return(n);
 
 	line->head += n;
@@ -88,7 +98,8 @@ int line_write(struct line *line, const char *buf, int len)
 		if(err <= 0) return(len);
 	}
 	else {
-		n = write_chan(&line->chan_list, buf, len, line->write_irq);
+		n = write_chan(&line->chan_list, buf, len, 
+			       line->driver->write_irq);
 		if(n < 0) return(n);
 		if(n < len) buffer_data(line, buf + n, len - n);
 	}
@@ -137,8 +148,34 @@ int line_write_room(struct tty_struct *tty)
 	return(n - 1);
 }
 
+int line_setup_irq(int fd, int input, int output, void *data)
+{
+	struct line *line = data;
+	struct line_driver *driver = line->driver;
+	int err = 0, flags = SA_INTERRUPT | SA_SHIRQ | SA_SAMPLE_RANDOM;
+
+	if(input) err = um_request_irq(driver->read_irq, fd, IRQ_READ, 
+				       line_interrupt, flags, 
+				       driver->read_irq_name, line);
+	if(err) return(err);
+	if(output) err = um_request_irq(driver->write_irq, fd, IRQ_WRITE, 
+					line_write_interrupt, flags, 
+					driver->write_irq_name, line);
+	line->have_irq = 1;
+	return(err);
+}
+
+void line_close_chan(struct line *line)
+{
+	close_chan(&line->chan_list);
+	if(!line->have_irq) return;
+
+	free_irq(line->driver->read_irq, line);
+	free_irq(line->driver->write_irq, line);
+	line->have_irq = 0;
+}
+
 int line_open(struct line *lines, int n, struct tty_struct *tty,
-	      int (*setup_irq)(int fd, int input, int output, void *data),
 	      struct chan_opts *opts)
 {
 	struct line *line = &lines[n];
@@ -156,8 +193,9 @@ int line_open(struct line *lines, int n, struct tty_struct *tty,
 			if(err) goto out;
 			err = open_chan(&line->chan_list);
 			if(err) goto out;
+			enable_chan(&line->chan_list, line);
 		}
-		enable_chan(&line->chan_list, setup_irq, line);
+		INIT_TQUEUE(&line->task, line_timer_cb, line);
 	}
 
 	if(!line->sigio){
@@ -178,13 +216,9 @@ int line_open(struct line *lines, int n, struct tty_struct *tty,
 	return(err);
 }
 
-void line_close(struct line *lines, int n, int irq)
+void line_close(struct line *line)
 {
-	struct line *line = &lines[n];
-
 	line->count--;
-	if(line->count == 0)
-		disable_chan(&line->chan_list, irq, line);
 
 	/* I don't like this, but I can't think of anything better.  What's
 	 * going on is that the tty is in the process of being closed for
@@ -217,14 +251,20 @@ void line_setup(struct line *lines, int num, char *init)
 			if(lines[i].init_pri <= INIT_ALL){
 				lines[i].init_pri = INIT_ALL;
 				if(!strcmp(init, "none")) lines[i].valid = 0;
-				else lines[i].init_str = init;
+				else {
+					lines[i].init_str = init;
+					lines[i].valid = 1;
+				}
 			}
 		}
 	}
 	else if(lines[n].init_pri <= INIT_ONE){
 		lines[n].init_pri = INIT_ONE;
 		if(!strcmp(init, "none")) lines[n].valid = 0;
-		else lines[n].init_str = init;
+		else {
+			lines[n].init_str = init;
+			lines[n].valid = 1;
+		}
 	}
 }
 
