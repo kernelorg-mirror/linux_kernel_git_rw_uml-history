@@ -61,6 +61,7 @@ extern void mconsole_sysrq(struct mc_request *req);
 extern void mconsole_cad(struct mc_request *req);
 extern int mconsole_create_listening_socket(void);
 extern int mconsole_get_request(int fd, struct mc_request *req);
+extern void mconsole_open_for_business(char *socket);
 
 #endif
 

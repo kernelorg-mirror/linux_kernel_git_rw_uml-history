@@ -19,6 +19,7 @@
 #include "mconsole.h"
 #include "mconsole_kern.h"
 #include "irq_user.h"
+#include "init.h"
 
 static int do_unlink_socket(struct notifier_block *notifier, 
 			    unsigned long what, void *data)
@@ -198,6 +199,8 @@ void mconsole_sysrq(struct mc_request *req)
 }
 #endif
 
+static char *notify_socket = NULL;
+
 int mconsole_init(void)
 {
 	int err;
@@ -218,12 +221,42 @@ int mconsole_init(void)
 		printk("Failed to get IRQ for management console\n");
 		return 1;
 	}
+
+	if(notify_socket != NULL)
+		notify_socket = uml_strdup(notify_socket);
 	
+	if(notify_socket != NULL)
+		mconsole_open_for_business(notify_socket);
+	else printk(KERN_ERR "mconsole_setup failed to strdup "
+		    "string\n");
+
 	printk("mconsole initialized on %s\n", mconsole_socket_name);
 	return 0;
 }
 
 __initcall(mconsole_init);
+
+#define NOTIFY "=notify:"
+
+static int mconsole_setup(char *str)
+{
+	if(!strncmp(str, NOTIFY, strlen(NOTIFY))){
+		str += strlen(NOTIFY);
+		notify_socket = str;
+	}
+	else printk(KERN_ERR "mconsole_setup : Unknown option - '%s'\n", str);
+	return(1);
+}
+
+__setup("mconsole", mconsole_setup);
+
+__uml_help(mconsole_setup,
+"mconsole=notify:<socket>\n"
+"    Requests that the mconsole driver send a message to the named Unix\n"
+"    socket containing the name of the mconsole socket.  This also serves\n"
+"    to notify outside processes when UML has booted far enough to respond\n"
+"    to mconsole requests.\n\n"
+);
 
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.
