@@ -15,7 +15,7 @@ struct chan {
 	unsigned int primary:1;
 	unsigned int input:1;
 	unsigned int output:1;
-	int opened;
+	unsigned int opened:1;
 	int fd;
 	enum chan_init_pri pri;
 	struct chan_ops *ops;
