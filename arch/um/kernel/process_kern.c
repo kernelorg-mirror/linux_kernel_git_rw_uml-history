@@ -70,7 +70,7 @@ void set_extern_pid(int task_pid, int pid)
 	task->thread.extern_pid = pid;
 }
 
-int set_user_thread(void *t, int on, int restore_state, int invert_sig_flag)
+int set_user_thread(void *t, int on)
 {
 	struct task_struct *task;
 	int ret;
@@ -80,8 +80,6 @@ int set_user_thread(void *t, int on, int restore_state, int invert_sig_flag)
 	if(on == task->thread.tracing) return(on);
 	ret = task->thread.tracing;
 	task->thread.request.op = on ? OP_TRACE_ON : OP_TRACE_OFF;
-	task->thread.request.u.tracing.invert_sig_flag = invert_sig_flag;
-	task->thread.restore_state = restore_state;
 	usr1_pid(getpid());
 	return(ret);
 }
@@ -113,7 +111,7 @@ static int new_thread_proc(void *t)
 	set_handler(SIGUSR1, syscall_handler, SA_NODEFER, SIGVTALRM, 
 		    SIGALRM, -1);
 	set_handler(SIGUSR2, process_stack_handler, SA_NODEFER, -1);
-	set_handler(SIGSEGV, segv_handler, 0, SIGVTALRM, SIGALRM, SIGUSR1, 
+	set_handler(SIGSEGV, sig_handler, 0, SIGVTALRM, SIGALRM, SIGUSR1, 
 		    SIGIO, -1);
 	set_handler(SIGTRAP, sig_handler, 0, SIGVTALRM, SIGALRM, SIGUSR1, 
 		    SIGIO, -1);
@@ -371,11 +369,8 @@ int do_proc_op(void *t, int proc_id)
 	op = thread->request.op;
 	switch(op){
 	case OP_NONE:
-		break;
 	case OP_TRACE_ON:
 	case OP_TRACE_OFF:
-		if(thread->request.u.tracing.invert_sig_flag)
-			thread->delivering_sig = !thread->delivering_sig;
 		break;
 	case OP_EXEC:
 		kern_finish_exec(task, thread->request.u.exec.ip,
@@ -613,6 +608,20 @@ struct sys_pt_regs *syscall_state(void *t, void **stack_out, int *size_out)
 	return(&task->thread.syscall_regs);
 }
 
+int get_repeat_syscall(void *t)
+{
+	struct task_struct *task;
+
+	if(t == NULL) task = current;
+	else task = t;
+	return(task->thread.repeat_syscall);
+}
+
+void set_repeat_syscall(int again)
+{
+	current->thread.repeat_syscall = again;
+}
+
 void save_altstack(void *t, unsigned long sp)
 {
 	struct task_struct *task;
@@ -678,35 +687,6 @@ int switching_modes(void *t)
 
 	task = t;
 	return(task->thread.request.op == OP_TRACE_OFF);
-}
-
-void set_checking_sigs(void *t, int val)
-{
-	struct task_struct *task;
-
-	if(!t) task = current;
-	else task = t;
-	task->thread.check_sigs = val;
-}
-
-int checking_sigs(void)
-{
-	int ret;
-
-	ret = current->thread.check_sigs;
-	return(ret);
-}
-
-int restore_state(void *t)
-{
-	int ret;
-	struct task_struct *task;
-
-	if(!t) task = current;
-	else task = t;
-	ret = task->thread.restore_state;
-	task->thread.restore_state = 0;
-	return(ret);
 }
 
 void enable_hlt(void)
@@ -849,13 +829,7 @@ void calc_sigframe_size(void)
 
 int user_context(unsigned long sp)
 {
-	return(((sp & (PAGE_MASK << 1)) != current->thread.kernel_stack) &&
-	       !current->thread.delivering_sig);
-}
-
-void set_signal_flag(int flag)
-{
-	current->thread.delivering_sig = flag;
+	return((sp & (PAGE_MASK << 1)) != current->thread.kernel_stack);
 }
 
 /*

@@ -43,7 +43,7 @@ static int signal_tramp(void *arg)
 	if(ptrace(PTRACE_TRACEME, 0, 0, 0) < 0)
 		panic("ptrace PTRACE_TRACEME failed");
 	signal(SIGUSR1, SIG_IGN);
-	signal(SIGSEGV, segv_handler);
+	signal(SIGSEGV, sig_handler);
 	set_timers(0);
 	set_cmdline("(idle thread)");
 	set_extern_pid(0, getpid());
@@ -79,7 +79,6 @@ int signal_index = 0;
 int nsignals = 0;
 int debug_trace = 0;
 extern int io_nsignals, io_count, intr_count;
-extern unsigned long _stext, _etext;
 
 extern void signal_usr1(int sig);
 
@@ -231,10 +230,6 @@ int signals(int (*init_proc)(void *), void *sp)
 							break;
 						}
 					}
-					else if(((void *) eip >= &_stext) && 
-						((void *) eip <= &_etext))
-						panic("I'm tracing myself "
-						      "and I can't get out");
 					continue;
 				}
 				break;
@@ -286,56 +281,56 @@ int signals(int (*init_proc)(void *), void *sp)
 
 int nsegfaults = 0;
 
-void segv_handler(int sig)
+void segv_handler(int sig, void *sc, int usermode)
 {
-	struct sigcontext_struct *sc;
+	struct sigcontext_struct *context = sc;
 	unsigned long new_ip;
-	int is_user, index;
+	int index;
 
-	sc = (struct sigcontext_struct *) (&sig + 1);
-	is_user = user_context(sc->esp_at_signal);
-	change_sig(SIGUSR1, 1);
-	unblock_signals();
-	if(is_user) fill_in_regs(process_state(NULL, NULL, NULL), sc);
 	lock_trap();
 	index = segfault_index++;
 	if(segfault_index == 1024) segfault_index = 0;
 	unlock_trap();
 	nsegfaults++;
-	segfault_record[index].address = SC_FAULT_ADDR(sc);
+	segfault_record[index].address = SC_FAULT_ADDR(context);
 	segfault_record[index].pid = getpid();
-	segfault_record[index].is_write = SC_FAULT_WRITE(sc);
-	segfault_record[index].sp = sc->esp_at_signal;
-	segfault_record[index].is_user = is_user;
-	new_ip = segv(SC_FAULT_ADDR(sc), sc->eip, SC_FAULT_WRITE(sc), 
-		      is_user);
-	if(new_ip != 0)	sc->eip = new_ip;
-	if(is_user) interrupt_end();
-	block_signals();
-	change_sig(SIGUSR1, 0);
-	set_user_thread(NULL, is_user, 0, 0);
+	segfault_record[index].is_write = SC_FAULT_WRITE(context);
+	segfault_record[index].sp = context->esp_at_signal;
+	segfault_record[index].is_user = usermode;
+	new_ip = segv(SC_FAULT_ADDR(context), context->eip, 
+		      SC_FAULT_WRITE(context), usermode);
+	if(new_ip != 0)	context->eip = new_ip;
 }
+
+static void (*handlers[])(int, void *, int) = {
+	[ SIGTRAP ] relay_signal,
+	[ SIGFPE ] relay_signal,
+	[ SIGSEGV] segv_handler,
+	[ SIGIO ] sigio_handler,
+	[ SIGVTALRM ] timer_handler,
+	[ SIGALRM ] timer_handler
+};
 
 void sig_handler(int sig)
 {
 	struct sigcontext_struct *sc;
-	int user_mode, restore = 0;
+	int user_mode, save_errno = errno;
 
 	sc = (struct sigcontext_struct *) (&sig + 1);
 	user_mode = user_context(sc->esp_at_signal);
 	change_sig(SIGUSR1, 1);
 	unblock_signals();
 	if(user_mode){
-		restore = 1;
-		fill_in_regs(process_state(NULL, NULL, NULL), &sig + 1);
+		fill_in_regs(process_state(NULL, NULL, NULL), sc);
 	}
-	deliver_sig(sig);
+	(*handlers[sig])(sig, sc, user_mode);
 	if(user_mode){
 		interrupt_end();
 		block_signals();
 	}
 	change_sig(SIGUSR1, 0);
-	set_user_thread(NULL, user_mode, restore, 0);
+	set_user_thread(NULL, user_mode);
+	errno = save_errno;
 }
 
 /*

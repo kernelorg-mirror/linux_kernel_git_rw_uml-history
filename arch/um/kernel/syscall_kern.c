@@ -333,90 +333,20 @@ int sys_sigaltstack(const stack_t *uss, stack_t *uoss)
 
 int nsyscalls = 0;
 
-long execute_syscall(int syscall, unsigned long *args)
+long execute_syscall(struct sys_pt_regs regs)
 {
 	long res;
+	int syscall;
 
 	current->thread.nsyscalls++;
 	nsyscalls++;
+	syscall = UM_SYSCALL_NR(&regs);
 	if(syscall == -1)
 		panic("syscall thread activated without a system call");
 	if((syscall >= NR_syscalls) || (syscall < 0))
 		return(-ENOSYS);
-	res = (*sys_call_table[syscall])(args[0], args[1], args[2], args[3], 
-					 args[4], args[5]);
+	res = (*sys_call_table[syscall])(regs);
 	return(res);
-}
-
-void store_syscall(void *t, int syscall, unsigned long arg1, 
-		   unsigned long arg2, unsigned long arg3, unsigned long arg4, 
-		   unsigned long arg5, unsigned long arg6)
-{
-	struct task_struct *task;
-
-	if(t == NULL) task = current;
-	else task = t;
-	task->thread.syscall.id = syscall;
-	task->thread.syscall.args[0] = arg1;
-	task->thread.syscall.args[1] = arg2;
-	task->thread.syscall.args[2] = arg3;
-	task->thread.syscall.args[3] = arg4;
-	task->thread.syscall.args[4] = arg5;
-	task->thread.syscall.args[5] = arg6;
-}
-
-void set_syscall_result(void *t, int result, int again)
-{
-	struct task_struct *task;
-
-	if(t == NULL) task = current;
-	else task = t;
-	if(task->thread.syscall.have_result)
-		panic("Already have result in set_syscall_result");
-	task->thread.syscall.result = result;
-	task->thread.syscall.again = again;
-	task->thread.syscall.have_result = 1;
-}
-
-int have_syscall_result(void *t, long *result_out, int *again_out)
-{
-	struct task_struct *task;
-
-	task = t;
-	if(task->thread.syscall.have_result){
-		task->thread.syscall.have_result = 0;
-		if(result_out) *result_out = task->thread.syscall.result;
-		if(again_out) *again_out = task->thread.syscall.again;
-		return(1);
-	}
-	else return(0);
-}
-
-void set_have_result(void *t)
-{
-	struct task_struct *task;
-
-	if(t == NULL) task = current;
-	else task = t;
-	task->thread.syscall.have_result = 1;
-}
-
-int current_syscall(void *t, unsigned long *args_out, int *again_out, 
-		    long *result_out)
-{
-	struct task_struct *task;
-
-	if(t == NULL) task = current;
-	else task = t;
-	args_out[0] = task->thread.syscall.args[0];
-	args_out[1] = task->thread.syscall.args[1];
-	args_out[2] = task->thread.syscall.args[2];
-	args_out[3] = task->thread.syscall.args[3];
-	args_out[4] = task->thread.syscall.args[4];
-	args_out[5] = task->thread.syscall.args[5];
-	if(again_out) *again_out = task->thread.syscall.again;
-	if(result_out) *result_out = task->thread.syscall.result;
-	return(task->thread.syscall.id);
 }
 
 spinlock_t syscall_lock = SPIN_LOCK_UNLOCKED;

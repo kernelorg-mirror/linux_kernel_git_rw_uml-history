@@ -58,30 +58,6 @@ int copy_siginfo_to_user(siginfo_t *to, siginfo_t *from)
 
 #define _BLOCKABLE (~(_S(SIGKILL) | _S(SIGSTOP)))
 
-int deliver_signals(void *t, int altstack)
-{
-	struct task_struct *task;
-	unsigned long handler;
-	int signal;
-
-	task = t;
-	if(task->thread.npending == 0) panic("No signals in deliver_signals");
-	if(altstack != (task->thread.signal.sp != 0)) return(0);
-	signal = task->thread.signal.signal;
-	handler = task->thread.signal.handler;
-	task->thread.npending = 0;
-	if(handler == 0) panic("NULL signal handler");
-	change_sig(SIGUSR1, 1);
-	signal_handler(task, handler, signal);
-	change_sig(SIGUSR1, 0);
-	sigdelsetmask(&task->thread.saved_sigs, ~_BLOCKABLE);
-	spin_lock_irq(&task->sigmask_lock);
-	task->blocked = task->thread.saved_sigs;
-	recalc_sigpending(task);
-	spin_unlock_irq(&task->sigmask_lock);  
-	return(1);
-}
-
 /*
  * OK, we're invoking a handler
  */	
@@ -323,6 +299,48 @@ sys_rt_sigsuspend(sigset_t *unewset, size_t sigsetsize)
 		if (kern_do_signal(current, &saveset, NULL, NULL))
 			return -EINTR;
 	}
+}
+
+void signal_deliverer(void)
+{
+	struct task_struct *task;
+	struct sys_pt_regs regs;
+	sigset_t sigs;
+	unsigned long handler;
+	int repeat, signal;
+
+#ifdef __SMP__
+#error signal_deliverer needs some SMP work
+#else
+	task = current;
+#endif
+	regs = task->thread.process_regs;
+	repeat = task->thread.repeat_syscall;
+	sigs = task->thread.saved_sigs;
+	signal = task->thread.signal.signal;
+	handler = task->thread.signal.handler;
+	task->thread.npending = 0;
+	signal_handler(task, handler, signal);
+	task->thread.process_regs = regs;
+	task->thread.repeat_syscall = repeat;
+	task->thread.saved_sigs = sigs;
+}
+
+void set_sigreturn_syscall(int syscall)
+{
+	current->thread.sigreturn_syscall = syscall;
+}
+
+int sys_sigreturn(struct sys_pt_regs regs)
+{
+	sigdelsetmask(&current->thread.saved_sigs, ~_BLOCKABLE);
+	spin_lock_irq(&current->sigmask_lock);
+	current->blocked = current->thread.saved_sigs;
+	recalc_sigpending(current);
+	spin_unlock_irq(&current->sigmask_lock);
+	UM_SYSCALL_NR(&current->thread.process_regs) = 
+		current->thread.sigreturn_syscall;
+	return(UM_SYSCALL_RET(&regs));
 }
 
 /*

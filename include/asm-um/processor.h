@@ -40,19 +40,11 @@ struct thread_struct {
 	int altstack_size;
 	unsigned long cr2;
 	int err;
-	int check_sigs;
-	int restore_state;
+	int repeat_syscall;
 	int mm_changes;
 	void *fault_addr;
 	void *brk;
-	int delivering_sig;
-	struct {
-		int id;
-		unsigned long args[6];
-		int have_result;
-		int result;
-		int again;
-	} syscall;
+	int sigreturn_syscall;
 	struct {
 		int op;
 		union {
@@ -87,9 +79,6 @@ struct thread_struct {
 				void (*proc)(void *);
 				void *arg;
 			} cb;
-			struct {
-				int invert_sig_flag;
-			} tracing;
 		} u;
 	} request;
 };
@@ -102,11 +91,36 @@ struct thread_struct {
 { &init_mm, 0, 0, NULL, PAGE_SHARED, VM_READ | VM_WRITE | VM_EXEC, 1, NULL, \
     NULL }
 
-#define INIT_THREAD { -1, 0, 0, 0, NULL, 0, \
-                      { 0, 0, 0 }, 0, { { 0 } }, 0, \
-                      EMPTY_REGS, EMPTY_REGS, EMPTY_REGS, NULL, 0, 0, 0, 0, \
-                      0, 0, NULL, NULL, 0, \
-                      { -1, { [ 0 ... 5 ] = -1 }, 0, -1, 0 }, { 0 } }
+#define INIT_THREAD \
+{ \
+	extern_pid:	-1, \
+	tracing:	0, \
+	forking:	0, \
+	kernel_stack:	0, \
+	real_mm:	NULL, \
+	starting_exec:	0, \
+	signal: { \
+		signal: 0, \
+		sp:	0, \
+		handler:0 \
+	}, \
+	npending:	0, \
+        saved_sigs:     { { 0 } }, \
+	nsyscalls:	0, \
+        process_regs:   EMPTY_REGS, \
+	syscall_regs:	EMPTY_REGS, \
+	altstack_regs:	EMPTY_REGS, \
+	altstack:	NULL, \
+	altstack_size:	0, \
+	cr2:		0, \
+	err:		0, \
+	repeat_syscall:	0, \
+        mm_changes:     0, \
+	fault_addr:	NULL, \
+	brk:		NULL, \
+	sigreturn_syscall: 0, \
+	request:	{ 0 } \
+}
 
 #define THREAD_SIZE (2*PAGE_SIZE)
 

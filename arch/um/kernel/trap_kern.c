@@ -107,7 +107,7 @@ unsigned long segv(unsigned long address, unsigned long ip, int is_write,
 	return(0);
 }
 
-void deliver_sig(int sig)
+void relay_signal(int sig, void *sc, int usermode)
 {
 	force_sig(sig, current);
 }

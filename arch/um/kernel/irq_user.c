@@ -28,19 +28,13 @@ static struct irq_fd *active_fds = NULL;
 static fd_set active_fd_mask;
 static int max_fd = -1;
 
-void sigio_handler(int sig)
+void sigio_handler(int sig, void *sc, int usermode)
 {
-	struct sigcontext_struct *sc;
 	struct irq_fd *irq_fd, *next;
 	struct timeval tv;
 	fd_set fds;
-	int i, n, user_mode, save_errno, fd;
+	int i, n, fd;
 
-	sc = (struct sigcontext_struct *) (&sig + 1);
-	user_mode = user_context(sc->esp_at_signal);
-	save_errno = errno;
-	change_sig(SIGUSR1, 1);
-	if(user_mode) fill_in_regs(process_state(NULL, NULL, NULL), sc);
 	fds = active_fd_mask;
 	while(1){
 		tv.tv_sec = 0;
@@ -61,19 +55,12 @@ void sigio_handler(int sig)
 			next = irq_fd->next;
 			fd = irq_fd->fd;
 			if(FD_ISSET(irq_fd->fd, &fds)){
-				do_IRQ(irq_fd->irq, user_mode);
+				do_IRQ(irq_fd->irq, usermode);
 				if(!FD_ISSET(fd, &active_fd_mask)) 
 					FD_CLR(fd, &fds);
 			}
 		}
 	}
-	if(user_mode){
-		interrupt_end();
-		block_signals();
-	}
-	change_sig(SIGUSR1, 0);
-	set_user_thread(NULL, user_mode, 0, 0);
-	errno = save_errno;
 }
 
 int activate_fd(int irq, int fd, void *dev_id)
@@ -158,9 +145,9 @@ void init_irq_signals(int on_sigstack)
 	int flags;
 
 	flags = on_sigstack ? SA_ONSTACK : 0;
-	set_handler(SIGVTALRM, timer_handler, flags, SIGUSR1, SIGVTALRM, 
+	set_handler(SIGVTALRM, sig_handler, flags, SIGUSR1, SIGVTALRM, 
 		    SIGALRM, SIGIO, SIGUSR2, -1);
-	set_handler(SIGIO, sigio_handler, flags, SIGUSR1, SIGVTALRM, SIGIO,
+	set_handler(SIGIO, sig_handler, flags, SIGUSR1, SIGVTALRM, SIGIO,
 		    SIGALRM, SIGUSR2, -1);
 }
 

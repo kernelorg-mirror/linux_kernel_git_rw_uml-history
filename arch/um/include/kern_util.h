@@ -6,6 +6,8 @@
 #ifndef __KERN_UTIL_H__
 #define __KERN_UTIL_H__
 
+#include "sysdep/ptrace.h"
+
 #define x(s) #s
 #define xx(s) x(s)
 
@@ -17,13 +19,13 @@ extern int ncpus;
 extern char *linux_prog;
 extern char *gdb_init;
 
-typedef long syscall_handler_t(int, int, int, int, int, int);
+typedef long syscall_handler_t(struct sys_pt_regs regs);
 extern syscall_handler_t *sys_call_table[];
 
 extern int kernel_fork(unsigned long flags, int (*fn)(void *), void * arg);
 extern unsigned long stack_sp(unsigned long page);
 extern int kernel_thread_proc(void *data);
-extern long execute_syscall(int syscall, unsigned long *args);
+extern long execute_syscall(struct sys_pt_regs regs);
 extern void syscall_segv(int sig);
 extern int current_pid(void *t);
 extern void do_bh(void);
@@ -31,19 +33,11 @@ extern void set_extern_pid(int task_pid, int pid);
 extern unsigned long alloc_stack(void);
 extern int do_signal(void *t, unsigned long *error, int *again_out);
 extern int current_external_pid(void);
-extern void store_syscall(void *t, int syscall, unsigned long arg1, 
-			  unsigned long arg2, unsigned long arg3,
-			  unsigned long arg4, unsigned long arg5,
-			  unsigned long arg6);
-extern int current_syscall(void *t, unsigned long *args_out, int *again_out,
-			   long *result_out);
 extern int is_stack_fault(unsigned long sp);
 extern unsigned long segv(unsigned long address, unsigned long ip, 
 			  int is_write, int is_user);
-extern int set_user_thread(void *task, int on, int restore_state, 
-			   int invert_sig_flag);
+extern int set_user_thread(void *task, int on);
 extern void syscall_ready(void);
-extern void set_syscall_result(void *t, int result, int again);
 extern void set_tracing(void *t, int tracing);
 extern int is_tracing(void *task);
 extern int segv_syscall(void);
@@ -62,13 +56,13 @@ extern char *current_comm(void);
 extern int sys_execve(char *file, char **argv, char **env);
 extern void *current_sigstack(void *t);
 extern char *current_cmd(void);
-extern void timer_handler(int signal);
+extern void timer_handler(int sig, void *sc, int usermode);
 extern int set_signals(int enable);
 extern void force_sigbus(void);
 extern int pid_to_processor_id(int pid);
 extern void block_signals(void);
 extern void unblock_signals(void);
-extern int deliver_signals(void *t, int altstack);
+extern void deliver_signals(void *t);
 extern void lock_syscall(void);
 extern void unlock_syscall(void);
 extern void lock_trap(void);
@@ -93,10 +87,6 @@ extern struct sys_pt_regs *altstack_state(void *t, void **stack_out,
 					  int *size_out);
 extern int hz(void);
 extern int switching_modes(void *t);
-extern void set_checking_sigs(void *t, int val);
-extern int checking_sigs(void);
-extern void set_have_result(void *t);
-extern int restore_state(void *t);
 extern void idle_timer(void);
 extern unsigned int do_IRQ(int irq, int user_mode);
 extern int external_pid(void *t);
@@ -111,7 +101,7 @@ extern void child_signal(int pid, int status);
 extern int init_ptrace_proxy(int idle_pid, int startup, int stop);
 extern void add_process_vmas(void);
 extern void check_stack_overflow(void *ptr);
-extern void deliver_sig(int sig);
+extern void relay_signal(int sig, void *sc, int usermode);
 extern int singlestepping(void *t);
 extern void not_implemented(void);
 extern void setup_kernel_stack(void);
@@ -119,8 +109,11 @@ extern void set_syscall_regs(void *t);
 extern void calc_sigframe_size(void);
 extern void finish_fork_handler(int sig);
 extern int user_context(unsigned long sp);
-extern void set_signal_flag(int flag);
-extern void timer_irq(int user_mode, void *sc);
+extern void timer_irq(int user_mode);
+extern void signal_deliverer(void);
+extern void set_repeat_syscall(int again);
+extern int get_repeat_syscall(void *t);
+extern void set_sigreturn_syscall(int syscall);
 #endif
 
 /*

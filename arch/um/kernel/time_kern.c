@@ -24,9 +24,8 @@ int hz(void)
 	return(HZ);
 }
 
-void timer_irq(int user_mode, void *sc)
+void timer_irq(int user_mode)
 {
-	if(user_mode) fill_in_regs(&current->thread.process_regs, sc);
 	do_IRQ(TIMER_IRQ, user_mode);
 }
 

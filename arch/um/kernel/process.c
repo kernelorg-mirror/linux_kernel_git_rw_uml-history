@@ -46,22 +46,6 @@ void cont_pid(int pid)
 	kill(pid, SIGCONT);
 }
 
-void signal_handler(void *task, unsigned long h, int sig)
-{
-	void (*handler)(int, struct sigcontext);
-	struct sigcontext sc;
-	void *regs;
-	unsigned long cr2;
-	int err;
-
-	regs = process_state(task, &cr2, &err);
-	fill_in_sigcontext(&sc, regs, cr2, err);
-	handler = (void (*)(int, struct sigcontext)) h;
-	set_user_thread(task, 1, 0, 1);
-	(*handler)(sig, sc);
-	set_user_thread(task, 0, 0, 1);
-}
-
 void set_sigstack(void *sig_stack)
 {
 	stack_t stack;
@@ -95,7 +79,7 @@ static int trampoline(void *sig_stack)
 {
 	block_signals();
 	set_sigstack(sig_stack);
-	set_handler(SIGSEGV, segv_handler, SA_ONSTACK, SIGVTALRM, SIGUSR1, 
+	set_handler(SIGSEGV, sig_handler, SA_ONSTACK, SIGVTALRM, SIGUSR1, 
 		    SIGALRM, SIGIO, -1);
 	set_handler(SIGTRAP, sig_handler, SA_ONSTACK, SIGVTALRM, SIGUSR1, 
 		    SIGALRM, SIGIO, -1);
@@ -150,6 +134,20 @@ void usr1_and_wait(int pid)
 	usr1_pid(pid);
 	sigsuspend(&old_mask);
 	sigprocmask(SIG_SETMASK, &old_mask, NULL);
+}
+
+void signal_handler(void *task, unsigned long h, int sig)
+{
+	void (*handler)(int, struct sigcontext);
+	struct sigcontext sc;
+	void *regs;
+	unsigned long cr2;
+	int err;
+
+	regs = process_state(task, &cr2, &err);
+	fill_in_sigcontext(&sc, regs, cr2, err);
+	handler = (void (*)(int, struct sigcontext)) h;
+	(*handler)(sig, sc);
 }
 
 void (*set_signal_handler(int sig, void (*new_handler)(int)))(int)
@@ -244,24 +242,24 @@ int get_one_stack(char **stack_out, struct sys_pt_regs *regs_out)
 	if((stack = mmap(NULL, page_size(), 
 			 PROT_READ | PROT_WRITE | PROT_EXEC,
 			 MAP_PRIVATE | MAP_ANONYMOUS, -1, 0)) == MAP_FAILED){
-		perror("setup_kernel_stack : couldn't mmap stack");
+		perror("get_one_stack : couldn't mmap stack");
 		exit(1);		
 	}
 	sp = stack_sp((unsigned long) stack);
 	pid = clone(syscall_handler, (void *) sp, SIGCHLD, NULL);
 	if(pid < 0){
-		perror("setup_kernel_stack : couldn't start thread");
+		perror("get_one_stack : couldn't start thread");
 		exit(1);
 	}
 	if(ptrace(PTRACE_ATTACH, pid, 0, 0) < 0){
-		perror("setup_kernel_stack : couldn't attach to child");
+		perror("get_one_stack : couldn't attach to child");
 		exit(1);
 	}
 	wait_for_stop(pid, SIGSTOP, PTRACE_CONT);
 	ptrace(PTRACE_CONT, pid, 0, 0);
 	wait_for_stop(pid, SIGSTOP, PTRACE_CONT);
 	if(ptrace(PTRACE_GETREGS, pid, 0, regs_out) < 0){
-		perror("setup_kernel_stack : couldn't get registers");
+		perror("get_one_stack : couldn't get registers");
 		exit(1);
 	}
 	sp = regs_out->regs[UESP];

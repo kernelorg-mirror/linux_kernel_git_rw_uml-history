@@ -12,15 +12,17 @@ struct sys_pt_regs {
 
 #define EMPTY_REGS { { [ 0 ... 16 ] = 0 } }
 
-#define UM_SYSCALL_RET(r) ((r)->regs[EAX])
-#define UM_SP(r) ((r)->regs[UESP])
-#define UM_SYSCALL_NR(r) ((r)->regs[ORIG_EAX])
-#define UM_SYSCALL_ARG1(r) ((r)->regs[EBX])
-#define UM_SYSCALL_ARG2(r) ((r)->regs[ECX])
-#define UM_SYSCALL_ARG3(r) ((r)->regs[EDX])
-#define UM_SYSCALL_ARG4(r) ((r)->regs[ESI])
-#define UM_SYSCALL_ARG5(r) ((r)->regs[EDI])
-#define UM_SYSCALL_ARG6(r) ((r)->regs[EBP])
+#define UM_REG(r, n) ((r)->regs[n])
+
+#define UM_SYSCALL_RET(r) UM_REG(r, EAX)
+#define UM_SP(r) UM_REG(r, UESP)
+#define UM_SYSCALL_NR(r) UM_REG(r, ORIG_EAX)
+#define UM_SYSCALL_ARG1(r) UM_REG(r, EBX)
+#define UM_SYSCALL_ARG2(r) UM_REG(r, ECX)
+#define UM_SYSCALL_ARG3(r) UM_REG(r, EDX)
+#define UM_SYSCALL_ARG4(r) UM_REG(r, ESI)
+#define UM_SYSCALL_ARG5(r) UM_REG(r, EDI)
+#define UM_SYSCALL_ARG6(r) UM_REG(r, EBP)
 
 #define UM_SYSCALL_NR_OFFSET (ORIG_EAX * sizeof(long))
 #define UM_SP_OFFSET (UESP * sizeof(long))

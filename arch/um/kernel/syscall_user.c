@@ -38,82 +38,51 @@ struct {
 
 int syscall_index = 0;
 
-static void signal_deliverer(int altstack)
-{
-	void *task;
-	unsigned long args[6], regs[17];
-	long result;
-	int syscall, again, have_result;
-
-#ifdef __SMP__
-	task = cpu_tasks[pid_to_processor_id(getpid())].task;
-#else
-	task = get_current_task();
-#endif
-	have_result = have_syscall_result(task, NULL, NULL);
-	syscall = current_syscall(task, args, &again, &result);
-	memcpy(regs, process_state(task, NULL, NULL), sizeof(regs));
-	if(deliver_signals(task, altstack)) set_checking_sigs(task, 1);
-	store_syscall(task, syscall, args[0], args[1], args[2], 
-		      args[3], args[4], args[5]);
-	if(have_result) set_syscall_result(task, result, again);
-	memcpy(process_state(task, NULL, NULL), regs, sizeof(regs));
-	set_user_thread(task, 1, 0, 0);
-}
-
 void process_stack_handler(int sig)
 {
-	signal_deliverer(0);
+	signal_deliverer();
 }
 
 int alt_stack_handler(void *arg)
 {
 	ptrace(PTRACE_TRACEME, 0, 0, 0);
 	kill(getpid(), SIGSTOP);
-	signal_deliverer(1);
+	signal_deliverer();
 	return(0);
 }
 
 void syscall_handler(int unused)
 {
 	struct sys_pt_regs *regs;
-	unsigned long args[6];
 	long result;
 	int index, syscall, again;
 
 	kill(getpid(), SIGSTOP);
-	if(checking_sigs()){
-		set_checking_sigs(NULL, 0);
-		do_signal(NULL, NULL, NULL);
-		set_user_thread(NULL, 1, 1, 0);
-		printk("pid = %d\n", getpid());
-		panic("Aggghhh!!!");
-	}
 	syscall_trace();
 	lock_syscall();
 	if(syscall_index == 1024) syscall_index = 0;
 	index = syscall_index;
 	syscall_index++;
 	unlock_syscall();
-	syscall = current_syscall(NULL, args, NULL, NULL);
-	syscall_record[index].syscall = syscall;
+	regs = process_state(NULL, NULL, NULL);
+	syscall = UM_SYSCALL_NR(regs);
+	syscall_record[index].syscall = UM_SYSCALL_NR(regs);
 	syscall_record[index].pid = current_pid(NULL);
 	syscall_record[index].result = 0xdeadbeef;
 	gettimeofday(&syscall_record[index].start, NULL);
-	result = execute_syscall(syscall, args);
+	result = execute_syscall(*regs);
 	again = 0;
 	if((result == -ERESTARTNOHAND) || (result == -ERESTARTSYS) || 
 	   (result == -ERESTARTNOINTR))
 		do_signal(NULL, &result, &again);
-	regs = process_state(NULL, NULL, NULL);
 	UM_SYSCALL_RET(regs) = result;
+	set_repeat_syscall(again);
 	syscall_trace();
 	syscall_record[index].result = UM_SYSCALL_RET(regs);
 	gettimeofday(&syscall_record[index].end, NULL);
 	ret_from_sys_call(NULL);
-	set_syscall_result(NULL, UM_SYSCALL_RET(regs), again);
 	if(have_signals(NULL, 0)) probe_stack(UM_SP(regs));
-	set_user_thread(NULL, 1, 1, 0);
+	set_user_thread(NULL, 1);
 }
 
 int exit_kernel(int pid, void *task, int *signal_out)
@@ -121,36 +90,25 @@ int exit_kernel(int pid, void *task, int *signal_out)
 	void *stack;
 	struct sys_pt_regs *regs;
 	unsigned long sp;
-	long result;
-	int tracing, finishing_syscall, again, n;
+	int tracing, again, n;
 
 	tracing = 1;
 	*signal_out = 0;
-	again = 0;
-	set_signal_flag(0);
+	again = get_repeat_syscall(task);
+	set_repeat_syscall(0);
 	regs = process_state(task, NULL, NULL);
-	finishing_syscall = have_syscall_result(task, &result, &again);
-	if(finishing_syscall != 0)
-		UM_SYSCALL_RET(regs) = result;
-	if(restore_state(NULL)){
-		if(ptrace(PTRACE_SETREGS, pid, 0, regs) < 0)
-			panic("Couldn't restore registers");
-	}
-	if(have_signals(task, 0)){
-		set_signal_flag(1);
+	if(ptrace(PTRACE_SETREGS, pid, 0, regs) < 0)
+		panic("Couldn't restore registers");
+	if(have_signals(task, 0))
 		*signal_out = SIGUSR2;
-		tracing = 0;
-	}
 	else if(have_signals(task, 1)){
 		regs = altstack_state(task, &stack, &n);
 		if(ptrace(PTRACE_SETREGS, pid, 0, regs) < 0)
 			panic("Couldn't set alternate stack state");
 		sp = um_virt_to_phys(task, UM_SP(regs));
 		memcpy((void *) sp, stack, n);
-		set_signal_flag(1);
-		tracing = 0;
 	}
-	else if(checking_sigs() || again){
+	else if(again){
 		regs = syscall_state(task, &stack, &n);
 		if(ptrace(PTRACE_SETREGS, pid, 0, regs) < 0)
 			panic("Couldn't restart system call");
@@ -159,6 +117,8 @@ int exit_kernel(int pid, void *task, int *signal_out)
 	}
 	return(tracing);
 }
+
+extern unsigned long _stext, _etext;
 
 int do_syscall(void *task, int pid)
 {
@@ -171,22 +131,17 @@ int do_syscall(void *task, int pid)
 
 	syscall = UM_SYSCALL_NR(&proc_regs);
 	if(syscall < 1) return(0);
+	
+	if((syscall != __NR_sigreturn) &&
+	   ((unsigned long *) proc_regs.regs[EIP] >= &_stext) && 
+	   ((unsigned long *) proc_regs.regs[EIP] <= &_etext))
+		panic("I'm tracing myself and I can't get out");
 	regs = process_state(task, NULL, NULL);
-	*regs = proc_regs;
 	if(syscall == __NR_sigreturn){
-		if(ptrace(PTRACE_SYSCALL, pid, 0, 0) < 0)
-			panic("do_syscall : Couldn't continue past "
-			      "sigreturn call");
-		wait_for_stop(pid, SIGTRAP, PTRACE_CONT);
-		if(ptrace(PTRACE_SYSCALL, pid, 0, 0) < 0)
-			panic("do_syscall : Couldn't continue past "
-			      "sigreturn return");
-		return(1);
+		set_sigreturn_syscall(UM_SYSCALL_NR(regs));
+		UM_SYSCALL_NR(regs) = __NR_sigreturn;
 	}
-	store_syscall(task, syscall, UM_SYSCALL_ARG1(regs), 
-		      UM_SYSCALL_ARG2(regs), UM_SYSCALL_ARG3(regs), 
-		      UM_SYSCALL_ARG4(regs), UM_SYSCALL_ARG5(regs), 
-		      UM_SYSCALL_ARG6(regs));
+	else *regs = proc_regs;
 	set_tracing(task, 0);
 	regs = syscall_state(task, &stack, &n);
 	if(ptrace(PTRACE_SETREGS, pid, 0, regs) < 0)

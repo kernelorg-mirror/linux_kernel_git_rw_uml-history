@@ -79,7 +79,6 @@ extern void cont_pid(int pid);
 extern int __personality(int);
 extern void signal_handler(void *task, unsigned long handler, int sig);
 extern void syscall_handler(int unused);
-extern int have_syscall_result(void *t, long *result_out, int *again_out);
 extern int do_syscall(void *task, int pid);
 extern int wait_for_stop(int pid, int sig, int cont_type);
 extern void *add_signal_handler(int sig, void (*handler)(int));
@@ -114,7 +113,6 @@ extern void process_stack_handler(int sig);
 extern int get_pty(void);
 extern void save_signal_state(int *sig_ptr);
 extern void change_sig(int signal, int on);
-extern void segv_handler(int sig);
 extern void fill_in_regs(struct sys_pt_regs *regs, void *sc);
 extern void fill_in_sigcontext(void *sc, struct sys_pt_regs *regs,
 			       unsigned long cr2, int err);
@@ -136,6 +134,7 @@ extern void sig_handler(int sig);
 extern void setup_machinename(char *machine_out);
 extern void setup_hostinfo(void);
 extern void add_arg(char *cmd_line, char *arg);
+extern void sigio_handler(int sig, void *sc, int usermode);
 #endif
 
 /*

@@ -123,7 +123,7 @@ extern syscall_handler_t sys_swapoff;
 extern syscall_handler_t sys_sysinfo;
 extern syscall_handler_t sys_ipc;
 extern syscall_handler_t sys_fsync;
-extern syscall_handler_t sys_ni_syscall;
+extern syscall_handler_t sys_sigreturn;
 extern syscall_handler_t sys_clone;
 extern syscall_handler_t sys_setdomainname;
 extern syscall_handler_t sys_newuname;
@@ -352,7 +352,7 @@ syscall_handler_t *sys_call_table[] = {
 	[ __NR_sysinfo ] = sys_sysinfo,
 	[ __NR_ipc ] = sys_ipc,
 	[ __NR_fsync ] = sys_fsync,
-	[ __NR_sigreturn ] = sys_ni_syscall,
+	[ __NR_sigreturn ] = sys_sigreturn,
 	[ __NR_clone ] = sys_clone,
 	[ __NR_setdomainname ] = sys_setdomainname,
 	[ __NR_uname ] = sys_newuname,
