@@ -57,6 +57,8 @@ static __init void do_uml_initcalls(void)
 	}
 }
 
+extern int uml_exitcode;
+
 int main(int argc, char **argv, char **envp)
 {
 	sigset_t mask;
@@ -124,7 +126,7 @@ int main(int argc, char **argv, char **envp)
 		ret = 1;
 	}
 	printf("\n");
-	return(ret);
+	return(uml_exitcode);
 }
 
 int allocating_monbuf = 0;
