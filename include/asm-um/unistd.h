@@ -52,7 +52,7 @@ static inline long close(unsigned int fd)
 static inline int execve(const char *filename, char *const argv[], 
 			 char *const envp[])
 {
-	return um_execve(filename, argv, envp);
+	KERNEL_CALL(int, um_execve, filename, argv, envp);
 }
 
 static inline long waitpid(pid_t pid, unsigned int *status, int options)
