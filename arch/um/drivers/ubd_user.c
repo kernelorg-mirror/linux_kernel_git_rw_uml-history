@@ -363,12 +363,20 @@ int create_cow_file(char *cow_file, char *backing_file, int sectorsize,
 
 int read_ubd_fs(int fd, void *buffer, int len)
 {
-	return(read(fd, buffer, len));
+	int n;
+
+	n = read(fd, buffer, len);
+	if(n < 0) return(-errno);
+	else return(n);
 }
 
 int write_ubd_fs(int fd, char *buffer, int len)
 {
-	return(write(fd, buffer, len));
+	int n;
+
+	n = write(fd, buffer, len);
+	if(n < 0) return(-errno);
+	else return(n);
 }
 
 int ubd_is_dir(char *file)
