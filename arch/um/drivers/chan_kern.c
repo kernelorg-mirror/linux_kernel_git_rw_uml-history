@@ -36,32 +36,6 @@ static void tty_receive_char(struct tty_struct *tty, char ch)
 	tty_insert_flip_char(tty, ch, TTY_NORMAL);
 }
 
-void chan_interrupt(struct list_head *chans, struct tty_struct *tty)
-{
-	struct list_head *ele;
-	struct chan *chan;
-	char c;
-
-	list_for_each(ele, chans){
-		chan = list_entry(ele, struct chan, list);
-		if(!chan->input) continue;
-		do {
-			c = chan->ops->read(chan->fd, chan->data);
-			if(c > 0) tty_receive_char(tty, c);
-		} while(c > 0);
-		if(c == 0) reactivate_fd(chan->fd);
-		if(c == -EIO){
-			chan->ops->close(chan->fd, chan->data);
-			chan->opened = 0;
-			if(chan->primary){
-				free_irq_by_fd(chan->fd);
-				tty_hangup(tty);
-			}
-		}
-	}
-	if(tty) tty_flip_buffer_push(tty);
-}
-
 static int open_one_chan(struct chan *chan, int input, int output)
 {
 	int fd;
@@ -127,7 +101,7 @@ void close_chan(struct list_head *chans)
 	 * state.  Then, the first one opened will have the original state,
 	 * so it must be the last closed.
 	 */
-	for(ele = chans->prev; ele != chans; ele = ele->prev){
+	list_for_each_prev(ele, chans){
 		chan = list_entry(ele, struct chan, list);
 		if(chan->ops->close != NULL)
 			(*chan->ops->close)(chan->fd, chan->data);
@@ -180,10 +154,23 @@ int chan_window_size(struct list_head *chans, unsigned short *rows_out,
 	return(0);
 }
 
-void free_chan(struct chan *chan)
+void free_one_chan(struct chan *chan)
 {
+	list_del(&chan->list);
 	(*chan->ops->free)(chan->data);
+	free_irq_by_fd(chan->fd);
 	kfree(chan);
+}
+
+void free_chan(struct list_head *chans)
+{
+	struct list_head *ele, *next;
+	struct chan *chan;
+
+	list_for_each_safe(ele, next, chans){
+		chan = list_entry(ele, struct chan, list);
+		free_one_chan(chan);
+	}
 }
 
 struct chan_type {
@@ -248,7 +235,7 @@ int parse_chan_pair(char *str, struct list_head *chans, int pri, int device,
 	if(!list_empty(chans)){
 		chan = list_entry(chans->next, struct chan, list);
 		if(chan->pri >= pri) return(0);
-		free_chan(chan);
+		free_chan(chans);
 		INIT_LIST_HEAD(chans);
 	}
 
@@ -287,6 +274,34 @@ int chan_out_fd(struct list_head *chans)
 			return(chan->fd);
 	}
 	return(-1);
+}
+
+void chan_interrupt(struct list_head *chans, struct tty_struct *tty)
+{
+	struct list_head *ele;
+	struct chan *chan;
+	char c;
+
+	list_for_each(ele, chans){
+		chan = list_entry(ele, struct chan, list);
+		if(!chan->input) continue;
+		do {
+			c = chan->ops->read(chan->fd, chan->data);
+			if(c > 0) tty_receive_char(tty, c);
+		} while(c > 0);
+		if(c == 0) reactivate_fd(chan->fd);
+		if(c == -EIO){
+			chan->ops->close(chan->fd, chan->data);
+			chan->opened = 0;
+			if(chan->primary){
+				if(tty != NULL) tty_hangup(tty);
+				free_chan(chans);
+				return;
+			}
+			else free_one_chan(chan);
+		}
+	}
+	if(tty) tty_flip_buffer_push(tty);
 }
 
 struct list_head winch_handlers = LIST_HEAD_INIT(winch_handlers);
