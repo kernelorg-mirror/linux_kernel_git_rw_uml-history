@@ -16,7 +16,7 @@ ifeq ($(CONFIG_SSL), y)
 endif
 
 ifeq ($(CONFIG_BLK_DEV_FHD),y)
-  OBJS += fhd.o fhd_user.o
+  OBJS += ubd.o fhd.o fhd_user.o
 endif
 
 ifeq ($(CONFIG_NET_UMN), y)
