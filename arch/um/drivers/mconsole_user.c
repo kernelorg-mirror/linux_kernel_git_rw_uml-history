@@ -186,26 +186,38 @@ int mconsole_create_listening_socket(void)
 	return sock;
 }
 
-void mconsole_open_for_business(char *name)
+int mconsole_notify(char *sock_name, int type, const void *data, int len)
 {
-	struct sockaddr_un addr;
-	int sock, n;
+	struct sockaddr_un target;
+	struct mconsole_notify packet;
+	int sock, n, err;
 
 	sock = socket(PF_UNIX, SOCK_DGRAM, 0);
 	if(sock < 0){
-		printk("mconsole_open_for_business - socket failed, "
-		       "errno = %d\n", errno);
-		return;
+		printk("mconsole_notify - socket failed, errno = %d\n", errno);
+		return(-errno);
 	}
 
-	addr.sun_family = AF_UNIX;
-	strcpy(addr.sun_path, name);
-	n = sendto(sock, mconsole_socket_name, strlen(mconsole_socket_name), 
-		   0, (struct sockaddr *) &addr, sizeof(addr));
-	if(n < 0)
-		printk("mconsole_open_for_business - sendto failed, "
-		       "errno = %d\n", errno);
+	target.sun_family = AF_UNIX;
+	strcpy(target.sun_path, sock_name);
+
+	packet.magic = MCONSOLE_MAGIC;
+	packet.version = MCONSOLE_VERSION;
+	packet.type = type;
+	len = (len > sizeof(packet.data)) ? sizeof(packet.data) : len;
+	packet.len = len;
+	memcpy(packet.data, data, len);
+
+	err = 0;
+	len = sizeof(packet) + packet.len - sizeof(packet.data);
+	n = sendto(sock, &packet, len, 0, (struct sockaddr *) &target, 
+		   sizeof(target));
+	if(n < 0){
+		printk("mconsole_notify - sendto failed, errno = %d\n", errno);
+		err = -errno;
+	}
 	close(sock);
+	return(err);
 }
 
 /*

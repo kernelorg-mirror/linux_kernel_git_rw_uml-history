@@ -8,7 +8,7 @@
 
 #define MCONSOLE_MAGIC (0xcafebabe)
 #define MCONSOLE_MAX_DATA (512)
-#define MCONSOLE_VERSION 1
+#define MCONSOLE_VERSION 2
 
 struct mconsole_request {
 	unsigned long magic;
@@ -20,6 +20,14 @@ struct mconsole_request {
 struct mconsole_reply {
 	int err;
 	int more;
+	int len;
+	char data[MCONSOLE_MAX_DATA];
+};
+
+struct mconsole_notify {
+	unsigned long magic;
+	int version;	
+	enum { MCONSOLE_SOCKET, MCONSOLE_PANIC, MCONSOLE_CONSOLE } type;
 	int len;
 	char data[MCONSOLE_MAX_DATA];
 };
@@ -61,7 +69,9 @@ extern void mconsole_sysrq(struct mc_request *req);
 extern void mconsole_cad(struct mc_request *req);
 extern int mconsole_create_listening_socket(void);
 extern int mconsole_get_request(int fd, struct mc_request *req);
-extern void mconsole_open_for_business(char *socket);
+extern int mconsole_notify(char *sock_name, int type, const void *data, 
+			   int len);
+extern int mconsole_console_notify(const char *str, int n);
 
 #endif
 

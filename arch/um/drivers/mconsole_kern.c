@@ -227,7 +227,9 @@ int mconsole_init(void)
 	if(notify_socket != NULL){
 		notify_socket = uml_strdup(notify_socket);
 		if(notify_socket != NULL)
-			mconsole_open_for_business(notify_socket);
+			mconsole_notify(notify_socket, MCONSOLE_SOCKET,
+					mconsole_socket_name, 
+					strlen(mconsole_socket_name) + 1);
 		else printk(KERN_ERR "mconsole_setup failed to strdup "
 			    "string\n");
 	}
@@ -260,6 +262,39 @@ __uml_help(mconsole_setup,
 "    to notify outside processes when UML has booted far enough to respond\n"
 "    to mconsole requests.\n\n"
 );
+
+static int notify_panic(struct notifier_block *self, unsigned long unused1,
+			void *ptr)
+{
+	char *message = ptr;
+
+	if(notify_socket == NULL) return(0);
+
+	mconsole_notify(notify_socket, MCONSOLE_PANIC, message, 
+			strlen(message) + 1);
+	return(0);
+}
+
+static struct notifier_block panic_exit_notifier = {
+	notifier_call :		notify_panic,
+	next :			NULL,
+	priority :		1
+};
+
+static int add_notifier(void)
+{
+	notifier_chain_register(&panic_notifier_list, &panic_exit_notifier);
+	return(0);
+}
+
+__initcall(add_notifier);
+
+int mconsole_console_notify(const char *str, int n)
+{
+	if(notify_socket == NULL) return(-ENODEV);
+
+	return(mconsole_notify(notify_socket, MCONSOLE_CONSOLE, str, n));
+}
 
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.
