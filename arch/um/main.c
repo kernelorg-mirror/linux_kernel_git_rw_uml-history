@@ -45,7 +45,7 @@ int main(int argc, char **argv, char **envp)
 			new_argv[i] = argv[i - 1];
 		new_argv[argc + 1] = NULL;
 		
-		execve(new_argv[0], new_argv, envp);
+		execvp(new_argv[0], new_argv);
 		perror("execing with extended args");
 		exit(1);
 	}	
