@@ -1,67 +1,74 @@
-define_bool CONFIG_NET y
-define_bool CONFIG_SYSVIPC y
-define_bool CONFIG_BSD_PROCESS_ACCT y
-define_bool CONFIG_BINFMT_ELF y
-define_bool CONFIG_BINFMT_MISC y
-define_bool CONFIG_BINFMT_AOUT y
-define_bool CONFIG_BLK_DEV_UBD y
-define_bool CONFIG_STDIO_CONSOLE y
-define_bool CONFIG_SSL y
-define_bool CONFIG_INET y
-define_bool CONFIG_1GB y
-define_bool CONFIG_UNIX98_PTYS y
-define_int CONFIG_UNIX98_PTY_COUNT 256
-define_bool CONFIG_INET y
-define_bool CONFIG_UNIX y
+define_bool CONFIG_USERMODE y
+
+mainmenu_name "Linux/Usermode Kernel Configuration"
+
+define_bool CONFIG_X86 y
+define_bool CONFIG_ISA y
+define_bool CONFIG_SBUS n
+
 define_bool CONFIG_UID16 y
-define_bool CONFIG_SYSCTL y
-define_bool CONFIG_BLK_DEV_RAM y
-define_bool CONFIG_MODULES y
-define_bool CONFIG_BLK_DEV_LOOP y
-define_bool CONFIG_IA64_PAGE_SIZE_16KB y
-mainmenu_name 'Main Menu'
+
+mainmenu_option next_comment
+comment 'Code maturity level options'
+bool 'Prompt for development and/or incomplete code/drivers' CONFIG_EXPERIMENTAL
+endmenu
 
 mainmenu_option next_comment
 comment 'Processor features'
 bool 'Symmetric multi-processing support' CONFIG_SMP
-endmenu
-
-mainmenu_option next_comment
-comment 'Filesystem support'
-bool 'Any filesystems other than ext2, proc and devfs' CONFIG_PROMPT_FS
-if [ "$CONFIG_PROMPT_FS" = "y" ]; then
-  source fs/Config.in
-else
-  # TODO: Do any of these 4 define_bool statements need to be outside the `if'?
-  define_bool CONFIG_QUOTA y
-  define_bool CONFIG_PROC_FS y
-  define_bool CONFIG_EXT2_FS y
-  define_bool CONFIG_DEVPTS_FS y
-  bool '/dev file system support (EXPERIMENTAL)' CONFIG_DEVFS_FS
-  dep_bool '  Debug devfs' CONFIG_DEVFS_DEBUG $CONFIG_DEVFS_FS
+comment 'General Setup'
+define_bool CONFIG_STDIO_CONSOLE y
+bool 'Enable loadable module support' CONFIG_MODULES
+bool 'Networking support' CONFIG_NET
+bool 'System V IPC' CONFIG_SYSVIPC
+bool 'BSD Process Accounting' CONFIG_BSD_PROCESS_ACCT
+bool 'Sysctl support' CONFIG_SYSCTL
+tristate 'Kernel support for a.out binaries' CONFIG_BINFMT_AOUT
+tristate 'Kernel support for ELF binaries' CONFIG_BINFMT_ELF
+tristate 'Kernel support for MISC binaries' CONFIG_BINFMT_MISC
+bool 'Unix98 PTY support' CONFIG_UNIX98_PTYS
+if [ "$CONFIG_UNIX98_PTYS" = "y" ]; then
+   int 'Maximum number of Unix98 PTYs in use (0-2048)' CONFIG_UNIX98_PTY_COUNT 256
+bool 'Virtual serial line' CONFIG_SSL
 fi
 endmenu
 
 mainmenu_option next_comment
-comment 'Networking'
-bool 'Virtual ethernet device' CONFIG_NET_UM_ETH
-if [ "$CONFIG_NET_UM_ETH" = "y" ]; then
-  define_bool CONFIG_NET_MPLS y
-  define_bool CONFIG_MPLS_INGRESS_POLICING y
-  define_bool CONFIG_MPLS_TUNNEL y
-  define_bool CONFIG_SKB_LARGE y
-  define_bool CONFIG_ATM y
-  define_bool CONFIG_ATM_CLIP y
-  define_bool CONFIG_ATM_TCP y
-  define_bool CONFIG_PACKET y
-  define_bool CONFIG_NETLINK y
-  define_bool CONFIG_RTNETLINK y
-  define_bool CONFIG_IP_MULTICAST y
-  define_bool CONFIG_NET_UM_ETH y
+comment 'Block devices'
+define_bool CONFIG_BLK_DEV_UBD y
+tristate 'Loopback device support' CONFIG_BLK_DEV_LOOP
+dep_tristate 'Network block device support' CONFIG_BLK_DEV_NBD $CONFIG_NET
+tristate 'RAM disk support' CONFIG_BLK_DEV_RAM
+if [ "$CONFIG_BLK_DEV_RAM" = "y" -o "$CONFIG_BLK_DEV_RAM" = "m" ]; then
+	int '   Default RAM disk size' CONFIG_BLK_DEV_RAM_SIZE 4096
 fi
-bool 'Old slip-based network device' CONFIG_NET_UMN
+dep_bool '  Initial RAM disk (initrd) support' CONFIG_BLK_DEV_INITRD $CONFIG_BLK_DEV_RAM
 endmenu
 
+if [ "$CONFIG_NET" = "y" ]; then
+   source net/Config.in
+fi
+
+if [ "$CONFIG_NET" = "y" ]; then
+   mainmenu_option next_comment
+   comment 'Network device support'
+
+   bool 'Network device support' CONFIG_NETDEVICES
+   if [ "$CONFIG_NETDEVICES" = "y" ]; then
+      bool 'Virtual ethernet device' CONFIG_NET_UM_ETH
+      if [ "$CONFIG_NET_UM_ETH" = "y" ]; then
+	if [ "$CONFIG_EXPERIMENTAL" = "y" ]; then
+	  if [ "$CONFIG_NETLINK" = "y" ]; then
+	    tristate 'Ethertap network tap (EXPERIMENTAL)' CONFIG_ETHERTAP
+	  fi
+	fi
+      fi
+   fi
+   bool 'Old slip-based network device' CONFIG_NET_UMN
+   endmenu
+fi
+
+source fs/Config.in
 
 mainmenu_option next_comment
 comment 'Kernel hacking'
