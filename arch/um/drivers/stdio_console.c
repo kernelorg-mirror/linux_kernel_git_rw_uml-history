@@ -65,6 +65,8 @@ static int chars_in_buffer(struct tty_struct *tty)
   return(0);
 }
 
+DECLARE_TASKLET_DISABLED(input_tasklet, input_handler, 0);
+
 int stdio_init(void)
 {
   printk("Initializing stdio console driver\n");
@@ -107,7 +109,7 @@ int stdio_init(void)
   if (tty_register_driver(&console_driver))
     panic("Couldn't register console driver\n");
   setup_fd(0);
-  init_bh(CONSOLE_BH, input_handler);
+  tasklet_enable(&input_tasklet);
   add_input_request(INPUT_NEW_FD, 0, stdio_rcv_proc);
   return(0);
 }
