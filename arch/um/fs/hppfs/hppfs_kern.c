@@ -337,8 +337,7 @@ static struct hppfs_data *hppfs_get_data(int fd, int filter,
 		n = os_read_file(fd, data->contents, sizeof(data->contents));
 		if(n < 0){
 			err = n;
-			printk("hppfs_get_data : read failed, err = %d\n",
-			       -err);
+			printk("hppfs_get_data : read failed, err = %d\n", -n);
 			goto failed_free;
 		}
 		else if(n == 0)
