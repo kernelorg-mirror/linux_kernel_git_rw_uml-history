@@ -12,6 +12,7 @@
 #include <stdarg.h>
 #include <sched.h>
 #include <termios.h>
+#include <string.h>
 #include "proc_arch.h"
 #include "user_util.h"
 #include "kern_util.h"
@@ -113,7 +114,7 @@ static int create_vm_file(unsigned long len)
   char zero;
 
   if((fd = open("vm_file", O_RDWR | O_CREAT | O_EXCL, 0777)) < 0){
-    perror("open");
+    perror("open - cannot create ./vm_file");
     exit(1);
   }
   if(unlink("vm_file") < 0){
@@ -132,6 +133,8 @@ static int create_vm_file(unsigned long len)
   return(fd);
 }
 
+extern unsigned long _etext, _end;
+
 void remap_data(char *perms)
 {
   void *addr;
@@ -142,7 +145,8 @@ void remap_data(char *perms)
   fd = open_maps();
   while(read_map(fd, &start, &end, &r, &w, &x, NULL, NULL, NULL, NULL, 
 		 NULL) != 0){
-    if((r == perms[0]) && (w == perms[1]) && (x == perms[2])){
+    if((start >= (unsigned long) &_etext) && (start < (unsigned long)&_end) &&
+       (r == perms[0]) && (w == perms[1]) && (x == perms[2])){
       prot = 0;
       if(perms[0] == 'r') prot |= PROT_READ;
       if(perms[1] == 'w') prot |= PROT_WRITE;
@@ -186,8 +190,8 @@ int file_size(char *file)
   struct stat buf;
 
   if(stat(file, &buf) == -1){
-    perror("stat");
-    exit(1);
+    printk("Couldn't stat \"%s\" : %s\n", file, strerror(errno));
+    return(-1);
   }
   return(buf.st_size);
 }
@@ -200,11 +204,6 @@ void stop(void)
 int linux_wait(int pid, int *status, int flags)
 {
   return(waitpid(pid, status, flags)); 
-}
-
-int linux_getpid(void)
-{
-  return(getpid());
 }
 
 void stack_protections(unsigned long address, int len)
@@ -396,5 +395,84 @@ int getmaster(char *line)
 	}
 	panic("Out of pty's in getmaster");
 	return(-1);
+}
+
+int get_pty(void)
+{
+  int fd;
+
+  if((fd = open("/dev/ptmx", O_RDWR)) < 0){
+    printk("get_pty : Couldn't open /dev/ptmx - errno = %d\n", errno);
+    return(-1);
+  }
+  if(grantpt(fd) < 0){
+    printk("get_ptr : Couldn't grant pty - errno = %d\n");
+    return(-1);
+  }
+  if(unlockpt(fd) < 0){
+    printk("get_ptr : Couldn't unlock pty - errno = %d\n", errno);
+    return(-1);
+  }
+  return(fd);
+}
+
+void __wrap___strtold_internal(void)
+{
+  panic("__wrap___strtold_internal");
+}
+
+void __wrap___mktime_internal(void)
+{
+  panic("__wrap___mktime_internal");
+}
+
+void __wrap__IO_vfprintf(void)
+{
+  panic("__wrap__IO_vfprintf");
+}
+
+void __wrap___printf_fp(void)
+{
+  panic("__wrap___printf_fp");
+}
+
+void __wrap___printf_fphex(void)
+{
+  panic("__wrap___printf_fphex");
+}
+#ifdef notdef
+void __wrap__IO_vfscanf(void)
+{
+  panic("__wrap__IO_vfscanf");
+}
+#endif
+void __wrap_isinfl(void)
+{
+  panic("__wrap_isinfl");
+}
+
+void __wrap___isnanl(void)
+{
+  panic("__wrap___isnanl");
+}
+
+void __wrap___strtof_internal(void)
+{
+  panic("__wrap___strtof_internal");
+}
+
+void __wrap___strtod_internal(void)
+{
+  panic("__wrap___strtod_internal");
+}
+
+void __wrap___mpn_extract_long_double(void)
+{
+  panic("__wrap___mpn_extract_long_double");
+}
+
+void __wrap___mpn_construct_double(void)
+{
+  panic("__wrap___mpn_construct_double");
 }
 
