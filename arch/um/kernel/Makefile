@@ -1,6 +1,6 @@
 OBJ = um.o
 
-OBJS = exec_kern.o exec_user.o frame_kern.o frame_user.o init_task.o irq.o \
+OBJS = exec_kern.o exec_user.o frame_kern.o frame.o init_task.o irq.o \
 	irq_user.o mem.o mem_user.o process.o ptrace.o reboot.o resource.o \
 	setup.o signal_user.o smp.o syscall_kern.o syscall_user.o sysrq.o \
 	sys_call_table.o time.o time_kern.o tlb.o trap_kern.o trap_user.o \
@@ -41,6 +41,8 @@ endif
 CFLAGS_user_syms.o = -D__AUTOCONF_INCLUDED__ $(DMODULES) $(DMODVERSIONS) -I- \
 	-I../include
 
+CFLAGS_frame.o := $(patsubst -fomit-frame-pointer,,$(USER_CFLAGS))
+
 all: $(OBJ) unmap_fin.o
 
 $(USER_OBJS) : %.o: %.c
@@ -48,6 +50,9 @@ $(USER_OBJS) : %.o: %.c
 
 unmap.o: unmap.c
 	$(CC) $(UNMAP_CFLAGS) -c -o $@ $<
+
+frame.o: frame.c
+	$(CC) $(CFLAGS_$@) -c -o $@ $<
 
 unmap_fin.o : unmap.o
 	ld -r -o $@ $< -lc -L/usr/lib
