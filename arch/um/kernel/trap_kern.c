@@ -43,6 +43,8 @@ void segv(unsigned long address, unsigned long ip, int is_write, int is_user)
 		if(!is_user) 
 			panic("Kernel mode fault at addr 0x%lx, ip 0x%lx", 
 			      address, ip);
+		printk("process %d segfaulted at address 0x%lx, ip = 0x%lx\n",
+		       current->pid, address, ip);
 		si.si_signo = SIGSEGV;
 		si.si_code = SEGV_ACCERR;
 		si.si_addr = (void *) address;
