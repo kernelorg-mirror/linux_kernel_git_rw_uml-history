@@ -51,6 +51,7 @@ void flush_thread(void)
 		       errno);
 		do_exit(SIGKILL);
 	}
+
 	forward_interrupts(new_pid);
 	current->thread.request.op = OP_EXEC;
 	current->thread.request.u.exec.pid = new_pid;

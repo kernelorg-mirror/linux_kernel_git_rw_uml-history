@@ -41,6 +41,9 @@ void unprotect_stack(unsigned long stack)
 
 void free_task_struct(struct task_struct *task)
 {
+	/* free_pages decrements the page counter and only actually frees
+	 * the pages if they are now not accessed by anything.
+	 */
 	free_pages((unsigned long) task, 2);
 }
 

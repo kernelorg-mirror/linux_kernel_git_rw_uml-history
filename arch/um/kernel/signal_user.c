@@ -155,8 +155,7 @@ static void change_signals(int type)
 	sigset_t mask;
 
 	sigemptyset(&mask);
-	if(type == SIG_BLOCK)
-		timer_on = 0;
+	if(type == SIG_BLOCK) timer_on = 0;
 	else {
 		timer_on = 1;
 		sigaddset(&mask, SIGVTALRM);

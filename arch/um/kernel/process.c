@@ -13,6 +13,7 @@
 #include <stdlib.h>
 #include <sys/time.h>
 #include <sys/ptrace.h>
+#include <sys/ioctl.h>
 #include <sys/wait.h>
 #include <sys/mman.h>
 #include <asm/ptrace.h>
@@ -49,6 +50,10 @@ void cont_pid(int pid)
 	kill(pid, SIGCONT);
 }
 
+void term_handler(int sig)
+{
+}
+
 void init_new_thread(void *sig_stack, void (*usr1_handler)(int))
 {
 	int flags = 0;
@@ -68,13 +73,14 @@ void init_new_thread(void *sig_stack, void (*usr1_handler)(int))
 	set_handler(SIGBUS, (__sighandler_t) sig_handler, flags, 
 		    SIGUSR1, SIGIO, -1);
 	if(usr1_handler) set_handler(SIGUSR1, usr1_handler, flags, -1);
+	signal(SIGTERM, term_handler);
 	signal(SIGCHLD, SIG_IGN);
 	signal(SIGHUP, SIG_IGN);
 	set_timers(1);  /* XXX A bit of a race here */
 	init_irq_signals(sig_stack != NULL);
 }
 
-/* This sigstop business works around a bug in gcc's -pg support.  
+/* This sigusr1 business works around a bug in gcc's -pg support.  
  * Normally a procedure's mcount call comes after esp has been copied to 
  * ebp and the new frame is constructed.  With procedures with no locals,
  * the mcount comes before, as the first thing that the procedure does.
@@ -84,14 +90,21 @@ void init_new_thread(void *sig_stack, void (*usr1_handler)(int))
  * and outer_tramp below, and exec_tramp.
  */
 
-static int sigstop = SIGSTOP;
+static int sigusr1 = SIGUSR1;
 
 int fork_tramp(void *sig_stack)
 {
-	int sig = sigstop;
+	sigset_t sigs;
+	int sig = sigusr1;
 
 	block_signals();
 	init_new_thread(sig_stack, finish_fork_handler);
+
+	sigemptyset(&sigs);
+	sigaddset(&sigs, SIGTERM);
+	if(sigprocmask(SIG_BLOCK, &sigs, NULL) < 0)
+		panic("switch - sigprocmask failed, errno = %d\n", errno);
+
 	kill(getpid(), sig);
 	return(0);
 }
@@ -157,15 +170,6 @@ void trace_myself(void)
 		panic("ptrace failed in trace_myself");
 }
 
-void continue_fork(void *task, int pid, struct sys_pt_regs *regs)
-{
-	if(ptrace(PTRACE_CONT, pid, 0, SIGUSR1) < 0)
-		tracer_panic("Couldn't continue forked process");
-	wait_for_stop(pid, SIGSTOP, PTRACE_CONT);
-	if(ptrace_setregs(pid, regs) < 0)
-		tracer_panic("Couldn't restore registers");
-}
-
 int get_one_stack(int (*proc)(void *), void *arg, char **stack_out, 
 		  struct sys_pt_regs *regs_out)
 {
@@ -209,6 +213,8 @@ void attach_process(int pid)
 	   (ptrace(PTRACE_CONT, pid, 0, 0) < 0))
 		tracer_panic("OP_FORK failed to attach pid");
 	wait_for_stop(pid, SIGSTOP, PTRACE_CONT);
+	if(ptrace(PTRACE_CONT, pid, 0, 0) < 0)
+		tracer_panic("OP_FORK failed to continue process");
 }
 
 int signal_frame_size;
@@ -239,6 +245,67 @@ void tracer_panic(char *format, ...)
 	while(1) sleep(10);
 }
 
+void switch_pids(int to, int die, void *t)
+{
+	sigset_t new, old;
+	int vtalrm, alrm;
+
+	sigemptyset(&new);
+	sigaddset(&new, SIGTERM);
+
+	/* We don't want clock ticks waking up processes that are not
+	 * in context
+	 */
+	sigaddset(&new, SIGVTALRM);
+	sigaddset(&new, SIGALRM);
+	if(sigprocmask(SIG_BLOCK, &new, &old) < 0)
+		panic("switch_pids - sigprocmask1 failed, errno = %d\n",
+		      errno);
+
+	vtalrm = sigismember(&old, SIGVTALRM);
+	alrm = sigismember(&old, SIGALRM);
+	sigaddset(&old, SIGVTALRM);
+	sigaddset(&old, SIGALRM);
+		
+	set_current(t);
+	if(kill(to, SIGTERM) < 0)
+		printk("switch_pids : kill failed, errno = %d\n", errno);
+	if(die) kill(getpid(), SIGKILL);
+
+	sigsuspend(&old);
+
+	if(vtalrm) sigdelset(&old, SIGVTALRM);
+	if(alrm) sigdelset(&old, SIGALRM);
+	if(sigprocmask(SIG_SETMASK, &old, NULL) < 0)
+		panic("switch_pids - sigprocmask2 failed, errno = %d\n",
+		      errno);
+}
+
+void fork_suspend(void)
+{
+	sigset_t sigs;
+
+	kill(getpid(), SIGSTOP);
+	if(sigprocmask(SIG_BLOCK, NULL, &sigs) < 0)
+		panic("switch - sigprocmask1 failed, errno = %d\n", errno);
+	sigdelset(&sigs, SIGTERM);
+	sigsuspend(&sigs);
+	if(sigprocmask(SIG_SETMASK, &sigs, NULL) < 0)
+		panic("switch - sigprocmask2 failed, errno = %d\n", errno);
+}
+
+void thread_suspend(void)
+{
+	sigset_t sigs;
+
+	sigemptyset(&sigs);
+	sigaddset(&sigs, SIGTERM);
+	if(sigprocmask(SIG_BLOCK, &sigs, NULL) < 0)
+		panic("thread_suspend - sigprocmask failed, errno = %d\n",
+		      errno);
+
+	fork_suspend();
+}
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.
  * Emacs will notice this stuff at the end of the file and automatically

@@ -45,16 +45,14 @@ struct thread_struct {
 	void *fault_addr;
 	void *fault_catcher;
 	int vm_seq;
+	struct task_struct *prev_sched;
+	unsigned long temp_stack;
 	struct {
 		int op;
 		union {
 			struct {
 				int pid;
 			} fork, exec;
-			struct {
-				struct task_struct *to;
-				struct task_struct *from;
-			} cswitch;
 			struct {
 				int (*proc)(void *);
 				void *arg;
@@ -99,6 +97,8 @@ struct thread_struct {
 	repeat_syscall:	0, \
 	fault_addr:	NULL, \
 	vm_seq:		0, \
+	prev_sched:	NULL, \
+	temp_stack:	0, \
 	request:	{ 0 } \
 }
 

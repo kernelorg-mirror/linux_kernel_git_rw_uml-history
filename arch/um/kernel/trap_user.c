@@ -54,6 +54,7 @@ static int signal_tramp(void *arg)
 		panic("Unmapping stack failed");
 	if(ptrace(PTRACE_TRACEME, 0, 0, 0) < 0)
 		panic("ptrace PTRACE_TRACEME failed");
+	signal(SIGTERM, term_handler);
 	signal(SIGUSR1, SIG_IGN);
 	signal(SIGSEGV, (__sighandler_t) sig_handler);
 	set_timers(0);
@@ -102,7 +103,7 @@ int signals(int (*init_proc)(void *), void *sp)
 	void *task = NULL;
 	unsigned long eip = 0;
 	int status, pid = 0, sig, cont_type, tracing = 0, op = 0;
-	int last_index, proc_id, save_errno = 0;
+	int last_index, proc_id;
 
 	setup_kernel_stack();
 	setup_signal_stack();
@@ -130,7 +131,6 @@ int signals(int (*init_proc)(void *), void *sp)
 			}
 			continue;
 		}
-		save_errno = errno;
 		if(pid == debugger_pid){
 			if(WIFEXITED(status) || WIFSIGNALED(status))
 				debugger_pid = -1;
@@ -138,8 +138,7 @@ int signals(int (*init_proc)(void *), void *sp)
 			continue;
 		}
 		nsignals++;
-		if(WIFEXITED(status)){
-		}
+		if(WIFEXITED(status)) ;
 #ifdef notdef
 		{
 			printk("Child %d exited with status %d\n", pid, 
@@ -184,7 +183,6 @@ int signals(int (*init_proc)(void *), void *sp)
 				op = do_proc_op(task, proc_id);
 				switch(op){
 				case OP_EXEC:
-				case OP_SWITCH:
 					continue;
 				case OP_TRACE_ON:
 					tracing = exit_kernel(pid, task);
@@ -249,7 +247,9 @@ int signals(int (*init_proc)(void *), void *sp)
 			case SIGHUP:
 				if(pid != external_pid()) continue;
 				sig = 0;
-				break;				
+				break;
+			case SIGTERM:
+				break;
 			default:
 				if(debugger_pid != -1){
 					child_signal(pid, status);
@@ -266,12 +266,6 @@ int signals(int (*init_proc)(void *), void *sp)
 			}
 			else cont_type = PTRACE_CONT;
 
-			/* XXX This doesn't close the hole totally - there
-			 * is still a race between the ptrace and the child
-			 * continuing.  This thread needs separate data from
-			 * the children.
-			 */
-			errno = save_errno;
 			if(ptrace(cont_type, pid, 0, sig) != 0){
 				sleep(1);
 				if(ptrace(cont_type, pid, 0, sig) != 0){

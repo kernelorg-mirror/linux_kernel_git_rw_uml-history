@@ -16,8 +16,8 @@ extern char *ptsname(int __fd);
 extern int write(int, const char *, int);
 #endif
 
-enum { OP_NONE, OP_EXEC, OP_SWITCH, OP_THREAD, OP_FORK, OP_FORK_FINISH,
-       OP_TRACE_ON, OP_TRACE_OFF, OP_REBOOT, OP_HALT, OP_CB };
+enum { OP_NONE, OP_EXEC, OP_THREAD, OP_FORK, OP_TRACE_ON, OP_TRACE_OFF,
+       OP_REBOOT, OP_HALT, OP_CB };
 
 struct cpu_task {
 	int pid;
@@ -85,7 +85,6 @@ extern void continue_execing_proc(int pid);
 extern int linux_main(int argc, char **argv);
 extern void remap_data(void *segment_start, void *segment_end);
 extern void set_cmdline(char *cmd);
-extern void continue_fork(void *task, int pid, struct sys_pt_regs *regs);
 extern void input_cb(void (*proc)(void *), void *arg, int arg_len);
 extern void setup_input(void);
 extern int exit_kernel(int pid, void *task);
@@ -118,10 +117,13 @@ extern void tracer_panic(char *msg, ...);
 extern void close_fd(int);
 extern int make_tempfile(const char *template, char **tempname, int do_unlink);
 extern char *get_umid(void);
-extern void ptrace_cont_pid(int pid);
 extern int ptrace_getregs(long pid, struct sys_pt_regs *regs_out);
 extern int ptrace_setregs(long pid, struct sys_pt_regs *regs_in);
 extern void do_longjmp(void *p);
+extern void term_handler(int sig);
+extern void switch_pids(int to, int die, void *t);
+extern void fork_suspend(void);
+extern void thread_suspend(void);
 #endif
 
 /*
