@@ -12,7 +12,6 @@ SECTIONS
     __start_thread_private = .;
     errno = .;
     . += 4;
-    *(.thread_private)
     arch/um/kernel/unmap_fin.o (.data)
     __end_thread_private = .;
   }

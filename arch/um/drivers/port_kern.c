@@ -114,10 +114,6 @@ int port_wait(void *data)
 	struct port_dev *dev = data;
 	struct connection *conn;
 
-	/* XXX check for race with two processes opening same device
-	 * at the same time
-	 */
-
 	if(down_interruptible(&dev->port->sem)) return(-ERESTARTSYS);
 	spin_lock(&dev->port->lock);
 	conn = list_entry(dev->port->connections.next, struct connection, 
