@@ -11,6 +11,7 @@
 #include <sys/stat.h>
 #include <sys/ptrace.h>
 #include <sys/mount.h>
+#include <sys/utsname.h>
 #include <ctype.h>
 #include <signal.h>
 #include <wait.h>
@@ -136,7 +137,7 @@ void remap_data(void *segment_start, void *segment_end)
 	exit(1);
 }
 
-int file_size(char *file)
+__u64 file_size(char *file)
 {
 	struct stat buf;
 
@@ -406,6 +407,14 @@ int raw(int fd, int complain)
 		return(-errno);
 	}
 	return(0);
+}
+
+void setup_machinename(char *machine_out)
+{
+	struct utsname host;
+
+	uname(&host);
+	strcpy(machine_out, host.machine);
 }
 
 /*

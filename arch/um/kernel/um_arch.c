@@ -164,7 +164,7 @@ int linux_main(int argc, char **argv)
 	}
 	if(have_root == 0) add_arg(saved_command_line, DEFAULT_COMMAND_LINE);
 
-	strcpy(system_utsname.machine, STRING(SUBARCH));
+	setup_machinename(system_utsname.machine);
 
 	argv1_begin = argv[1];
 	argv1_end = &argv[1][strlen(argv[1])];
