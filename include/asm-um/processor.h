@@ -45,6 +45,7 @@ struct thread_struct {
 	int check_sigs;
 	int restore_state;
 	int mm_changes;
+	void *fault_addr;
 	struct {
 		int id;
 		unsigned long args[6];
@@ -100,7 +101,7 @@ struct thread_struct {
 #define INIT_THREAD { -1, 0, 0, 0, NULL, 0, \
                       { 0, 0, 0 }, 0, { { 0 } }, 0, \
                       EMPTY_REGS, EMPTY_REGS, NULL, 0, \
-                      EMPTY_REGS, NULL, 0, 0, 0, 0, 0, 0, \
+                      EMPTY_REGS, NULL, 0, 0, 0, 0, 0, 0, NULL, \
                       { -1, { [ 0 ... 5 ] = -1 }, 0, -1, 0 }, { 0 } }
 
 #define THREAD_SIZE (2*PAGE_SIZE)
@@ -145,20 +146,24 @@ extern unsigned long init_task_ptr;
 extern void start_thread(struct pt_regs *regs, unsigned long entry, 
 			 unsigned long stack);
 
+#ifndef ARCH_CPUINFO
 struct cpuinfo_um {
 	unsigned long loops_per_sec;
 	unsigned long *pgd_quick;
 	unsigned long *pte_quick;
 	unsigned long pgtable_cache_sz;  
 };
+#endif
 
 extern struct cpuinfo_um boot_cpu_data;
+
+#define my_cpu_data		cpu_data[smp_processor_id()]
 
 #ifdef __SMP__
 extern struct cpuinfo_um cpu_data[];
 #define current_cpu_data cpu_data[smp_processor_id()]
 #else
-#define cpu_data &boot_cpu_data
+#define cpu_data (&boot_cpu_data)
 #define current_cpu_data boot_cpu_data
 #endif
 

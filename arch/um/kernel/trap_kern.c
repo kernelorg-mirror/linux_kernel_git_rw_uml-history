@@ -16,7 +16,8 @@
 
 extern int nsyscalls;
 
-void segv(unsigned long address, unsigned long ip, int is_write, int is_user)
+unsigned long segv(unsigned long address, unsigned long ip, int is_write, 
+		   int is_user)
 {
 	struct mm_struct *mm = current->mm;
 	struct vm_area_struct *vma;
@@ -40,11 +41,22 @@ void segv(unsigned long address, unsigned long ip, int is_write, int is_user)
 			ok = 0;
 	}
 	if(!ok){
+		if(current->thread.fault_addr != NULL){
+			unsigned long new_ip = 
+				(unsigned long) current->thread.fault_addr;
+			printk("pid %d (%s) - segv changing ip to 0x%lx for "
+			       "address 0x%lx\n", current->pid, current->comm,
+			       new_ip, address);
+			current->thread.fault_addr = (void *) address;
+			up(&mm->mmap_sem);
+			return(new_ip);
+		}
 		if(!is_user) 
 			panic("Kernel mode fault at addr 0x%lx, ip 0x%lx", 
 			      address, ip);
-		printk("process %d segfaulted at address 0x%lx, ip = 0x%lx\n",
-		       current->pid, address, ip);
+		printk("process %d (%s) segfaulted at address 0x%lx, "
+		       "ip = 0x%lx\n", current->pid, current->comm, address, 
+		       ip);
 		si.si_signo = SIGSEGV;
 		si.si_code = SEGV_ACCERR;
 		si.si_addr = (void *) address;
@@ -52,7 +64,7 @@ void segv(unsigned long address, unsigned long ip, int is_write, int is_user)
 		current->thread.err = is_write;
 		force_sig_info(SIGSEGV, &si, current);
 		up(&mm->mmap_sem);
-		return;
+		return(0);
 	}
 	if((address != ip) && (address == last_address) && 
 	   (last_is_write == is_write) && (last_task == current) &&
@@ -71,7 +83,7 @@ void segv(unsigned long address, unsigned long ip, int is_write, int is_user)
 	   pte_present(*pte_offset(pmd, page))){
 		up(&mm->mmap_sem);
 		flush_tlb_range(mm, page, page + PAGE_SIZE);
-		return;
+		return(0);
 	}
 	do {
 		switch (handle_mm_fault(mm, vma, address, is_write)) {
@@ -84,11 +96,11 @@ void segv(unsigned long address, unsigned long ip, int is_write, int is_user)
 		case 0:
 			up(&mm->mmap_sem);
 			force_sigbus();
-			return;
+			return(0);
 		default:
 			up(&mm->mmap_sem);
 			force_sig(SIGBUS, current);
-			return;
+			return(0);
 		}
 		pte = pte_offset(pmd, page);
 	} while(is_write && !pte_write(*pte));
@@ -99,6 +111,7 @@ void segv(unsigned long address, unsigned long ip, int is_write, int is_user)
 	}
 	flush_tlb_page(vma, page);
 	up(&mm->mmap_sem);
+	return(0);
 }
 
 void trap_init(void)

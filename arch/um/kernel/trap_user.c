@@ -38,7 +38,7 @@ static int signal_tramp(void *arg)
 	if(ptrace(PTRACE_TRACEME, 0, 0, 0) < 0)
 		panic("ptrace PTRACE_TRACEME failed");
 	signal(SIGUSR1, SIG_IGN);
-	set_timers();
+	set_timers(0);
 	set_cmdline("(idle thread)");
 	proc = arg;
 	return((*proc)(NULL));
@@ -69,13 +69,13 @@ int debug_trace = 0;
 
 int signals(int (*init_proc)(void *), void *sp)
 {
-	void *task;
-	int status, pid, sig, cont_type, tracing, op;
+	void *task = NULL;
+	int status, pid = 0, sig, cont_type, tracing = 0, op;
 	int last_index, proc_id;
 
 	signal(SIGSEGV, signal_segv);
 	signal(SIGUSR1, signal_usr1);
-	printk("signal thread pid = %d\n", getpid());
+	printk("tracing thread pid = %d\n", getpid());
 	clone(signal_tramp, sp, CLONE_FILES | SIGCHLD, init_proc);
 	set_cmdline("(tracing thread)");
 	if(debug_trace){
@@ -193,6 +193,7 @@ int nsegfaults = 0;
 void segv_handler(int sig)
 {
 	struct sigcontext_struct *sc;
+	unsigned long new_ip;
 	int is_user, index;
 
 	sc = (struct sigcontext_struct *) (&sig + 1);
@@ -206,7 +207,8 @@ void segv_handler(int sig)
 	segfault_record[index].address = SC_FAULT_ADDR(sc);
 	segfault_record[index].pid = getpid();
 	segfault_record[index].is_write = SC_FAULT_WRITE(sc);
-	segv(SC_FAULT_ADDR(sc), sc->eip, SC_FAULT_WRITE(sc), is_user);
+	new_ip = segv(SC_FAULT_ADDR(sc), sc->eip, SC_FAULT_WRITE(sc), is_user);
+	if(new_ip != 0)	sc->eip = new_ip;
 	if(is_user){
 		interrupt_end();
 		change_sig(SIGUSR1, 0);

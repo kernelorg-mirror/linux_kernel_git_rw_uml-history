@@ -48,8 +48,8 @@ extern void store_syscall(void *t, int syscall, unsigned long arg1,
 			  unsigned long arg6);
 extern int current_syscall(void *t, unsigned long *args_out);
 extern int is_stack_fault(unsigned long sp);
-extern void segv(unsigned long address, unsigned long ip, int is_write, 
-		 int is_user);
+extern unsigned long segv(unsigned long address, unsigned long ip, 
+			  int is_write, int is_user);
 extern int set_user_thread(void *task, int on, int restore_state);
 extern void syscall_ready(void);
 extern void set_syscall_result(void *t, int result, int again);
