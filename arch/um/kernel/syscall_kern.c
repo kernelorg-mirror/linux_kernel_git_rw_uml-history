@@ -126,6 +126,10 @@ extern long sys_swapoff(const char * specialfile);
 extern long sys_symlink(const char *oldname, const char *newname);
 extern long sys_oldumount(char * name);
 extern long sys_fchown(unsigned int fd, uid_t user, gid_t group);
+extern long sys_getpgid(pid_t pid);
+extern unsigned long sys_mremap(unsigned long addr,
+				unsigned long old_len, unsigned long new_len,
+				unsigned long flags, unsigned long new_addr);
 
 static int sys_fork(void)
 {
@@ -594,6 +598,9 @@ int execute_syscall(int syscall, unsigned long *args)
   case __NR_quotactl:				/* 131 */
     res = sys_quotactl(arg1, (const char *) arg2, arg3, (caddr_t) arg4);
     break;
+  case __NR_getpgid:				/* 132 */
+    res = sys_getpgid(arg1);
+    break;
   case __NR_fchdir:				/* 133 */
     res = sys_fchdir(arg1);
     break;
@@ -627,6 +634,9 @@ int execute_syscall(int syscall, unsigned long *args)
     break;
   case __NR_nanosleep:				/* 162 */
     res = sys_nanosleep((struct timespec *) arg1, (struct timespec *) arg2);
+    break;
+  case __NR_mremap:				/* 163 */
+    res = sys_mremap(arg1, arg2, arg3, arg4, arg5);
     break;
   case __NR_setresuid:				/* 164 */
     res = sys_setresuid(arg1, arg2, arg3);
