@@ -62,6 +62,7 @@ static void xterm_tramp(void *arg)
 		close(info->fd);
 		exit(1);
 	}
+	close(info->fd);
 	while((read(info->slave, &c, sizeof(c)) == sizeof(c)) && (c != '\n')) ;
 }
 
@@ -91,7 +92,6 @@ int xterm_open(int input, int output, void *d)
 	info.title = data->title;
 	tracing_cb(xterm_tramp, &info);
 	tcsetattr(slave, TCSADRAIN, &data->tt);
-	close(master);
 	if(data->raw) raw(slave, 0);
 	data->fd = slave;
 	return(slave);
