@@ -192,6 +192,7 @@ static struct mm_struct init_real_mm = EMPTY_MM;
 
 void setup_arch(char **cmdline_p)
 {
+  paging_init();
   *cmdline_p = saved_command_line;
   current->thread.real_mm = &init_real_mm;
 }
