@@ -13,6 +13,15 @@
 #include "user_util.h"
 #include "tlb.h"
 #include "frame.h"
+#include "kern.h"
+
+int singlestepping_skas(void)
+{
+	int ret = current->ptrace & PT_DTRACE;
+
+	current->ptrace &= ~PT_DTRACE;
+	return(ret);
+}
 
 void *_switch_to_skas(void *prev, void *next)
 {
@@ -122,14 +131,28 @@ int copy_thread_skas(int nr, unsigned long clone_flags, unsigned long sp,
 {
 	struct thread_mmu *mmu;
   	void (*handler)(int);
-  	int pid, ret;
+  	int pid, ret, err, gs, new_gs;
 
 	p->thread.mode.skas.mmu = NULL;
 	if(current->thread.forking){
-	  	pid = user_thread(p->thread.kernel_stack);
+		new_gs = current->thread.regs.regs.mode.skas.regs[10];
+		asm("movw %%gs, %0" : "=m" (gs));
+		asm("movw %0, %%gs" : : "m" (*((short *) &new_gs)));
+	  	pid = user_thread(p->thread.kernel_stack + PAGE_SIZE, 
+				  clone_flags & CLONE_VM);
+		asm("movw %0, %%gs" : : "m" (*((short *) &gs)));
 		if(pid < 0)
 		  	return(pid);
 		p->thread.extern_pid = pid;
+
+		if(clone_flags & CLONE_VM){
+			err = ptrace(PTRACE_JOIN_MM, pid, 0, 
+				     current->thread.extern_pid);
+			if(err)
+				panic("copy_thread_skas - PTRACE_JOIN_MM"
+				      "failed\n");
+		}
+
 	  	memcpy(p->thread.regs.regs.mode.skas.regs, 
 		       current->thread.regs.regs.mode.skas.regs, 
 		       sizeof(p->thread.regs.regs.mode.skas.regs));

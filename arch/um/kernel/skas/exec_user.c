@@ -24,12 +24,12 @@ static int user_thread_tramp(void *arg)
 	return(0);
 }
 
-int user_thread(unsigned long stack)
+int user_thread(unsigned long stack, int flags)
 {
 	int pid, status;
 
 	pid = clone(user_thread_tramp, (void *) stack_sp(stack), 
-		    CLONE_FILES | SIGCHLD, NULL);
+		    flags | CLONE_FILES | SIGCHLD, NULL);
 	if(pid < 0){
 		printk("user_thread - clone failed, errno = %d\n", errno);
 		return(pid);

@@ -12,18 +12,12 @@
 #include "tlb.h"
 #include "skas.h"
 #include "mmu.h"
+#include "os.h"
 
 void flush_thread_skas(void)
 {
 	struct thread_mmu *mmu;
 	int pid;
-
-	if(current->thread.extern_pid == -1){
-		pid = user_thread(current->thread.kernel_stack + PAGE_SIZE);
-		if(pid < 0)
-			do_exit(SIGKILL);
-		current->thread.extern_pid = pid;
-	}
 
 	mmu = current->thread.mode.skas.mmu;
 
@@ -33,10 +27,22 @@ void flush_thread_skas(void)
 		if(mmu == NULL)
 			do_exit(SIGKILL);
 	}
-	else list_del_init(&mmu->list);
+	else {
+		list_del_init(&mmu->list);
+		os_kill_process(current->thread.extern_pid, 1);
+		current->thread.extern_pid = -1;
+	}
 
 	list_add(&mmu->list, &current->mm->context.skas.task_list);
 	spin_unlock(&mmu_lock);
+
+	if(current->thread.extern_pid == -1){
+		pid = user_thread(current->thread.kernel_stack + PAGE_SIZE,
+				  0);
+		if(pid < 0)
+			do_exit(SIGKILL);
+		current->thread.extern_pid = pid;
+	}
 
 	force_flush_all();
 }

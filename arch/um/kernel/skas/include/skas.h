@@ -12,7 +12,7 @@ extern void thread_wait(void *sw, void *fb);
 extern void switch_threads(void *me, void *next);
 extern int start_idle_thread(void *stack, void *switch_buf_ptr, 
 			     void **fork_buf_ptr);
-extern int user_thread(unsigned long stack);
+extern int user_thread(unsigned long stack, int flags);
 extern void userspace(int pid, struct uml_pt_regs *regs);
 extern void new_thread_proc(void *stack, void (*handler)(int sig));
 extern void remove_sigstack(void);
@@ -26,6 +26,7 @@ extern int unmap(int pid, void *addr, int len);
 extern int protect(int pid, unsigned long addr, unsigned long len, 
 		   int r, int w, int x, int must_succeed);
 extern void user_signal(int sig, struct uml_pt_regs *regs);
+extern int singlestepping_skas(void);
 
 #endif
 

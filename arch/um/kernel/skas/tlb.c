@@ -70,13 +70,13 @@ static void fix_range(struct mm_struct *mm, unsigned long start_addr,
 		      unsigned long end_addr, int force)
 {
 	struct thread_mmu *mmu;
-	struct list_head *ele;
 
 	spin_lock(&mmu_lock);
 
-	list_for_each(ele, &mm->context.skas.task_list){
-		mmu = list_entry(ele, struct thread_mmu, list);
-		fix_pid_range(mmu->task->thread.extern_pid, mm, start_addr, 
+	if(!list_empty(&mm->context.skas.task_list)){
+		mmu = list_entry(mm->context.skas.task_list.next, 
+				 struct thread_mmu, list);
+		fix_pid_range(mmu->task->thread.extern_pid, mm, start_addr,
 			      end_addr, force);
 	}
 
