@@ -1,6 +1,6 @@
 include arch/$(ARCH)/Makefile-$(SUBARCH)
 
-EXTRAVERSION := $(EXTRAVERSION)-1um
+EXTRAVERSION := $(EXTRAVERSION)-2um
 include/linux/version.h: arch/$(ARCH)/Makefile
 
 # Recalculate MODLIB to reflect the EXTRAVERSION changes (via KERNELRELEASE)
@@ -10,7 +10,7 @@ include/linux/version.h: arch/$(ARCH)/Makefile
 # EXTRAVERSION...
 MODLIB := $(INSTALL_MOD_PATH)/lib/modules/$(KERNELRELEASE)
 
-ARCH_DIR = $(TOPDIR)/arch/um
+ARCH_DIR = arch/um
 
 MAKEBOOT = $(MAKE) -C $(ARCH_DIR)/boot
 
@@ -42,7 +42,7 @@ endif
 
 NESTING = 0
 
-ARCH_INCLUDE = $(ARCH_DIR)/include
+ARCH_INCLUDE = $(TOPDIR)/$(ARCH_DIR)/include
 
 CFLAGS += $(DEBUG) $(PROFILE) $(ARCH_CFLAGS) -D__arch_um__ \
 	-DSUBARCH=\"$(SUBARCH)\" -DNESTING=$(NESTING) -D_LARGEFILE64_SOURCE \
@@ -52,10 +52,9 @@ LINKFLAGS += -r
 
 LINK_WRAPS = -Wl,--wrap,malloc -Wl,--wrap,free -Wl,--wrap,calloc
 
-$(ARCH_DIR)/link.ld:
+$(ARCH_DIR)/link.ld: $(ARCH_DIR)/link.ld.in
 	m4 -DSTART=$(START_ADDR) -DSUBARCH=$(SUBARCH) \
-		-DELF_SUBARCH=$(ELF_SUBARCH) \
-		$(ARCH_DIR)/link.ld.in > $(ARCH_DIR)/link.ld
+		-DELF_SUBARCH=$(ELF_SUBARCH) $< > $@
 
 SYMLINK_HEADERS = include/asm-um/archparam.h include/asm-um/system.h \
 	include/asm-um/sigcontext.h include/asm-um/processor.h
@@ -66,7 +65,6 @@ linux: $(ARCH_SYMLINKS) $(ARCH_DIR)/main.o vmlinux $(ARCH_DIR)/link.ld
 	mv vmlinux vmlinux.o
 	$(CC) -Wl,-T,$(ARCH_DIR)/link.ld $(LINK_PROFILE) $(LINK_WRAPS) \
 		-o linux -static $(ARCH_DIR)/main.o vmlinux.o -L/usr/lib
-	rm -f $(ARCH_DIR)/link.ld
 
 USER_CFLAGS := $(patsubst -I%,,$(CFLAGS))
 USER_CFLAGS := $(patsubst -Derrno=kernel_errno,,$(USER_CFLAGS))
