@@ -7,6 +7,8 @@
 #define __SYSDEP_I386_PTRACE_H
 
 #define UM_MAX_REG (17)
+#define UM_MAX_FP_REG (27)
+
 #define UM_MAX_REG_OFFSET (UM_MAX_REG * sizeof(long))
 
 struct sys_pt_regs {

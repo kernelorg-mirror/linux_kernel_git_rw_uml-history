@@ -8,54 +8,55 @@ terms and conditions.
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
+#include <signal.h>
 #include <sys/types.h>
 #include <sys/ptrace.h>
 #include <asm/ptrace.h>
-#include <sysdep/ptrace.h>
-
 #include <linux/unistd.h>
+#include "sysdep/ptrace.h"
+#include "user_util.h"
+#include "user.h"
 
-int
-syscall_get_number (pid_t pid)
+int get_syscall(pid_t pid, long *arg1, long *arg2, long *arg3, long *arg4, 
+		long *arg5)
 {
-	return ptrace (PTRACE_PEEKUSER, pid, UM_SYSCALL_NR_OFFSET, 0);
+	*arg1 = ptrace(PTRACE_PEEKUSER, pid, UM_SYSCALL_ARG1_OFFSET, 0);
+	*arg2 = ptrace(PTRACE_PEEKUSER, pid, UM_SYSCALL_ARG2_OFFSET, 0);
+	*arg3 = ptrace(PTRACE_PEEKUSER, pid, UM_SYSCALL_ARG3_OFFSET, 0);
+	*arg4 = ptrace(PTRACE_PEEKUSER, pid, UM_SYSCALL_ARG4_OFFSET, 0);
+	*arg5 = ptrace(PTRACE_PEEKUSER, pid, UM_SYSCALL_ARG5_OFFSET, 0);
+	return(ptrace(PTRACE_PEEKUSER, pid, UM_SYSCALL_NR_OFFSET, 0));
 }
 
-void
-syscall_cancel (pid_t pid)
+void syscall_cancel(pid_t pid, int result)
 {
-	int err;
+	if((ptrace(PTRACE_POKEUSER, pid, UM_SYSCALL_NR_OFFSET, 
+		   __NR_getpid) < 0) ||
+	   (ptrace(PTRACE_SYSCALL, pid, 0, 0) < 0) ||
+	   (wait_for_stop(pid, SIGTRAP, PTRACE_SYSCALL) < 0) ||
+	   (ptrace(PTRACE_POKEUSER, pid, UM_SYSCALL_RET_OFFSET, result) < 0) ||
+	   (ptrace(PTRACE_SYSCALL, pid, 0, 0) < 0))
+		printk("ptproxy: couldn't cancel syscall: errno = %d\n", 
+		       errno);
+}
 
-	err = ptrace (PTRACE_POKEUSER, pid, UM_SYSCALL_NR_OFFSET, __NR_getpid);
-	if (err == -1)
-	{
-		fprintf (stderr, "ptproxy: couldn't cancel syscall: errno = %d\n",
-			 errno);
-		exit (1);
+void syscall_set_result(pid_t pid, long result)
+{
+	ptrace(PTRACE_POKEUSER, pid, UM_SYSCALL_RET_OFFSET, result);
+}
+
+void syscall_continue(pid_t pid)
+{
+	ptrace(PTRACE_SYSCALL, pid, 0, 0);
+}
+
+int syscall_pause(pid_t pid) 
+{
+	if(ptrace(PTRACE_POKEUSER, pid, UM_SYSCALL_NR_OFFSET, __NR_pause) < 0){
+		printk("syscall_change - ptrace failed, errno = %d\n", errno);
+		return(-1);
 	}
-}
-
-void
-syscall_get_args (pid_t pid, long *arg1, long *arg2,
-		  long *arg3, long *arg4, long *arg5)
-{
-	*arg1 = ptrace (PTRACE_PEEKUSER, pid, UM_SYSCALL_ARG1_OFFSET, 0);
-	*arg2 = ptrace (PTRACE_PEEKUSER, pid, UM_SYSCALL_ARG2_OFFSET, 0);
-	*arg3 = ptrace (PTRACE_PEEKUSER, pid, UM_SYSCALL_ARG3_OFFSET, 0);
-	*arg4 = ptrace (PTRACE_PEEKUSER, pid, UM_SYSCALL_ARG4_OFFSET, 0);
-	*arg5 = ptrace (PTRACE_PEEKUSER, pid, UM_SYSCALL_ARG5_OFFSET, 0);
-}
-
-void
-syscall_set_result (pid_t pid, long result)
-{
-	ptrace (PTRACE_POKEUSER, pid, UM_SYSCALL_RET_OFFSET, result);
-}
-
-void
-syscall_continue (pid_t pid)
-{
-	ptrace (PTRACE_SYSCALL, pid, 0, 0);
+	return(0);
 }
 
 /*

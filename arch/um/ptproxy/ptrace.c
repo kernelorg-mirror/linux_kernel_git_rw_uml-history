@@ -13,197 +13,154 @@ Jeff Dike (jdike@karaya.com) : Modified for integration into uml
 #include <sys/types.h>
 #include <sys/time.h>
 #include <sys/ptrace.h>
+#include <sys/wait.h>
 
 #include "ptproxy.h"
 #include "debug.h"
 #include "user_util.h"
 
-struct {
-	int op;
-	pid_t pid;
-	long addr;
-	long data;
-	pid_t child;
-	struct timeval tv;
-} ptrace_record[1024];
-
-int ptrace_index = 0;
-
-void
-proxy_ptrace (struct debugger *debugger, int arg1, pid_t arg2,
-	      long arg3, long arg4, pid_t child)
+long proxy_ptrace(struct debugger *debugger, int arg1, pid_t arg2,
+		  long arg3, long arg4, pid_t child)
 {
+	long result;
 	int status;
 
-	if(ptrace_index == 1024) ptrace_index = 0;
-	ptrace_record[ptrace_index].op = arg1;
-	ptrace_record[ptrace_index].pid = arg2;
-	ptrace_record[ptrace_index].data = arg3;
-	ptrace_record[ptrace_index].addr = arg4;
-	ptrace_record[ptrace_index].child = child;
-	gettimeofday(&ptrace_record[ptrace_index++].tv, NULL);
-	if (debugger->debugee->died)
-	{
-		debugger->result = -ESRCH;
-		debugger->handle_trace = debugger_cancelled_return;
-	}
+	if(debugger->debugee->died) return(-ESRCH);
 
-	switch (arg1)
-	{
+	switch(arg1){
 	case PTRACE_ATTACH:
-		if (debugger->debugee->traced)
-			debugger->result = -EPERM;
-		else
-		{
-			debugger->result = 0;
-			debugger->debugee->pid = arg2;
-			debugger->debugee->traced = 1;
-			if(!debugger->debugee->stopped) kill(child, SIGSTOP);
-			else {
-				child_proxy(child, 
-					    debugger->debugee->wait_status);
-			}
-		}
-		break;
+		if(debugger->debugee->traced) return(-EPERM);
+
+		debugger->debugee->pid = arg2;
+		debugger->debugee->traced = 1;
+		if(debugger->debugee->stopped) 
+			child_proxy(child, W_STOPCODE(SIGSTOP));
+		else kill(child, SIGSTOP);
+		return(0);
 
 	case PTRACE_CONT:
-		debugger->result = ptrace (PTRACE_CONT, child, arg3, arg4);
-		break;
+		return(ptrace(PTRACE_CONT, child, arg3, arg4));
 
 	case PTRACE_DETACH:
-		if (debugger->debugee->traced)
-		{
-			debugger->result = 0;
-			debugger->debugee->traced = 0;
-			kill(child, SIGCONT);
-		}
-		else
-			debugger->result = -EPERM;
-		break;
+		if(!debugger->debugee->traced) return(-EPERM);
+		
+		debugger->debugee->traced = 0;
+		kill(child, SIGCONT);
+		return(0);
 
 #ifdef UM_HAVE_GETFPREGS
 	case PTRACE_GETFPREGS:
 	{
-		long regs[27];
-		int i;
+		long regs[UM_MAX_FP_REG];
+		int i, result;
 
-		debugger->result = ptrace (PTRACE_GETFPREGS, child, 0, regs);
-		if (debugger->result == -1)
-			debugger->result = -errno;
-		else
-		{
-			for (i = 0; i < 27; i++)
-				ptrace (PTRACE_POKEDATA, debugger->pid,
-					arg4 + 4 * i, regs[i]);
-		}
+		result = ptrace(PTRACE_GETFPREGS, child, 0, regs);
+		if(result == -1) return(-errno);
+		
+		for (i = 0; i < sizeof(regs)/sizeof(regs[0]); i++)
+			ptrace(PTRACE_POKEDATA, debugger->pid, arg4 + 4 * i,
+			       regs[i]);
+		return(result);
 	}
-	break;
 #endif
 
 #ifdef UM_HAVE_GETREGS
 	case PTRACE_GETREGS:
 	{
-		long regs[17];
-		int i;
+		long regs[UM_MAX_REG];
+		int i, result;
 
-		debugger->result = ptrace (PTRACE_GETREGS, child, 0, regs);
-		if (debugger->result == -1)
-			debugger->result = -errno;
-		else
-		{
-			for (i = 0; i < 17; i++)
-				ptrace (PTRACE_POKEDATA, debugger->pid,
-					arg4 + 4 * i, regs[i]);
-		}
+		result = ptrace(PTRACE_GETREGS, child, 0, regs);
+		if(result == -1) return(-errno);
+
+		for (i = 0; i < sizeof(regs)/sizeof(regs[0]); i++)
+			ptrace (PTRACE_POKEDATA, debugger->pid,
+				arg4 + 4 * i, regs[i]);
+		return(result);
 	}
 	break;
 #endif
 
 	case PTRACE_KILL:
-		debugger->result = ptrace (PTRACE_KILL, child, arg3, arg4);
-		if (debugger->result == -1)
-			debugger->result = -errno;
-		break;
+		result = ptrace(PTRACE_KILL, child, arg3, arg4);
+		if(result == -1) return(-errno);
+
+		return(result);
 
 	case PTRACE_PEEKDATA:
 	case PTRACE_PEEKTEXT:
 	case PTRACE_PEEKUSER:
+		/* The value being read out could be -1, so we have to 
+		 * check errno to see if there's an error, and zero it
+		 * beforehand so we're not faked out by an old error
+		 */
+
 		errno = 0;
-		debugger->result = ptrace (arg1, child, arg3, 0);
-		if (debugger->result == -1 && errno != 0)
-			debugger->result = -errno;
-		else
-		{
-			ptrace (PTRACE_POKEDATA, debugger->pid, arg4, 
-				debugger->result);
-			debugger->result = 0;
-		}
-		break;
+		result = ptrace(arg1, child, arg3, 0);
+		if((result == -1) && (errno != 0)) return(-errno);
+
+		result = ptrace(PTRACE_POKEDATA, debugger->pid, arg4, result);
+		if(result == -1) return(-errno);
+			
+		return(result);
+
 	case PTRACE_POKEDATA:
 	case PTRACE_POKETEXT:
 	case PTRACE_POKEUSER:
-		debugger->result = ptrace (arg1, child, arg3, arg4);
-		if (debugger->result == -1)
-			debugger->result = -errno;
-		break;
+		result = ptrace(arg1, child, arg3, arg4);
+		if(result == -1) return(-errno);
+
+		return(result);
 
 #ifdef UM_HAVE_SETFPREGS
 	case PTRACE_SETFPREGS:
 	{
-		long regs[27];
+		long regs[UM_MAX_FP_REG];
 		int i;
 
-		for (i = 0; i < 27; i++)
+		for (i = 0; i < sizeof(regs)/sizeof(regs[0]); i++)
 			regs[i] = ptrace (PTRACE_PEEKDATA, debugger->pid,
 					  arg4 + 4 * i, 0);
-		debugger->result = ptrace (PTRACE_SETFPREGS, child, 0, regs);
-		if (debugger->result == -1)
-			debugger->result = -errno;
+		result = ptrace(PTRACE_SETFPREGS, child, 0, regs);
+		if(result == -1) return(-errno);
+
+		return(result);
 	}
-	break;
 #endif
 
 #ifdef UM_HAVE_SETREGS
 	case PTRACE_SETREGS:
 	{
-		long regs[17];
+		long regs[UM_MAX_REG];
 		int i;
 
-		for (i = 0; i < 17; i++)
-			regs[i] = ptrace (PTRACE_PEEKDATA, debugger->pid,
-					  arg4 + 4 * i, 0);
-		debugger->result = ptrace (PTRACE_SETREGS, child, 0, regs);
-		if (debugger->result == -1)
-			debugger->result = -errno;
+		for (i = 0; i < sizeof(regs)/sizeof(regs[0]); i++)
+			regs[i] = ptrace(PTRACE_PEEKDATA, debugger->pid,
+					 arg4 + 4 * i, 0);
+		result = ptrace(PTRACE_SETREGS, child, 0, regs);
+		if(result == -1) return(-errno);
+
+		return(result);
 	}
-	break;
 #endif
 
 	case PTRACE_SINGLESTEP:
-		debugger->result = ptrace (PTRACE_SINGLESTEP, child, arg3, 
-					   arg4);
-		if (debugger->result == -1)
-			debugger->result = -errno;
-		else {
-			status = wait_for_stop(child, SIGTRAP, 
-					       PTRACE_SINGLESTEP);
-			child_proxy(child, status);
-		}
-		break;
+		result = ptrace(PTRACE_SINGLESTEP, child, arg3, arg4);
+		if(result == -1) return(-errno);
+		
+		status = wait_for_stop(child, SIGTRAP, PTRACE_SINGLESTEP);
+		child_proxy(child, status);
+		return(result);
 
 	case PTRACE_SYSCALL:
-		debugger->result = ptrace (PTRACE_SYSCALL, child, arg3, arg4);
-		if (debugger->result == -1)
-			debugger->result = -errno;
+		result = ptrace(PTRACE_SYSCALL, child, arg3, arg4);
+		if(result == -1) return(-errno);
 
-		break;
+		return(result);
 
 	case PTRACE_TRACEME:
-		debugger->result = -EINVAL; 
-		break;
-
 	default:
-		debugger->result = -EINVAL; 
+		return(-EINVAL);
 	}
 }
 

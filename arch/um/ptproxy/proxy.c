@@ -30,76 +30,81 @@ Jeff Dike (jdike@karaya.com) : Modified for integration into uml
 #include "user_util.h"
 #include "user.h"
 
-static void debugger_normal_return (debugger_state *, pid_t);
-
 /*
  * Handle debugger trap, i.e. syscall.
  */
 
-void
-debugger_syscall (debugger_state *debugger, pid_t child)
+void debugger_syscall (debugger_state *debugger, pid_t child)
 {
-	int cancel = 0;
-	long arg1, arg2, arg3, arg4, arg5;
+	long arg1, arg2, arg3, arg4, arg5, result;
 	int syscall;
 
-	syscall = syscall_get_number (debugger->pid);
-	syscall_get_args (debugger->pid, &arg1, &arg2, &arg3, &arg4, &arg5);
+	syscall = get_syscall(debugger->pid, &arg1, &arg2, &arg3, &arg4, 
+			      &arg5);
 
-	switch (syscall)
-	{
+	switch(syscall){
 	case __NR_execve:
-		debugger->handle_trace = debugger_syscall; /* execve never returns */
+		/* execve never returns */
+		debugger->handle_trace = debugger_syscall; 
 		break;
+
 	case __NR_ptrace:
 		if(debugger->debugee->pid != 0) arg2 = debugger->debugee->pid;
-		proxy_ptrace (debugger, arg1, arg2, arg3, arg4, child);
-		cancel = 1;
-		debugger->handle_trace = debugger_cancelled_return;
-		break;
+		result = proxy_ptrace(debugger, arg1, arg2, arg3, arg4, child);
+		syscall_cancel(debugger->pid, result);
+		debugger->handle_trace = debugger_syscall;
+		return;
+
 	case __NR_waitpid:
 	case __NR_wait4:
-		proxy_wait (debugger,
-			    syscall == __NR_waitpid ? WAIT_WAITPID :
-			    syscall == __NR_wait4   ? WAIT_WAIT4 : -1,
-			    debugger->debugee->pid, (int *)arg2, arg3, 
-			    (void *)arg4);
-		cancel = 1;
-		debugger->handle_trace = proxy_wait_return;
-		break;
-	case __NR_kill:
-		if(arg1 == debugger->debugee->pid){
-			debugger->result = kill(child, arg2);
-			cancel = 1;
-			debugger->handle_trace = debugger_cancelled_return;
+		debugger->wait_status_ptr = (int *) arg2;
+		debugger->wait_options = arg3;
+		if(debugger->debugee->event){
+			syscall_continue(debugger->pid);
+			wait_for_stop(debugger->pid, SIGTRAP, PTRACE_SYSCALL);
+			proxy_wait_return(debugger, -1);
+			return;
+		}
+		else if(debugger->wait_options & WNOHANG){
+			syscall_cancel(debugger->pid, 0);
+			debugger->handle_trace = debugger_syscall;
+			return;
 		}
 		else {
-			debugger->handle_trace = debugger_normal_return;
+			syscall_pause(debugger->pid);
+			debugger->handle_trace = proxy_wait_return;
+			debugger->waiting = 1;
 		}
 		break;
+
+	case __NR_kill:
+		if(arg1 == debugger->debugee->pid){
+			result = kill(child, arg2);
+			syscall_cancel(debugger->pid, result);
+			debugger->handle_trace = debugger_syscall;
+			return;
+		}
+		else debugger->handle_trace = debugger_normal_return;
+		break;
+
 	default:
 		debugger->handle_trace = debugger_normal_return;
 	}
 
-	if (cancel)
-		syscall_cancel (debugger->pid);
-
 	syscall_continue (debugger->pid);
 }
 
-void
-debugger_normal_return (debugger_state *debugger, pid_t unused)
+void debugger_normal_return(debugger_state *debugger, pid_t unused)
 {
 	debugger->handle_trace = debugger_syscall;
-	syscall_continue (debugger->pid);
+	syscall_continue(debugger->pid);
 }
 
-void
-debugger_cancelled_return (debugger_state *debugger, pid_t unused)
+void debugger_cancelled_return(debugger_state *debugger, int result)
 {
-	syscall_set_result (debugger->pid, debugger->result);
 	debugger->handle_trace = debugger_syscall;
-	syscall_continue (debugger->pid);
+	syscall_set_result(debugger->pid, result);
+	syscall_continue(debugger->pid);
 }
 
 #ifdef CONFIG_SMP
@@ -109,13 +114,12 @@ debugger_cancelled_return (debugger_state *debugger, pid_t unused)
 static debugger_state debugger;
 static debugee_state debugee;
 
-void
-init_proxy (pid_t debugger_pid, int stopped, int status)
+void init_proxy (pid_t debugger_pid, int stopped, int status)
 {
 	debugger.pid = debugger_pid;
 	debugger.handle_trace = debugger_syscall;
 	debugger.debugee = &debugee;
-	debugger.stopped = 0;
+	debugger.waiting = 0;
 
 	debugee.pid = 0;
 	debugee.traced = 0;
@@ -123,83 +127,42 @@ init_proxy (pid_t debugger_pid, int stopped, int status)
 	debugee.event = 0;
 	debugee.zombie = 0;
 	debugee.died = 0;
-	debugee.debugger = &debugger;
 	debugee.wait_status = status;
 }
 
 void debugger_proxy(int status, int pid)
 {
-	if (WIFSTOPPED (status))
-	{
-				/* debugger got a signal */
-
+	if(WIFSTOPPED(status)){
 		if (WSTOPSIG (status) == SIGTRAP)
-		{
-			debugger.handle_trace (&debugger, pid);
-		}
-		else
-		{
-				/* go on as usual */
-			ptrace (PTRACE_SYSCALL, debugger.pid, 
-				0, WSTOPSIG (status));
-		}
+			(*debugger.handle_trace)(&debugger, pid);
+		else ptrace(PTRACE_SYSCALL, debugger.pid, 0, WSTOPSIG(status));
 	}
-	else if (WIFEXITED (status))
-	{
-				/* debugger exited with status 
-				   WEXITSTATUS (status) */
+	else if(WIFEXITED(status)){
+		panic("debugger (pid %d) exited with status %d", 
+		      debugger.pid, WEXITSTATUS(status));
 	}
-	else if (WIFSIGNALED (status))
-	{
-				/* debugger died from signal 
-				   WTERMSIG (status) */
+	else if(WIFSIGNALED(status)){
+		panic("debugger (pid %d) exited with signal %d", 
+		      debugger.pid, WTERMSIG(status));
 	}
-	else
-	{
-				/* unknown event */
+	else {
 		panic("proxy got unknown status (0x%x) on debugger "
 		      "(pid %d)", status, debugger.pid);
-		exit (1);
 	}
 }
 
 void child_proxy(pid_t pid, int status)
 {
-	debugee.stopped = 1;
 	debugee.event = 1;
 	debugee.wait_status = status;
 
-	if (WIFSTOPPED (status))
-	{
-				/* child got a signal */
+	if(WIFSTOPPED(status)){
+		debugee.stopped = 1;
+		kill(debugger.pid, SIGCHLD);
 	}
-	else if (WIFEXITED (status))
-	{
-				/* child exited with status WEXITSTATUS 
-				   (status) */
-		debugee.zombie = 1;
-	}
-	else if (WIFSIGNALED (status))
-	{
-				/* child died from signal WTERMSIG 
-				   (status) */
-		debugee.zombie = 1;
-	}
-	else
-	{
-		/* unknown event */
-		panic("proxy got unknown status (0x%x) on child "
-		      "(pid %d)", status, pid);
-	}
-
-	if (debugee.stopped)
-	{
-		int r;
-
-		r = kill (debugger.pid, SIGCHLD);
-		if (debugger.stopped)
-			proxy_wait_return (&debugger, -1);
-	}
+	else if(WIFEXITED(status) || WIFSIGNALED(status)) debugee.zombie = 1;
+	else panic("proxy got unknown status (0x%x) on child (pid %d)", 
+		   status, pid);
 }
 
 int start_debugger(char *prog, int startup, int stop, int *fd_out)

@@ -14,66 +14,43 @@ terms and conditions.
 #include "sysdep.h"
 #include "wait.h"
 
-void
-proxy_wait (struct debugger *debugger, enum wait_type type, pid_t pid,
-	    int *status, int options, void *rusage)
+#include <asm/ptrace.h>
+#include "sysdep/ptrace.h"
+
+void proxy_wait_return (struct debugger *debugger, pid_t unused)
 {
-  debugger->wait_status_ptr = status;
-  debugger->wait_options = options;
+	debugger->waiting = 0;
+
+	if(debugger->debugee->died || (debugger->wait_options & __WCLONE)){
+		debugger_cancelled_return(debugger, -ECHILD);
+		return;
+	}
+
+	if(debugger->debugee->zombie && debugger->debugee->event)
+		debugger->debugee->died = 1;
+
+	if(debugger->debugee->event){
+		debugger->debugee->event = 0;
+		ptrace(PTRACE_POKEDATA, debugger->pid,
+		       debugger->wait_status_ptr, 
+		       debugger->debugee->wait_status);
+		/* if (wait4)
+		   ptrace (PTRACE_POKEDATA, pid, rusage_ptr, ...); */
+		debugger_cancelled_return(debugger, debugger->debugee->pid);
+		return;
+	}
+
+	/* pause will return -EINTR, which happens to be right for wait */
+	debugger_normal_return(debugger, -1);
 }
 
-void
-proxy_wait_return (struct debugger *debugger, pid_t unused)
-{
-  debugger->stopped = 0;
-
-  if (debugger->debugee->died)
-    {
-      debugger->result = -ECHILD;
-      debugger_cancelled_return (debugger, -1);
-      return;
-    }
-
-  if (debugger->wait_options & __WCLONE)
-    {
-      debugger->result = -ECHILD;
-      debugger_cancelled_return (debugger, -1);
-      return;
-    }
-
-  if (debugger->debugee->zombie && debugger->debugee->event)
-    debugger->debugee->died = 1;
-
-  if (debugger->wait_options & WNOHANG)
-    {
-      if (debugger->debugee->event)
-	{
-	  debugger->debugee->event = 0;
-	  ptrace (PTRACE_POKEDATA, debugger->pid,
-		  debugger->wait_status_ptr, debugger->debugee->wait_status);
-	  /* if (wait4)
-	     ptrace (PTRACE_POKEDATA, pid, rusage_ptr, ...); */
-	  debugger->result = debugger->debugee->pid;
-	}
-      else
-	{
-	  debugger->result = 0;
-	}
-      debugger_cancelled_return (debugger, -1);
-      return;
-    }
-
-  if (debugger->debugee->event)
-    {
-      debugger->debugee->event = 0;
-      ptrace (PTRACE_POKEDATA, debugger->pid,
-	      debugger->wait_status_ptr, debugger->debugee->wait_status);
-      /* if (wait4)
-	   ptrace (PTRACE_POKEDATA, pid, rusage_ptr, ...); */
-      debugger->result = debugger->debugee->pid;
-      debugger_cancelled_return (debugger, -1);
-      return;
-    }
-
-  debugger->stopped = 1;
-}
+/*
+ * Overrides for Emacs so that we follow Linus's tabbing style.
+ * Emacs will notice this stuff at the end of the file and automatically
+ * adjust the settings for this buffer only.  This must remain at the end
+ * of the file.
+ * ---------------------------------------------------------------------------
+ * Local variables:
+ * c-file-style: "linux"
+ * End:
+ */

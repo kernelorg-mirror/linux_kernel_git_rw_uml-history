@@ -3,7 +3,7 @@
 
 extern void debugger_proxy(int status, pid_t pid);
 extern void child_proxy(pid_t pid, int status);
-extern void init_proxy (pid_t, int, int);
+extern void init_proxy (pid_t pid, int waiting, int status);
 extern int start_debugger(char *prog, int startup, int stop, int *debugger_fd);
 
 #endif
