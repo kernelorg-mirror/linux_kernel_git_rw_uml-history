@@ -58,7 +58,7 @@ EXPORT_SYMBOL(sys_lseek);
 EXPORT_SYMBOL(sys_read);
 EXPORT_SYMBOL(sys_wait4);
 
-#ifdef __CONFIG_SMP
+#ifdef CONFIG_SMP
 
 /* required for SMP */
 
