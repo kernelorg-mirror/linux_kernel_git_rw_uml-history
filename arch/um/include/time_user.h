@@ -7,8 +7,6 @@
 #define __TIME_USER_H__
 
 extern void timer(void);
-extern void get_profile_timer(void);
-extern void disable_profile_timer(void);
 extern void switch_timers(int to_real);
 extern void user_time_init(void);
 extern void set_timers(int set_signal);
