@@ -26,6 +26,9 @@ extern int write(int, const char *, int);
 
 extern int ncpus;
 
+typedef long syscall_handler_t(int, int, int, int, int, int);
+extern syscall_handler_t *sys_call_table[];
+
 extern int kernel_fork(unsigned long flags, int (*fn)(void *), void * arg);
 extern unsigned long stack_sp(unsigned long page);
 extern int kernel_thread_proc(void *data);

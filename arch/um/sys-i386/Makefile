@@ -1,6 +1,6 @@
 OBJ = sys.o
 
-OBJS = checksum.o old-checksum.o ptrace.o semaphore.o sigcontext.o syscalls.o
+OBJS = checksum.o old-checksum.o ptrace.o semaphore.o sigcontext.o
 
 USER_CFLAGS = $(patsubst -I%,,$(CFLAGS))
 USER_CFLAGS += -I../include

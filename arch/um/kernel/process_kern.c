@@ -29,8 +29,6 @@ EXPORT_SYMBOL(stop);
 EXPORT_SYMBOL(strtok);
 EXPORT_SYMBOL(physmem);
 
-unsigned long *sys_call_table = NULL;
-
 struct cpu_task cpu_tasks[NR_CPUS] = { [0 ... NR_CPUS - 1] = { -1, NULL } };
 
 static struct task_struct *get_task(int pid, int require)
