@@ -25,6 +25,7 @@
 #include "user.h"
 #include "process.h"
 #include "signal_kern.h"
+#include "signal_user.h"
 #include "sysdep/ptrace.h"
 #include "sysdep/sigcontext.h"
 
@@ -48,41 +49,12 @@ void cont_pid(int pid)
 	kill(pid, SIGCONT);
 }
 
-void set_sigstack(void *sig_stack)
-{
-	stack_t stack;
-
-	stack.ss_sp = (__ptr_t) sig_stack;
-	stack.ss_flags = 0;
-	stack.ss_size = 2 * page_size() - sizeof(void *);
-	if(sigaltstack(&stack, NULL) != 0)
-		panic("sigaltstack failed");
-}
-
-void set_handler(int sig, void (*handler)(int), int flags, ...)
-{
-	struct sigaction action;
-	va_list ap;
-	int mask;
-
-	va_start(ap, flags);
-	action.sa_handler = handler;
-	sigemptyset(&action.sa_mask);
-	while((mask = va_arg(ap, int)) != -1){
-		sigaddset(&action.sa_mask, mask);
-	}
-	action.sa_flags = flags;
-	action.sa_restorer = NULL;
-	if(sigaction(sig, &action, NULL) < 0)
-		panic("sigaction failed");
-}
-
 void init_new_thread(void *sig_stack, void (*usr1_handler)(int))
 {
 	int flags = 0;
 
 	if(sig_stack != NULL){
-		set_sigstack(sig_stack);
+		set_sigstack(sig_stack, 2 * page_size());
 		flags = SA_ONSTACK;
 	}
 	set_handler(SIGSEGV, (__sighandler_t) sig_handler, flags,
@@ -187,20 +159,6 @@ void trace_myself(void)
 		panic("ptrace failed in trace_myself");
 }
 
-void signal_handler(void *task, unsigned long h, int sig)
-{
-	void (*handler)(int, struct sigcontext);
-	void *regs;
-	unsigned long cr2;
-	int err;
-	UM_ALLOCATE_SC(sc);
-
-	regs = process_state(task, &cr2, &err);
-	fill_in_sigcontext(&sc, regs, cr2, err);
-	handler = (void (*)(int, struct sigcontext)) h;
-	(*handler)(sig, sc);
-}
-
 void continue_fork(void *task, int pid, struct sys_pt_regs *regs)
 {
 	if(ptrace(PTRACE_CONT, pid, 0, SIGUSR1) < 0)
@@ -210,39 +168,8 @@ void continue_fork(void *task, int pid, struct sys_pt_regs *regs)
 		tracer_panic("Couldn't restore registers");
 }
 
-int setup_altstack(unsigned long stack, int stack_size)
-{
-	struct sys_pt_regs *regs;
-	unsigned long sp;
-	int pid;
-
-	sp = stack + stack_size - sizeof(void *);
-
-	/* XXX probe the new stack to fault it in if necessary */
-	pid = clone(alt_stack_handler, (void *) sp, 
-		    CLONE_VM | CLONE_FILES | SIGCHLD, NULL);
-	if(pid < 0) return(-errno);
-	wait_for_stop(pid, SIGSTOP, PTRACE_CONT);
-	regs = altstack_state(NULL, NULL, NULL);
-	if(ptrace_getregs(pid, regs) < 0)
-		panic("Couldn't get altstack state");
-	save_altstack(NULL, UM_SP(regs));
-	kill(pid, SIGKILL);
-	if(waitpid(pid, NULL, WNOHANG) < 0) 
-		printk("setup_altstack : waitpid failed, errno = %d\n", errno);
-	return(0);
-}
-
-void change_sig(int signal, int on)
-{
-	sigset_t sigset;
-
-	sigemptyset(&sigset);
-	sigaddset(&sigset, signal);
-	sigprocmask(on ? SIG_UNBLOCK : SIG_BLOCK, &sigset, NULL);
-}
-
-int get_one_stack(char **stack_out, struct sys_pt_regs *regs_out)
+int get_one_stack(int (*proc)(void *), void *arg, char **stack_out, 
+		  struct sys_pt_regs *regs_out)
 {
 	void *stack;
 	unsigned long sp;
@@ -250,12 +177,13 @@ int get_one_stack(char **stack_out, struct sys_pt_regs *regs_out)
 
 	if((stack = mmap(NULL, page_size(), 
 			 PROT_READ | PROT_WRITE | PROT_EXEC,
-			 MAP_PRIVATE | MAP_ANONYMOUS, -1, 0)) == MAP_FAILED){
+			 MAP_SHARED | MAP_ANONYMOUS, -1, 0)) == MAP_FAILED){
 		perror("get_one_stack : couldn't mmap stack");
 		exit(1);		
 	}
+	printk("get_one_stack - stack = %p\n", stack);
 	sp = stack_sp((unsigned long) stack);
-	pid = clone(syscall_handler, (void *) sp, SIGCHLD, NULL);
+	pid = clone(proc, (void *) sp, SIGCHLD, arg);
 	if(pid < 0){
 		perror("get_one_stack : couldn't start thread");
 		exit(1);
@@ -268,13 +196,6 @@ int get_one_stack(char **stack_out, struct sys_pt_regs *regs_out)
 	if(ptrace_getregs(pid, regs_out) < 0){
 		perror("get_one_stack : couldn't get registers");
 		exit(1);
-	}
-	sp = UM_SP(regs_out);
-	sp &= ~sizeof(unsigned long);
-	while(sp < (unsigned long) stack + page_size()){
-		*((unsigned long *) sp) = ptrace(PTRACE_PEEKDATA, pid, 
-						  (void *) sp, NULL);
-		sp += sizeof(unsigned long);
 	}
 	kill(pid, SIGKILL);
 	kill(pid, SIGCONT);

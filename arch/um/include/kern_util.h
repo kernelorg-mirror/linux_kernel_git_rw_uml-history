@@ -117,6 +117,10 @@ extern void unprotect_kernel_mem(void);
 extern void protect_kernel_mem(void);
 extern unsigned long get_kmem_end(void);
 extern void set_kmem_end(unsigned long);
+extern void *diff_stacks(int size, char *stack1, struct sys_pt_regs *regs1, 
+			 char *stack2, struct sys_pt_regs *regs2,
+			 struct sys_pt_regs *regs_out, 
+			 struct sys_pt_regs *regs_out_mask);
 #endif
 
 /*

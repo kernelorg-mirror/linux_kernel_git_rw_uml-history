@@ -1,15 +1,14 @@
 /* 
- * Copyright (C) 2000 Jeff Dike (jdike@karaya.com)
+ * Copyright (C) 2001 Jeff Dike (jdike@karaya.com)
  * Licensed under the GPL
  */
 
 #ifndef __SIGNAL_KERN_H__
 #define __SIGNAL_KERN_H__
 
-extern void save_altstack(void *t, unsigned long sp);
-extern struct sys_pt_regs *altstack_state(void *t, void **stack_out, 
+extern struct sys_pt_regs *altstack_state(void *t, void **stack_out,
 					  int *size_out);
-extern void probe_stack(unsigned long sp);
+extern int probe_stack(unsigned long sp, int delta);
 extern void handling_signal(void *t);
 extern int have_signals(void *t, int altstack);
 

@@ -3,13 +3,142 @@
  * Licensed under the GPL
  */
 
+#include <stdio.h>
+#include <unistd.h>
 #include <stdlib.h>
 #include <signal.h>
 #include <errno.h>
+#include <stdarg.h>
+#include <string.h>
+#include <sys/mman.h>
 #include "user_util.h"
+#include "kern_util.h"
 #include "user.h"
+#include "signal_user.h"
+#include "sysdep/sigcontext.h"
 
 extern int timer_on;
+
+char *signal_stack = NULL;
+int signal_stack_size = 0;
+struct sys_pt_regs signal_regs;
+struct sys_pt_regs signal_regs_mask;
+
+static int setup_signal_tramp(void *stack)
+{
+	printk("Signal stack = %p\n", stack);
+	set_sigstack(stack, page_size());
+	set_handler(SIGUSR1, alt_stack_handler, SA_ONSTACK, -1);
+	usr1_pid(getpid());
+}
+
+void setup_signal_stack(void)
+{
+	struct sys_pt_regs regs1, regs2;
+	char *sigstack1, *sigstack2, *stack1, *stack2;
+	int size;
+
+	sigstack1 = mmap(NULL, page_size(), PROT_READ | PROT_WRITE | PROT_EXEC,
+			 MAP_SHARED | MAP_ANONYMOUS, -1, 0);
+	printk("sigstack1 = %p\n", sigstack1);
+	sigstack2 = mmap(NULL, page_size(), PROT_READ | PROT_WRITE | PROT_EXEC,
+			 MAP_SHARED | MAP_ANONYMOUS, -1, 0);
+	printk("sigstack2 = %p\n", sigstack2);
+	if((sigstack1 == MAP_FAILED) || (sigstack2 == MAP_FAILED)){
+		perror("setup_signal_stack : couldn't mmap stacks");
+		exit(1);		
+	}
+	size = get_one_stack(setup_signal_tramp, sigstack1, &stack1, &regs1);
+	if(get_one_stack(setup_signal_tramp, sigstack2, &stack2, 
+			 &regs2) != size){
+		printf("setup_signal_stack : differing stack sizes\n");
+		exit(1);
+	}
+
+	signal_stack = diff_stacks(size, sigstack1, &regs1, sigstack2, &regs2, 
+				   &signal_regs, &signal_regs_mask);
+	signal_stack_size = size;
+
+	if((munmap(sigstack1, page_size()) < 0) || 
+	   (munmap(sigstack2, page_size()) < 0) || 
+	   (munmap(stack1, page_size()) < 0) || 
+	   (munmap(stack2, page_size()) < 0)){
+		perror("setup_signal_stack : unmapping temp stacks");
+		exit(1);
+	}	
+}
+
+void *setup_altstack(unsigned long stack, int stack_size, int *size_out, 
+		     struct sys_pt_regs *regs_out)
+{
+	char *new;
+	int i, n;
+
+	if((new = um_kmalloc(signal_stack_size)) == NULL)
+		return(NULL);
+	*size_out = signal_stack_size;
+	n = sizeof(signal_regs.regs)/sizeof(signal_regs.regs[0]);
+	for(i = 0; i < n; i++){
+		regs_out->regs[i] = signal_regs.regs[i];
+		if(signal_regs_mask.regs[i]) 
+			regs_out->regs[i] += stack + stack_size;
+	}
+	memcpy(new, signal_stack, signal_stack_size);
+	
+	return(new);
+}
+
+void set_sigstack(void *sig_stack, int size)
+{
+	stack_t stack;
+
+	stack.ss_sp = (__ptr_t) sig_stack;
+	stack.ss_flags = 0;
+	stack.ss_size = size - sizeof(void *);
+	if(sigaltstack(&stack, NULL) != 0)
+		panic("sigaltstack failed");
+}
+
+void set_handler(int sig, void (*handler)(int), int flags, ...)
+{
+	struct sigaction action;
+	va_list ap;
+	int mask;
+
+	va_start(ap, flags);
+	action.sa_handler = handler;
+	sigemptyset(&action.sa_mask);
+	while((mask = va_arg(ap, int)) != -1){
+		sigaddset(&action.sa_mask, mask);
+	}
+	action.sa_flags = flags;
+	action.sa_restorer = NULL;
+	if(sigaction(sig, &action, NULL) < 0)
+		panic("sigaction failed");
+}
+
+void change_sig(int signal, int on)
+{
+	sigset_t sigset;
+
+	sigemptyset(&sigset);
+	sigaddset(&sigset, signal);
+	sigprocmask(on ? SIG_UNBLOCK : SIG_BLOCK, &sigset, NULL);
+}
+
+void signal_handler(void *task, unsigned long h, int sig)
+{
+	void (*handler)(int, struct sigcontext);
+	void *regs;
+	unsigned long cr2;
+	int err;
+	UM_ALLOCATE_SC(sc);
+
+	regs = process_state(task, &cr2, &err);
+	fill_in_sigcontext(&sc, regs, cr2, err);
+	handler = (void (*)(int, struct sigcontext)) h;
+	(*handler)(sig, sc);
+}
 
 static void change_signals(int type)
 {

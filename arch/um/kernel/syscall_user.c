@@ -49,15 +49,15 @@ void process_stack_handler(int sig)
 	signal_deliverer();
 }
 
-int alt_stack_handler(void *arg)
+void alt_stack_handler(int unused)
 {
-	ptrace(PTRACE_TRACEME, 0, 0, 0);
+	printk("&unused = %p\n", &unused);
 	kill(getpid(), SIGSTOP);
 	signal_deliverer();
-	return(0);
 }
 
 extern int timer_ready;
+extern int signal_frame_size;
 
 int syscall_handler(void *unused)
 {
@@ -91,7 +91,7 @@ int syscall_handler(void *unused)
 	syscall_record[index].result = result;
 	gettimeofday(&syscall_record[index].end, NULL);
 	ret_from_sys_call(NULL);
-	if(have_signals(NULL, 0)) probe_stack(UM_SP(regs));
+	if(have_signals(NULL, 0)) probe_stack(UM_SP(regs), signal_frame_size);
 	/* XXX 
 	 * This is a race, set_user_thread has to be called with signals off
 	 */
@@ -99,8 +99,6 @@ int syscall_handler(void *unused)
 	set_user_thread(NULL, 1, 1, 1);
 	return(0);
 }
-
-struct timeval last_handle_start;
 
 int exit_kernel(int pid, void *task, int *signal_out)
 {
@@ -121,13 +119,11 @@ int exit_kernel(int pid, void *task, int *signal_out)
 	}
 	if(have_signals(task, 0)){
 		handling_signal(task);
-		gettimeofday(&last_handle_start, NULL);
 		if(!restore) ptrace_getregs(pid, regs);
 		*signal_out = SIGUSR2;
 	}
 	else if(have_signals(task, 1)){
 		handling_signal(task);
-		gettimeofday(&last_handle_start, NULL);
 		if(!restore) ptrace_getregs(pid, regs);
 		regs = altstack_state(task, &stack, &n);
 		if(ptrace_setregs(pid, regs) < 0)

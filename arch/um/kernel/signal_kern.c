@@ -17,50 +17,32 @@
 #include "user_util.h"
 #include "kern_util.h"
 #include "signal_kern.h"
+#include "signal_user.h"
 #include "kern.h"
 
 EXPORT_SYMBOL(block_signals);
 EXPORT_SYMBOL(unblock_signals);
 
-void save_altstack(void *t, unsigned long sp)
+struct sys_pt_regs *altstack_state(void *t, void **stack_out,
+				   int *size_out)
 {
-	struct task_struct *task;
-	void *stack;
-	int n;
+	struct task_struct *task = t;
 
-	if(t == NULL) task = current;
-	else task = t;
-	if(task->thread.altstack != NULL) kfree(task->thread.altstack);
-	n = PAGE_SIZE - (sp & ~PAGE_MASK);
-	stack = kmalloc(n, GFP_KERNEL);
-	if(stack == NULL) panic("save_altstack : kmalloc failed");
-	memcpy(stack, (void *) sp, n);
-	task->thread.altstack = stack;
-	task->thread.altstack_size = n;
-}
-
-struct sys_pt_regs *altstack_state(void *t, void **stack_out, int *size_out)
-{
-	struct task_struct *task;
-
-	if(t == NULL) task = current;
-	else task = t;
-	if(stack_out != NULL) *stack_out = task->thread.altstack;
-	if(size_out != NULL) *size_out = task->thread.altstack_size;
+	*stack_out = task->thread.altstack;
+	*size_out = task->thread.altstack_size;
 	return(&task->thread.altstack_regs);
 }
 
-extern int signal_frame_size;
-
-void probe_stack(unsigned long sp)
+int probe_stack(unsigned long sp, int delta)
 {
-	int n, delta;
+	int n;
 
-	delta = signal_frame_size;
-	get_user(n, (int *) sp);
-	put_user(n, (int *) sp);
-	get_user(n, (int *) (sp - delta));
-	put_user(n, (int *) (sp - delta));
+	if((get_user(n, (int *) sp) != 0) ||
+	   (put_user(n, (int *) sp) != 0) ||
+	   (get_user(n, (int *) (sp - delta)) != 0) ||
+	   (put_user(n, (int *) (sp - delta)) != 0))
+		return(-EFAULT);
+	return(0);
 }
 
 void handling_signal(void *t)
@@ -126,14 +108,15 @@ int copy_siginfo_to_user(siginfo_t *to, siginfo_t *from)
 /*
  * OK, we're invoking a handler
  */	
-static int handle_signal(struct task_struct *task, unsigned long signr, 
-			 struct k_sigaction *ka, sigset_t *oldset, 
-			 unsigned long *error)
+static int handle_signal(unsigned long signr, struct k_sigaction *ka, 
+			 sigset_t *oldset, unsigned long *error, 
+			 int *again_out)
 {
         __sighandler_t handler;
 	sigset_t save;
-        int ret = 0;
+	void *altstack;
 
+	if(again_out) *again_out = 0;
         if((error != NULL) && (*error != 0)){
 		switch (*error) {
 		case -ERESTARTNOHAND:
@@ -147,7 +130,7 @@ static int handle_signal(struct task_struct *task, unsigned long signr,
 			}
 			/* fallthrough */
 		case -ERESTARTNOINTR:
-			ret = 1;
+			if(again_out) *again_out = 1;
 			break;
 		}
 	}
@@ -159,28 +142,43 @@ static int handle_signal(struct task_struct *task, unsigned long signr,
 		ka->sa.sa_handler = SIG_DFL;
 
 	if (!(ka->sa.sa_flags & SA_NODEFER)) {
-		spin_lock_irq(&task->sigmask_lock);
-		sigorsets(&task->blocked,&current->blocked,&ka->sa.sa_mask);
-		sigaddset(&task->blocked,signr);
-		recalc_sigpending(task);
-		spin_unlock_irq(&task->sigmask_lock);
+		spin_lock_irq(&current->sigmask_lock);
+		sigorsets(&current->blocked,&current->blocked,&ka->sa.sa_mask);
+		sigaddset(&current->blocked,signr);
+		recalc_sigpending(current);
+		spin_unlock_irq(&current->sigmask_lock);
 	}
 
-	if(task->thread.signal.state != SIGNAL_NONE)
+	if(current->thread.signal.state != SIGNAL_NONE)
 		panic("Too many queued signals");
-	task->thread.signal.signal = signr;
-	task->thread.signal.sp = 0;
-	if (ka->sa.sa_flags & SA_ONSTACK) {
-		if (! on_sig_stack(UM_SP(&current->thread.process_regs)))
-			task->thread.signal.sp = 
-				current->sas_ss_sp + current->sas_ss_size;
+	current->thread.signal.signal = signr;
+	current->thread.signal.sp = 0;
+
+	if(!(ka->sa.sa_flags & SA_ONSTACK) ||
+	   on_sig_stack(UM_SP(&current->thread.process_regs))) 
+		goto out;
+
+	current->thread.signal.sp = current->sas_ss_sp + 
+		current->sas_ss_size - sizeof(void *);
+	if(current->thread.altstack != NULL) goto out;
+	altstack = setup_altstack(current->sas_ss_sp, current->sas_ss_size,
+				  &current->thread.altstack_size,
+				  &current->thread.altstack_regs);
+	current->thread.altstack = altstack;
+	if((current->thread.altstack == NULL) ||
+	   (probe_stack(current->thread.signal.sp, 
+			current->thread.altstack_size) < 0)){
+		force_sig(SIGSEGV, current);
+		return(1);
 	}
+	probe_stack(current->thread.signal.sp, current->thread.altstack_size);
+	
+ out:
+	current->thread.signal.handler = (unsigned long) handler;
+	current->thread.signal.state = SIGNAL_PENDING;
+	current->thread.saved_sigs = save;
 
-	task->thread.signal.handler = (unsigned long) handler;
-	task->thread.signal.state = SIGNAL_PENDING;
-	task->thread.saved_sigs = save;
-
-	return(ret);
+	return(0);
 }
 
 /*
@@ -198,7 +196,7 @@ static int kern_do_signal(sigset_t *oldset, unsigned long *error,
 {
 	siginfo_t info;
 	struct k_sigaction *ka;
-	int again;
+	int err;
 
 	if (!oldset)
 		oldset = &current->blocked;
@@ -297,9 +295,8 @@ static int kern_do_signal(sigset_t *oldset, unsigned long *error,
 		}
 
 		/* Whee!  Actually deliver the signal.  */
-		again = handle_signal(current, signr, ka, oldset, error);
-		if(again_out && (*again_out == 0)) *again_out = again;
-		return(1);
+		err = handle_signal(signr, ka, oldset, error, again_out);
+		if(!err) return(1);
 	}
 	return(0);
 }

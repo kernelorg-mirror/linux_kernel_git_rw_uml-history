@@ -14,6 +14,7 @@
 #include "kern_util.h"
 #include "user.h"
 #include "process.h"
+#include "signal_user.h"
 
 struct irq_fd {
 	struct irq_fd *next;

@@ -29,6 +29,7 @@
 #include "kern_util.h"
 #include "kern.h"
 #include "signal_kern.h"
+#include "signal_user.h"
 
 struct cpu_task cpu_tasks[NR_CPUS] = { [0 ... NR_CPUS - 1] = { -1, NULL } };
 
@@ -266,7 +267,7 @@ void set_syscall_regs(void *t)
 		task->thread.syscall_regs.regs[i] = generic_regs.regs[i];
 		if(generic_regs_mask.regs[i]) 
 			task->thread.syscall_regs.regs[i] += 
-				task->thread.kernel_stack + PAGE_SIZE;
+				task->thread.kernel_stack + 2 * PAGE_SIZE;
 	}
 }
 
@@ -288,8 +289,8 @@ int copy_thread(int nr, unsigned long clone_flags, unsigned long sp,
 		new_pid = start_fork_tramp(p->thread.kernel_stack, stack,
 					   clone_vm, fork_tramp);
 		if(new_pid < 0){
-			printk(KERN_ERR "copy_thread : clone failed with errno = %d",
-			       -new_pid);
+			printk(KERN_ERR "copy_thread : clone failed - "
+			       "errno = %d", -new_pid);
 			return(new_pid);
 		}
 		current->thread.request.op = OP_FORK;
@@ -593,12 +594,15 @@ void disable_hlt(void)
 	panic("disable_hlt");
 }
 
+extern int signal_frame_size;
+
 void interrupt_end(void)
 {
 	if(current->need_resched) schedule();
 	do_signal(NULL, NULL);
 	if(current->thread.signal.state != SIGNAL_NONE)
-		probe_stack(UM_SP(&current->thread.process_regs));
+		probe_stack(UM_SP(&current->thread.process_regs), 
+			    signal_frame_size);
 }
 
 void *um_kmalloc(int size)
@@ -631,24 +635,19 @@ void not_implemented(void)
 
 EXPORT_SYMBOL(not_implemented);
 
-void setup_kernel_stack(void)
+void *diff_stacks(int size, char *stack1, struct sys_pt_regs *regs1, 
+		  char *stack2, struct sys_pt_regs *regs2,
+		  struct sys_pt_regs *regs_out, 
+		  struct sys_pt_regs *regs_out_mask)
 {
-	struct sys_pt_regs regs1, regs2;
-	char *stack1, *stack2;
-	unsigned long s1, s2, n1, n2, off1, off2;
-	int size, i;
+	void *new;
+	unsigned long s1, s2, n1, n2, off1, off2, i;
 
-	size = get_one_stack(&stack1, &regs1);
-	if(get_one_stack(&stack2, &regs2) != size){
-		printf("setup_kernel_stack : differing stack sizes\n");
-		exit(1);
-	}
 	s1 = (unsigned long) stack1;
 	s2 = (unsigned long) stack2;
-	generic_stack = malloc(size);
-	generic_stack_size = size;
-	if(generic_stack == NULL){
-		perror("setup_kernel_stack : allocating new stack");
+	new = malloc(size);
+	if(new == NULL){
+		perror("diff_stacks : allocating new stack");
 		exit(1);
 	}
 	for(i = PAGE_SIZE - size; i < PAGE_SIZE - sizeof(void *); i++){
@@ -675,24 +674,43 @@ void setup_kernel_stack(void)
 			exit(1);
 		}
 	}
-	memcpy(generic_stack, &stack1[PAGE_SIZE - size], size);
+	memcpy((char *) new, &stack1[PAGE_SIZE - size], size);
+	for(i = 0; i < sizeof(regs1->regs)/sizeof(regs1->regs[0]); i++){
+		regs_out->regs[i] = regs1->regs[i];
+		regs_out_mask->regs[i] = 0;
+		if((regs1->regs[i] == regs2->regs[i]) || 
+		   ((regs1->regs[i] & PAGE_MASK) != s1) || 
+		   ((regs2->regs[i] & PAGE_MASK) != s2)) continue;
+		off1 = regs1->regs[i] & ~PAGE_MASK;
+		off2 = regs2->regs[i] & ~PAGE_MASK;
+		if((off1 == off2) && (off1 >= PAGE_SIZE - size)){
+			regs_out->regs[i] = regs1->regs[i] - s1 - PAGE_SIZE;
+			regs_out_mask->regs[i] = 1;
+		}
+	}
+	return(new);
+}
+
+void setup_kernel_stack(void)
+{
+	struct sys_pt_regs regs1, regs2;
+	char *stack1, *stack2;
+	int size;
+
+	size = get_one_stack(syscall_handler, NULL, &stack1, &regs1);
+	if(get_one_stack(syscall_handler, NULL, &stack2, &regs2) != size){
+		printf("setup_kernel_stack : differing stack sizes\n");
+		exit(1);
+	}
+
+	generic_stack = diff_stacks(size, stack1, &regs1, stack2, &regs2, 
+				    &generic_regs, &generic_regs_mask);
+	generic_stack_size = size;
+
 	if((munmap(stack1, PAGE_SIZE) < 0) || 
 	   (munmap(stack2, PAGE_SIZE) < 0)){
 		perror("setup_kernel_stack : unmapping temp stacks");
 		exit(1);
-	}
-	for(i = 0; i < sizeof(regs1.regs)/sizeof(regs1.regs[0]); i++){
-		generic_regs.regs[i] = regs1.regs[i];
-		generic_regs_mask.regs[i] = 0;
-		if((regs1.regs[i] == regs2.regs[i]) || 
-		   ((regs1.regs[i] & PAGE_MASK) != s1) || 
-		   ((regs2.regs[i] & PAGE_MASK) != s2)) continue;
-		off1 = regs1.regs[i] & ~PAGE_MASK;
-		off2 = regs2.regs[i] & ~PAGE_MASK;
-		if((off1 == off2) && (off1 >= PAGE_SIZE - size)){
-			generic_regs.regs[i] = regs1.regs[i] - s1;
-			generic_regs_mask.regs[i] = 1;
-		}
 	}
 }
 

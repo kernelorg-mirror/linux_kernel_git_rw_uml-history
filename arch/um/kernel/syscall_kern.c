@@ -12,6 +12,7 @@
 #include "linux/shm.h"
 #include "linux/sys.h"
 #include "linux/unistd.h"
+#include "linux/slab.h"
 #include "asm/mman.h"
 #include "asm/uaccess.h"
 #include "asm/ipc.h"
@@ -300,17 +301,8 @@ int sys_olduname(struct oldold_utsname * name)
 
 int sys_sigaltstack(const stack_t *uss, stack_t *uoss)
 {
-        unsigned long old_sp = current->sas_ss_sp;
-	int old_size = current->sas_ss_size, res;
-
-	res = do_sigaltstack(uss, uoss, UM_SP(&current->thread.process_regs));
-	if((res == 0) && (current->sas_ss_sp != 0) && 
-	   ((current->sas_ss_sp != old_sp) || 
-	    (current->sas_ss_size != old_size))){
-	        res = setup_altstack(current->sas_ss_sp, 
-				     current->sas_ss_size);
-	}
-	return(res);
+	return(do_sigaltstack(uss, uoss, 
+			      UM_SP(&current->thread.process_regs)));
 }
 
 int nsyscalls = 0;
