@@ -656,9 +656,7 @@ static struct file_operations full_fops = {
 	write:		write_full,
 };
 
-#if defined(CONFIG_DEV_ANON)
-extern struct file_operations anon_fops;
-#endif
+extern struct file_operations anon_file_operations;
 
 static int memory_open(struct inode * inode, struct file * filp)
 {
@@ -689,11 +687,9 @@ static int memory_open(struct inode * inode, struct file * filp)
 		case 9:
 			filp->f_op = &urandom_fops;
 			break;
-#if defined(CONFIG_DEV_ANON)
 		case 10:
-		        filp->f_op = &anon_fops;
+		        filp->f_op = &anon_file_operations;
 			break;
-#endif
 		default:
 			return -ENXIO;
 	}
@@ -721,7 +717,7 @@ void __init memory_devfs_register (void)
 	{7, "full",    S_IRUGO | S_IWUGO,           &full_fops},
 	{8, "random",  S_IRUGO | S_IWUSR,           &random_fops},
 	{9, "urandom", S_IRUGO | S_IWUSR,           &urandom_fops},
-	{10, "anon", S_IRUGO | S_IWUSR,             &anon_fops},
+	{10, "anon", S_IRUGO | S_IWUSR,             &anon_file_operations},
     };
     int i;
 

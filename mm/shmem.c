@@ -1679,23 +1679,67 @@ int shmem_zero_setup(struct vm_area_struct *vma)
 
 EXPORT_SYMBOL(shmem_file_setup);
 
-int shmem_anon_setup(struct file *file, struct vm_area_struct *vma)
+struct file_operations anon_file_operations;
+
+static int anon_mmap(struct file *file, struct vm_area_struct *vma)
 {
-	struct file *new;
+        struct file *new;
 	loff_t size = vma->vm_end - vma->vm_start;
 
 	if(file->private_data == NULL){
-	        new = shmem_file_setup("/dev/anon", size);
+	        new = shmem_file_setup("dev/anon", size);
 		if(IS_ERR(new))
 			return(PTR_ERR(new));
+
+		new->f_op = &anon_file_operations;
 		file->private_data = new;
 	}
-
 	
 	if (vma->vm_file)
 		fput(vma->vm_file);
 	vma->vm_file = file->private_data;
+	get_file(vma->vm_file);
+
 	vma->vm_ops = &shmem_vm_ops;
 	return 0;
 }
 
+static void anon_munmap(struct file *file, struct vm_area_struct *vma, 
+			unsigned long start, unsigned long len)
+{
+	pgd_t *pgd;
+	pmd_t *pmd;
+	pte_t *pte;
+	struct page *page;
+	unsigned long addr;
+
+	for(addr = start; addr < start + len; addr += PAGE_SIZE){
+		pgd = pgd_offset(vma->vm_mm, addr);
+		if(pgd_none(*pgd))
+			continue;
+
+		pmd = pmd_offset(pgd, addr);
+		if(pmd_none(*pmd))
+			continue;
+
+		pte = pte_offset(pmd, addr);
+		if(!pte_present(*pte)) /* XXX need to handle swapped pages */
+			continue;
+
+		page = pte_page(*pte);
+		printk("shmem_unmap - page = 0x%p\n", page);
+
+		if (page_count(page) == 2){
+		        LockPage(page);
+		  	lru_cache_del(page);
+			remove_inode_page(page);
+			UnlockPage(page);
+			page_cache_release(page);
+		}
+	}
+}
+
+struct file_operations anon_file_operations = {
+	.mmap		= anon_mmap,
+	.munmap 	= anon_munmap,
+};

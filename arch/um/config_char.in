@@ -4,7 +4,6 @@ comment 'Character Devices'
 define_bool CONFIG_STDIO_CONSOLE y
 
 bool 'Virtual serial line' CONFIG_SSL
-bool 'Anonymous memory device' CONFIG_DEV_ANON
 
 bool 'file descriptor channel support' CONFIG_FD_CHAN
 bool 'null channel support' CONFIG_NULL_CHAN
