@@ -66,7 +66,7 @@ void paging_init(void)
 	for(i=0;i<sizeof(zones_size)/sizeof(zones_size[0]);i++) 
 		zones_size[i] = 0;
 	zones_size[1] = (high_physmem >> PAGE_SHIFT) - 
-		(physmem >> PAGE_SHIFT) - zones_size[0];
+		(uml_physmem >> PAGE_SHIFT) - zones_size[0];
 	free_area_init(zones_size);
 }
 

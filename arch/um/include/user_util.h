@@ -29,7 +29,7 @@ extern struct cpu_task cpu_tasks[];
 
 extern unsigned long low_physmem;
 extern unsigned long high_physmem;
-extern unsigned long physmem;
+extern unsigned long uml_physmem;
 extern unsigned long end_vm;
 extern unsigned long start_vm;
 

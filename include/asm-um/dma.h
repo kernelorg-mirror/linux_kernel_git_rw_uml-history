@@ -5,6 +5,6 @@
 
 #undef MAX_DMA_ADDRESS
 
-#define MAX_DMA_ADDRESS (physmem)
+#define MAX_DMA_ADDRESS (uml_physmem)
 
 #endif

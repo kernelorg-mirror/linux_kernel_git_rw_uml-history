@@ -1,1 +1,1 @@
-#define PAGE_OFFSET_RAW (physmem)
+#define PAGE_OFFSET_RAW (uml_physmem)

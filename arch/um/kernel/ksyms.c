@@ -10,7 +10,7 @@
 
 EXPORT_SYMBOL(stop);
 EXPORT_SYMBOL(strtok);
-EXPORT_SYMBOL(physmem);
+EXPORT_SYMBOL(uml_physmem);
 EXPORT_SYMBOL(current_task);
 EXPORT_SYMBOL(set_signals);
 EXPORT_SYMBOL(kernel_thread);

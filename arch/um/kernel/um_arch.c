@@ -115,7 +115,7 @@ extern unsigned long high_physmem;
 #define START 0xa0000000
 #endif
 
-unsigned long physmem;
+unsigned long uml_physmem;
 
 unsigned long start_vm;
 unsigned long end_vm;
@@ -234,7 +234,7 @@ int linux_main(int argc, char **argv)
 	remap_data(ROUND_DOWN(&__bss_start), ROUND_UP(brk_start));
 
 	/* Start physical memory at least 4M after the current brk */
-	physmem = ROUND_4M(brk_start) + (1 << 22);
+	uml_physmem = ROUND_4M(brk_start) + (1 << 22);
 
 	/* Create fake command line from argv[]. */
 	have_root = 0;
@@ -299,7 +299,7 @@ int linux_main(int argc, char **argv)
 	 * of physical memory or the remaining space left in the kernel
 	 * area of the address space, whichever is smaller.
 	 */
-	start_vm = physmem + physmem_size + VMALLOC_OFFSET;
+	start_vm = uml_physmem + physmem_size + VMALLOC_OFFSET;
 	if(start_vm >= get_kmem_end())
 		panic("Physical memory too large to allow any kernel "
 		      "virtual memory");
@@ -313,16 +313,16 @@ int linux_main(int argc, char **argv)
 		printk(KERN_INFO "Kernel virtual memory size shrunk to %ld "
 		       "bytes\n", virtmem_size);
 
-	setup_range(-1, NULL, physmem, physmem_size, 
+	setup_range(-1, NULL, uml_physmem, physmem_size, 
 		    physmem_size + VMALLOC_OFFSET + virtmem_size);
 	setup_memory();
-	high_physmem = physmem + physmem_size;
+	high_physmem = uml_physmem + physmem_size;
 
-	start_pfn = PFN_UP(__pa(physmem));
+	start_pfn = PFN_UP(__pa(uml_physmem));
 	end_pfn = PFN_DOWN(__pa(high_physmem));
 	bootmap_size = init_bootmem(start_pfn, end_pfn - start_pfn);
-	free_bootmem(__pa(physmem) + bootmap_size, 
-		     high_physmem - physmem - bootmap_size);
+	free_bootmem(__pa(uml_physmem) + bootmap_size, 
+		     high_physmem - uml_physmem - bootmap_size);
 #ifdef CONFIG_BLK_DEV_INITRD
 	if(initrd != NULL) read_initrd(initrd);
 #endif

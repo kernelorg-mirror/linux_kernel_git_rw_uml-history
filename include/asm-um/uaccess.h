@@ -35,7 +35,7 @@
 #define set_fs(x)	(current->addr_limit = (x))
 
 extern unsigned long end_vm;
-extern unsigned long physmem;
+extern unsigned long uml_physmem;
 
 #define under_task_size(addr, size) \
 	(((unsigned long) (addr) < TASK_SIZE) && \

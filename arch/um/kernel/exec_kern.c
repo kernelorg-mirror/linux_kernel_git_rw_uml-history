@@ -59,7 +59,7 @@ void flush_thread(void)
 
         current->thread.extern_pid = new_pid;
 	free_page(stack);
-	protect(physmem, high_physmem - physmem, 1, 1, 0);
+	protect(uml_physmem, high_physmem - uml_physmem, 1, 1, 0);
 	task_protections((unsigned long) current);
 	force_flush_all();
 	unblock_signals();
