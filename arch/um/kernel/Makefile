@@ -10,8 +10,10 @@ OX_OBJS = ksyms.o process_kern.o signal_kern.o user_syms.o
 
 EXTRA_CFLAGS += -I../include
 
-USER_CFLAGS = $(patsubst -I%,,$(CFLAGS))
+USER_CFLAGS := $(patsubst -I%,,$(CFLAGS))
 USER_CFLAGS += -I../include
+
+UNMAP_CFLAGS := $(patsubst -pg,,$(USER_CFLAGS))
 
 ifeq ($(CONFIG_MODULES), y)
   DMODULES = -DCONFIG_MODULES
@@ -27,28 +29,32 @@ CFLAGS_user_syms.o = -DAUTOCONF_INCLUDED $(DMODULES) $(DMODVERSIONS) -I- \
 all: $(OBJ) unmap_fin.o
 
 exec_user.o: exec_user.c
-	$(CC) -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
+	$(CC) -D__KERNEL__ $(USER_CFLAGS) -c -o $@ $<
 
 process.o: process.c
-	$(CC) -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
+	$(CC) -D__KERNEL__ $(USER_CFLAGS) -c -o $@ $<
 
 syscall_user.o: syscall_user.c
-	$(CC) -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
+	$(CC) -D__KERNEL__ $(USER_CFLAGS) -c -o $@ $<
 
 trap_user.o: trap_user.c
-	$(CC) -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
+	$(CC) -D__KERNEL__ $(USER_CFLAGS) -c -o $@ $<
 
 signal_user.o: signal_user.c
-	$(CC) -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
+	$(CC) -D__KERNEL__ $(USER_CFLAGS) -c -o $@ $<
 
 time.o: time.c
-	$(CC) -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
+	$(CC) -D__KERNEL__ $(USER_CFLAGS) -c -o $@ $<
 
 user_util.o: user_util.c
-	$(CC) -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
+	$(CC) -D__KERNEL__ $(USER_CFLAGS) -c -o $@ $<
 
 irq_user.o: irq_user.c
-	$(CC) -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
+	$(CC) -D__KERNEL__ $(USER_CFLAGS) -c -o $@ $<
+
+unmap.o: unmap.c
+	echo $(UNMAP_CFLAGS)
+	$(CC) -D__KERNEL__ $(UNMAP_CFLAGS) -c -o $@ $<
 
 unmap_fin.o : unmap.o
 	ld -r -o $@ $< -lc -L/usr/lib
