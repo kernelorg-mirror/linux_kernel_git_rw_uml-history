@@ -80,10 +80,17 @@ void slip_unesc(unsigned char s)
 	printk("umn receive overflow\n");
 }
 
+spinlock_t umn_lock = SPIN_LOCK_UNLOCKED;
+
 static int open(struct net_device *dev)
 {
-  if(umn.used) return(-ENXIO);
+  spin_lock(&umn_lock);
+  if(umn.used){
+    spin_unlock(&umn_lock);
+    return(-ENXIO);
+  }
   umn.used = 1;
+  spin_unlock(&umn_lock);
   umn.tty_fd = open_umn_tty(&umn.orig_disc, &umn.slave, &umn.slipno);
   umn.rcount = 0;
   umn.esc = 0;
@@ -94,8 +101,13 @@ static int open(struct net_device *dev)
 
 static int close (struct net_device *dev)
 {
-  if(!umn.used) return(-ENXIO);
+  spin_lock(&umn_lock);
+  if(!umn.used){
+    spin_unlock(&umn_lock);
+    return(-ENXIO);
+  }
   umn.used = 0;
+  spin_unlock(&umn_lock);
   close_umn_tty(umn.tty_fd, umn.slave, umn.orig_disc);
   return(0);
 }
