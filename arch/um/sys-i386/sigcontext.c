@@ -3,11 +3,12 @@
  * Licensed under the GPL
  */
 
-#include "linux/stddef.h"
-#include "asm/ptrace.h"
-#include "asm/sigcontext.h"
+#include <stddef.h>
+#include <asm/ptrace.h>
+#include <asm/sigcontext.h>
 #include "sysdep/ptrace.h"
 #include "kern_util.h"
+#include "frame.h"
 
 int copy_sigcontext_to_user(void *sc_ptr, struct sys_pt_regs *regs,
 			     unsigned long cr2, int error)
@@ -33,7 +34,7 @@ int copy_sigcontext_to_user(void *sc_ptr, struct sys_pt_regs *regs,
 	err |= copy_to_user_proc(&sc->eflags, &regs->regs[EFL], 
 				 sizeof(sc->eflags));
 	err |= copy_to_user_proc(&sc->esp_at_signal, &regs->regs[UESP], 
-			    sizeof(sc->esp_at_signal));
+				 sizeof(sc->esp_at_signal));
 	err |= copy_to_user_proc(&sc->ss, &regs->regs[SS], sizeof(sc->ss));
 	err |= copy_to_user_proc(&sc->err, &error, sizeof(sc->err));
 	err |= copy_to_user_proc(&sc->cr2, &cr2, sizeof(sc->cr2));
@@ -63,8 +64,9 @@ void fill_in_regs(struct sys_pt_regs *regs, void *sc_ptr)
 	regs->regs[SS] = sc->ss;
 }
 
-int copy_sc_to_user(void *to_ptr, void *from_ptr)
+int copy_sc_to_user(void *to_ptr, void *from_ptr, void *data)
 {
+	struct arch_frame_data *arch = data;
 	struct sigcontext *to = to_ptr, *from = from_ptr;
 	struct _fpstate *to_fp, *from_fp;
 	int err;
@@ -75,7 +77,7 @@ int copy_sc_to_user(void *to_ptr, void *from_ptr)
 	if(from_fp != NULL){
 		err |= copy_to_user_proc(&to->fpstate, &to_fp,
 					 sizeof(to->fpstate));
-		err |= copy_to_user_proc(to_fp, from_fp, sizeof(*to_fp));
+		err |= copy_to_user_proc(to_fp, from_fp, arch->fpstate_size);
 	}
 	return(err);
 }

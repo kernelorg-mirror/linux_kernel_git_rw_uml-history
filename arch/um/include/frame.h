@@ -14,7 +14,9 @@ struct sc_frame {
 	int sig_index;
 	int sc_index;
 	int sr_index;
+	int sr_relative;
 	int sp_index;
+	struct arch_frame_data arch;
 };
 
 extern struct sc_frame signal_frame_sc;
@@ -26,6 +28,7 @@ struct si_frame {
 	int sip_index;
 	int si_index;
 	int sr_index;
+	int sr_relative;
 	int sp_index;
 };
 

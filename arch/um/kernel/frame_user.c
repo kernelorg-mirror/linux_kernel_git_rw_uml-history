@@ -135,6 +135,7 @@ struct sc_frame_raw {
 	unsigned long sc;
 	unsigned long sr;
 	unsigned long sp;
+	struct arch_frame_data_raw arch;
 };
 
 static struct sc_frame_raw *raw_sc = NULL;
@@ -145,6 +146,7 @@ static void sc_handler(int sig, struct sigcontext sc)
 	raw_sc->sc = (unsigned long) &sc;
 	raw_sc->sr = frame_restorer();
 	raw_sc->sp = frame_sp();
+	setup_arch_frame_raw(&raw_sc->arch, &sc);
 	kill(getpid(), SIGSTOP);
 	exit(0);
 }
@@ -221,7 +223,18 @@ void capture_signal_stack(void)
 	signal_frame_sc.sig_index = raw_sc.sig - base;
 	signal_frame_sc.sc_index = raw_sc.sc - base;
 	signal_frame_sc.sr_index = raw_sc.sr - base;
+	if((*((unsigned long *) raw_sc.sr) & PAGE_MASK) == 
+	   (unsigned long) sigstack){
+		unsigned long *sr = (unsigned long *) raw_sc.sr;
+		unsigned long frame = (unsigned long) signal_frame_sc.data;
+
+		signal_frame_sc.sr_relative = 1;
+		*sr -= raw_sc.sr;
+		*((unsigned long *) (frame + signal_frame_sc.sr_index)) = *sr;
+	}
+	else signal_frame_sc.sr_relative = 0;
 	signal_frame_sc.sp_index = raw_sc.sp - base;
+	setup_arch_frame(&raw_sc.arch, &signal_frame_sc.arch);
 
 	/* Repeat for the siginfo variant */
 
@@ -234,6 +247,16 @@ void capture_signal_stack(void)
 	signal_frame_si.sip_index = raw_si.sip - base;
 	signal_frame_si.si_index = raw_si.si - base;
 	signal_frame_si.sr_index = raw_si.sr - base;
+	if((*((unsigned long *) raw_si.sr) & PAGE_MASK) == 
+	   (unsigned long) sigstack){
+		unsigned long *sr = (unsigned long *) raw_si.sr;
+		unsigned long frame = (unsigned long) signal_frame_si.data;
+
+		signal_frame_sc.sr_relative = 1;
+		*sr -= raw_si.sr;
+		*((unsigned long *) (frame + signal_frame_si.sr_index)) = *sr;
+	}
+	else signal_frame_si.sr_relative = 0;
 	signal_frame_si.sp_index = raw_si.sp - base;
 
 	if((munmap(stack, PAGE_SIZE) < 0) || 
