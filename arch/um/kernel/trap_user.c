@@ -141,6 +141,12 @@ int signals(int (*init_proc)(void *), void *sp)
 			gettimeofday(&signal_record[signal_index].time, NULL);
 			signal_record[signal_index].addr = 
 				ptrace(PTRACE_PEEKUSER, pid, EIP * 4, 0);
+			if(((signal_record[signal_index].addr & 0x1fff) > 
+			    0x1f00) &&
+			   ((signal_record[signal_index].addr & ~0x1fff) ==
+			    (unsigned long) current_sigstack(NULL))){
+				printk("We have a problem\n");
+			}
 			signal_record[signal_index++].signal = sig;
 #ifdef __SMP__
 			proc_id = pid_to_processor_id(pid);
@@ -208,6 +214,7 @@ int signals(int (*init_proc)(void *), void *sp)
 				}
 				break;
 			case SIGCONT:
+			case SIGSEGV:
 				break;
 			default:
 				if(debugger_pid != -1){
