@@ -36,6 +36,10 @@ static void fix_range(struct mm_struct *proc_mm, unsigned long start_addr,
 			panic("fix_range couldn't allocate pgd");
 	}
 	mm = proc_mm;
+	if(mm == NULL){
+		start_addr = start_vm;
+		end_addr = end_vm;
+	}
 	for(addr=start_addr;addr<end_addr;){
 		/* These two tests depend on start_vm and end_vm being on
 		 * pgdir (4M) boundaries.
