@@ -5,6 +5,7 @@
 #include "linux/utsname.h"
 #include "linux/fs.h"
 #include "linux/utime.h"
+#include "linux/smp_lock.h"
 #include "asm/unistd.h"
 #include "asm/mman.h"
 #include "asm/segment.h"
@@ -175,6 +176,18 @@ void ret_from_sys_call(void)
 
 void release_thread(struct task_struct *task)
 {
+  pgd_t *pgd;
+  pmd_t *pmd;
+  int i;
+
+  free_stack(task->thread.signal_stack);
+  pgd = (pgd_t *) task->thread.real_mm->pgd;
+  for(i=0;i<USER_PGD_PTRS;i++){
+    pmd = pmd_offset(&pgd[i], 0);
+    if(pmd_present(*pmd)) free_page(pmd_page(*pmd));
+  }
+  free_page((unsigned long) task->thread.real_mm->pgd);
+  kfree(task->thread.real_mm);
   kill_pid(task->thread.extern_pid);
 }
 
@@ -191,7 +204,9 @@ int copy_thread(int nr, unsigned long clone_flags, unsigned long esp,
     p->thread.want_tracing = 1;
     current->thread.request.op = OP_FORK;
     current->thread.request.u.fork.sigstack = p->thread.signal_stack;
+    current->thread.request.u.fork.tramp_stack = alloc_new_stack();
     usr1_pid(getpid());
+    free_stack(current->thread.request.u.fork.tramp_stack);
     p->thread.extern_pid = current->thread.request.u.fork.pid;
   }
   current->need_resched = 1;
@@ -223,14 +238,7 @@ int do_proc_op(int pid)
 		     current->thread.request.u.exec.sp, pid);
     break;
   case OP_SWITCH:
-    if(current_task->pid == 0){
-      protect(current_task->thread.kernel_stack_page, PAGE_SIZE, 0, 0, 0);
-      if(current->thread.block_sigs) 
-	panic("swapper switching with sigs blocked");
-    }
     current_task = current_task->thread.request.u.switch_to;
-    if(current_task->pid == 0)
-      protect(current_task->thread.kernel_stack_page, PAGE_SIZE, 1, 1, 1);
     break;
   case OP_THREAD:
     start_kernel_thread(current->thread.request.u.thread.flags);
@@ -241,7 +249,8 @@ int do_proc_op(int pid)
     break;
   case OP_FORK:
     new_pid = start_fork_tramp(current->thread.request.u.fork.regs,
-			       current->thread.request.u.fork.sigstack);
+			       current->thread.request.u.fork.sigstack,
+			       current->thread.request.u.fork.tramp_stack);
     current->thread.request.u.fork.pid = new_pid;
     break;
   default:
@@ -340,7 +349,19 @@ char *current_cmd(void)
   
   pgd = pgd_offset(current->mm, current->mm->arg_start);
   pmd = pmd_offset(pgd, current->mm->arg_start);
+  if(!pmd_present(*pmd)) return("(unknown)");
   pte = pte_offset(pmd, current->mm->arg_start);
+  if(!pte_present(*pte)) return("(unknown)");
   arg = (pte_val(*pte) & PAGE_MASK) + (current->mm->arg_start & ~PAGE_MASK);
   return((char *) arg);
+}
+
+void force_sigbus(void)
+{
+  printk("Killing pid %d because of a lack of memory\n", current->pid);
+  lock_kernel();
+  sigaddset(&current->signal, SIGBUS);
+  recalc_sigpending(current);
+  current->flags |= PF_SIGNALED;
+  do_exit(SIGBUS | 0x80);
 }
