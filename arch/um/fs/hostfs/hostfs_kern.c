@@ -389,7 +389,8 @@ static struct inode *get_inode(struct super_block *sb, struct dentry *dentry,
 	if(type == OS_TYPE_DIR) inode->i_fop = &hostfs_dir_fops;
 	else inode->i_fop = &hostfs_file_fops;
 
-	if(type == OS_TYPE_SYMLINK) inode->i_mapping->a_ops = &hostfs_link_aops;
+	if(type == OS_TYPE_SYMLINK) 
+		inode->i_mapping->a_ops = &hostfs_link_aops;
 	else inode->i_mapping->a_ops = &hostfs_aops;
 
 	switch (type) {

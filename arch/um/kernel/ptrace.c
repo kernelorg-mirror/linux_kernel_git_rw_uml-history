@@ -7,7 +7,9 @@
 #include "linux/mm.h"
 #include "linux/errno.h"
 #include "linux/smp_lock.h"
+#ifdef CONFIG_PROC_MM
 #include "linux/proc_mm.h"
+#endif
 #include "asm/ptrace.h"
 #include "asm/uaccess.h"
 #include "kern_util.h"

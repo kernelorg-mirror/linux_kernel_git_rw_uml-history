@@ -29,7 +29,8 @@ union task_union init_task_union
 __attribute__((__section__(".data.init_task"))) = 
 { INIT_TASK(init_task_union.task) };
 
-struct task_struct *alloc_task_struct(void){
+struct task_struct *alloc_task_struct(void)
+{
 	return((struct task_struct *) 
 	       __get_free_pages(GFP_KERNEL, CONFIG_KERNEL_STACK_ORDER));
 }
