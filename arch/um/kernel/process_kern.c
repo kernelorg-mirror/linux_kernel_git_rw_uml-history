@@ -783,11 +783,9 @@ void do_exitcalls(void)
 {
 	exitcall_t *call;
 
-	call = &__exitcall_begin;
-	do {
+	call = &__exitcall_end;
+	while (--call >= &__exitcall_begin)
 		(*call)();
-		call++;
-	} while (call < &__exitcall_end);
 }
 
 void *round_up(unsigned long addr)
