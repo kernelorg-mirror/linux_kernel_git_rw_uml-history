@@ -19,14 +19,13 @@ $(OBJ): $(OBJS) $(OX_OBJS)
 sigcontext.o: sigcontext.c
 	$(CC) -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
 
-checksum.S: $(TOPDIR)/arch/$(SUBARCH)/lib/checksum.S
-	ln -s $< $@
+checksum.S old-checksum.c: 
+	-rm -f $@
+	-ln -s $(TOPDIR)/arch/i386/lib/$@ $@
 
-old-checksum.c: $(TOPDIR)/arch/$(SUBARCH)/lib/old-checksum.c
-	ln -s $< $@
-
-semaphore.c: $(TOPDIR)/arch/$(SUBARCH)/kernel/semaphore.c
-	ln -s $< $@
+semaphore.c:
+	-rm -f $@
+	-ln -s $(TOPDIR)/arch/i386/kernel/$@ $@
 
 clean:
 	rm -f $(OBJS) $(OX_OBJS)
