@@ -348,6 +348,7 @@ void setup_arch(char **cmdline_p)
 
 void check_bugs(void)
 {
+	check_ptrace();
 }
 
 spinlock_t pid_lock = SPIN_LOCK_UNLOCKED;
