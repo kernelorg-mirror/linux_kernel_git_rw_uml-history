@@ -8,7 +8,6 @@
 #include <signal.h>
 #include <sched.h>
 #include <errno.h>
-#include <string.h>
 #include <stdarg.h>
 #include <fcntl.h>
 #include <stdlib.h>
@@ -37,21 +36,7 @@
 #include "syscall_user.h"
 #include "ptrace_user.h"
 #include "init.h"
-
-void stop_pid(int pid)
-{
-	kill(pid, SIGSTOP);
-}
-
-void kill_pid(int pid)
-{
-	kill(pid, SIGKILL);
-}
-
-void usr1_pid(int pid)
-{
-	kill(pid, SIGUSR1);
-}
+#include "os.h"
 
 void init_new_thread(void *sig_stack, void (*usr1_handler)(int))
 {
@@ -103,7 +88,7 @@ int outer_tramp(void *arg)
 	t->pid = clone(t->tramp, (void *) t->temp_stack + page_size()/2,
 		       t->flags, t->tramp_data);
 	if(t->pid > 0) wait_for_stop(t->pid, SIGSTOP, PTRACE_CONT, NULL);
-	kill(getpid(), sig);
+	kill(os_getpid(), sig);
 	_exit(0);
 }
 
@@ -166,7 +151,7 @@ void suspend_new_thread(int fd)
 {
 	char c;
 
-	kill(getpid(), SIGSTOP);
+	os_stop_process(os_getpid());
 
 	if(read(fd, &c, sizeof(c)) != sizeof(c))
 		panic("read failed in suspend_new_thread");
@@ -174,14 +159,14 @@ void suspend_new_thread(int fd)
 
 static int ptrace_child(void *arg)
 {
-	int pid = getpid();
+	int pid = os_getpid();
 
 	if(ptrace(PTRACE_TRACEME, 0, 0, 0) < 0){
 		perror("ptrace");
 		_exit(1);
 	}
-	kill(pid, SIGSTOP);
-	_exit(getpid() == pid);
+	os_stop_process(pid);
+	_exit(os_getpid() == pid);
 }
 
 void __init check_ptrace(void)
@@ -246,35 +231,6 @@ int run_kernel_thread(int (*fn)(void *), void *arg, void **jmp_ptr)
 	if(setjmp(buf)) return(1);
 	(*fn)(arg);
 	return(0);
-}
-
-unsigned long pid_pc(int pid)
-{
-	char proc_stat[sizeof("/proc/#####/stat\0")], buf[256];
-	unsigned long pc;
-	int fd;
-
-	sprintf(proc_stat, "/proc/%d/stat", pid);
-	fd = open(proc_stat, O_RDONLY);
-	if(fd < 0){
-		printk("pid_pc - couldn't open '%s', errno = %d\n", proc_stat,
-		       errno);
-		return(-1);
-	}
-	if(read(fd, buf, sizeof(buf)) < 0){
-		printk("pid_pc - couldn't read '%s', errno = %d\n", proc_stat,
-		       errno);
-		close(fd);
-		return(-1);
-	}
-	close(fd);
-	pc = -1;
-	if(sscanf(buf, "%*d %*s %*c %*d %*d %*d %*d %*d %*d %*d %*d "
-		  "%*d %*d %*d %*d %*d %*d %*d %*d %*d %*d %*d %*d %*d %*d "
-		  "%*d %*d %*d %*d %ld", &pc) != 1){
-		printk("pid_pc - couldn't find pc in '%s'\n", buf);
-	}
-	return(pc);
 }
 
 /*

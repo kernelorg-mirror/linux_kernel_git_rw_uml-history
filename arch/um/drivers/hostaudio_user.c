@@ -13,6 +13,7 @@
 #include "user_util.h"
 #include "kern_util.h"
 #include "user.h"
+#include "os.h"
 
 /* /dev/dsp file operations */
 
@@ -62,17 +63,11 @@ int hostaudio_ioctl_user(struct hostaudio_state *state, unsigned int cmd,
 
 int hostaudio_open_user(struct hostaudio_state *state, int r, int w, char *dsp)
 {
-	int flags = 0;
-
 #ifdef DEBUG
         printk("hostaudio: open_user called\n");
 #endif
 
-	if(r && !w) flags = O_RDONLY;
-	else if(!r && w) flags = O_WRONLY;
-	else if(r && w) flags = O_RDWR;
-
-        state->fd = open(dsp, flags);
+        state->fd = os_open_file(dsp, of_set_rw(OPENFLAGS(), r, w), 0);
 
         if(state->fd >= 0) return(0);
 
@@ -114,17 +109,11 @@ int hostmixer_ioctl_mixdev_user(struct hostmixer_state *state,
 int hostmixer_open_mixdev_user(struct hostmixer_state *state, int r, int w,
 			       char *mixer)
 {
-	int flags = 0;
-
 #ifdef DEBUG
         printk("hostmixer: open_user called\n");
 #endif
 
-	if(r && !w) flags = O_RDONLY;
-	else if(!r && w) flags = O_WRONLY;
-	else if(r && w) flags = O_RDWR;
-
-        state->fd = open(mixer, flags);
+        state->fd = os_open_file(mixer, of_set_rw(OPENFLAGS(), r, w), 0);
 
         if(state->fd >= 0) return(0);
 

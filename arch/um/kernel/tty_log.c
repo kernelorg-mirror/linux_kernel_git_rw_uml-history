@@ -49,10 +49,11 @@ int open_tty_log(void *tty)
 	sprintf(buf, "%s/%0u-%0u", tty_log_dir, (unsigned int) tv.tv_sec, 
  		(unsigned int) tv.tv_usec);
 
-	fd = open(buf, O_RDWR | O_APPEND | O_CREAT, 0644);
+	fd = os_open_file(buf, of_append(of_create(of_rdwr(OPENFLAGS()))),
+			  0644);
 	if(fd < 0){
 		printk("open_tty_log : couldn't open '%s', errno = %d\n",
-		       buf, errno);
+		       buf, -fd);
 	}
 	return(fd);
 }

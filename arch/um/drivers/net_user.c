@@ -16,6 +16,7 @@
 #include "kern_util.h"
 #include "net_user.h"
 #include "helper.h"
+#include "os.h"
 
 int tap_open_common(void *dev, char *gate_addr)
 {
@@ -161,13 +162,13 @@ static void change_pre_exec(void *arg)
 
 static int change_tramp(char **argv, char *output, int output_len)
 {
-	int pid, fds[2];
+	int pid, fds[2], err;
 	struct change_pre_exec_data pe_data;
 
-	if(pipe(fds) < 0){
-		printk("change_tramp - pipe failed, errno = %d\n",
-		       errno);
-		return(-errno);
+	err = os_pipe(fds, 1);
+	if(err){
+		printk("change_tramp - pipe failed, errno = %d\n", -err);
+		return(err);
 	}
 	pe_data.close_me = fds[0];
 	pe_data.stdout = fds[1];

@@ -29,6 +29,7 @@ Jeff Dike (jdike@karaya.com) : Modified for integration into uml
 
 #include "user_util.h"
 #include "user.h"
+#include "os.h"
 
 static int debugger_wait(debugger_state *debugger, int *status, int options,
 			 int (*syscall)(debugger_state *debugger, pid_t child),
@@ -320,7 +321,7 @@ int start_debugger(char *prog, int startup, int stop, int *fd_out)
 			       "errno = %d\n", errno);
 			exit(1);
 		}
-		if(tcsetpgrp (1, getpid()) < 0){
+		if(tcsetpgrp (1, os_getpid()) < 0){
 			printk("start_debugger : tcsetpgrp failed, "
 			       "errno = %d\n", errno);
 #ifdef notdef

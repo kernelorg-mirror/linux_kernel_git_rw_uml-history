@@ -13,12 +13,13 @@
 #include "kern_util.h"
 #include "user.h"
 #include "initrd.h"
+#include "os.h"
 
 int load_initrd(char *filename, void *buf, int size)
 {
 	int fd, n;
 
-	if((fd = open(filename, O_RDONLY)) == -1){
+	if((fd = os_open_file(filename, of_read(OPENFLAGS()), 0)) < 0){
 		printk("Opening '%s' failed - errno = %d\n", filename, errno);
 		return(-1);
 	}

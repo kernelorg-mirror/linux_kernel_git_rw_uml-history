@@ -23,6 +23,7 @@
 #include "kern_util.h"
 #include "user.h"
 #include "ubd_user.h"
+#include "os.h"
 
 #include <endian.h>
 #include <byteswap.h>
@@ -183,7 +184,7 @@ static int backing_file_mismatch(char *file, __u64 size, time_t mtime)
 		return(-errno);
 	}
 
-	err = file_size(file, &actual);
+	err = os_file_size(file, &actual);
 	if(err){
 		printk("Failed to get size of backing file \"%s\", "
 		       "errno = %d\n", file, -err);
@@ -207,8 +208,8 @@ int read_cow_bitmap(int fd, void *buf, int offset, int len)
 {
 	int err;
 
-	err = lseek64(fd, offset, SEEK_SET);
-	if(err != offset) return(-errno);
+	err = os_seek_file(fd, offset);
+	if(err != 0) return(-errno);
 	err = read(fd, buf, len);
 	if(err < 0) return(-errno);
 	return(0);
@@ -267,7 +268,7 @@ static int write_cow_header(char *cow_file, int fd, char *backing_file,
 	struct stat64 buf;
 	int err;
 
-	err = lseek64(fd, 0, SEEK_SET);
+	err = os_seek_file(fd, 0);
 	if(err != 0){
 		printk("write_cow_header - lseek failed, errno = %d\n", errno);
 		return(-errno);
@@ -302,7 +303,7 @@ static int write_cow_header(char *cow_file, int fd, char *backing_file,
 		goto out_free;
 	}
 
-	err = file_size(header->backing_file, size);
+	err = os_file_size(header->backing_file, size);
 	if(err){
 		printk("Couldn't get size of backing file '%s', errno = %d\n",
 		       header->backing_file, -*size);
@@ -326,23 +327,24 @@ static int write_cow_header(char *cow_file, int fd, char *backing_file,
 	return(err);
 }
 
-int open_ubd_file(char *file, int *openflags, char **backing_file_out, 
-		  int *bitmap_offset_out, unsigned long *bitmap_len_out, 
-		  int *data_offset_out, int *create_cow_out)
+int open_ubd_file(char *file, struct openflags *openflags, 
+		  char **backing_file_out, int *bitmap_offset_out, 
+		  unsigned long *bitmap_len_out, int *data_offset_out, 
+		  int *create_cow_out)
 {
 	time_t mtime;
 	__u64 size;
 	char *backing_file;
         int fd, err, sectorsize, magic, same, mode = 0644;
 
-        if((fd = open64(file, *openflags, mode)) < 0){
-		if((errno == ENOENT) && (create_cow_out != NULL))
+        if((fd = os_open_file(file, *openflags, mode)) < 0){
+		if((fd == -ENOENT) && (create_cow_out != NULL))
 			*create_cow_out = 1;
-                if(((*openflags & O_ACCMODE) != O_RDWR) || 
+                if(!openflags->w ||
                    ((errno != EROFS) && (errno != EACCES))) return(-errno);
-		*openflags &= ~O_ACCMODE;
-                *openflags |= O_RDONLY;
-                if((fd = open64(file, *openflags, mode)) < 0) return(-errno);
+		openflags->w = 0;
+                if((fd = os_open_file(file, *openflags, mode)) < 0) 
+			return(fd);
         }
 	if(backing_file_out == NULL) return(fd);
 
@@ -383,16 +385,16 @@ int open_ubd_file(char *file, int *openflags, char **backing_file_out,
 	return(err);
 }
 
-int create_cow_file(char *cow_file, char *backing_file, int sectorsize, 
-		    int *bitmap_offset_out, unsigned long *bitmap_len_out, 
-		    int *data_offset_out)
+int create_cow_file(char *cow_file, char *backing_file, struct openflags flags,
+		    int sectorsize, int *bitmap_offset_out, 
+		    unsigned long *bitmap_len_out, int *data_offset_out)
 {
 	__u64 blocks;
 	long zero;
-	int err, fd, i, flags;
+	int err, fd, i;
 	long long size;
 
-	flags = O_RDWR | O_CREAT;
+	flags.c = 1;
 	fd = open_ubd_file(cow_file, &flags, NULL, NULL, NULL, NULL, NULL);
 	if(fd < 0){
 		err = fd;
@@ -476,7 +478,7 @@ void do_io(struct io_thread_req *req)
 		len = (end - start) * req->sectorsize;
 		buf = &req->buffer[start * req->sectorsize];
 
-		if(lseek64(req->fds[bit], off, SEEK_SET) != off){
+		if(os_seek_file(req->fds[bit], off) != 0){
 			printk("do_io - lseek failed : errno = %d\n", errno);
 			req->error = 1;
 			return;
@@ -512,8 +514,7 @@ void do_io(struct io_thread_req *req)
 	} while(start < nsectors);
 
 	if(req->cow_offset != -1){
-		if(lseek64(req->fds[1], req->cow_offset, SEEK_SET) != 
-		   req->cow_offset){
+		if(os_seek_file(req->fds[1], req->cow_offset) != 0){
 			printk("do_io - bitmap lseek failed : errno = %d\n",
 			       errno);
 			req->error = 1;
@@ -561,11 +562,11 @@ int io_thread(void *arg)
 
 int start_io_thread(unsigned long sp, int *fd_out)
 {
-	int pid, fds[2];
+	int pid, fds[2], err;
 
-	if(socketpair(AF_UNIX, SOCK_STREAM, 0, fds) < 0){
-		printk("start_io_thread - socketpair failed, errno = %d\n",
-		       errno);
+	err = os_pipe(fds, 1);
+	if(err){
+		printk("start_io_thread - os_pipe failed, errno = %d\n", -err);
 		return(-1);
 	}
 	kernel_fd = fds[0];

@@ -17,6 +17,7 @@
 #include "helper.h"
 #include "user_util.h"
 #include "user.h"
+#include "os.h"
 
 struct xterm_chan {
 	int pid;
@@ -54,8 +55,8 @@ int xterm_open(int input, int output, int primary, void *d)
 		return(-ENODEV);
 	}
 	dev[strlen("/dev/")] = 't';
-	slave = open(dev, O_RDWR);
-	if(slave == -1) return(-errno);
+	slave = os_open_file(dev, of_rdwr(OPENFLAGS()), 0);
+	if(slave < 0) return(slave);
 	tcgetattr(slave, &data->tt);
 	raw(slave, 0);
 

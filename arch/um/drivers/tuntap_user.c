@@ -21,6 +21,7 @@
 #include "kern_util.h"
 #include "user.h"
 #include "helper.h"
+#include "os.h"
 
 #define MAX_PACKET ETH_MAX_PACKET
 
@@ -150,9 +151,11 @@ static int tuntap_open(void *data)
 		}
 	}
 	else {
-		if(socketpair(PF_UNIX, SOCK_DGRAM, 0, fds) < 0){
-			printk("data socketpair failed - errno = %d\n", errno);
-			return(-errno);
+		err = os_pipe(fds, 0);
+		if(err){
+			printk("tuntap_open : os_pipe failed - errno = %d\n",
+			       -err);
+			return(err);
 		}
 
 		buffer = get_output_buffer(&len);

@@ -15,7 +15,6 @@
 
 extern int errno;
 
-extern int getpid(void);
 extern int clone(int (*proc)(void *), void *sp, int flags, void *data);
 extern int sleep(int);
 extern int printf(char *fmt, ...);

@@ -11,6 +11,7 @@
 #include "kern_util.h"
 #include "initrd.h"
 #include "init.h"
+#include "os.h"
 
 static char *initrd __initdata = NULL;
 
@@ -21,7 +22,7 @@ static int __init read_initrd(void)
 	int err;
 
 	if(initrd == NULL) return 0;
-	err = file_size(initrd, &size);
+	err = os_file_size(initrd, &size);
 	if(err) return 0;
 	area = alloc_bootmem(size);
 	if(area == NULL) return 0;

@@ -18,6 +18,7 @@
 #include "chan_user.h"
 #include "port.h"
 #include "helper.h"
+#include "os.h"
 
 struct port_chan {
 	int raw;
@@ -186,7 +187,8 @@ int port_connection(int fd, int *socket)
 
 	if((new = accept(fd, NULL, 0)) < 0) return(-errno);
 
-	if(socketpair(PF_UNIX, SOCK_DGRAM, 0, socket) < 0) return(-errno);
+	err = os_pipe(socket, 0);
+	if(err) return(err);
 
 	data = ((struct port_pre_exec_data)
 		{ sock_fd : 		new,

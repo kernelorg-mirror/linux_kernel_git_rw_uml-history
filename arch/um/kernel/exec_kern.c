@@ -16,6 +16,7 @@
 #include "irq_user.h"
 #include "tlb.h"
 #include "2_5compat.h"
+#include "os.h"
 
 /* See comment above fork_tramp for why sigstop is defined and used like
  * this
@@ -29,7 +30,7 @@ static int exec_tramp(void *sig_stack)
 
 	block_signals();
 	init_new_thread(sig_stack, NULL);
-	kill(getpid(), sig);
+	kill(os_getpid(), sig);
 	return(0);
 }
 
@@ -59,7 +60,7 @@ void flush_thread(void)
 	current->thread.request.op = OP_EXEC;
 	current->thread.request.u.exec.pid = new_pid;
 	unprotect_stack((unsigned long) current);
-	usr1_pid(getpid());
+	os_usr1_process(os_getpid());
 
 	free_page(stack);
 	protect(uml_reserved, high_physmem - uml_reserved, 1, 1, 0, 1);

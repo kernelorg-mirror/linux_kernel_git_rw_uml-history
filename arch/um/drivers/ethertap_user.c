@@ -20,6 +20,7 @@
 #include "net_user.h"
 #include "etap.h"
 #include "helper.h"
+#include "os.h"
 
 #define MAX_PACKET ETH_MAX_PACKET
 
@@ -141,14 +142,16 @@ static int etap_open(void *data)
 	err = tap_open_common(pri->dev, pri->gate_addr);
 	if(err) return(err);
 
-	if(socketpair(PF_UNIX, SOCK_DGRAM, 0, data_fds) < 0){
-		printk("data socketpair failed - errno = %d\n", errno);
-		return(-errno);
+	err = os_pipe(data_fds, 0);
+	if(err){
+		printk("data os_pipe failed - errno = %d\n", -err);
+		return(err);
 	}
 
-	if(socketpair(PF_UNIX, SOCK_STREAM, 0, control_fds) < 0){
-		printk("data socketpair failed - errno = %d\n", errno);
-		return(-errno);
+	err = os_pipe(control_fds, 1);
+	if(err){
+		printk("control os_pipe failed - errno = %d\n", -err);
+		return(err);
 	}
 	
 	err = etap_tramp(pri->dev_name, pri->gate_addr, control_fds[0], 

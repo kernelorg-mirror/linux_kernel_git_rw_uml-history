@@ -13,6 +13,7 @@
 #include "line.h"
 #include "kern.h"
 #include "user_util.h"
+#include "os.h"
 
 #define LINE_BUFSIZE 4096
 
@@ -430,7 +431,7 @@ static void winch_cleanup(void)
 		winch = list_entry(ele, struct winch, list);
 		close(winch->fd);
 		free_irq_by_fd(winch->fd);
-		if(winch->pid != -1) kill_pid(winch->pid);
+		if(winch->pid != -1) os_kill_process(winch->pid);
 	}
 }
 

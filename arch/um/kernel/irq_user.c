@@ -19,6 +19,7 @@
 #include "signal_user.h"
 #include "sigio.h"
 #include "irq_user.h"
+#include "os.h"
 
 struct irq_fd {
 	struct irq_fd *next;
@@ -77,29 +78,9 @@ void sigio_handler(int sig, struct uml_pt_regs *regs)
 	}
 }
 
-static int prepare_fd_async(int fd, int pid)
-{
-	int retval;
-
-	if((retval = fcntl(fd, F_SETFL, O_ASYNC | O_NONBLOCK)) < 0){
-		printk("Failed to set O_ASYNC and O_NONBLOCK on fd # %d, "
-		       "errno = %d\n", fd, errno);
-		return(-retval);
-	}
-
-	if(((retval = fcntl(fd, F_SETSIG, SIGIO)) < 0) ||
-	   ((retval = fcntl(fd, F_SETOWN, pid)) < 0)){
-		printk("Failed to fcntl F_SETOWN (or F_SETSIG) "
-		       "fd %d to pid %d, errno = %d\n", fd, pid, errno);
-		return(-retval);
-	}
-
-	return(0);
-}
-
 int activate_ipi(int fd, int pid)
 {
-	return prepare_fd_async(fd, pid);
+	return(os_set_fd_async(fd, pid));
 }
 
 int activate_fd(int irq, int fd, int type, void *dev_id)
@@ -116,7 +97,7 @@ int activate_fd(int irq, int fd, int type, void *dev_id)
 		}
 	}
 	pid = cpu_tasks[0].pid;
-	if ((retval = prepare_fd_async(fd, pid)) != 0)
+	if((retval = os_set_fd_async(fd, pid)) != 0)
 		return(retval);
 	new_fd = um_kmalloc(sizeof(*new_fd));
 	err = -ENOMEM;
@@ -276,7 +257,7 @@ void forward_ipi(int fd, int pid)
 		if(fcntl(fd, F_GETOWN, 0) != pid){
 			printk("forward_ipi: F_SETOWN failed, fd = %d, "
 			       "me = %d, target = %d, errno = %d\n", fd, 
-			       getpid(), pid, save_errno);
+			       os_getpid(), pid, save_errno);
 		}
 	}
 }

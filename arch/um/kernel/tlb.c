@@ -18,6 +18,7 @@
 #include "kern_util.h"
 #include "kern.h"
 #include "tlb.h"
+#include "os.h"
 
 static void fix_range(struct mm_struct *mm, unsigned long start_addr, 
 		      unsigned long end_addr, int force)
@@ -29,7 +30,7 @@ static void fix_range(struct mm_struct *mm, unsigned long start_addr,
 	int r, w, x, err;
 
 	if((current->thread.extern_pid != -1) && 
-	   (current->thread.extern_pid != getpid()))
+	   (current->thread.extern_pid != os_getpid()))
 		panic("fix_range fixing wrong address space, current = 0x%p",
 		      current);
 	if(mm == NULL) return;

@@ -18,6 +18,7 @@
 #include "chan_user.h"
 #include "user.h"
 #include "helper.h"
+#include "os.h"
 
 void generic_close(int fd, void *unused)
 {
@@ -155,7 +156,7 @@ static int winch_thread(void *arg)
 		printk("winch_thread : TIOCSCTTY failed, errno = %d\n", errno);
 		exit(1);
 	}
-	if(tcsetpgrp(pty_fd, getpid()) < 0){
+	if(tcsetpgrp(pty_fd, os_getpid()) < 0){
 		printk("winch_thread : tcsetpgrp failed, errno = %d\n", errno);
 		exit(1);
 	}
@@ -187,9 +188,12 @@ static void tracer_winch_handler(int sig)
 
 void setup_tracer_winch(void)
 {
-	if(socketpair(AF_UNIX, SOCK_STREAM, 0, tracer_winch) < 0){
-		printk("setup_tracer_winch : socketpair failed, errno = %d\n", 
-		       errno);
+	int err;
+
+	err = os_pipe(tracer_winch, 1);
+	if(err){
+		printk("setup_tracer_winch : os_pipe failed, errno = %d\n", 
+		       -err);
 		return;
 	}
 	signal(SIGWINCH, tracer_winch_handler);
@@ -199,12 +203,13 @@ static int winch_tramp(int fd, void *device_data, int *fd_out)
 {
 	struct winch_data data;
 	unsigned long stack;
-	int fds[2], pid, n;
+	int fds[2], pid, n, err;
 	char c;
 
-	if(socketpair(AF_UNIX, SOCK_STREAM, 0, fds) < 0){
-		printk("winch_tramp : socketpair failed, errno = %d\n", errno);
-		return(-errno);
+	err = os_pipe(fds, 1);
+	if(err){
+		printk("winch_tramp : os_pipe failed, errno = %d\n", -err);
+		return(err);
 	}
 
 	data = ((struct winch_data) { pty_fd :		fd,

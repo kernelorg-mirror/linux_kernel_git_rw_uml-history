@@ -32,12 +32,13 @@
 #include "umid.h"
 #include "initrd.h"
 #include "init.h"
+#include "os.h"
 
 #define DEFAULT_COMMAND_LINE "root=/dev/ubd0"
 
 unsigned long thread_saved_pc(struct thread_struct *thread)
 {
-	return(pid_pc(thread->extern_pid));
+	return(os_process_pc(thread->extern_pid));
 }
 
 /*
@@ -110,14 +111,14 @@ static int start_kernel_proc(void *unused)
 	int pid;
 
 	block_signals();
-	pid = getpid();
+	pid = os_getpid();
 
 	cpu_tasks[0].pid = pid;
 	cpu_tasks[0].task = current;
 #ifdef CONFIG_SMP
  	cpu_online_map = 1;
 #endif
-	if(debug) stop_pid(pid);
+	if(debug) os_stop_process(pid);
 	start_kernel();
 	return(0);
 }

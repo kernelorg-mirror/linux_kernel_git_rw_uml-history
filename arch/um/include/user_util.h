@@ -55,9 +55,6 @@ extern void stack_protections(unsigned long address);
 extern void task_protections(unsigned long address);
 extern void abandon_proc_space(int (*proc)(void *), unsigned long sp);
 extern int signals(int (*init_proc)(void *), void *sp);
-extern void stop_pid(int pid);
-extern void kill_pid(int pid);
-extern void usr1_pid(int pid);
 extern int __personality(int);
 extern int wait_for_stop(int pid, int sig, int cont_type, void *relay);
 extern void *add_signal_handler(int sig, void (*handler)(int));
@@ -110,11 +107,9 @@ extern int user_write(int fd, char *buf, int len);
 extern void write_sigio_workaround(int fd);
 extern void arch_check_bugs(void);
 extern int arch_handle_signal(int sig, struct uml_pt_regs *regs);
-extern int file_size(char *file, long long *size_out);
 extern void user_time_init(void);
 extern unsigned long pid_pc(int pid);
 extern int arch_fixup(unsigned long address, void *sc_ptr);
-extern int user_pipe(int *fds);
 
 #endif
 

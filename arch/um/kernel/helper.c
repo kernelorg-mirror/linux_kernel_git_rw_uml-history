@@ -13,6 +13,7 @@
 #include <sys/wait.h>
 #include "user.h"
 #include "kern_util.h"
+#include "os.h"
 
 struct helper_data {
 	void (*pre_exec)(void*);
@@ -56,9 +57,10 @@ int run_helper(void (*pre_exec)(void *), void *pre_data, char **argv,
 	else stack = alloc_stack(0);
 	if(stack == 0) return(-ENOMEM);
 
-	if(pipe(fds) < 0){
-		printk("run_helper : pipe failed, errno = %d\n", errno);
-		return(-errno);
+	err = os_pipe(fds, 1);
+	if(err){
+		printk("run_helper : pipe failed, errno = %d\n", -err);
+		return(err);
 	}
 	if(fcntl(fds[1], F_SETFD, 1) != 0){
 		printk("run_helper : setting FD_CLOEXEC failed, errno = %d\n",

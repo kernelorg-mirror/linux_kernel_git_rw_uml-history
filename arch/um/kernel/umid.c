@@ -16,6 +16,7 @@
 #include "user.h"
 #include "umid.h"
 #include "init.h"
+#include "os.h"
 
 #define UMID_LEN 64
 #define UML_DIR "~/.uml/"
@@ -78,13 +79,15 @@ static int __init create_pid_file(void)
 
 	if(umid_file_name("pid", file, sizeof(file))) return 0;
 
-	if((fd = open(file, O_RDWR | O_CREAT | O_EXCL, 0644)) < 0){
+	fd = os_open_file(file, of_create(of_excl(of_rdwr(OPENFLAGS()))), 
+			  0644);
+	if(fd < 0){
 		printk("Open of machine pid file \"%s\" failed - "
-		       "errno = %d\n", file, errno);
+		       "errno = %d\n", file, -fd);
 		return 0;
 	}
 
-	sprintf(pid, "%d\n", (tracing_pid == -1) ?  getpid() : tracing_pid);
+	sprintf(pid, "%d\n", (tracing_pid == -1) ? os_getpid() : tracing_pid);
 	if(write(fd, pid, strlen(pid)) != strlen(pid))
 		printk("Write of pid file failed - errno = %d\n", errno);
 	close(fd);
@@ -151,10 +154,10 @@ int not_dead_yet(char *dir)
 
 	sprintf(file, "%s/pid", dir);
 	dead = 0;
-	if((fd = open(file, O_RDONLY)) < 0){
-		if(errno != ENOENT){
+	if((fd = os_open_file(file, of_read(OPENFLAGS()), 0)) < 0){
+		if(fd != -ENOENT){
 			printk("not_dead_yet : couldn't open pid file '%s', "
-			       "errno = %d\n", file, errno);
+			       "errno = %d\n", file, -fd);
 			return(1);
 		}
 		dead = 1;

@@ -38,6 +38,7 @@
 #include "irq_user.h"
 #include "ubd_user.h"
 #include "2_5compat.h"
+#include "os.h"
 
 static int ubd_open(struct inode * inode, struct file * filp);
 static int ubd_release(struct inode * inode, struct file * file);
@@ -95,12 +96,12 @@ static struct gendisk fake_gendisk = INIT_GENDISK(0, "ubd", ubd_part,
 						  &ubd_blops);
 
 #ifdef CONFIG_BLK_DEV_UBD_SYNC
-#define OPEN_FLAGS O_RDWR | O_SYNC
+#define OPEN_FLAGS ((struct openflags) { r : 1, w : 1, s : 1, c : 0 })
 #else
-#define OPEN_FLAGS O_RDWR
+#define OPEN_FLAGS ((struct openflags) { r : 1, w : 1, s : 0, c : 0 })
 #endif
 
-static int global_openflags = OPEN_FLAGS;
+static struct openflags global_openflags = OPEN_FLAGS;
 
 struct cow {
 	char *file;
@@ -117,8 +118,8 @@ struct ubd {
 	int count;
 	int fd;
 	__u64 size;
-	int boot_openflags;
-	int openflags;
+	struct openflags boot_openflags;
+	struct openflags openflags;
 	devfs_handle_t real;
 	devfs_handle_t fake;
 	struct cow cow;
@@ -228,8 +229,9 @@ __uml_help(fake_ide_setup,
 
 static int ubd_setup_common(char *str, int *index_out)
 {
+	struct openflags flags = global_openflags;
 	char *backing_file;
-	int n, sync, perm = O_RDWR;
+	int n;
 
 	if(index_out) *index_out = -1;
 	n = *str++;
@@ -238,7 +240,7 @@ static int ubd_setup_common(char *str, int *index_out)
 		int major;
 
 		if(!strcmp(str, "sync")){
-			global_openflags |= O_SYNC;
+			global_openflags.s = 1;
 			return(0);
 		}
 		major = simple_strtoul(str, &end, 0);
@@ -269,13 +271,13 @@ static int ubd_setup_common(char *str, int *index_out)
 		return(1);
 	}
 	if(index_out) *index_out = n;
-	sync = ubd_dev[n].boot_openflags & O_SYNC;
-	if (*str == 'r') {
-		perm = O_RDONLY;
+
+	if (*str == 'r'){
+		flags.w = 0;
 		str++;
 	}
-	if (*str == 's') {
-		sync = O_SYNC;
+	if (*str == 's'){
+		flags.s = 1;
 		str++;
 	}
 	if(*str++ != '='){
@@ -289,7 +291,7 @@ static int ubd_setup_common(char *str, int *index_out)
 	}
 	ubd_dev[n].file = str;
 	ubd_dev[n].cow.file = backing_file;
-	ubd_dev[n].boot_openflags = global_openflags | perm | sync;
+	ubd_dev[n].boot_openflags = flags;
 	return(0);
 }
 
@@ -361,7 +363,7 @@ static void ubd_handler(void)
 	n = read_ubd_fs(thread_fd, &req, sizeof(req));
 	if(n != sizeof(req)){
 		printk(KERN_ERR "Pid %d - spurious interrupt in ubd_handler, "
-		       "errno = %d\n", getpid(), -n);
+		       "errno = %d\n", os_getpid(), -n);
 		spin_lock(&REQUEST_LOCK);
 		end_request(0);
 		spin_unlock(&REQUEST_LOCK);
@@ -552,7 +554,8 @@ static void ubd_close(struct ubd *dev)
 
 static int ubd_open_dev(struct ubd *dev)
 {
-	int err, flags, n, create_cow, *create_ptr;
+	struct openflags flags;
+	int err, n, create_cow, *create_ptr;
 
 	create_cow = 0;
 	create_ptr = (dev->cow.file != NULL) ? &create_cow : NULL;
@@ -562,7 +565,8 @@ static int ubd_open_dev(struct ubd *dev)
 
 	if((dev->fd == -ENOENT) && create_cow){
 		n = dev - ubd_dev;
-		dev->fd = create_cow_file(dev->file, dev->cow.file, 1 << 9,
+		dev->fd = create_cow_file(dev->file, dev->cow.file, 
+					  dev->openflags, 1 << 9,
 					  &dev->cow.bitmap_offset, 
 					  &dev->cow.bitmap_len,
 					  &dev->cow.data_offset);
@@ -585,7 +589,8 @@ static int ubd_open_dev(struct ubd *dev)
 				      dev->cow.bitmap_len);
 		if(err) goto error;
 
-		flags = O_RDONLY;
+		flags = dev->openflags;
+		flags.w = 0;
 		err = open_ubd_file(dev->cow.file, &flags, NULL, NULL, NULL, 
 				    NULL, NULL);
 		if(err < 0) goto error;
@@ -602,7 +607,7 @@ static int ubd_file_size(struct ubd *dev, __u64 *size_out)
 	char *file;
 
 	file = dev->cow.file ? dev->cow.file : dev->file;
-	return(file_size(file, size_out));
+	return(os_file_size(file, size_out));
 }
 
 static int ubd_open(struct inode *inode, struct file *filp)
@@ -636,8 +641,7 @@ static int ubd_open(struct inode *inode, struct file *filp)
 		ubd_part[offset].nr_sects = dev->size / hardsect_sizes[offset];
 	}
 	dev->count++;
-	if ((filp->f_mode & FMODE_WRITE) && 
-	    ((dev->openflags & ~O_SYNC) == O_RDONLY)){
+	if((filp->f_mode & FMODE_WRITE) && !dev->openflags.w){
 	        if(--dev->count == 0) ubd_close(dev);
 	        return -EROFS;
 	}
@@ -720,7 +724,7 @@ static int prepare_request(struct request *req, struct io_thread_req *io_req)
 		end_request(1);
 		return(1);
 	}
-	if(IS_WRITE(req) && ((dev->openflags & O_ACCMODE) == O_RDONLY)){
+	if(IS_WRITE(req) && !dev->openflags.w){
 		printk("Write attempted on readonly ubd device %d\n", n);
 		end_request(0);
 		return(1);

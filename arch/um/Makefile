@@ -1,8 +1,9 @@
 ARCH_DIR = arch/um
+OS := $(shell uname -s)
 
-include arch/$(ARCH)/Makefile-$(SUBARCH)
+include $(ARCH_DIR)/Makefile-$(SUBARCH)
 
-EXTRAVERSION := $(EXTRAVERSION)-36um
+EXTRAVERSION := $(EXTRAVERSION)-37um
 include/linux/version.h: arch/$(ARCH)/Makefile
 
 # Recalculate MODLIB to reflect the EXTRAVERSION changes (via KERNELRELEASE)
@@ -29,13 +30,13 @@ LINK_PROFILE = $(PROFILE) -Wl,--wrap,__monstartup
 endif
 
 ARCH_SUBDIRS = $(ARCH_DIR)/fs $(ARCH_DIR)/drivers $(ARCH_DIR)/kernel \
-	$(ARCH_DIR)/sys-$(SUBARCH)
+	$(ARCH_DIR)/sys-$(SUBARCH) $(ARCH_DIR)/os
 
 SUBDIRS += $(ARCH_SUBDIRS)
 
 LIBS += $(shell [ -e $(ARCH_DIR)/fs/fs.o ] && echo $(ARCH_DIR)/fs/fs.o) \
 	$(ARCH_DIR)/kernel/um.o $(ARCH_DIR)/drivers/um_drivers.o \
-	$(ARCH_DIR)/sys-$(SUBARCH)/sys.o 
+	$(ARCH_DIR)/sys-$(SUBARCH)/sys.o $(ARCH_DIR)/os/os.o
 
 ifeq ($(CONFIG_PT_PROXY), y)
 SUBDIRS += $(ARCH_DIR)/ptproxy
@@ -67,7 +68,8 @@ SYMLINK_HEADERS = include/asm-um/archparam.h include/asm-um/system.h \
 	include/asm-um/sigcontext.h include/asm-um/processor.h \
 	include/asm-um/ptrace.h include/asm-um/arch-signal.h
 
-ARCH_SYMLINKS = include/asm-um/arch arch/um/include/sysdep $(SYMLINK_HEADERS)
+ARCH_SYMLINKS = include/asm-um/arch arch/um/include/sysdep arch/um/os \
+	$(SYMLINK_HEADERS)
 
 GEN_HEADERS = $(ARCH_DIR)/include/task.h
 
@@ -120,6 +122,9 @@ include/asm-um/arch:
 arch/um/include/sysdep:
 	cd $(TOPDIR)/arch/um/include && ln -sf sysdep-$(SUBARCH) sysdep
 
+arch/um/os:
+	cd $(ARCH_DIR) && ln -sf os-$(OS) os
+
 $(ARCH_DIR)/include/task.h : $(ARCH_DIR)/util/mk_task
 	$< > $@
 
@@ -127,4 +132,4 @@ $(ARCH_DIR)/util/mk_task : $(ARCH_DIR)/util/mk_task_user.c \
 	$(ARCH_DIR)/util/mk_task_kern.c 
 	$(MAKE) $(MFLAGS) -C $(ARCH_DIR)/util all
 
-export SUBARCH USER_CFLAGS
+export SUBARCH USER_CFLAGS OS

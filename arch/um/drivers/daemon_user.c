@@ -15,6 +15,7 @@
 #include "kern_util.h"
 #include "user_util.h"
 #include "user.h"
+#include "os.h"
 
 #define MAX_PACKET (ETH_MAX_PACKET + ETH_HEADER_OTHER)
 
@@ -129,7 +130,7 @@ static void daemon_user_init(void *data, void *dev)
 		pri->ctl_addr = new_addr(pri->ctl_sock, 
 					 strlen(pri->ctl_sock) + 1);
 	name.zero = 0;
-	name.pid = getpid();
+	name.pid = os_getpid();
 	gettimeofday(&tv, NULL);
 	name.usecs = tv.tv_usec;
 	pri->local_addr = new_addr(&name, sizeof(name));

@@ -99,7 +99,7 @@ void update_debugregs(int seq)
 
 	if(seq == debugregs_seq) return;
 
-	me = getpid();
+	me = os_getpid();
 	tracing_cb(update_debugregs_cb, &me);
 }
 

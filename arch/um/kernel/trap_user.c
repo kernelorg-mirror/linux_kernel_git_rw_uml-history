@@ -35,6 +35,7 @@
 #include "syscall_user.h"
 #include "ptrace_user.h"
 #include "task.h"
+#include "os.h"
 
 static void signal_segv(int sig)
 {
@@ -83,14 +84,14 @@ static int signal_tramp(void *arg)
 		panic("Unmapping stack failed");
 	if(ptrace(PTRACE_TRACEME, 0, 0, 0) < 0)
 		panic("ptrace PTRACE_TRACEME failed");
-	kill(getpid(), SIGSTOP);
+	os_stop_process(os_getpid());
 	change_sig(SIGWINCH, 0);
 	signal(SIGUSR1, SIG_IGN);
 	change_sig(SIGCHLD, 0);
 	signal(SIGSEGV, (__sighandler_t) sig_handler);
 	set_timers(0);
 	set_cmdline("(idle thread)");
-	set_init_pid(getpid());
+	set_init_pid(os_getpid());
 	proc = arg;
 	return((*proc)(NULL));
 }
@@ -140,37 +141,6 @@ static void sleeping_process_signal(int pid, int sig)
 	}
 }
 
-static int parent_pid(int child)
-{
-	char stat[sizeof("/proc/nnnnn/stat\0")];
-	char data[256];
-	int pid, n, fd;
-
-	if(child == -1) return(-1);
-
-	snprintf(stat, sizeof(stat), "/proc/%d/stat", child);
-	fd = open(stat, O_RDONLY);
-	if(fd < 0){
-		printk("Couldn't open '%s', errno = %d\n", stat);
-		return(-1);
-	}
-
-	n = read(fd, data, sizeof(data));
-	close(fd);
-
-	if(n < 0){
-		printk("Couldn't read '%s', errno = %d\n", stat);
-		return(-1);
-	}
-
-	pid = -1;
-	/* XXX This will break if there is a space in the command */
-	n = sscanf(data, "%*d %*s %*c %d", &pid);
-	if(n != 1) printk("Failed to scan '%s'\n", data);
-
-	return(pid);
-}
-
 #ifdef CONFIG_SMP
 #error need to make these arrays
 #endif
@@ -216,7 +186,7 @@ int signals(int (*init_proc)(void *), void *sp)
 	capture_signal_stack();
 	signal(SIGPIPE, SIG_IGN);
 	setup_tracer_winch();
-	tracing_pid = getpid();
+	tracing_pid = os_getpid();
 	printk("tracing thread pid = %d\n", tracing_pid);
 
 	pid = clone(signal_tramp, sp, CLONE_FILES | SIGCHLD, init_proc);
@@ -244,7 +214,7 @@ int signals(int (*init_proc)(void *), void *sp)
 			debugger_pid = attach_debugger(pid, gdb_pid, 1);
 		else debugger_pid = init_ptrace_proxy(pid, 1, debug_stop);
 		if(debug_parent){
-			debugger_parent = parent_pid(debugger_pid);
+			debugger_parent = os_process_parent(debugger_pid);
 			init_parent_proxy(debugger_parent);
 			err = attach(debugger_parent);
 			if(err){
@@ -460,7 +430,7 @@ void segv_handler(int sig, struct uml_pt_regs *regs)
 	unlock_trap();
 	nsegfaults++;
 	segfault_record[index].address = SC_FAULT_ADDR(context);
-	segfault_record[index].pid = getpid();
+	segfault_record[index].pid = os_getpid();
 	segfault_record[index].is_write = SC_FAULT_WRITE(context);
 	segfault_record[index].sp = SC_SP(context);
 	segfault_record[index].is_user = regs->is_user;

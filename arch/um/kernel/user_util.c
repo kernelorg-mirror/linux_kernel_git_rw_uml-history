@@ -11,7 +11,6 @@
 #include <sys/mman.h> 
 #include <sys/stat.h>
 #include <sys/ptrace.h>
-#include <sys/mount.h>
 #include <sys/utsname.h>
 #include <sys/param.h>
 #include <sys/time.h>
@@ -69,36 +68,6 @@ void remap_data(void *segment_start, void *segment_end, int w)
 		printf("switcheroo failed\n");
 		exit(1);
 	}
-}
-
-int file_size(char *file, long long *size_out)
-{
-	struct stat64 buf;
-
-	if(stat64(file, &buf) == -1){
-		printk("Couldn't stat \"%s\" : errno = %d\n", file, errno);
-		return(-errno);
-	}
-	if(S_ISBLK(buf.st_mode)){
-		int fd, blocks;
-
-		if((fd = open64(file, O_RDONLY)) < 0){
-			printk("Couldn't open \"%s\", errno = %d\n", file,
-			       errno);
-			return(-errno);
-		}
-		if(ioctl(fd, BLKGETSIZE, &blocks) < 0){
-			printk("Couldn't get the block size of \"%s\", "
-			       "errno = %d\n", file, errno);
-			close(fd);
-			return(-errno);
-		}
-		*size_out = ((long long) blocks) * 512;
-		close(fd);
-		return(0);
-	}
-	*size_out = buf.st_size;
-	return(0);
 }
 
 void stop(void)
@@ -179,46 +148,6 @@ int clone_and_wait(int (*fn)(void *), void *arg, void *sp, int flags)
 	wait_for_stop(pid, SIGSTOP, PTRACE_CONT, NULL);
 	ptrace(PTRACE_CONT, pid, 0, 0);
 	return(pid);
-}
-
-struct grantpt_info {
-	int fd;
-	int res;
-	int err;
-};
-
-static void grantpt_cb(void *arg)
-{
-	struct grantpt_info *info = arg;
-
-	info->res = grantpt(info->fd);
-	info->err = errno;
-}
-
-int get_pty(void)
-{
-	struct grantpt_info info;
-	int fd;
-
-	if((fd = open("/dev/ptmx", O_RDWR)) < 0){
-		printk("get_pty : Couldn't open /dev/ptmx - errno = %d\n",
-		       errno);
-		return(-1);
-	}
-
-	info.fd = fd;
-	tracing_cb(grantpt_cb, &info);
-
-	if(info.res < 0){
-		printk("get_pty : Couldn't grant pty - errno = %d\n", 
-		       info.err);
-		return(-1);
-	}
-	if(unlockpt(fd) < 0){
-		printk("get_pty : Couldn't unlock pty - errno = %d\n", errno);
-		return(-1);
-	}
-	return(fd);
 }
 
 int raw(int fd, int complain)
@@ -332,15 +261,6 @@ int user_write(int fd, char *buf, int len)
 	err = write(fd, buf, len);
 	if(err < 0) return(-errno);
 	else return(err);
-}
-
-int user_pipe(int *fds)
-{
-	int err;
-
-	err = pipe(fds);
-	if(err < 0) return(-errno);
-	return(0);
 }
 
 /*

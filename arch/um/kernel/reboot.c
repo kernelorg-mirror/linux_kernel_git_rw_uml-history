@@ -7,18 +7,20 @@
 #include "user_util.h"
 #include "kern_util.h"
 #include "kern.h"
+#include "os.h"
 
 static void kill_off_processes(void)
 {
 	struct task_struct *p;
 	int me;
 
-	me = getpid();
+	me = os_getpid();
 	for_each_task(p){
-		if(p->thread.extern_pid != me) kill_pid(p->thread.extern_pid);
+		if(p->thread.extern_pid != me) 
+			os_kill_process(p->thread.extern_pid);
 	}
 	if(init_task.thread.extern_pid != me) 
-		kill_pid(init_task.thread.extern_pid);
+		os_kill_process(init_task.thread.extern_pid);
 }
 
 void uml_cleanup(void)
@@ -32,7 +34,7 @@ void machine_restart(char * __unused)
 	do_uml_exitcalls();
 	kill_off_processes();
 	tracing_reboot();
-	kill_pid(getpid());
+	os_kill_process(os_getpid());
 }
 
 void machine_power_off(void)
@@ -40,7 +42,7 @@ void machine_power_off(void)
 	do_uml_exitcalls();
 	kill_off_processes();
 	tracing_halt();
-	kill_pid(getpid());
+	os_kill_process(os_getpid());
 }
 
 void machine_halt(void)

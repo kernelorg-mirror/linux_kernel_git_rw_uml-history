@@ -19,6 +19,7 @@
 #include "kern_util.h"
 #include "sigio.h"
 #include "helper.h"
+#include "os.h"
 
 int pty_sigio_works = 0;
 
@@ -83,7 +84,7 @@ void __init check_sigio(void)
 		panic("tty_fds : fcntl F_GETFL failed, errno = %d\n", errno);
 
 	if((fcntl(master, F_SETFL, flags | O_NONBLOCK | O_ASYNC) < 0) ||
-	   (fcntl(master, F_SETOWN, getpid()) < 0))
+	   (fcntl(master, F_SETOWN, os_getpid()) < 0))
 		panic("check_sigio : fcntl F_SETFL or F_SETOWN failed, "
 		      "errno = %d\n", errno);
 
@@ -304,18 +305,21 @@ static int setup_initial_poll(int fd)
 void write_sigio_workaround(int fd)
 {
 	unsigned long stack;
+	int err;
 
 	if((write_sigio_pid != -1) || pty_sigio_works || !isatty(fd)) return;
 
 	/* XXX This needs SMP locking */
-	if(socketpair(AF_UNIX, SOCK_STREAM, 0, write_sigio_fds) < 0){
-		printk("write_sigio_workaround - socketpair 1 failed, "
-		       "errno = %d\n", errno);
+	err = os_pipe(write_sigio_fds, 1);
+	if(err){
+		printk("write_sigio_workaround - os_pipe 1 failed, "
+		       "errno = %d\n", -err);
 		return;
 	}
-	if(socketpair(AF_UNIX, SOCK_STREAM, 0, sigio_private) < 0){
-		printk("write_sigio_workaround - socketpair 2 failed, "
-		       "errno = %d\n", errno);
+	err = os_pipe(sigio_private, 1);
+	if(err){
+		printk("write_sigio_workaround - os_pipe 2 failed, "
+		       "errno = %d\n", -err);
 		goto out_close1;
 	}
 	if(setup_initial_poll(sigio_private[1]))

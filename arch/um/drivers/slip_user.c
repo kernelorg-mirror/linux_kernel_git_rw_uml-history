@@ -16,6 +16,7 @@
 #include "net_user.h"
 #include "slip.h"
 #include "helper.h"
+#include "os.h"
 
 void slip_user_init(void *data, void *dev)
 {
@@ -74,9 +75,10 @@ static int slip_tramp(char **argv, int fd)
 	char *output;
 	int status, pid, fds[2], err, output_len;
 
-	if(pipe(fds) != 0){
-		printk("slip_tramp : pipe failed, errno = %d\n", errno);
-		return(-errno);
+	err = os_pipe(fds, 1);
+	if(err){
+		printk("slip_tramp : pipe failed, errno = %d\n", -err);
+		return(err);
 	}
 
 	err = 0;
@@ -121,7 +123,7 @@ static int slip_open(void *data)
 		printk("umn : Failed to open pty\n");
 		return(-1);
 	}
-	if((sfd = open(ptsname(mfd), O_RDWR)) < 0){
+	if((sfd = os_open_file(ptsname(mfd), of_rdwr(OPENFLAGS()), 0)) < 0){
 		printk("Couldn't open tty for slip line\n");
 		return(-1);
 	}

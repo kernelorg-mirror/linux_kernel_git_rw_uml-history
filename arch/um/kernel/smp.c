@@ -103,15 +103,17 @@ void smp_commence(void)
 
 static int idle_proc(void *unused)
 {
-	int cpu;
+	int cpu, err;
 
 	set_current(current);
 	del_from_runqueue(current);
 	unhash_process(current);
 
 	cpu = current->processor;
-	if (socketpair(AF_UNIX, SOCK_STREAM, 0, cpu_data[cpu].ipi_pipe) < 0)
-		panic("CPU#%d failed to create IPI pipe", cpu);
+	err = os_pipe(cpu_data[cpu].ipi_pipe, 1);
+	if(err){
+		panic("CPU#%d failed to create IPI pipe, errno = %d", cpu, 
+		      -err);
 
 	activate_ipi(cpu_data[cpu].ipi_pipe[0], current->thread.extern_pid);
  
@@ -156,11 +158,14 @@ static int idle_thread(int (*fn)(void *), int cpu)
 
 void smp_boot_cpus(void)
 {
+	int err;
+
 	set_bit(0, &cpu_online_map);
 	set_bit(0, &smp_callin_map);
 
-	if (socketpair(AF_UNIX, SOCK_STREAM, 0, cpu_data[0].ipi_pipe) < 0)
-		panic("CPU#0 failed to create IPI pipe");
+	err = os_pipe(cpu_data[0].ipi_pipe, 1);
+	if(err)	panic("CPU#0 failed to create IPI pipe, errno = %d", -err);
+
 	activate_ipi(cpu_data[0].ipi_pipe[0], current->thread.extern_pid);
 
 	if(ncpus < 1){
@@ -237,7 +242,7 @@ void IPI_handler(int cpu)
 
 int hard_smp_processor_id(void)
 {
-	return(pid_to_processor_id(getpid()));
+	return(pid_to_processor_id(os_getpid()));
 }
 
 static spinlock_t call_lock = SPIN_LOCK_UNLOCKED;

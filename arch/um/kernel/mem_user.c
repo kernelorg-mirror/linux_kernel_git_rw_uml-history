@@ -45,6 +45,7 @@
 #include "user_util.h"
 #include "mem_user.h"
 #include "init.h"
+#include "os.h"
 
 struct mem_region physmem_region;
 
@@ -62,7 +63,7 @@ int create_mem_file(unsigned long len)
 		perror("fchmod");
 		exit(1);
 	}
-	if(lseek(fd, len, SEEK_SET) < 0){
+	if(os_seek_file(fd, len) < 0){
 		perror("lseek");
 		exit(1);
 	}
@@ -153,7 +154,7 @@ static int __init parse_iomem(char *str, int *add)
 	}
 	*file = '\0';
 	file++;
-	fd = open(file, O_RDWR);
+	fd = os_open_file(file, of_rdwr(OPENFLAGS()), 0);
 	if(fd < 0){
 		printk("parse_iomem - Couldn't open io file, errno = %d\n", 
 		       errno);
@@ -183,10 +184,13 @@ void log(char *fmt, ...)
 {
 	va_list ap;
 	struct timeval tv;
+	struct openflags flags;
 
 	if(logging == 0) return;
-	if(logging_fd == -1)
-		logging_fd = open("log", O_RDWR | O_CREAT | O_TRUNC, 0644);
+	if(logging_fd < 0){
+		flags = of_create(of_trunc(of_rdrw(OPENFLAGS())));
+		logging_fd = os_open_file("log", flags, 0644);
+	}
 	gettimeofday(&tv, NULL);
 	sprintf(logging_buf, "%d\t %u.%u  ", logging_line++, tv.tv_sec, 
 		tv.tv_usec);

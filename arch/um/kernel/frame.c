@@ -21,6 +21,7 @@
 #include "frame_user.h"
 #include "kern_util.h"
 #include "ptrace_user.h"
+#include "os.h"
 
 static int capture_stack(int (*child)(void *arg), void *arg, void *sp,
 			 unsigned long top, void **data_out)
@@ -126,7 +127,7 @@ static void child_common(void *sp, int size, sighandler_t handler, int flags)
 		_exit(1);
 	}
 
-	kill(getpid(), SIGSTOP);
+	os_stop_process(os_getpid());
 }
 
 struct sc_frame signal_frame_sc;
@@ -150,7 +151,7 @@ static void sc_handler(int sig, struct sigcontext sc)
 	raw_sc->sr = frame_restorer();
 	raw_sc->sp = frame_sp();
 	setup_arch_frame_raw(&raw_sc->arch, &sc);
-	kill(getpid(), SIGSTOP);
+	os_stop_process(os_getpid());
 	_exit(0);
 }
 
@@ -183,7 +184,7 @@ static void si_handler(int sig, siginfo_t *si)
 	raw_si->si = (unsigned long) si;
 	raw_si->sr = frame_restorer();
 	raw_si->sp = frame_sp();
-	kill(getpid(), SIGSTOP);
+	os_stop_process(os_getpid());
 	_exit(0);
 }
 

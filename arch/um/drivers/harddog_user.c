@@ -10,6 +10,7 @@
 #include "user.h"
 #include "helper.h"
 #include "mconsole.h"
+#include "os.h"
 
 struct dog_data {
 	int stdin;
@@ -40,10 +41,18 @@ int start_watchdog(int *in_fd_ret, int *out_fd_ret, char *sock)
 				  NULL };
 	char **args = NULL;
 
-	if(pipe(in_fds) || pipe(out_fds)){
-		printk("harddog_open - pipe failed, errno = %d\n", errno);
-		return(-errno);
+	err = os_pipe(in_fds, 1);
+	if(err){
+		printk("harddog_open - os_pipe failed, errno = %d\n", -err);
+		return(err);
 	}
+
+	err = os_pipe(out_fds, 1);
+	if(err){
+		printk("harddog_open - os_pipe failed, errno = %d\n", -err);
+		return(err);
+	}
+
 	data.stdin = out_fds[0];
 	data.stdout = in_fds[1];
 	data.close_me[0] = out_fds[1];

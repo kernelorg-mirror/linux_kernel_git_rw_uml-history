@@ -38,6 +38,7 @@
 #include "frame_kern.h"
 #include "sigcontext.h"
 #include "2_5compat.h"
+#include "os.h"
 
 struct cpu_task cpu_tasks[NR_CPUS] = { [0 ... NR_CPUS - 1] = { -1, NULL } };
 
@@ -97,9 +98,12 @@ void free_stack(unsigned long stack, int order)
 
 void set_init_pid(int pid)
 {
+	int err;
+
 	init_task.thread.extern_pid = pid;
-	if(pipe(init_task.thread.switch_pipe) < 0)
-		panic("Can't create switch pipe for init_task");
+	err = os_pipe(init_task.thread.switch_pipe, 1);
+	if(err)	panic("Can't create switch pipe for init_task, errno = %d", 
+		      err);
 }
 
 int set_user_mode(void *t, int protect_mem)
@@ -110,7 +114,7 @@ int set_user_mode(void *t, int protect_mem)
 	if(task->thread.tracing) return(1);
 	task->thread.request.op = OP_TRACE_ON;
 	if(protect_mem) protect_kernel_mem(1);
-	usr1_pid(getpid());
+	os_usr1_process(os_getpid());
 	return(0);
 }
 
@@ -162,7 +166,7 @@ static int new_thread_proc(void *stack)
 {
 	block_signals();
 	init_new_thread(stack, new_thread_handler);
-	usr1_pid(getpid());
+	os_usr1_process(os_getpid());
 }
 
 int kernel_thread(int (*fn)(void *), void * arg, unsigned long flags)
@@ -218,7 +222,7 @@ void *_switch_to(void *prev, void *next)
 	if(err != sizeof(c))
 		panic("write of switch_pipe failed, errno = %d", -err);
 
-	if(from->state == TASK_ZOMBIE) kill_pid(getpid());
+	if(from->state == TASK_ZOMBIE) os_kill_process(os_getpid());
 
 	err = user_read(from->thread.switch_pipe[0], &c, sizeof(c));
 	if(err != sizeof(c))
@@ -244,7 +248,7 @@ void ret_from_sys_call(void)
 
 void release_thread(struct task_struct *task)
 {
-	kill_pid(task->thread.extern_pid);
+	os_kill_process(task->thread.extern_pid);
 }
 
 void exit_thread(void)
@@ -295,7 +299,7 @@ int fork_tramp(void *stack)
 	block_signals();
 	init_new_thread(stack, finish_fork_handler);
 
-	kill(getpid(), sig);
+	kill(os_getpid(), sig);
 	return(0);
 }
 
@@ -317,8 +321,8 @@ int copy_thread(int nr, unsigned long clone_flags, unsigned long sp,
 		p->thread.request.u.thread = current->thread.request.u.thread;
 	}
 
-	err = user_pipe(p->thread.switch_pipe);
-	if(err < 0){
+	err = os_pipe(p->thread.switch_pipe, 1);
+	if(err){
 		printk("copy_thread : pipe failed, errno = %d\n", -err);
 		return(err);
 	}
@@ -349,32 +353,32 @@ int copy_thread(int nr, unsigned long clone_flags, unsigned long sp,
 
 	current->thread.request.op = OP_FORK;
 	current->thread.request.u.fork.pid = new_pid;
-	usr1_pid(getpid());
+	os_usr1_process(os_getpid());
 	return(0);
 }
 
 void tracing_reboot(void)
 {
 	current->thread.request.op = OP_REBOOT;
-	usr1_pid(getpid());
+	os_usr1_process(os_getpid());
 }
 
 void tracing_halt(void)
 {
 	current->thread.request.op = OP_HALT;
-	usr1_pid(getpid());
+	os_usr1_process(os_getpid());
 }
 
 void tracing_cb(void (*proc)(void *), void *arg)
 {
-	if(getpid() == tracing_pid){
+	if(os_getpid() == tracing_pid){
 		(*proc)(arg);
 	}
 	else {
 		current->thread.request.op = OP_CB;
 		current->thread.request.u.cb.proc = proc;
 		current->thread.request.u.cb.arg = arg;
-		usr1_pid(getpid());
+		os_usr1_process(os_getpid());
 	}
 }
 

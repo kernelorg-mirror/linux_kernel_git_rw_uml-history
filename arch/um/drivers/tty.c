@@ -11,6 +11,7 @@
 #include "chan_user.h"
 #include "user_util.h"
 #include "user.h"
+#include "os.h"
 
 struct tty_chan {
 	char *dev;
@@ -39,14 +40,10 @@ void *tty_chan_init(char *str, int device, struct chan_opts *opts)
 int tty_open(int input, int output, int primary, void *d)
 {
 	struct tty_chan *data = d;
-	int fd, mode;
+	int fd;
 
-	if(input && output) mode = O_RDWR;
-	else if(input) mode = O_RDONLY;
-	else mode = O_WRONLY;
-
-	fd = open(data->dev, mode);
-	if(fd < 0) return(-errno);
+	fd = os_open_file(data->dev, of_set_rw(OPENFLAGS(), input, output), 0);
+	if(fd < 0) return(fd);
 	if(data->raw){
 		tcgetattr(fd, &data->tt);
 		raw(fd, 0);
