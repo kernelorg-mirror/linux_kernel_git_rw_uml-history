@@ -504,6 +504,6 @@ void chan_interrupt(struct list_head *chans, struct tq_struct *task,
  * of the file.
  * ---------------------------------------------------------------------------
  * Local variables:
- * c-file-style: = "linux"
+ * c-file-style: "linux"
  * End:
  */

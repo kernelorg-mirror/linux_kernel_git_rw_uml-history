@@ -25,7 +25,7 @@ ifneq ($(MAKEFILE-y),)
   include $(addprefix $(ARCH_DIR)/,$(MAKEFILE-y))
 endif
 
-EXTRAVERSION := $(EXTRAVERSION)-43um
+EXTRAVERSION := $(EXTRAVERSION)-44um
 
 include/linux/version.h: arch/$(ARCH)/Makefile
 
