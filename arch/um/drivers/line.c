@@ -324,6 +324,9 @@ void line_setup(struct line *lines, int num, char *init)
 			}
 		}
 	}
+	else if(n >= num)
+		printk("line_setup - %d out of range ((0 ... %d) allowed)\n",
+		       n, num);
 	else if(lines[n].init_pri <= INIT_ONE){
 		lines[n].init_pri = INIT_ONE;
 		if(!strcmp(init, "none")) lines[n].valid = 0;
