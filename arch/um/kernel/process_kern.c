@@ -444,12 +444,8 @@ char *current_cmd(void)
 #ifdef CONFIG_SMP
 	return("(Unknown)");
 #else
-	unsigned long addr;
-
-	if((addr = um_virt_to_phys(current, 
-				   current->mm->arg_start)) == 0xffffffff) 
-		return("(Unknown)");
-	else return((char *) addr);
+	unsigned long addr = um_virt_to_phys(current, current->mm->arg_start);
+	return addr == 0xffffffff? "(Unknown)": __va(addr);
 #endif
 }
 
@@ -672,6 +668,11 @@ int copy_to_user_proc(void *to, void *from, int size)
 int copy_from_user_proc(void *to, void *from, int size)
 {
 	return(copy_from_user(to, from, size));
+}
+
+int clear_user_proc(void *buf, int size)
+{
+	return(clear_user(buf, size));
 }
 
 void set_thread_sc(void *sc)
