@@ -1,16 +1,3 @@
-define_bool CONFIG_NET_MPLS y
-define_bool CONFIG_MPLS_INGRESS_POLICING y
-define_bool CONFIG_MPLS_TUNNEL y
-define_bool CONFIG_SKB_LARGE=y
-define_bool CONFIG_ATM y
-define_bool CONFIG_ATM_CLIP y
-define_bool CONFIG_ATM_TCP y
-define_bool CONFIG_PACKET y
-define_bool CONFIG_NETLINK y
-define_bool CONFIG_RTNETLINK y
-define_bool CONFIG_IP_MULTICAST y
-define_bool CONFIG_NET_UM_ETH y
-
 define_bool CONFIG_NET y
 define_bool CONFIG_SYSVIPC y
 define_bool CONFIG_BSD_PROCESS_ACCT y
@@ -24,7 +11,6 @@ define_bool CONFIG_INET y
 define_bool CONFIG_1GB y
 define_bool CONFIG_UNIX98_PTYS y
 define_int CONFIG_UNIX98_PTY_COUNT 256
-define_bool CONFIG_NET_UMN y
 define_bool CONFIG_INET y
 define_bool CONFIG_UNIX y
 define_bool CONFIG_UID16 y
@@ -55,6 +41,27 @@ else
   dep_bool '  Debug devfs' CONFIG_DEVFS_DEBUG $CONFIG_DEVFS_FS
 fi
 endmenu
+
+mainmenu_option next_comment
+comment 'Networking'
+bool 'Virtual ethernet device' CONFIG_NET_UM_ETH
+if [ "$CONFIG_NET_UM_ETH" = "y" ]; then
+  define_bool CONFIG_NET_MPLS y
+  define_bool CONFIG_MPLS_INGRESS_POLICING y
+  define_bool CONFIG_MPLS_TUNNEL y
+  define_bool CONFIG_SKB_LARGE y
+  define_bool CONFIG_ATM y
+  define_bool CONFIG_ATM_CLIP y
+  define_bool CONFIG_ATM_TCP y
+  define_bool CONFIG_PACKET y
+  define_bool CONFIG_NETLINK y
+  define_bool CONFIG_RTNETLINK y
+  define_bool CONFIG_IP_MULTICAST y
+  define_bool CONFIG_NET_UM_ETH y
+fi
+bool 'Old slip-based network device' CONFIG_NET_UMN
+endmenu
+
 
 mainmenu_option next_comment
 comment 'Kernel hacking'
