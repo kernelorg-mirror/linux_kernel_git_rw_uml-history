@@ -76,7 +76,6 @@ void uml_net_interrupt(int irq, void *dev_id, struct pt_regs *regs)
 			printk(KERN_ERR 
 			       "Device '%s' read returned %d, shutting it "
 			       "down\n", dev->name, err);
-			dev->flags &= ~IFF_UP;
 			dev_close(dev);
 		}
 		spin_unlock(&lp->lock);
