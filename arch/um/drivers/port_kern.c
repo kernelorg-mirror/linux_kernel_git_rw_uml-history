@@ -7,6 +7,8 @@
 #include "linux/slab.h"
 #include "linux/irq.h"
 #include "linux/spinlock.h"
+#include "asm/semaphore.h"
+#include "asm/errno.h"
 #include "kern_util.h"
 #include "kern.h"
 #include "irq_user.h"
