@@ -3,6 +3,7 @@
  * Licensed under the GPL
  */
 
+#include "linux/config.h"
 #include "linux/stddef.h"
 #include "linux/sys.h"
 #include "linux/sched.h"
@@ -304,7 +305,7 @@ void signal_deliverer(void)
 	unsigned long handler;
 	int repeat, signal;
 
-#ifdef __SMP__
+#ifdef CONFIG_SMP
 #error signal_deliverer needs some SMP work
 #else
 	task = current;

@@ -10,6 +10,7 @@ struct pt_regs;
 
 struct task_struct;
 
+#include "linux/config.h"
 #include "asm/segment.h"
 #include "asm/ptrace.h"
 #include "asm/arch/signal.h"

@@ -1,6 +1,7 @@
 #ifndef __UM_SMP_H
 #define __UM_SMP_H
 
+#include "linux/config.h"
 #include "asm/current.h"
 
 #ifdef __SMP__

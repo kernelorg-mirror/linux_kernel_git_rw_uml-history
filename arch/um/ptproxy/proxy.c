@@ -7,6 +7,8 @@ terms and conditions.
 Jeff Dike (jdike@karaya.com) : Modified for integration into uml
 **********************************************************************/
 
+/* XXX This file shouldn't refer to CONFIG_* */
+
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -101,7 +103,7 @@ debugger_cancelled_return (debugger_state *debugger, pid_t unused)
 	syscall_continue (debugger->pid);
 }
 
-#ifdef __SMP__
+#ifdef CONFIG_SMP
 #error need to make these arrays
 #endif
 

@@ -52,7 +52,7 @@ static int signal_tramp(void *arg)
 	return((*proc)(NULL));
 }
 
-#ifdef __SMP__
+#ifdef CONFIG_SMP
 #error need to make these arrays
 #endif
 
@@ -165,7 +165,7 @@ int signals(int (*init_proc)(void *), void *sp)
 			eip = ptrace(PTRACE_PEEKUSER, pid, UM_IP_OFFSET, 0);
 			signal_record[signal_index].addr = eip;
 			signal_record[signal_index++].signal = sig;
-#ifdef __SMP__
+#ifdef CONFIG_SMP /* XXX user code can't refer to CONFIG_* */
 			proc_id = pid_to_processor_id(pid);
 			task = cpu_tasks[proc_id].task;
 #else

@@ -1,6 +1,8 @@
 #ifndef __UM_CURRENT_H
 #define __UM_CURRENT_H
 
+#include "linux/config.h"
+
 struct task_struct;
 
 #ifdef __SMP__

@@ -3,6 +3,7 @@
  * Licensed under the GPL
  */
 
+#include "linux/config.h"
 #include "linux/sched.h"
 #include "linux/threads.h"
 #include "asm/smp.h"
@@ -14,7 +15,7 @@
 #include "kern_util.h"
 #include "kern.h"
 
-#ifdef __SMP__
+#ifdef CONFIG_SMP
 
 /* Total count of live CPUs */
 int smp_num_cpus = 0;
@@ -122,7 +123,7 @@ int pid_to_processor_id(int pid)
 	return(-1);
 }
 
-#ifdef __SMP__
+#ifdef CONFIG_SMP
 int hard_smp_processor_id(void)
 {
 	return(pid_to_processor_id(getpid()));

@@ -3,6 +3,7 @@
  * Licensed under the GPL
  */
 
+#include "linux/config.h"
 #include "linux/sched.h"
 #include "linux/mm.h"
 #include "linux/types.h"
@@ -65,7 +66,7 @@ static int start_kernel_proc(void *unused)
 
 	block_signals();
 	pid = getpid();
-#ifdef __SMP__
+#ifdef CONFIG_SMP
 	cpu_tasks[0].pid = pid;
 	cpu_tasks[0].task = current;
 	smp_num_cpus = 1;
@@ -216,7 +217,7 @@ int linux_main(int argc, char **argv)
 		else if(!strncmp(argv[i], "mem=", strlen("mem="))) 
 			physmem_size = memparse(argv[i] + strlen("mem="), 
 						&retptr);
-#ifdef __SMP__
+#ifdef CONFIG_SMP
 		else if(!strncmp(argv[i], "ncpus=", strlen("ncpus=")))
 			ncpus = strtoul(argv[i] + strlen("ncpus="), NULL, 10);
 #endif

@@ -3,6 +3,7 @@
  * Licensed under the GPL
  */
 
+#include "linux/config.h"
 #include "linux/types.h"
 #include "linux/mm.h"
 #include "linux/fs.h"

@@ -3,6 +3,7 @@
  * Licensed under the GPL
  */
 
+#include "linux/config.h"
 #include "linux/sched.h"
 #include "linux/interrupt.h"
 #include "linux/mm.h"
@@ -144,7 +145,7 @@ static int start_kernel_thread(struct task_struct *task, int (*fn)(void *),
 		tracer_panic("task didn't set its pid");
 	task->mm = NULL;
 	task->active_mm = NULL;
-#ifdef __SMP__
+#ifdef CONFIG_SMP
 	if(cpu != -1){
 		cpu_tasks[cpu].pid = extern_pid;
 		cpu_tasks[cpu].task = task;
@@ -217,7 +218,7 @@ void *_switch_to(void *prev, void *next)
 
 void do_bh(void)
 {
-#ifndef __SMP__
+#ifndef CONFIG_SMP
 	if (softirq_active(0) & softirq_mask(0)){
 		do_softirq();
 		unblock_signals();
@@ -366,7 +367,7 @@ int do_proc_op(void *t, int proc_id)
 		switch_record[switch_index].to = to;
 		switch_record[switch_index++].processor = to->processor;
 		if(switch_index == 1024) switch_index = 0;
-#ifdef __SMP__
+#ifdef CONFIG_SMP
 		cpu_tasks[proc_id].task = to;
 		cpu_tasks[proc_id].pid = to->thread.extern_pid;
 		if(cpu_tasks[0].pid == cpu_tasks[1].pid)
@@ -443,7 +444,7 @@ static int idle_proc(void *unused)
 {
 	del_from_runqueue(current);
 	init_idle();
-#ifdef __SMP__
+#ifdef CONFIG_SMP
 	smp_num_cpus++;
 #endif
 	do_idle();
@@ -494,7 +495,7 @@ unsigned long um_virt_to_phys(void *t, unsigned long addr)
 
 char *current_cmd(void)
 {
-#ifdef __SMP__
+#ifdef CONFIG_SMP
 	return("(Unknown)");
 #else
 	unsigned long addr;

@@ -3,9 +3,10 @@
  * Licensed under the GPL
  */
 
+#include "linux/config.h"
 #include "linux/sched.h"
 
-#ifndef __SMP__
+#ifndef CONFIG_SMP
 
 struct task_struct *current_task;
 

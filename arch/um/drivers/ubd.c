@@ -5,13 +5,14 @@
 
 #include "ubd_user.h"
 #define MAJOR_NR UBD_MAJOR
+#include "linux/config.h"
 #include "linux/blk.h"
 #include "linux/blkdev.h"
 #include "linux/hdreg.h"
 #include "linux/init.h"
 #include "linux/devfs_fs_kernel.h"
 #include "linux/cdrom.h"
-#include <linux/proc_fs.h>
+#include "linux/proc_fs.h"
 #include "asm/segment.h"
 #include "asm/uaccess.h"
 #include "asm/irq.h"

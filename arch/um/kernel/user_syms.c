@@ -9,6 +9,10 @@
 #include <sys/vfs.h>
 #include "user_util.h"
 
+/* XXX All the CONFIG_* stuff is broken because this file can't include
+ * config.h
+ */
+
 /* Had to steal this from linux/module.h because that file can't be included
  * since this includes various user-level headers.
  */
