@@ -12,18 +12,17 @@
 #include "initrd.h"
 #include "init.h"
 
-extern __s64 file_size(char *file);
-
 static char *initrd __initdata = NULL;
 
 static int __init read_initrd(void)
 {
 	void *area;
-	int size;
+	long long size;
+	int err;
 
 	if(initrd == NULL) return 0;
-	size = file_size(initrd);
-	if(size < 0) return 0;
+	err = file_size(initrd, &size);
+	if(err) return 0;
 	area = alloc_bootmem(size);
 	if(area == NULL) return 0;
 	if(load_initrd(initrd, area, size) == -1) return 0;

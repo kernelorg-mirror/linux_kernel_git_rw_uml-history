@@ -69,7 +69,7 @@ void remap_data(void *segment_start, void *segment_end, int w)
 	}
 }
 
-__s64 file_size(char *file)
+int file_size(char *file, long long *size_out)
 {
 	struct stat64 buf;
 
@@ -78,25 +78,25 @@ __s64 file_size(char *file)
 		return(-errno);
 	}
 	if(S_ISBLK(buf.st_mode)){
-		long long size;
-		int fd;
+		int fd, blocks;
 
 		if((fd = open64(file, O_RDONLY)) < 0){
 			printk("Couldn't open \"%s\", errno = %d\n", file,
 			       errno);
 			return(-errno);
 		}
-		if(ioctl(fd, BLKGETSIZE, &size) < 0){
+		if(ioctl(fd, BLKGETSIZE, &blocks) < 0){
 			printk("Couldn't get the block size of \"%s\", "
 			       "errno = %d\n", file, errno);
 			close(fd);
 			return(-errno);
 		}
-		size *= 512;
+		*size_out = ((long long) blocks) * 512;
 		close(fd);
-		return(size);
+		return(0);
 	}
-	return(buf.st_size);
+	*size_out = buf.st_size;
+	return(0);
 }
 
 void stop(void)

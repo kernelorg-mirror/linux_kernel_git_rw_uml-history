@@ -31,8 +31,6 @@
 #include "ubd_user.h"
 #include "2_5compat.h"
 
-extern __s64 file_size(char *file);
-
 static int ubd_open(struct inode * inode, struct file * filp);
 static int ubd_release(struct inode * inode, struct file * file);
 static int ubd_ioctl(struct inode * inode, struct file * file,
@@ -560,7 +558,7 @@ static int ubd_open_dev(struct ubd *dev)
 static int ubd_open(struct inode * inode, struct file * filp)
 {
 	char *file;
-	int n;
+	int n, err;
 
 	n = minor(inode->i_rdev);
 	if(n > MAX_DEV)
@@ -583,8 +581,8 @@ static int ubd_open(struct inode * inode, struct file * filp)
 			return -ENODEV;
 		file = ubd_dev[n].cow.file ? ubd_dev[n].cow.file : 
 			ubd_dev[n].file;
-		ubd_dev[n].size = file_size(file);
-		if(ubd_dev[n].size < 0) return(ubd_dev[n].size);
+		err = file_size(file, &ubd_dev[n].size);
+		if(err) return(err);
 		ubd_part[n].start_sect = 0;
 		ubd_part[n].nr_sects = ubd_dev[n].size / blk_sizes[n];
 		sizes[n] = ubd_dev[n].size / BLOCK_SIZE;

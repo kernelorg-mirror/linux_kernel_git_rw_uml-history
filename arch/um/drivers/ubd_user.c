@@ -36,8 +36,6 @@
 #error "__BYTE_ORDER not defined"
 #endif
 
-extern __s64 file_size(char *file);
-
 #define PATH_LEN_V1 256
 
 struct cow_header_v1 {
@@ -155,7 +153,7 @@ int open_ubd_file(char *file, int *openflags, char **backing_file_out,
 	struct stat64 buf;
 	time_t mtime;
 	__u64 size;
-	__s64 actual;
+	long long actual;
 	char *backing_file;
         int fd, err, sectorsize, magic, mode = 0644;
 
@@ -199,9 +197,8 @@ int open_ubd_file(char *file, int *openflags, char **backing_file_out,
 		goto error;
 	}
 
-	actual = file_size(*backing_file_out);
-	if(actual < 0){
-		err = actual;
+	err = file_size(*backing_file_out, &actual);
+	if(err){
 		printk("Failed to get size of backing file \"%s\", "
 		       "errno = %d\n", *backing_file_out, -err);
 		goto error;
@@ -210,7 +207,7 @@ int open_ubd_file(char *file, int *openflags, char **backing_file_out,
   	err = -EINVAL;
   	if(actual != size){
 		printk("Size mismatch (%ld vs %ld) of COW header vs backing "
-		       "file\n", buf.st_size, size);
+		       "file\n", actual, size);
 		goto error;
 	}
 	if(buf.st_mtime != mtime){
@@ -294,7 +291,7 @@ int create_cow_file(char *cow_file, char *backing_file, int sectorsize,
 	__u64 blocks;
 	long zero;
 	int err, fd, i, flags;
-	__s64 size;
+	long long size;
 
 	err = -ENOMEM;
 	header = um_kmalloc(sizeof(*header));
@@ -325,17 +322,16 @@ int create_cow_file(char *cow_file, char *backing_file, int sectorsize,
 		goto out_free;
 	}
 
-	header->mtime = htonl(buf.st_mtime);
-	header->size = htonll(buf.st_size);
-	header->sectorsize = htonl(sectorsize);
-
-	size = file_size(header->backing_file);
-	if(size < 0){
+	err = file_size(header->backing_file, &size);
+	if(err){
 		printk("Couldn't get size of backing file '%s', errno = %d\n",
-		       -size);
-		err = size;
+		       header->backing_file, -size);
 		goto out_free;
 	}
+
+	header->mtime = htonl(buf.st_mtime);
+	header->size = htonll(size);
+	header->sectorsize = htonl(sectorsize);
 
 	flags = O_RDWR | O_CREAT;
 	fd = open_ubd_file(cow_file, &flags, NULL, NULL, NULL, NULL, NULL);
