@@ -149,7 +149,8 @@ void remap_data(char *perms)
       if(perms[2] == 'x') prot |= PROT_EXEC;
       size = end - start;
       data = create_vm_file(size);
-      if((addr = mmap(NULL, size, PROT_WRITE, MAP_SHARED, data, 0)) < 0){
+      if((addr = mmap(NULL, size, PROT_WRITE | PROT_READ, MAP_SHARED, 
+		      data, 0)) < 0){
 	perror("mapping new data segment");
 	exit(1);
       }
@@ -273,7 +274,7 @@ void protect(unsigned long addr, unsigned long len, int r, int w, int x)
   }
 }
 
-void wait_for_stop(int pid, int sig)
+void wait_for_stop(int pid, int sig, int tracing)
 {
   int status, ret;
 
@@ -286,7 +287,8 @@ void wait_for_stop(int pid, int sig)
       else if(WIFSIGNALED(status))
 	printk("process exited with signal %d\n", WTERMSIG(status));
       else if(WSTOPSIG(status) == SIGVTALRM){
-	ptrace(PTRACE_CONT, pid, 0, 0);
+	if(tracing) ptrace(PTRACE_SYSCALL, pid, 0, 0);
+	else ptrace(PTRACE_CONT, pid, 0, 0);
 	continue;
       }
       else printk("process stopped with signal %d\n", WSTOPSIG(status));
@@ -331,7 +333,7 @@ void block_shlib_mem(void)
 {
   if(mem_blocked) return;
   mem_blocked = 1;
-  if(mmap((void *) 0x40000000, 0x20000000, PROT_NONE , 
+  if(mmap((void *) 0x40000000, 0x20000000, PROT_NONE, 
 	  MAP_ANONYMOUS | MAP_FIXED | MAP_PRIVATE, -1, 
 	  0) != (void *) 0x40000000){
     printf("mmap failed in linux_main\n");
@@ -350,7 +352,7 @@ int clone_and_wait(int (*fn)(void *), void *arg, void *sp, int flags)
   int pid;
 
   pid = clone(fn, sp, flags, arg);
-  wait_for_stop(pid, SIGSTOP);
+  wait_for_stop(pid, SIGSTOP, 0);
   return(pid);
 }
 
