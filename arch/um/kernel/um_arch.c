@@ -264,7 +264,9 @@ int linux_main(int argc, char **argv)
 	mode_tt = !can_do_skas();
 	uml_start = CHOOSE_MODE_PROC(set_task_sizes_tt, set_task_sizes_skas, 0,
 				     &host_task_size, &task_size);
-	CHOOSE_MODE(before_mem_tt(), before_mem_skas());
+
+	brk_start = (unsigned long) sbrk(0);
+	CHOOSE_MODE_PROC(before_mem_tt, before_mem_skas, brk_start);
 
 	uml_physmem = uml_start;
 

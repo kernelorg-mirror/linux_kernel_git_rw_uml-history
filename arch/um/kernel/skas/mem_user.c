@@ -65,7 +65,7 @@ int protect(int pid, unsigned long addr, unsigned long len, int r, int w,
 	else return(err);
 }
 
-void before_mem_skas(void)
+void before_mem_skas(unsigned long unused)
 {
 }
 

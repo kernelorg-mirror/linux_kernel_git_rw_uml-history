@@ -28,7 +28,7 @@ extern void flush_tlb_range_skas(struct mm_struct *mm, unsigned long start,
 extern void flush_tlb_mm_skas(struct mm_struct *mm);
 extern void force_flush_all_skas(void);
 extern long execute_syscall_skas(void *r);
-extern void before_mem_skas(void);
+extern void before_mem_skas(unsigned long unused);
 extern unsigned long set_task_sizes_skas(int arg, unsigned long *host_size_out,
 					 unsigned long *task_size_out);
 extern int start_uml_skas(void);
