@@ -3,13 +3,14 @@
  * Licensed under the GPL
  */
 
-#include "stdio.h"
-#include "stdlib.h"
-#include "unistd.h"
-#include "string.h"
-#include "errno.h"
-#include "fcntl.h"
-#include "signal.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+#include <string.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <signal.h>
+#include <termios.h>
 #include "kern_util.h"
 #include "user_util.h"
 #include "chan_user.h"
@@ -38,6 +39,7 @@ void *xterm_init(char *str, int device, struct chan_opts *opts)
 struct xterm_info {
 	char tty[2];
 	int fd;
+	int slave;
 	int console_num;
 	int *pid_out;
 	char *title;
@@ -47,7 +49,7 @@ static void xterm_tramp(void *arg)
 {
 	struct xterm_info *info;
 	int pid;
-	char title[256], flag[sizeof("Sxxnn\0")];
+	char title[256], flag[sizeof("Sxxnn\0")], c;
 
 	info = arg;
 	sprintf(flag, "-S%c%c%d", info->tty[0], info->tty[1], info->fd);
@@ -59,6 +61,7 @@ static void xterm_tramp(void *arg)
 		close(info->fd);
 		exit(1);
 	}
+	while((read(info->slave, &c, sizeof(c)) == sizeof(c)) && (c != '\n')) ;
 }
 
 int xterm_open(int input, int output, void *d)
@@ -66,7 +69,8 @@ int xterm_open(int input, int output, void *d)
 	struct xterm_chan *data = d;
 	struct xterm_info info;
 	int master, slave;
-	char dev[] = "/dev/ptyXX", c;
+	char dev[] = "/dev/ptyXX";
+	struct termios tt;
 
 	master = getmaster(dev);
 	if(master == -1){
@@ -76,15 +80,22 @@ int xterm_open(int input, int output, void *d)
 	dev[strlen("/dev/")] = 't';
 	slave = open(dev, O_RDWR);
 	if(slave == -1) return(-errno);
+	tcgetattr(slave, &tt);
+	raw(slave, 0);
 	info.tty[0] = dev[strlen("/dev/pty")];
 	info.tty[1] = dev[strlen("/dev/ptyX")];
 	info.fd = master;
+	info.slave = slave;
 	info.console_num = data->device;
 	info.pid_out = &data->pid;
 	info.title = data->title;
 	tracing_cb(xterm_tramp, &info);
+#ifdef notdef
+	while((read(slave, &c, sizeof(c)) == sizeof(c)) && (c != '\n'))
+		printk("From xterm : '%c'\n", c);;
+#endif
+	tcsetattr(slave, TCSADRAIN, &tt);
 	close(master);
-	while((read(slave, &c, sizeof(c)) == sizeof(c)) && (c != '\n')) ;
 	if(data->raw) raw(slave, 0);
 	data->fd = slave;
 	return(slave);
