@@ -28,7 +28,8 @@ static void fix_range(struct mm_struct *mm, unsigned long start_addr,
 
 	if((current->thread.extern_pid != -1) && 
 	   (current->thread.extern_pid != getpid()))
-		panic("fix_range fixing wrong address space");
+		panic("fix_range fixing wrong address space, current = 0x%p",
+		      current);
 	if(mm == NULL) return;
 	for(addr=start_addr;addr<end_addr;){
 		if(addr == TASK_SIZE){
