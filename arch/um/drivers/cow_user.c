@@ -162,7 +162,7 @@ int write_cow_header(char *cow_file, int fd, char *backing_file,
 		     int sectorsize, int alignment, long long *size)
 {
         struct cow_header_v3 *header;
-	struct uml_stat buf;
+	unsigned long modtime;
 	int err;
 
 	err = cow_seek_file(fd, 0);
@@ -192,10 +192,10 @@ int write_cow_header(char *cow_file, int fd, char *backing_file,
 		      backing_file))
 		goto out_free;
 
-	err = os_stat_file(header->backing_file, &buf);
+	err = os_file_modtime(header->backing_file, &modtime);
 	if(err < 0){
-		cow_printf("Stat of backing file '%s' failed, err = %d\n",
-			   header->backing_file, -err);
+		cow_printf("Backing file '%s' mtime request failed, "
+			   "err = %d\n", header->backing_file, -err);
 		goto out_free;
 	}
 
@@ -206,7 +206,7 @@ int write_cow_header(char *cow_file, int fd, char *backing_file,
 		goto out_free;
 	}
 
-	header->mtime = htonl(buf.ust_mtime);
+	header->mtime = htonl(modtime);
 	header->size = htonll(*size);
 	header->sectorsize = htonl(sectorsize);
 	header->alignment = htonl(alignment);

@@ -56,14 +56,14 @@ static int same_backing_files(char *from_cmdline, char *from_cow, char *cow)
 
 static int backing_file_mismatch(char *file, __u64 size, time_t mtime)
 {
-	struct uml_stat buf;
+	unsigned long modtime;
 	long long actual;
 	int err;
 
-  	err = os_stat_file(file, &buf);
+	err = os_file_modtime(file, &modtime);
   	if(err < 0){
-		printk("Failed to stat backing file \"%s\", err = %d\n",
-		       file, -err);
+		printk("Failed to get modification time of backing file "
+		       "\"%s\", err = %d\n", file, -err);
 		return(err);
 	}
 
@@ -79,9 +79,9 @@ static int backing_file_mismatch(char *file, __u64 size, time_t mtime)
 		       "file\n", size, actual);
 		return(-EINVAL);
 	}
-	if(buf.ust_mtime != mtime){
+	if(modtime != mtime){
 		printk("mtime mismatch (%ld vs %ld) of COW header vs backing "
-		       "file\n", mtime, buf.ust_mtime);
+		       "file\n", mtime, modtime);
 		return(-EINVAL);
 	}
 	return(0);
@@ -243,7 +243,7 @@ void do_io(struct io_thread_req *req)
 		/* Touch the page to force the host to do any necessary IO to 
 		 * get it into memory 
 		 */
-		n = *((int *) req->buffer);   
+		n = *((volatile int *) req->buffer);
 		req->error = update_bitmap(req);
 		return;
 	}
