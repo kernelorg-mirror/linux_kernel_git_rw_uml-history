@@ -219,25 +219,12 @@ void *_switch_to(void *prev, void *next)
 	return(current->thread.request.u.cswitch.from);
 }
 
-void do_bh(void)
-{
-#ifndef CONFIG_SMP
-	if (softirq_pending(0)){
-		do_softirq();
-		unblock_signals();
-	}
-#else
-#error Need to update do_bh
-#endif
-}
-
 void ret_from_sys_call(void *t)
 {
 	struct task_struct *task;
 
 	task = t;
 	if(task == NULL) task = current;
-	do_bh();
 	if(task->need_resched) schedule();
 	if(task->sigpending != 0) do_signal(NULL, NULL);
 }
@@ -770,7 +757,7 @@ void unprotect_kernel_mem(void)
 
 	if(current_task == &init_task) return;
 	start_stack = (unsigned long) current + PAGE_SIZE;
-	end_stack = start_stack + PAGE_SIZE * 4;
+	end_stack = (unsigned long) current + PAGE_SIZE * 4;
 	protect(physmem, start_stack - physmem, 1, 1, 1);
 	protect(end_stack, high_physmem - end_stack, 1, 1, 1);
 }
@@ -781,7 +768,7 @@ void protect_kernel_mem(void)
 
 	if(current_task == &init_task) return;
 	start_stack = (unsigned long) current + PAGE_SIZE;
-	end_stack = start_stack + PAGE_SIZE * 4;
+	end_stack = (unsigned long) current + PAGE_SIZE * 4;
 	protect(physmem, start_stack - physmem, 1, 0, 1);
 	protect(end_stack, high_physmem - end_stack, 1, 0, 1);
 }
