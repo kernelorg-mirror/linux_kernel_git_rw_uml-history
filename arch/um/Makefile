@@ -17,7 +17,6 @@ endif
 
 ifeq ($(CONFIG_GPROF), y)
 PROFILE += -pg -DPROFILING
-CFLAGS += $(PROFILE)
 LINK_PROFILE = $(PROFILE) -Wl,--wrap,__monstartup
 endif
 
