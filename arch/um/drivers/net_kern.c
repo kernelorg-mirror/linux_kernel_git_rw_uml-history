@@ -23,6 +23,7 @@
 #include "slip.h"
 #include "etap.h"
 #include "daemon.h"
+#include "mcast.h"
 
 LIST_HEAD(opened);
 
@@ -68,6 +69,11 @@ static int eth_setup(char *str)
 	if(!strncmp(str, "slip", strlen("slip")))
 		slip_setup(&str[strlen("slip")], &devices[n]);
 #endif
+#ifdef CONFIG_NET_MCAST
+	if(!strncmp(str, "mcast", strlen("mcast")))
+		mcast_setup(&str[strlen("mcast")], &devices[n]);
+#endif
+
 	return(1);
 }
 
