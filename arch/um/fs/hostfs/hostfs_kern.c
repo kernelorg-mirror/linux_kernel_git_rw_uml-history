@@ -10,6 +10,7 @@
 #include <linux/init.h>
 #include <linux/slab.h>
 #include <linux/pagemap.h>
+#include <linux/blkdev.h>
 #include <asm/uaccess.h>
 #include "hostfs.h"
 #include "kern_util.h"
@@ -650,7 +651,7 @@ struct super_block *hostfs_root_read_super(struct super_block *sb, void *data,
 	struct buffer_head * bh;
 	struct super_block *ret = NULL;
 	kdev_t dev = sb->s_dev;
-	int blocksize = get_hardblocksize(dev);
+	int blocksize = get_hardsect_size(dev);
 
 	if(blocksize == 0) blocksize = BLOCK_SIZE;
 	if(!(bh = bread (dev, 0, blocksize))) return NULL;
