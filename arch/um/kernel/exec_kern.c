@@ -76,7 +76,6 @@ void flush_thread(void)
 	stack_protections(stack + 2 * PAGE_SIZE, 2 * PAGE_SIZE);
 	force_flush_all();
 	check_brk(brk_start);
-	current->thread.starting_exec = 1;
 	current->thread.mm_changes = 0;
 	unblock_signals();
 }
@@ -86,7 +85,6 @@ void start_thread(struct pt_regs * regs, unsigned long eip, unsigned long esp)
 	check_vma(current->mm->brk - 1);
 	check_vma(eip);
 	current->addr_limit.seg = STACK_TOP;
-	current->thread.starting_exec = 0;
 	add_kernel_vma(current);
 	flush_tlb_mm(current->mm);
 	if(UM_SP(&current->thread.process_regs) == 0)

@@ -67,12 +67,6 @@ unsigned long segv(unsigned long address, unsigned long ip, int is_write,
 		panic("Kernel stack overflow");
 	pgd = pgd_offset(mm, page);
 	pmd = pmd_offset(pgd, page);
-	if(current->thread.starting_exec && pmd_present(*pmd) && 
-	   pte_present(*pte_offset(pmd, page))){
-		up_read(&mm->mmap_sem);
-		flush_tlb_range(mm, page, page + PAGE_SIZE);
-		return(0);
-	}
 	do {
 		switch (handle_mm_fault(mm, vma, address, is_write)) {
 		case 1:

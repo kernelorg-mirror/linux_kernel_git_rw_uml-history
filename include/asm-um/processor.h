@@ -23,7 +23,6 @@ struct thread_struct {
 	int tracing;
 	int forking;
 	unsigned long kernel_stack;
-	int starting_exec;
 	struct {
 		int signal;
 		unsigned long sp;
@@ -135,7 +134,6 @@ struct thread_struct {
 	tracing:	0, \
 	forking:	0, \
 	kernel_stack:	0, \
-	starting_exec:	0, \
 	signal: { \
 		signal: 0, \
 		sp:	0, \
