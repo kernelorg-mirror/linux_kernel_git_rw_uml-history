@@ -33,18 +33,7 @@ int hostfs_d_compare(struct dentry *dentry, struct qstr *name1,
 
 int hostfs_d_delete(struct dentry *dentry)
 {
-	not_implemented();
-	return(-EINVAL);	
-}
-
-void hostfs_d_release(struct dentry *dentry)
-{
-	not_implemented();
-}
-
-void hostfs_d_iput(struct dentry *dentry, struct inode *ino)
-{
-	not_implemented();
+	return(1);
 }
 
 struct dentry_operations hostfs_dentry_ops = {
@@ -52,8 +41,6 @@ struct dentry_operations hostfs_dentry_ops = {
 	d_hash:			hostfs_d_hash,
         d_compare:		hostfs_d_compare,
 	d_delete:		hostfs_d_delete,
-	d_release:		hostfs_d_release,
-	d_iput:			hostfs_d_iput,
 };
 
 struct hostfs_dir_data {
@@ -143,16 +130,19 @@ ssize_t hostfs_write(struct file *file, const char *buf, size_t len,
 int hostfs_readdir(struct file *file, void *ent, filldir_t filldir)
 {
 	struct hostfs_dir_data *data;
+	void *dir;
 	char *name;
 	int error, len;
 
 	data = file->private_data;
-	while((name = read_dir(data->stream, file->f_pos, &len)) != NULL){
+	dir = open_dir((char *) data->inode->i_ino, &error, &file->f_pos);
+	if(dir == NULL) return(-error);
+	while((name = read_dir(dir, &file->f_pos, &len)) != NULL){
 		error = (*filldir)(ent, name, len, file->f_pos, 
 				   (unsigned long) data->inode, DT_UNKNOWN);
 		if(error) break;
-		file->f_pos++;
 	}
+	close_dir(dir);
 	return(0);
 }
 
@@ -189,19 +179,12 @@ int hostfs_file_open(struct inode *ino, struct file *file)
 
 int hostfs_dir_open(struct inode *ino, struct file *file)
 {
-	void *dir;
 	struct hostfs_dir_data *data;
-	int err;
 
 	data = kmalloc(sizeof(struct hostfs_dir_data), GFP_KERNEL);
 	if(data == NULL) return(-ENOMEM);
-	dir = open_dir((char *) ino->i_ino, &err);
-	if(dir == NULL){
-		kfree(data);
-		return(-err);
-	}
 	data->inode = ino;
-	data->stream = dir;
+	data->stream = NULL;
 	file->private_data = data;
 	return(0);	
 }
@@ -217,7 +200,6 @@ int hostfs_dir_release(struct inode *ino, struct file *file)
 {
 	not_implemented();
 	if(file->private_data == NULL) panic("No private_data");
-	close_dir(((struct hostfs_dir_data *) file->private_data)->stream);
 	kfree(file->private_data);
 	file->private_data = NULL;
 	return(0);
@@ -325,7 +307,6 @@ struct dentry *hostfs_lookup(struct inode *ino, struct dentry *dentry)
 {
 	struct inode *inode;
 
-	not_implemented();
 	inode = get_inode(ino->i_sb, dentry->d_name.name, dentry->d_name.len);
 	if(inode == NULL) return(ERR_PTR(-ENOENT));
 	dentry->d_op = &hostfs_dentry_ops;
@@ -431,6 +412,7 @@ struct super_block *hostfs_read_super(struct super_block *sb, void *data,
 	root_inode = get_inode(sb, (char *) HOSTFS_ROOT_INO, 
 			       strlen((char *) HOSTFS_ROOT_INO));
 	if(root_inode == NULL) return(NULL);
+	hostfs_read_inode(root_inode);
 	sb->s_root = d_alloc_root(root_inode);
 	return(sb);
 }
