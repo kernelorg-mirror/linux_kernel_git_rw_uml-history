@@ -1002,7 +1002,7 @@ static int prepare_request(struct request *req, struct io_thread_req *io_req)
 	}
 
         req->sector += ubd_part[minor].start_sect;
-	offset = req->sector << 9;
+	offset = ((__u64) req->sector) << 9;
 	len = req->current_nr_sectors << 9;
 
 	io_req->fds[0] = (dev->cow.file != NULL) ? dev->cow.fd : dev->fd;
@@ -1103,7 +1103,7 @@ static int ubd_ioctl(struct inode * inode, struct file * file,
 		g.heads = 128;
 		g.sectors = 32;
 		g.cylinders = dev->size / (128 * 32 * hardsect_sizes[minor]);
-		g.start = 2;
+		g.start = ubd_part[minor].start_sect;
 		return(copy_to_user(loc, &g, sizeof(g)) ? -EFAULT : 0);
 	case BLKGETSIZE:   /* Return device size */
 		if(!arg) return(-EINVAL);
