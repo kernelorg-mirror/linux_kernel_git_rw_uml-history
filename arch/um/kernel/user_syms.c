@@ -74,6 +74,7 @@ EXPORT_SYMBOL(truncate);
 EXPORT_SYMBOL(utime);
 EXPORT_SYMBOL(chmod);
 EXPORT_SYMBOL(rename);
+EXPORT_SYMBOL(__xmknod);
 
 EXPORT_SYMBOL(symlink);
 EXPORT_SYMBOL(link);

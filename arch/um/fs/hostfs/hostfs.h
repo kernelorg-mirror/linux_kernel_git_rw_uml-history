@@ -4,6 +4,10 @@
 #define HOSTFS_FILE 1 
 #define HOSTFS_DIR 2 
 #define HOSTFS_SYMLINK 3 
+#define HOSTFS_CHARDEV 4
+#define HOSTFS_BLOCDEV 5
+#define HOSTFS_FIFO 6
+#define HOSTFS_SOCK 7
 
 /* These are exactly the same definitions as in fs.h, but the names are 
  *  changed so that this file can be included in both kernel and user files.
@@ -41,7 +45,7 @@ extern int stat_file(const char *path, int *dev_out, unsigned long *inode_out,
 		     int *blocks_out);
 extern int access_file(char *path, int r, int w, int x);
 extern int open_file(char *path, int r, int w);
-extern int file_type(const char *path);
+extern int file_type(const char *path, int *rdev);
 extern void *open_dir(char *path, int *err_out);
 extern char *read_dir(void *stream, unsigned long long *pos, int *len_out);
 extern void close_file(void *stream);
@@ -57,6 +61,7 @@ extern int make_symlink(const char *from, const char *to);
 extern int unlink_file(const char *file);
 extern int do_mkdir(const char *file, int mode);
 extern int do_rmdir(const char *file);
+extern int do_mknod(const char *file, int mode, int dev);
 extern int link_file(const char *from, const char *to);
 extern int do_readlink(char *file, char *buf, int size);
 extern int rename_file(char *from, char *to);

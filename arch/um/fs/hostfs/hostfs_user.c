@@ -41,13 +41,19 @@ int stat_file(const char *path, int *dev_out, unsigned long *inode_out,
 	return(0);
 }
 
-int file_type(const char *path)
+int file_type(const char *path, int *rdev)
 {
 	struct stat buf;
 
 	if(lstat(path, &buf) < 0) return(-errno);
+	*rdev = buf.st_rdev;
 	if(S_ISDIR(buf.st_mode)) return(HOSTFS_DIR);
 	else if(S_ISLNK(buf.st_mode)) return(HOSTFS_SYMLINK);
+	else if(S_ISCHR(buf.st_mode)) return(HOSTFS_CHARDEV);
+	else if(S_ISBLK(buf.st_mode)) return(HOSTFS_BLOCDEV);
+	else if(S_ISFIFO(buf.st_mode))return(HOSTFS_FIFO);
+	else if(S_ISSOCK(buf.st_mode))return(HOSTFS_SOCK);
+
 	else return(HOSTFS_FILE);
 }
 
@@ -252,6 +258,15 @@ int do_rmdir(const char *file)
 	int err;
 
 	err = rmdir(file);
+	if(err) return(-errno);
+	return(0);
+}
+
+int do_mknod(const char *file, int mode, int dev)
+{
+	int err;
+
+	err = mknod(file, mode, dev);
 	if(err) return(-errno);
 	return(0);
 }

@@ -317,7 +317,7 @@ static struct inode *get_inode(struct super_block *sb, struct dentry *dentry,
 {
 	struct inode *inode;
 	char *name;
-	int type, err = 0;
+	int type, err = 0, rdev;
 
 	inode = get_empty_inode();
 	if(inode == NULL) return(NULL);
@@ -330,7 +330,7 @@ static struct inode *get_inode(struct super_block *sb, struct dentry *dentry,
 			err = -ENOMEM;
 			goto out;
 		}
-		type = file_type(name);
+		type = file_type(name, &rdev);
 		kfree(name);
 	}
 	else type = HOSTFS_DIR;
@@ -346,6 +346,21 @@ static struct inode *get_inode(struct super_block *sb, struct dentry *dentry,
 	if(type == HOSTFS_SYMLINK) inode->i_mapping->a_ops = &hostfs_link_aops;
 	else inode->i_mapping->a_ops = &hostfs_aops;
 
+	switch (type) {
+	case HOSTFS_CHARDEV:
+		init_special_inode(inode, S_IFCHR, rdev);
+		break;
+	case HOSTFS_BLOCDEV:
+		init_special_inode(inode, S_IFBLK, rdev);
+		break;
+	case HOSTFS_FIFO:
+		init_special_inode(inode, S_IFIFO, 0);
+		break;
+	case HOSTFS_SOCK:
+		init_special_inode(inode, S_IFSOCK, 0);
+		break;
+	}
+	
 	return(inode);
  out:
 	iput(inode);
@@ -480,8 +495,13 @@ int hostfs_rmdir(struct inode *ino, struct dentry *dentry)
 
 int hostfs_mknod(struct inode *ino, struct dentry *dentry, int mode, int dev)
 {
-	not_implemented();
-	return(-EINVAL);
+	char *file;
+	int err;
+
+	if((file = inode_dentry_name(ino, dentry)) == NULL) return(-ENOMEM);
+	err = do_mknod(file, mode, dev);
+	kfree(file);
+	return(err);
 }
 
 int hostfs_rename(struct inode *from_ino, struct dentry *from,
