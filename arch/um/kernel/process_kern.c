@@ -11,6 +11,7 @@
 #include "linux/fs.h"
 #include "linux/utime.h"
 #include "linux/smp_lock.h"
+#include "linux/module.h"
 #include "asm/unistd.h"
 #include "asm/mman.h"
 #include "asm/segment.h"
@@ -697,6 +698,8 @@ void set_fault_addr(void *addr)
 {
 	current->thread.fault_addr = addr;
 }
+
+EXPORT_SYMBOL(set_fault_addr);
 
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.

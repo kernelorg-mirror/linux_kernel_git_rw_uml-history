@@ -23,7 +23,7 @@ endif
 
 SUBDIRS += $(ARCH_DIR)/drivers $(ARCH_DIR)/kernel $(ARCH_DIR)/sys-$(SUBARCH)
 
-LIBS += $(ARCH_DIR)/kernel/um.a $(ARCH_DIR)/drivers/um_drivers.o \
+LIBS += $(ARCH_DIR)/kernel/um.o $(ARCH_DIR)/drivers/um_drivers.o \
 	$(ARCH_DIR)/sys-$(SUBARCH)/sys.o 
 
 ifeq ($(CONFIG_PT_PROXY), y)
