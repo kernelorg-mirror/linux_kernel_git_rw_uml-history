@@ -13,6 +13,7 @@ extern pgd_t swapper_pg_dir[1024];
 #define flush_cache_page(vma, vmaddr) do ; while (0)
 #define flush_page_to_ram(page) do ; while (0)
 #define flush_icache_range(from, to) do ; while (0)
+#define flush_icache_page(vma,pg) do ; while (0)
 
 extern void set_pte(pte_t *pteptr, pte_t pteval);
 
@@ -237,6 +238,9 @@ extern inline pte_t pte_modify(pte_t pte, pgprot_t newprot)
 
 #define pmd_page(pmd) \
 (pmd_val(pmd) & PAGE_MASK)
+
+/* to find an entry in a page-table-directory. */
+#define pgd_index(address) ((address >> PGDIR_SHIFT) & (PTRS_PER_PGD-1))
 
 /* to find an entry in a page-table-directory */
 #define pgd_offset(mm, address) \
