@@ -48,17 +48,14 @@ void raw(int fd)
 
 	tcgetattr(fd, &tt);
 	cfmakeraw(&tt);
-	if(tcsetattr(fd, TCSADRAIN, &tt) < 0){
+	if(tcsetattr(fd, TCSADRAIN, &tt) < 0)
 		printk("tcsetattr failed, errno = %d\n", errno);
-		panic("raw() couldn't set fd raw");
-	}
 }
 
 void cooked(int fd)
 {
-	if(tcsetattr(fd, TCSADRAIN, &cooked_tt) < 0){
+	if(tcsetattr(fd, TCSADRAIN, &cooked_tt))
 		printk("tcsetattr failed, errno = %d\n", errno);
-	}
 }
 
 struct xterm_info {
@@ -101,7 +98,7 @@ int open_vt(int n, int *pid_out)
 			info.fd = master;
 			info.console_num = n;
 			info.pid_out = pid_out;
-			input_cb(xterm_tramp, &info, sizeof(info));
+			tracing_cb(xterm_tramp, &info);
 			while((read(slave, &c, sizeof(c)) == sizeof(c)) && 
 			      (c != '\n')) ;
 		}
