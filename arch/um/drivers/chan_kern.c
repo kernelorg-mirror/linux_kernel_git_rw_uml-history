@@ -123,6 +123,7 @@ int write_chan(struct io_chan *chan, const char *buf, int len)
 	else c = &chan->out;
 	if(c->fd == -1) return(-ENODEV);
 	n = write(c->fd, buf, len);
+	if(errno == EAGAIN) n = 0;
 	if(n < 0) return(-errno);
 	return(n);
 }
@@ -132,8 +133,8 @@ static int parse_chan(char *str, int device, struct chan *chan, int pri,
 {
 	if(pri <= chan->init_pri) return(0);
 	if(!strncmp(str, "pty", strlen("pty"))){
-		*chan = ((struct chan) PTY_CHAN_INIT(opts->announce, opts->dev,
-						     pri));
+		*chan = ((struct chan) PTY_CHAN_INIT(opts->announce, 
+						     opts->dev, pri));
 	}
 	else if(!strncmp(str, "tty", strlen("tty"))){
 		char *tty_name;
@@ -148,8 +149,8 @@ static int parse_chan(char *str, int device, struct chan *chan, int pri,
 		*chan = ((struct chan) TTY_CHAN_INIT(tty_name, pri));
 	}
 	else if(!strncmp(str, "pts", strlen("pts"))){
-		*chan = ((struct chan) PTS_CHAN_INIT(opts->announce, opts->dev,
-						     pri));
+		*chan = ((struct chan) PTS_CHAN_INIT(opts->announce, 
+						     opts->dev, pri));
 	}	
 	else if(!strncmp(str, "xterm", strlen("xterm"))){
 		*chan = ((struct chan) 
