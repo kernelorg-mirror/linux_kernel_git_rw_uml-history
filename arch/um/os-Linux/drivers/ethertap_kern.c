@@ -27,14 +27,12 @@ struct ethertap_setup ethertap_priv[MAX_UML_NETDEV] = {
 	}
 };
 
-struct net_device *etap_init(int private_size, int index)
+static void etap_init(struct net_device *dev, int index)
 {
-	struct net_device *dev;
 	struct uml_net_private *pri;
 	struct ethertap_data *epri;
 
-	dev = init_etherdev(NULL, private_size);
-	if(dev == NULL) return(NULL);
+	init_etherdev(dev, 0);
 	pri = dev->priv;
 	epri = (struct ethertap_data *) pri->user;
 	epri->dev_name = ethertap_priv[index].dev_name;
@@ -45,7 +43,6 @@ struct net_device *etap_init(int private_size, int index)
 	printk("\n");
 	epri->data_fd = -1;
 	epri->control_fd = -1;
-	return(dev);
 }
 
 static unsigned short etap_protocol(struct sk_buff *skb)

@@ -8,6 +8,7 @@
 #include "linux/config.h"
 #include "linux/kernel.h"
 #include "linux/netdevice.h"
+#include "linux/rtnetlink.h"
 #include "linux/skbuff.h"
 #include "linux/socket.h"
 #include "linux/spinlock.h"
@@ -258,7 +259,7 @@ static int eth_configure(struct uml_net *device, int n)
 {
 	struct net_device *dev;
 	struct uml_net_private *lp;
-	int save;
+	int save, err;
 
 	device->private_size += sizeof(struct uml_net_private) + 
 		sizeof(((struct uml_net_private *) 0)->user);
@@ -269,14 +270,21 @@ static int eth_configure(struct uml_net *device, int n)
 				    device->mac[2], device->mac[3], 
 				    device->mac[4], device->mac[5]);
 	printk(": ");
-	dev = (*device->kern->init)(device->private_size,
-				    device->transport_index);
-	if (dev == NULL){
-		printk(KERN_ERR "eth_configure: Out of memory on device %d\n",
-		       n);
+	dev = kmalloc(sizeof(*dev) + device->private_size, GFP_KERNEL);
+	if(dev == NULL){
+		printk(KERN_ERR "eth_configure: failed to allocate device\n");
 		return(1);
 	}
+	snprintf(dev->name, sizeof(dev->name), "eth%d", n);
+	dev->priv = (void *) &dev[1];
 	device->dev = dev;
+
+	(*device->kern->init)(dev, device->transport_index);
+	rtnl_lock();
+	err = register_netdevice(dev);
+	rtnl_unlock();
+	if(err)
+		return(1);
 
 	dev->mtu = device->user->max_packet;
 	dev->open = uml_net_open;

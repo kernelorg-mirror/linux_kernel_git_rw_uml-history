@@ -30,16 +30,12 @@ struct mcast_data mcast_priv[MAX_UML_NETDEV] = {
 	}
 };
 
-struct net_device *mcast_init(int private_size, int index)
+void mcast_init(struct net_device *dev, int index)
 {
-	struct net_device *dev;
 	struct uml_net_private *pri;
 	struct mcast_data *dpri;
 
-	dev = init_etherdev(NULL, private_size);
-	if (!dev) 
-		return NULL;
-
+	init_etherdev(dev, 0);
 	pri = dev->priv;
 	dpri = (struct mcast_data *) pri->user;
 	*dpri = mcast_priv[index];
@@ -48,7 +44,6 @@ struct net_device *mcast_init(int private_size, int index)
 	       dpri->addr, dpri->port, dpri->ttl);
 
 	printk("\n");
-	return(dev);
 }
 
 static unsigned short mcast_protocol(struct sk_buff *skb)

@@ -26,14 +26,12 @@ struct tuntap_setup tuntap_priv[MAX_UML_NETDEV] = {
 	}
 };
 
-struct net_device *tuntap_init(int private_size, int index)
+static void tuntap_init(struct net_device *dev, int index)
 {
-	struct net_device *dev;
 	struct uml_net_private *pri;
 	struct tuntap_data *tpri;
 
-	dev = init_etherdev(NULL, private_size);
-	if(dev == NULL) return(NULL);
+	init_etherdev(dev, 0);
 	pri = dev->priv;
 	tpri = (struct tuntap_data *) pri->user;
 	tpri->dev_name = tuntap_priv[index].dev_name;
@@ -44,7 +42,6 @@ struct net_device *tuntap_init(int private_size, int index)
 		printk("IP = %s", tpri->gate_addr);
 	printk("\n");
 	tpri->fd = -1;
-	return(dev);
 }
 
 static unsigned short tuntap_protocol(struct sk_buff *skb)

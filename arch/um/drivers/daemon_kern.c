@@ -28,21 +28,18 @@ struct daemon_data daemon_priv[MAX_UML_NETDEV] = {
 	}
 };
 
-struct net_device *daemon_init(int private_size, int index)
+void daemon_init(struct net_device *dev, int index)
 {
-	struct net_device *dev;
 	struct uml_net_private *pri;
 	struct daemon_data *dpri;
 
-	dev = init_etherdev(NULL, private_size);
-	if(dev == NULL) return(NULL);
+	init_etherdev(dev, 0);
 	pri = dev->priv;
 	dpri = (struct daemon_data *) pri->user;
 	*dpri = daemon_priv[index];
 	printk("daemon backend (uml_switch version %d) - %s:%s", 
 	       SWITCH_VERSION, dpri->sock_type, dpri->ctl_sock);
 	printk("\n");
-	return(dev);
 }
 
 static unsigned short daemon_protocol(struct sk_buff *skb)

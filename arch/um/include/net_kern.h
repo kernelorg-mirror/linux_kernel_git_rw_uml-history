@@ -41,7 +41,7 @@ struct uml_net_private {
 };
 
 struct net_kern_info {
-	struct net_device *(*init)(int, int);
+	void (*init)(struct net_device *, int);
 	unsigned short (*protocol)(struct sk_buff *);
 	int (*read)(int, struct sk_buff **skb, struct uml_net_private *);
 	int (*write)(int, struct sk_buff **skb, struct uml_net_private *);

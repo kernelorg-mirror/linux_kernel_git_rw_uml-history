@@ -21,30 +21,24 @@ struct slip_data slip_priv[MAX_UML_NETDEV] = {
 	}
 };
 
-struct net_device umn_dev;
-
-struct net_device *slip_init(int private_size, int index)
+void slip_init(struct net_device *dev, int index)
 {
 	struct uml_net_private *private;
 	struct slip_data *spri;
 
-	private = kmalloc(private_size, GFP_KERNEL);
-	if(private == NULL) return(NULL);
-	umn_dev.priv = private;
+	private = dev->priv;
 	spri = (struct slip_data *) private->user;
 	*spri = slip_priv[index];
-	strncpy(umn_dev.name, "umn", IFNAMSIZ);
-	umn_dev.init = NULL;
-	umn_dev.hard_header_len = 0;
-	umn_dev.addr_len = 4;
-	umn_dev.type = ARPHRD_ETHER;
-	umn_dev.tx_queue_len = 256;
-	umn_dev.flags = IFF_NOARP;
-	if(register_netdev(&umn_dev))
+	strncpy(dev->name, "umn", IFNAMSIZ);
+	dev->init = NULL;
+	dev->hard_header_len = 0;
+	dev->addr_len = 4;
+	dev->type = ARPHRD_ETHER;
+	dev->tx_queue_len = 256;
+	dev->flags = IFF_NOARP;
+	if(register_netdev(dev))
 		printk(KERN_ERR "Couldn't initialize umn\n");
 	printk("SLIP backend - SLIP IP = %s\n", spri->gate_addr);
-	
-	return(&umn_dev);
 }
 
 static unsigned short slip_protocol(struct sk_buff *skbuff)
