@@ -43,10 +43,6 @@ static struct {
 
 static int blk_sizes[MAX_DEV] = { [ 0 ... MAX_DEV - 1 ] = 512 };
 
-char *root_fs_file = "root_fs";
-int root_fs_fd = -1;
-extern int root_fs_size;
-
 static int fhd_setup(char *str)
 {
   int n;
@@ -81,6 +77,7 @@ int fhd_init(void)
 	}
 	blk_init_queue(BLK_DEFAULT_QUEUE(MAJOR_NR), DEVICE_REQUEST);
 	read_ahead[MAJOR_NR] = 8;		/* 8 sector (4kB) read-ahead */
+	blksize_size[MAJOR_NR] = blk_sizes;
 	for(i=0;i<MAX_DEV;i++){
   	        if(fhd_dev[i].file == NULL) continue;
 		if((fhd_dev[i].fd = open_fhd_fs(fhd_dev[i].file)) == -1){
@@ -103,7 +100,6 @@ static int fhd_open(struct inode * inode, struct file * filp)
 		return -ENODEV;
 	if(fhd_dev[target].file == NULL)
 	        return -ENODEV;
-	blksize_size[MAJOR_NR] = blk_sizes;
 	return(0);
 }
 
@@ -112,7 +108,7 @@ static int fhd_release(struct inode * inode, struct file * file)
   return(0);
 }
 
-extern int getpid(void);
+DECLARE_MUTEX(fhd_sem);
 
 static void do_fhd_request(request_queue_t * q)
 {
@@ -124,9 +120,9 @@ static void do_fhd_request(request_queue_t * q)
     nsect = CURRENT->nr_sectors;
     dev = MINOR(CURRENT->rq_dev);
     if (CURRENT->cmd == READ) {
+      down(&fhd_sem);
       if(lseek_fhd_fs(fhd_dev[dev].fd, block << 9) == -1){
-	printk("Pid %d - Error seeking in do_fhd_request\n", getpid());
-	stop();
+	printk("Error seeking in do_fhd_request\n");
 	end_request(0);
       }
       else if(read_fhd_fs(fhd_dev[dev].fd, CURRENT->buffer,nsect << 9) == -1){
@@ -139,8 +135,10 @@ static void do_fhd_request(request_queue_t * q)
 	CURRENT->errors = 0;
 	end_request(1);
       }
+      up(&fhd_sem);
     }
     else if (CURRENT->cmd == WRITE) {
+      down(&fhd_sem);
       if(lseek_fhd_fs(fhd_dev[dev].fd, block << 9) == -1){
 	printk("Error seeking in do_fhd_request\n");
 	end_request(0);
@@ -156,6 +154,7 @@ static void do_fhd_request(request_queue_t * q)
 	CURRENT->buffer += nsect << 9;
 	end_request(1);
       }
+      up(&fhd_sem);
     }
   }
 }
