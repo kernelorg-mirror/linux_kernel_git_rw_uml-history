@@ -85,6 +85,11 @@ void syscall_handler(int sig, struct sigcontext sc)
 	if((result == -ERESTARTNOHAND) || (result == -ERESTARTSYS) || 
 	   (result == -ERESTARTNOINTR))
 		do_signal(result);
+
+	/* regs->sc may have changed while the system call slept, so it
+	 * needs to be refreshed.
+	 */
+	regs->sc = &sc;
 	syscall_trace();
 	syscall_record[index].result = result;
 	gettimeofday(&syscall_record[index].end, NULL);
