@@ -18,8 +18,8 @@
 
 static struct mconsole_command commands[] = {
 	{ "version", mconsole_version, 1 },
-	{ "halt", mconsole_halt, 1 },
-	{ "reboot", mconsole_reboot, 1 },
+	{ "halt", mconsole_halt, 0 },
+	{ "reboot", mconsole_reboot, 0 },
 	{ "config", mconsole_config, 0 },
 	{ "remove", mconsole_remove, 0 },
 	{ "sysrq", mconsole_sysrq, 1 },
