@@ -21,13 +21,19 @@ struct cpu_task cpu_tasks[NR_CPUS] = { [0 ... NR_CPUS - 1] = { -1, NULL } };
 
 struct task_struct *get_task(int pid, int require)
 {
-  struct task_struct *task;
+  struct task_struct *task, *ret;
 
+  ret = NULL;
+  read_lock(&tasklist_lock);
   for_each_task(task){
-    if(task->pid == pid) return(task);
+    if(task->pid == pid){
+      ret = task;
+      break;
+    }
   }
-  if(require) panic("get_task couldn't find a task\n");
-  return(NULL);
+  read_unlock(&tasklist_lock);
+  if(require && (ret == NULL)) panic("get_task couldn't find a task\n");
+  return(ret);
 }
 
 int external_pid(struct task_struct *task)
@@ -55,8 +61,6 @@ void set_extern_pid(int task_pid, int pid)
   task->thread.extern_pid = pid;
 }
 
-int setting_mode = 0;
-
 int set_user_thread(void *t, int on)
 {
   struct task_struct *task;
@@ -66,15 +70,10 @@ int set_user_thread(void *t, int on)
   else task = t;
   if(on == task->thread.tracing) return(on);
   sigs = set_signals(task, 1);
-  if(setting_mode){
-    *((int *) 0) = 0;
-  }
-  setting_mode = 1;
   ret = task->thread.tracing;
   task->thread.want_tracing = on;
   if(on) trap_pid(getpid());
   else getpid();
-  setting_mode = 0;
   set_signals(task, sigs);
   return(ret);
 }
@@ -95,6 +94,8 @@ int get_want_tracing(void *task)
   return(((struct task_struct *) task)->thread.want_tracing);
 }
 
+extern void schedule_tail(struct task_struct *prev);
+
 static int new_thread_proc(void *t)
 {
   struct task_struct *task;
@@ -107,8 +108,11 @@ static int new_thread_proc(void *t)
   pid = getpid();
   fn = task->thread.request.u.thread.proc;
   arg = task->thread.request.u.thread.arg;
+  task->thread.extern_pid = pid;
   stop_pid(pid);
   set_cmdline("(kernel thread)");
+  if(current->thread.request.u.cswitch.from != NULL)
+    schedule_tail(current->thread.request.u.cswitch.from);
   return((*fn)(arg));
 }
 
@@ -122,8 +126,10 @@ unsigned long alloc_stack(void)
   return(page);
 }
 
+extern int inited_cpus;
+
 static int start_kernel_thread(struct task_struct *task, int (*fn)(void *),
-			       void *arg, unsigned long flags)
+			       void *arg, unsigned long flags, int cpu)
 {
   int extern_pid;
   unsigned long sp;
@@ -133,11 +139,28 @@ static int start_kernel_thread(struct task_struct *task, int (*fn)(void *),
   clone_flags = flags | CLONE_FILES | SIGCHLD;
   task->thread.request.u.thread.proc = fn;
   task->thread.request.u.thread.arg = arg;
+  task->thread.extern_pid = -1;
   extern_pid = clone_and_wait(new_thread_proc, task, (void *) sp, clone_flags);
+  if(task->thread.extern_pid == -1) panic("task didn't set its pid");
+  atomic_inc(&init_mm.mm_count);
+  task->mm = &init_mm;
+  task->active_mm = &init_mm;
+#ifdef __SMP__
+  if(cpu != -1){
+    cpu_tasks[cpu].pid = extern_pid;
+    cpu_tasks[cpu].task = task;
+    inited_cpus++;
+    init_tasks[cpu] = task;
+    cpu_number_map[cpu] = cpu;
+    task->processor = cpu;
+    cont_pid(extern_pid);
+  }
+#endif
   return(extern_pid);
 }
 
-int kernel_thread(int (*fn)(void *), void * arg, unsigned long flags)
+int kernel_thread1(int (*fn)(void *), void * arg, unsigned long flags, 
+		   int cpu, int *extern_pid_out)
 {
   struct task_struct *new_task;
   int pid;
@@ -150,9 +173,17 @@ int kernel_thread(int (*fn)(void *), void * arg, unsigned long flags)
   current->thread.request.u.thread.arg = arg;
   current->thread.request.u.thread.flags = flags;
   current->thread.request.u.thread.new_task = new_task;
+  current->thread.request.u.thread.cpu = cpu;
   usr1_pid(getpid());
-  new_task->thread.extern_pid = current->thread.request.u.thread.new_pid;
+  if(extern_pid_out != NULL) 
+    *extern_pid_out = current->thread.request.u.thread.new_pid;
+  current->thread.request.u.cswitch.from = NULL;
   return(pid);
+}
+
+int kernel_thread(int (*fn)(void *), void * arg, unsigned long flags)
+{
+  return(kernel_thread1(fn, arg, flags, -1, NULL));
 }
 
 void switch_mm(struct mm_struct *prev, struct mm_struct *next, 
@@ -163,18 +194,17 @@ void switch_mm(struct mm_struct *prev, struct mm_struct *next,
 	set_bit(cpu, &next->cpu_vm_mask);
 }
 
-static void _switch_to(struct task_struct *prev, struct task_struct *next)
+void *_switch_to(void *prev, void *next)
 {
+  struct task_struct *from, *to;
+
+  from = prev;
+  to = next;
   current->thread.request.op = OP_SWITCH;
-  current->thread.request.u.switch_to = next;
-  current->has_cpu = 0;
+  current->thread.request.u.cswitch.to = next;
   usr1_pid(getpid());
   flush_tlb_kernel_vm();
-}
-
-void switch_to(void *prev, void *next, void *last)
-{
-  _switch_to(prev, next);
+  return(current->thread.request.u.cswitch.from);
 }
 
 void do_bh(void)
@@ -199,7 +229,6 @@ void release_thread(struct task_struct *task)
   pmd_t *pmd;
   int i;
 
-  free_stack(task->thread.kernel_stack);
   pgd = (pgd_t *) task->thread.real_mm->pgd;
   for(i=0;i<USER_PGD_PTRS;i++){
     pmd = pmd_offset(&pgd[i], 0);
@@ -213,19 +242,18 @@ void release_thread(struct task_struct *task)
 int copy_thread(int nr, unsigned long clone_flags, unsigned long esp,
 		 struct task_struct * p, struct pt_regs * regs)
 {
+  p->thread = (struct thread_struct) INIT_THREAD;
   p->thread.kernel_stack = (unsigned long) p;
   p->thread.tracing = current->thread.forking;
   p->thread.real_mm = kmalloc(sizeof(*p->thread.real_mm), GFP_KERNEL);
   *p->thread.real_mm = ((struct mm_struct) EMPTY_MM);
   if(current->thread.forking){
-    p->thread.tracing = 1;
-    p->thread.want_tracing = 1;
+    p->thread.tracing = 0;
+    p->thread.want_tracing = 0;
     current->thread.request.op = OP_FORK;
-    current->thread.request.u.fork.sigstack = p->thread.kernel_stack;
+    current->thread.request.u.fork.task = p;
     current->thread.request.u.fork.tramp_stack = alloc_stack();
     usr1_pid(getpid());
-    free_stack(current->thread.request.u.fork.tramp_stack);
-    p->thread.extern_pid = current->thread.request.u.fork.pid;
   }
   current->need_resched = 1;
   return(0);
@@ -243,12 +271,20 @@ void add_input_request(int op, int fd, void (*proc)(int))
   usr1_pid(getpid());
 }
 
+struct {
+  struct task_struct *from;
+  struct task_struct *to;
+  int processor;
+} switch_record[1024];
+
+int switch_index = 0;
+
 DECLARE_MUTEX(input_sem);
 void *input_task;
 
 int do_proc_op(void *t, int proc_id)
 {
-  struct task_struct *task;
+  struct task_struct *task, *to, *new;
   int op, new_pid;
 
   task = t;
@@ -261,16 +297,35 @@ int do_proc_op(void *t, int proc_id)
 		     task->thread.request.u.exec.sp, task->thread.extern_pid);
     break;
   case OP_SWITCH:
-    task = task->thread.request.u.switch_to;
-    cpu_tasks[proc_id].task = task;
-    cpu_tasks[proc_id].pid = task->thread.extern_pid;
-    cont_pid(task->thread.extern_pid);
+    to = task->thread.request.u.cswitch.to;
+    switch_record[switch_index].from = task;
+    switch_record[switch_index].to = to;
+    switch_record[switch_index++].processor = to->processor;
+    if(switch_index == 1024) switch_index = 0;
+#ifdef __SMP__
+    cpu_tasks[proc_id].task = to;
+    cpu_tasks[proc_id].pid = to->thread.extern_pid;
+    if(cpu_tasks[0].pid == cpu_tasks[1].pid)
+      panic("Scheduled a process on two processors");
+#else
+    current = to;
+#endif
+    if(to->thread.request.op == OP_FORK_FINISH){
+      to->thread.request.u.fork_finish.from = task;
+      continue_fork(to->thread.extern_pid, 
+		    to->thread.request.u.fork_finish.regs);
+      to->thread.request.op = OP_NONE;
+      set_tracing(to, 1);
+    }
+    else to->thread.request.u.cswitch.from = task;
+    cont_pid(to->thread.extern_pid);
     break;
   case OP_THREAD:
     new_pid = start_kernel_thread(task->thread.request.u.thread.new_task,
 				  task->thread.request.u.thread.proc,
 				  task->thread.request.u.thread.arg,
-				  task->thread.request.u.thread.flags);
+				  task->thread.request.u.thread.flags,
+				  task->thread.request.u.thread.cpu);
     task->thread.request.u.thread.new_pid = new_pid;
     break;
   case OP_INPUT:
@@ -282,10 +337,17 @@ int do_proc_op(void *t, int proc_id)
     up(&input_sem);
     break;
   case OP_FORK:
+    new = task->thread.request.u.fork.task;
     new_pid = start_fork_tramp(task->thread.request.u.fork.regs,
-			       task->thread.request.u.fork.sigstack,
+			       new->thread.kernel_stack,
 			       task->thread.request.u.fork.tramp_stack);
-    task->thread.request.u.fork.pid = new_pid;
+    new->thread.extern_pid = new_pid;
+    new->thread.request.op = OP_FORK_FINISH;
+    new->thread.request.u.fork_finish.stack = 
+      task->thread.request.u.fork.tramp_stack;
+    memcpy(new->thread.request.u.fork_finish.regs,
+	   task->thread.request.u.fork.regs,
+	   sizeof(task->thread.request.u.fork.regs));
     break;
   default:
     panic("Bad op in do_proc_op");
@@ -309,7 +371,7 @@ int current_pid(void *t)
   return(task->pid);
 }
 
-int cpu_idle(void)
+static void do_idle(void)
 {
   while(1){
 	/* endless idle loop with no priority at all */
@@ -325,6 +387,31 @@ int cpu_idle(void)
 		check_pgt_cache();
 	}
   }
+}
+
+static int idle_proc(void *unused)
+{
+  del_from_runqueue(current);
+  init_idle();
+#ifdef __SMP__
+  smp_num_cpus++;
+#endif
+  do_idle();
+  return(0);
+}
+
+int cpu_idle(void)
+{
+  int i, pid;
+
+  if(ncpus > 1){
+    printk("Starting up other processors:\n");
+    for(i=1;i<ncpus;i++){
+      kernel_thread1(idle_proc, NULL, 0, i, &pid);
+      printk("\t#%d - idle thread pid = %d\n", i, pid);
+    }
+  }
+  do_idle();
   return(0);
 }
 
@@ -439,4 +526,15 @@ void force_sigbus(void)
   recalc_sigpending(current);
   current->flags |= PF_SIGNALED;
   do_exit(SIGBUS | 0x80);
+}
+
+void finish_fork(void)
+{
+  free_page(current->thread.request.u.fork_finish.stack);
+  schedule_tail(current->thread.request.u.fork_finish.from);
+}
+
+void *get_current_task(void)
+{
+  return(current);
 }
