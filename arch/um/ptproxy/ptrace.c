@@ -14,6 +14,7 @@ Jeff Dike (jdike@karaya.com) : Modified for integration into uml
 #include <sys/time.h>
 #include <sys/ptrace.h>
 #include <sys/wait.h>
+#include <asm/ptrace.h>
 
 #include "ptproxy.h"
 #include "debug.h"
