@@ -28,6 +28,7 @@ struct irq_fd {
 };
 
 static struct irq_fd *active_fds = NULL;
+static struct irq_fd **last_irq_ptr = &active_fds;
 
 static struct pollfd *pollfds = NULL;
 static int pollfds_num = 0;
@@ -100,25 +101,25 @@ int activate_fd(int irq, int fd, void *dev_id)
 			return(-ENOMEM);
 		}
 		if(pollfds != NULL){
-			/* Push the new one on the front of the array */
-			memcpy(&tmp_pfd[1], pollfds,
+			memcpy(tmp_pfd, pollfds,
 			       sizeof(pollfds[0]) * pollfds_size);
 			kfree(pollfds);
 		}
 		pollfds = tmp_pfd;
 		pollfds_size = pollfds_num;
 	}
-	new_fd->next = active_fds;
+	new_fd->next = NULL;
 	new_fd->id = dev_id;
 	new_fd->irq = irq;
 	new_fd->fd = fd;
 	new_fd->pid = external_pid();
 	new_fd->events = events;
-	active_fds = new_fd;
+	*last_irq_ptr = new_fd;
+	last_irq_ptr = &new_fd->next;
 
-	pollfds[0].fd = fd;
-	pollfds[0].events  = events;
-	pollfds[0].revents = 0;
+	pollfds[pollfds_num - 1].fd = fd;
+	pollfds[pollfds_num - 1].events  = events;
+	pollfds[pollfds_num - 1].revents = 0;
 	return(0);
 }
 
@@ -140,6 +141,8 @@ void free_irq_fd(void *dev_id)
 			memcpy(&pollfds[i], &pollfds[i + 1],
 			       (pollfds_num - i - 1) * sizeof(pollfds[0]));
 			pollfds_num--;
+			if(last_irq_ptr == &old_fd->next) 
+				last_irq_ptr = prev;
 			*prev = (*prev)->next;
 			kfree(old_fd);
 			continue;
