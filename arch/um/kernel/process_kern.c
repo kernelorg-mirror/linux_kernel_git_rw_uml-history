@@ -15,6 +15,7 @@
 #include "linux/smp_lock.h"
 #include "linux/module.h"
 #include "linux/init.h"
+#include "linux/capability.h"
 #include "asm/unistd.h"
 #include "asm/mman.h"
 #include "asm/segment.h"
@@ -32,6 +33,7 @@
 #include "signal_user.h"
 #include "init.h"
 #include "irq_user.h"
+#include "tlb.h"
 
 struct cpu_task cpu_tasks[NR_CPUS] = { [0 ... NR_CPUS - 1] = { -1, NULL } };
 
@@ -89,7 +91,7 @@ int set_user_mode(void *t, int restore_regs, int protect_mem)
 	if(task->thread.tracing) return(1);
 	task->thread.request.op = OP_TRACE_ON;
 	task->thread.request.u.tracing.restore_regs = restore_regs;
-	if(protect_mem) protect_kernel_mem();
+	if(protect_mem) protect_kernel_mem(1);
 	usr1_pid(getpid());
 	return(0);
 }
@@ -763,11 +765,13 @@ char *uml_strdup(char *string)
 	return(new);
 }
 
-static int jail = 0;
+int jail = 0;
 
-static int __init jail_setup(char *line, int *add)
+int __init jail_setup(char *line, int *add)
 {
 	int ok = 1;
+
+	if(jail) return(0);
 #ifdef CONFIG_SMP
 	printf("'jail' may not used used in a kernel with CONFIG_SMP "
 	       "enabled\n");
@@ -784,8 +788,13 @@ static int __init jail_setup(char *line, int *add)
 	ok = 0;
 #endif	
 	if(!ok) exit(1);
+
+	/* CAP_SYS_RAWIO controls the ability to open /dev/mem and /dev/kmem.
+	 * Removing it from the bounding set eliminates the ability of anything
+	 * to acquire it, and thus read or write kernel memory.
+	 */
+	cap_lower(cap_bset, CAP_SYS_RAWIO);
 	jail = 1;
-	*add = 1;
 	return(0);
 }
 
@@ -794,28 +803,53 @@ __uml_setup("jail", jail_setup,
 "    Enables the protection of kernel memory from processes\n\n"
 );
 
-void unprotect_kernel_mem(void)
+static void mprotect_kernel_mem(int w, int delay_signals)
 {
-	unsigned long start_stack, end_stack;
+	unsigned long start, end, flags = 0;
+	int alrm = 0, vtalrm = 0;
 
-	if(!jail) return;
-	if(current == &init_task) return;
-	start_stack = (unsigned long) current + PAGE_SIZE;
-	end_stack = (unsigned long) current + PAGE_SIZE * 4;
-	protect(uml_physmem, start_stack - uml_physmem, 1, 1, 1);
-	protect(end_stack, high_physmem - end_stack, 1, 1, 1);
+	if(!jail || (current == &init_task)) return;
+
+	if(delay_signals){
+		local_irq_save(flags);
+		alrm = change_sig(SIGALRM, 0);
+		vtalrm = change_sig(SIGVTALRM, 0);
+	}
+
+	start = (unsigned long) current + PAGE_SIZE;
+	end = (unsigned long) current + PAGE_SIZE * 4;
+	protect(uml_physmem, start - uml_physmem, 1, w, 1);
+	protect(end, high_physmem - end, 1, w, 1);
+
+	start = (unsigned long) ROUND_DOWN(&_stext);
+	end = (unsigned long) ROUND_UP(&_etext);
+	protect(start, end - start, 1, w, 1);
+
+	start = (unsigned long) ROUND_DOWN(&_unprotected_end);
+	end = (unsigned long) ROUND_UP(&_edata);
+	protect(start, end - start, 1, w, 1);
+
+	start = (unsigned long) ROUND_DOWN(&__bss_start);
+	end = (unsigned long) ROUND_UP(brk_start);
+	protect(start, end - start, 1, w, 1);
+
+	mprotect_kernel_vm(w);
+
+	if(delay_signals){
+		local_irq_restore(flags);
+		change_sig(SIGALRM, alrm);
+		change_sig(SIGVTALRM, vtalrm);
+	}
 }
 
-void protect_kernel_mem(void)
+void unprotect_kernel_mem(int delay_signals)
 {
-	unsigned long start_stack, end_stack;
+	mprotect_kernel_mem(1, delay_signals);
+}
 
-	if(!jail) return;
-	if(current == &init_task) return;
-	start_stack = (unsigned long) current + PAGE_SIZE;
-	end_stack = (unsigned long) current + PAGE_SIZE * 4;
-	protect(uml_physmem, start_stack - uml_physmem, 1, 0, 1);
-	protect(end_stack, high_physmem - end_stack, 1, 0, 1);
+void protect_kernel_mem(int delay_signals)
+{
+	mprotect_kernel_mem(0, delay_signals);
 }
 
 /*

@@ -49,7 +49,7 @@ extern unsigned long uml_physmem;
 #define segment_eq(a, b) ((a).seg == (b).seg)
 
 #define access_ok(type, addr, size) \
-	((type == VERIFY_READ) || (segment_eq(get_ds(), KERNEL_DS)) || \
+	((type == VERIFY_READ) || (segment_eq(get_fs(), KERNEL_DS)) || \
          (((unsigned long) (addr) <= ((unsigned long) (addr) + (size))) && \
           (under_task_size(addr, size) || is_stack(addr, size))))
 

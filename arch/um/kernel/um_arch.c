@@ -30,8 +30,6 @@
 #include "initrd.h"
 #include "init.h"
 
-unsigned long _stext;
-
 #define DEFAULT_COMMAND_LINE "root=/dev/ubd0"
 
 int dump_fpu(struct pt_regs *regs, elf_fpregset_t *fpu)
@@ -193,6 +191,7 @@ static int __init uml_root_setup(char *line, int *add)
 	have_root = 1;
 	return 0;
 }
+
 __uml_setup("root=", uml_root_setup,
 "root=<file containing the root fs>\n"
 "    This is actually used by the generic kernel in exactly the same\n"
@@ -267,8 +266,9 @@ static void __init uml_postsetup(void)
 	return;
 }
 
-extern unsigned long _stext, _etext, _sdata, _edata, __bss_start, _end;
 extern int debug_trace;
+extern int jail;
+void *brk_start;
 
 int linux_main(int argc, char **argv)
 {
@@ -276,15 +276,6 @@ int linux_main(int argc, char **argv)
 	unsigned long virtmem_size;
 	unsigned int i, add;
 	void *sp;
-	void *brk_start;
-
-	remap_data(ROUND_DOWN(&_stext), ROUND_UP(&_etext));
-	remap_data(ROUND_DOWN(&_sdata), ROUND_UP(&_edata));
-	brk_start = sbrk(0);
-	remap_data(ROUND_DOWN(&__bss_start), ROUND_UP(brk_start));
-
-	/* Start physical memory at least 4M after the current brk */
-	uml_physmem = ROUND_4M(brk_start) + (1 << 22);
 
 	for (i = 1; i < argc; i++){
 		if((i == 1) && (argv[i][0] == ' ')) continue;
@@ -293,6 +284,15 @@ int linux_main(int argc, char **argv)
 		if(add) add_arg(saved_command_line, argv[i]);
 	}
 	if(have_root == 0) add_arg(saved_command_line, DEFAULT_COMMAND_LINE);
+
+	if(!jail)
+		remap_data(ROUND_DOWN(&_stext), ROUND_UP(&_etext), 1);
+	remap_data(ROUND_DOWN(&_sdata), ROUND_UP(&_edata), 1);
+	brk_start = sbrk(0);
+	remap_data(ROUND_DOWN(&__bss_start), ROUND_UP(brk_start), 1);
+
+	/* Start physical memory at least 4M after the current brk */
+	uml_physmem = ROUND_4M(brk_start) + (1 << 22);
 
 	setup_machinename(system_utsname.machine);
 

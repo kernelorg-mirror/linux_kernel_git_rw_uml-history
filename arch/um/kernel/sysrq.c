@@ -9,8 +9,7 @@
 #include "asm/page.h"
 #include "asm/processor.h"
 #include "sysrq.h"
-
-extern int _stext, _etext;
+#include "user_util.h"
 
  /*
   * If the address is either in the .text section of the

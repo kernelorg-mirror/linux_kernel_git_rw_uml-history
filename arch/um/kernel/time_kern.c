@@ -25,9 +25,14 @@ int hz(void)
 
 int timer_irq_inited = 0;
 
-int timer_on = 0;
+/* timer_on and missed_ticks are modified after kernel memory has been 
+ * write-protected, so this puts it in a section which will be left 
+ * write-enabled.
+ */
+int __attribute__ ((__section__ (".unprotected"))) timer_on = 0;
+int __attribute__ ((__section__ (".unprotected"))) missed_ticks = 0;
+
 int timer_ready = 0;
-int missed_ticks = 0;
 
 void timer_irq(int user_mode)
 {
@@ -45,8 +50,6 @@ void boot_timer_handler(int sig)
 	regs.user_mode = 0;
 	do_timer(&regs);
 }
-
-
 
 void um_timer(int irq, void *dev, struct pt_regs *regs)
 {

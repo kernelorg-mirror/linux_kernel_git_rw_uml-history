@@ -13,6 +13,7 @@
 #include "linux/sys.h"
 #include "linux/unistd.h"
 #include "linux/slab.h"
+#include "linux/utime.h"
 #include "asm/mman.h"
 #include "asm/uaccess.h"
 #include "asm/ipc.h"
@@ -305,6 +306,89 @@ int sys_sigaltstack(const stack_t *uss, stack_t *uoss)
 			      UM_SP(&current->thread.process_regs)));
 }
 
+static int check_readlink(struct sys_pt_regs *regs)
+{
+	return(verify_area(VERIFY_WRITE, (void *) UM_SYSCALL_ARG2(regs), 
+			   UM_SYSCALL_ARG3(regs)));
+}
+
+static int check_utime(struct sys_pt_regs *regs)
+{
+	return(verify_area(VERIFY_WRITE, (void *) UM_SYSCALL_ARG2(regs), 
+			   sizeof(struct utimbuf)));
+}
+
+static int check_oldstat(struct sys_pt_regs *regs)
+{
+	return(verify_area(VERIFY_WRITE, (void *) UM_SYSCALL_ARG2(regs), 
+			   sizeof(struct __old_kernel_stat)));
+}
+
+static int check_stat(struct sys_pt_regs *regs)
+{
+	return(verify_area(VERIFY_WRITE, (void *) UM_SYSCALL_ARG2(regs), 
+			   sizeof(struct stat)));
+}
+
+static int check_stat64(struct sys_pt_regs *regs)
+{
+	return(verify_area(VERIFY_WRITE, (void *) UM_SYSCALL_ARG2(regs), 
+			   sizeof(struct stat64)));
+}
+
+struct bogus {
+	int kernel_ds;
+	int (*check_params)(struct sys_pt_regs *);
+};
+
+struct bogus this_is_bogus[] = {
+	[ __NR_mknod ] = { 1, NULL },
+	[ __NR_mkdir ] = { 1, NULL },
+	[ __NR_rmdir ] = { 1, NULL },
+	[ __NR_unlink ] = { 1, NULL },
+	[ __NR_symlink ] = { 1, NULL },
+	[ __NR_link ] = { 1, NULL },
+	[ __NR_rename ] = { 1, NULL },
+	[ __NR_umount ] = { 1, NULL },
+	[ __NR_mount ] = { 1, NULL },
+	[ __NR_pivot_root ] = { 1, NULL },
+	[ __NR_chdir ] = { 1, NULL },
+	[ __NR_chroot ] = { 1, NULL },
+	[ __NR_open ] = { 1, NULL },
+	[ __NR_quotactl ] = { 1, NULL },
+	[ __NR_sysfs ] = { 1, NULL },
+	[ __NR_readlink ] = { 1, check_readlink },
+	[ __NR_acct ] = { 1, NULL },
+	[ __NR_execve ] = { 1, NULL },
+	[ __NR_uselib ] = { 1, NULL },
+	[ __NR_statfs ] = { 1, NULL },
+	[ __NR_truncate ] = { 1, NULL },
+	[ __NR_access ] = { 1, NULL },
+	[ __NR_chmod ] = { 1, NULL },
+	[ __NR_chown ] = { 1, NULL },
+	[ __NR_lchown ] = { 1, NULL },
+	[ __NR_utime ] = { 1, check_utime },
+	[ __NR_oldlstat ] = { 1, check_oldstat },
+	[ __NR_oldstat ] = { 1, check_oldstat },
+	[ __NR_stat ] = { 1, check_stat },
+	[ __NR_lstat ] = { 1, check_stat },
+	[ __NR_stat64 ] = { 1, check_stat64 },
+	[ __NR_lstat64 ] = { 1, check_stat64 },
+};
+
+/* sys_utimes */
+
+static int check_bogosity(struct sys_pt_regs *regs)
+{
+	struct bogus *bogon = &this_is_bogus[UM_SYSCALL_NR(regs)];
+
+	if(!bogon->kernel_ds) return(0);
+	if(bogon->check_params && (*bogon->check_params)(regs))
+		return(-EFAULT);
+	set_fs(KERNEL_DS);
+	return(0);
+}
+
 int nsyscalls = 0;
 
 extern syscall_handler_t *sys_call_table[];
@@ -317,13 +401,14 @@ long execute_syscall(struct sys_pt_regs regs)
 	current->thread.nsyscalls++;
 	nsyscalls++;
 	syscall = UM_SYSCALL_NR(&regs);
-	if(syscall == -1)
-		panic("syscall thread activated without a system call");
 	if((syscall >= NR_syscalls) || (syscall < 0))
 		return(-ENOSYS);
 
-	set_fs(KERNEL_DS);
+	if(honeypot && check_bogosity(&regs))
+		return(-EFAULT);
+
 	res = EXECUTE_SYSCALL(syscall, regs);
+
 	set_fs(USER_DS);
 
 	return(res);

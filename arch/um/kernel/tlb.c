@@ -17,6 +17,7 @@
 #include "user_util.h"
 #include "kern_util.h"
 #include "kern.h"
+#include "tlb.h"
 
 static void fix_range(struct mm_struct *mm, unsigned long start_addr, 
 		      unsigned long end_addr, int force)
@@ -86,50 +87,36 @@ static void flush_kernel_vm_range(unsigned long start, unsigned long end,
 				  int update_seq)
 {
 	struct mm_struct *mm;
-	pgd_t *npgd;
-	pmd_t *npmd;
-	pte_t *npte;
+	pgd_t *pgd;
+	pmd_t *pmd;
+	pte_t *pte;
 	unsigned long addr;
-	int r, w, x, updated = 0;
+	int updated = 0;
 
 	mm = &init_mm;
 	for(addr = start_vm; addr < end_vm;){
-		npgd = pgd_offset(mm, addr);
-		npmd = pmd_offset(npgd, addr);
-		if(pmd_present(*npmd)){
-			unsigned long mask = PAGE_MASK | _PAGE_NEWPAGE | 
-				_PAGE_NEWPROT;
-			npte = pte_offset(npmd, addr);
-
-			if((pte_val(*npte) & ~mask) == 
-			   pgprot_val(PAGE_KERNEL)){
-				r = 1;
-				w = 1;
-				x = 1;
-			}
-			else {
-				r = 1;
-				w = 0;
-				x = 1;
-			}
-			if(!pte_present(*npte) || pte_newpage(*npte)){
+		pgd = pgd_offset(mm, addr);
+		pmd = pmd_offset(pgd, addr);
+		if(pmd_present(*pmd)){
+			pte = pte_offset(pmd, addr);
+			if(!pte_present(*pte) || pte_newpage(*pte)){
 				updated = 1;
 				if(munmap((void *) addr, PAGE_SIZE) < 0)
 					panic("munmap failed, errno = %d\n",
 					      errno);
-				if(pte_present(*npte))
-					map(addr, pte_address(*npte),
-					    PAGE_SIZE, r, w, x);
+				if(pte_present(*pte))
+					map(addr, pte_address(*pte),
+					    PAGE_SIZE, 1, 1, 1);
 			}
-			else if(pte_newprot(*npte)){
+			else if(pte_newprot(*pte)){
 				updated = 1;
-				protect(addr, PAGE_SIZE, r, w, x);
+				protect(addr, PAGE_SIZE, 1, 1, 1);
 			}
 			addr += PAGE_SIZE;
 
 		}
 		else {
-			if(pmd_newpage(*npmd)){
+			if(pmd_newpage(*pmd)){
 				updated = 1;
 				if(munmap((void *) addr, PMD_SIZE) < 0)
 					panic("munmap failed, errno = %d\n",
@@ -139,6 +126,29 @@ static void flush_kernel_vm_range(unsigned long start, unsigned long end,
 		}
 	}
 	if(updated && update_seq) atomic_inc(&vmchange_seq);
+}
+
+void mprotect_kernel_vm(int w)
+{
+	struct mm_struct *mm;
+	pgd_t *pgd;
+	pmd_t *pmd;
+	pte_t *pte;
+	unsigned long addr;
+	
+	mm = &init_mm;
+	for(addr = start_vm; addr < end_vm;){
+		pgd = pgd_offset(mm, addr);
+		pmd = pmd_offset(pgd, addr);
+		if(pmd_present(*pmd)){
+			pte = pte_offset(pmd, addr);
+			if(pte_present(*pte)){
+				protect(addr, PAGE_SIZE, 1, w, 1);
+			}
+			addr += PAGE_SIZE;
+		}
+		else addr += PMD_SIZE;
+	}
 }
 
 void flush_tlb_kernel_vm(void)

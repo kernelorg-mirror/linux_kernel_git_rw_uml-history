@@ -7,7 +7,6 @@ SECTIONS
   . = START() + SIZEOF_HEADERS;
 
   . = ALIGN(4096);
-  _bar = .;
   .thread_private : {
     __start_thread_private = .;
     errno = .;
@@ -15,7 +14,6 @@ SECTIONS
     arch/um/kernel/unmap_fin.o (.data)
     __end_thread_private = .;
   }
-  _foo = .;
   . = ALIGN(4096);
   .remap : { arch/um/kernel/unmap_fin.o (.text) }
 
@@ -49,6 +47,12 @@ SECTIONS
 
   . = ALIGN(4096);
   PROVIDE (_sdata = .);
+
+  .unprotected : { *(.unprotected) }
+  . = ALIGN(4096);
+  PROVIDE (_unprotected_end = .);
+
+  . = ALIGN(4096);
   __uml_setup_start = .;
   .uml.setup.init : { *(.uml.setup.init) }
   __uml_setup_end = .;

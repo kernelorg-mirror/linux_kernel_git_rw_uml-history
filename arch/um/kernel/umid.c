@@ -201,7 +201,8 @@ static int __init make_umid(void)
 	int fd, err;
 	char tmp[strlen(uml_dir) + UMID_LEN + 1];
 
-	strcpy(tmp, uml_dir);
+	strncpy(tmp, uml_dir, sizeof(tmp) - 1);
+	tmp[sizeof(tmp) - 1] = '\0';
 
 	if(*umid == 0){
 		strcat(tmp, "XXXXXX");

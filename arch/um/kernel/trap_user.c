@@ -364,6 +364,7 @@ __uml_setup("debugtrace=", uml_debugtrace_setup,
 
 static int __init uml_honeypot_setup(char *line, int *add)
 {
+	jail_setup("", add);
 	honeypot = 1;
 	return 0;
 }
@@ -371,7 +372,7 @@ __uml_setup("honeypot", uml_honeypot_setup,
 "honeypot\n"
 "    This makes UML put process stacks in the same location as they are\n"
 "    on the host, allowing expoits such as stack smashes to work against\n"
-"    UML.\n\n"
+"    UML.  This implies 'jail'.\n\n"
 );
 
 int nsegfaults = 0;
@@ -423,9 +424,9 @@ void irq_handler(int sig, struct sigcontext sc)
 {
 	int user, save_errno = errno, save_timer = timer_on;
 
-	unprotect_kernel_mem();
-	timer_on = 0;
 	user = user_context(SC_SP(&sc));
+	unprotect_kernel_mem(0);
+	timer_on = 0;
 	if(user){
 		fill_in_regs(process_state(NULL), &sc);
 		timer_ready = 1;
@@ -439,16 +440,16 @@ void irq_handler(int sig, struct sigcontext sc)
 	errno = save_errno;
 	if(user) timer_ready = 0;
 	timer_on = save_timer;
-	if(user) protect_kernel_mem();
+	if(user) protect_kernel_mem(0);
 }
 
 void sig_handler(int sig, struct sigcontext sc)
 {
 	int user, save_errno = errno, save_timer = timer_on;
 
-	unprotect_kernel_mem();
-	timer_on = 0;
 	user = user_context(SC_SP(&sc));
+	unprotect_kernel_mem(0);
+	timer_on = 0;
 	if(user){
 		fill_in_regs(process_state(NULL), &sc);
 		timer_ready = 1;
@@ -463,7 +464,7 @@ void sig_handler(int sig, struct sigcontext sc)
 	errno = save_errno;
 	if(user) timer_ready = 0;
 	timer_on = save_timer;
-	if(user) protect_kernel_mem();
+	if(user) protect_kernel_mem(0);
 }
 
 extern int timer_irq_inited, missed_ticks;
@@ -477,8 +478,10 @@ void alarm_handler(int sig, struct sigcontext sc)
 	user = user_context(SC_SP(&sc));
 	if(!user && !timer_ready) return;
 	if(!timer_on) return;
+	if(user) unprotect_kernel_mem(0);
 	irq_handler(sig, sc);
 	timer_ready = 1;
+	if(user) protect_kernel_mem(0);
 }
 
 void do_longjmp(void *p)
@@ -498,7 +501,7 @@ static int __init uml_debug_setup(char *line, int *add)
 	return 0;
 }
 
-__uml_setup("debug",uml_debug_setup,
+__uml_setup("debug", uml_debug_setup,
 "debug\n"
 "    Starts up the kernel under the control of gdb. See the \n"
 "    kernel debugging tutorial and the debugging session pages\n"

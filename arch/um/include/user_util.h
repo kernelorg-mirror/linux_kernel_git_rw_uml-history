@@ -40,10 +40,11 @@ extern int gdb_pid;
 
 extern char *tempdir;
 
+extern unsigned long _stext, _etext, _sdata, _edata, __bss_start, _end;
+extern unsigned long _unprotected_end;
+extern void *brk_start;
+
 extern void *open_maps(void);
-extern int read_map(void *fd, unsigned long *start_out, 
-		    unsigned long *end_out, char *r_out, char *w_out, 
-		    char *x_out, char *p_out);
 extern void close_maps(void *fd);
 extern unsigned long get_brk(void);
 extern void stop(void);
@@ -76,7 +77,7 @@ extern int clone_and_wait(int (*fn)(void *), void *arg, void *sp, int flags);
 extern int input_loop(void);
 extern void continue_execing_proc(int pid);
 extern int linux_main(int argc, char **argv);
-extern void remap_data(void *segment_start, void *segment_end);
+extern void remap_data(void *segment_start, void *segment_end, int w);
 extern void set_cmdline(char *cmd);
 extern void input_cb(void (*proc)(void *), void *arg, int arg_len);
 extern void setup_input(void);

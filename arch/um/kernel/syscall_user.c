@@ -53,7 +53,7 @@ int syscall_handler(void *unused)
 	int index, syscall, again;
 
 	kill(getpid(), SIGSTOP);
-	unprotect_kernel_mem();
+	unprotect_kernel_mem(1);
 	timer_ready = 1;
 	syscall_trace();
 	lock_syscall();
@@ -118,8 +118,6 @@ int exit_kernel(int pid, void *task)
 	}
 	return(tracing);
 }
-
-extern unsigned long _stext, _etext;
 
 int do_syscall(void *task, int pid)
 {

@@ -44,84 +44,29 @@ void add_arg(char *cmd_line, char *arg)
 	strcat(cmd_line, arg);
 }
 
-void *open_maps(void)
-{
-	void *maps;
-
-	maps = fopen("/proc/self/maps", "r");
-	if(!maps){
-		perror("open_maps");
-		exit(1);
-	}
-	return(maps);
-}
-
-int read_map(void *maps, unsigned long *start_out, unsigned long *end_out,
-	     char *r_out, char *w_out, char *x_out, char *p_out)
-{
-	unsigned int inode;
-	unsigned long long offset;
-	unsigned long start, end, major, minor;
-	int ret;
-	char r, w, x, p;
-
-	ret = fscanf(maps, "%lx-%lx %c%c%c%c %Lx %lx:%lx %d%*[^\n]", &start,
-		     &end, &r, &w, &x, &p, &offset, &major, &minor,
-		     &inode);
-	if (ret == EOF)	return 0;
-	else if (ret != 10){
-		perror("Scanning a map line");
-		exit(1);
-	}
-	if(start_out != NULL) *start_out = start;
-	if(end_out != NULL) *end_out = end;
-	if(r_out != NULL) *r_out = r;
-	if(w_out != NULL) *w_out = w;
-	if(x_out != NULL) *x_out = x;
-	if(p_out != NULL) *p_out = p;
-	return(1);
-}
-
-void close_maps(void *maps)
-{
-	fclose(maps);
-}
-
-void remap_data(void *segment_start, void *segment_end)
+void remap_data(void *segment_start, void *segment_end, int w)
 {
 	void *addr;
-	unsigned long start, end, size;
-	void *maps;
+	unsigned long size;
 	int data, prot;
-	char r, w, x;
 
-	maps= open_maps();
-	while(read_map(maps, &start, &end, &r, &w, &x, NULL) != 0){
-		if(((unsigned long) segment_start >= start) && 
-		   ((unsigned long) segment_end <= end)){
-			prot = PROT_READ | PROT_WRITE | PROT_EXEC;
-			size = (unsigned long) segment_end - 
-				(unsigned long) segment_start;
-			data = create_mem_file(size);
-			if((addr = mmap(NULL, size, PROT_WRITE | PROT_READ, 
-					MAP_SHARED, data, 0)) < 0){
-				perror("mapping new data segment");
-				exit(1);
-			}
-			memcpy(addr, segment_start, size);
-			if(switcheroo(data, prot, addr, segment_start, 
-				      size) < 0){
-				printf("switcheroo failed\n");
-				exit(1);
-			}
-			close_maps(maps);
-			return;
-		}
+	if(w) prot = PROT_WRITE;
+	else prot = 0;
+	prot |= PROT_READ | PROT_EXEC;
+	size = (unsigned long) segment_end - 
+		(unsigned long) segment_start;
+	data = create_mem_file(size);
+	if((addr = mmap(NULL, size, PROT_WRITE | PROT_READ, 
+			MAP_SHARED, data, 0)) < 0){
+		perror("mapping new data segment");
+		exit(1);
 	}
-	fprintf(stderr, "remap_data couldn't find data segment 0x%lx - 0x%lx "
-		"in /proc/self/maps\n", (unsigned long) segment_start, 
-		(unsigned long) segment_end);
-	exit(1);
+	memcpy(addr, segment_start, size);
+	if(switcheroo(data, prot, addr, segment_start, 
+		      size) < 0){
+		printf("switcheroo failed\n");
+		exit(1);
+	}
 }
 
 __u64 file_size(char *file)
