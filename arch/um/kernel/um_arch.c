@@ -101,7 +101,7 @@ static int start_kernel_proc(void *unused)
 #else
 	current_task = &init_task_union.task;
 #endif
-	if(debug) stop_pid(getpid());
+	if(debug) stop_pid(pid);
 	start_kernel();
 	return(0);
 }
