@@ -124,6 +124,9 @@ static void add_arg(char *cmd_line, char *arg)
 static char *argv1_begin = NULL;
 static char *argv1_end = NULL;
 
+#define ROUND_UP(addr) ROUND_DOWN(((unsigned long) addr) + PAGE_SIZE - 1)
+#define ROUND_DOWN(addr) ((void *)(((unsigned long) addr) & PAGE_MASK))
+
 void set_cmdline(char *cmd)
 {
   strcpy(argv1_begin, "[");
@@ -133,6 +136,8 @@ void set_cmdline(char *cmd)
          argv1_end - argv1_begin - strlen(argv1_begin));  
 }
 
+extern unsigned long _sdata, _edata, __bss_start, _end;
+
 int linux_main(int argc, char **argv)
 {
   unsigned long start_pfn, end_pfn, bootmap_size, signal_stack;
@@ -140,8 +145,8 @@ int linux_main(int argc, char **argv)
   struct init_thread init_info;
   unsigned int i, have_root;
 
-  remap_data("rw-");
-  remap_data("rwx");
+  remap_data(ROUND_DOWN(&_sdata), ROUND_UP(&_edata));
+  remap_data(ROUND_DOWN(&__bss_start), ROUND_UP(&_end));
   block_shlib_mem();
   register_pid(getpid(), 1);
 

@@ -11,8 +11,16 @@
 #undef user_mode
 #undef instruction_pointer
 
+#include "../../arch/um/include/sysdep/ptrace.h"
+
 struct pt_regs { int user_mode; };
 
 #define user_mode(regs) ((regs)->user_mode)
+
+struct task_struct;
+
+extern int putreg(struct task_struct *child, unsigned long regno, 
+	      unsigned long value);
+unsigned long getreg(struct task_struct *child, unsigned long regno);
 
 #endif

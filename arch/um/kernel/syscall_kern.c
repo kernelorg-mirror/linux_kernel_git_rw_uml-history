@@ -496,7 +496,7 @@ int sys_sigaltstack(const stack_t *uss, stack_t *uoss)
         unsigned long old_sp = current->sas_ss_sp;
 	int old_size = current->sas_ss_size, res;
 
-	res = do_sigaltstack(uss, uoss, current->thread.process_regs[UESP]);
+	res = do_sigaltstack(uss, uoss, UM_SP(&current->thread.process_regs));
 	if((res == 0) || (current->sas_ss_sp != old_sp) || 
 	   (current->sas_ss_size != old_size)){
 	        setup_altstack(current->sas_ss_sp, current->sas_ss_size);

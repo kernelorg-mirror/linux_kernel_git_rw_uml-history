@@ -1,6 +1,8 @@
 #ifndef __USER_UTIL_H__
 #define __USER_UTIL_H__
 
+#include "sysdep/ptrace.h"
+
 extern int grantpt(int __fd);
 extern int unlockpt(int __fd);
 extern char *ptsname(int __fd);
@@ -117,7 +119,7 @@ extern void signal_init(void);
 extern void start_syscall_thread(void);
 extern void finish_exec(int pid, unsigned long ip, unsigned long sp);
 extern int trampoline(void *unused);
-extern int start_fork_tramp(unsigned long *saved_regs, 
+extern int start_fork_tramp(struct sys_pt_regs *saved_regs, 
 			    unsigned long sig_stack, unsigned long temp_stack);
 extern void register_pid(int pid, int is_main);
 extern void kill_aux_pids(void);
@@ -135,10 +137,10 @@ extern void set_sigstack(void *sig_stack, int sig, void (*handler)(int),
 extern void (*set_signal_handler(int sig, void (*new_handler)(int)))(int);
 extern void continue_execing_proc(int pid);
 extern int linux_main(int argc, char **argv);
-extern void remap_data(char *perms);
+extern void remap_data(void *segment_start, void *segment_end);
 extern int getmaster(char *line);
 extern void set_cmdline(char *cmd);
-extern void continue_fork(void *task, int pid, unsigned long *regs);
+extern void continue_fork(void *task, int pid, struct sys_pt_regs *regs);
 extern void enable_fd(int fd);
 extern void input_op(int op);
 extern void input_new_fd(void (*proc)(int), int fd);
@@ -154,5 +156,7 @@ extern int get_pty(void);
 extern void save_signal_state(int *sig_ptr);
 extern void change_sig(int signal, int on);
 extern void segv_handler(int sig);
-extern void fill_in_regs(unsigned long *regs, void *sc);
+extern void fill_in_regs(struct sys_pt_regs *regs, void *sc);
+extern void fill_in_sigcontext(void *sc, struct sys_pt_regs *regs,
+			       unsigned long cr2, int err);
 #endif

@@ -15,6 +15,7 @@
 #include "user_util.h"
 #include "kern_util.h"
 #include "user.h"
+#include "sysdep/ptrace.h"
 
 struct {
   int syscall;
@@ -70,7 +71,8 @@ extern int blocked_timers;
 
 void syscall_handler(int unused)
 {
-  unsigned long args[6], sp, *regs;
+  struct sys_pt_regs *regs;
+  unsigned long args[6], sp;
   long result;
   int index, syscall, again, n;
 
@@ -104,15 +106,15 @@ void syscall_handler(int unused)
      (result == -ERESTARTNOINTR))
     do_signal(NULL, NULL, &result, &again);
   regs = process_state(NULL, NULL, NULL);
-  regs[EAX] = result;
+  UM_SYSCALL_RET(regs) = result;
   syscall_trace();
-  syscall_record[index].result = regs[EAX];
+  syscall_record[index].result = UM_SYSCALL_RET(regs);
   gettimeofday(&syscall_record[index].end, NULL);
   ret_from_sys_call(NULL);
   if(blocked_timers > 0) timer_handler(SIGVTALRM);
-  set_syscall_result(NULL, regs[EAX], again);
+  set_syscall_result(NULL, UM_SYSCALL_RET(regs), again);
   if(have_signals(NULL, 0)){
-    sp = regs[UESP];
+    sp = UM_SP(regs);
     n = *((int *) sp);
     zero_address(sp);
     *((int *) sp) = n;
@@ -126,7 +128,8 @@ void syscall_handler(int unused)
 int exit_kernel(int pid, void *task, int *signal_out)
 {
   void *stack;
-  unsigned long *regs, sp;
+  struct sys_pt_regs *regs;
+  unsigned long sp;
   long result;
   int tracing, finishing_syscall, again, n;
 
@@ -135,7 +138,7 @@ int exit_kernel(int pid, void *task, int *signal_out)
   again = 0;
   regs = process_state(task, NULL, NULL);
   if((finishing_syscall = have_syscall_result(task, &result, &again)) != 0)
-    regs[EAX] = result;
+    UM_SYSCALL_RET(regs) = result;
   if(restore_state(NULL)){
     if(ptrace(PTRACE_SETREGS, pid, 0, regs) < 0)
       panic("Couldn't restore registers");
@@ -148,7 +151,7 @@ int exit_kernel(int pid, void *task, int *signal_out)
     regs = altstack_state(task, &stack, &n);
     if(ptrace(PTRACE_SETREGS, pid, 0, regs) < 0)
       panic("Couldn't set alternate stack state");
-    sp = um_virt_to_phys(task, regs[UESP]);
+    sp = um_virt_to_phys(task, UM_SP(regs));
     memcpy((void *) sp, stack, n);
     tracing = 0;
   }
@@ -156,7 +159,7 @@ int exit_kernel(int pid, void *task, int *signal_out)
     regs = syscall_state(task, &stack, &n);
     if(ptrace(PTRACE_SETREGS, pid, 0, regs) < 0)
       panic("Couldn't restart system call");
-    memcpy((void *) regs[UESP], stack, n);
+    memcpy((void *) UM_SP(regs), stack, n);
     tracing = 0;
   }
   return(tracing);
@@ -165,14 +168,14 @@ int exit_kernel(int pid, void *task, int *signal_out)
 void do_syscall(void *task, int pid)
 {
   void *stack;
-  unsigned long *regs;
+  struct sys_pt_regs *regs;
   int syscall, n;
 
   regs = process_state(task, NULL, NULL);
   if(ptrace(PTRACE_GETREGS, pid, 0, regs) < 0)
     panic("Couldn't read registers");
 
-  syscall = regs[ORIG_EAX];
+  syscall = UM_SYSCALL_NR(regs);
   if(syscall < 1){
     panic("syscall == %d, errno = %d\n", syscall, errno);
   }
@@ -184,15 +187,16 @@ void do_syscall(void *task, int pid)
       panic("do_syscall : Couldn't continue past sigreturn return");
     return;
   }
-  store_syscall(task, syscall, regs[EBX], regs[ECX], regs[EDX], regs[ESI],
-		regs[EDI], regs[EBP]);
+  store_syscall(task, syscall, UM_SYSCALL_ARG1(regs), UM_SYSCALL_ARG2(regs), 
+		UM_SYSCALL_ARG3(regs), UM_SYSCALL_ARG4(regs), 
+		UM_SYSCALL_ARG5(regs), UM_SYSCALL_ARG6(regs));
   set_tracing(task, 0);
   regs = syscall_state(task, &stack, &n);
   if(ptrace(PTRACE_SETREGS, pid, 0, regs) < 0)
     panic("Couldn't set system call state");
-  memcpy((void *) regs[UESP], stack, n);
+  memcpy((void *) UM_SP(regs), stack, n);
 
-  if((ptrace(PTRACE_POKEUSER, pid, ORIG_EAX * 4, __NR_getpid) < 0) ||
+  if((ptrace(PTRACE_POKEUSER, pid, UM_SYSCALL_NR_OFFSET, __NR_getpid) < 0) ||
      (ptrace(PTRACE_CONT, pid, 0, 0) < 0)){
     printk("Failed to change syscall number to __NR_getpid\n");
     if(errno == EIO){

@@ -133,9 +133,7 @@ static int create_vm_file(unsigned long len)
   return(fd);
 }
 
-extern unsigned long _etext, _end;
-
-void remap_data(char *perms)
+void remap_data(void *segment_start, void *segment_end)
 {
   void *addr;
   unsigned long start, end, size;
@@ -145,26 +143,26 @@ void remap_data(char *perms)
   fd = open_maps();
   while(read_map(fd, &start, &end, &r, &w, &x, NULL, NULL, NULL, NULL, 
 		 NULL) != 0){
-    if((start >= (unsigned long) &_etext) && (start < (unsigned long)&_end) &&
-       (r == perms[0]) && (w == perms[1]) && (x == perms[2])){
+    if(((unsigned long) segment_start >= start) && 
+       ((unsigned long) segment_end <= end)){
       prot = 0;
-      if(perms[0] == 'r') prot |= PROT_READ;
-      if(perms[1] == 'w') prot |= PROT_WRITE;
-      if(perms[2] == 'x') prot |= PROT_EXEC;
-      size = end - start;
+      if(r == 'r') prot |= PROT_READ;
+      if(w == 'w') prot |= PROT_WRITE;
+      if(x == 'x') prot |= PROT_EXEC;
+      size = (unsigned long) segment_end - (unsigned long) segment_start;
       data = create_vm_file(size);
       if((addr = mmap(NULL, size, PROT_WRITE | PROT_READ, MAP_SHARED, 
 		      data, 0)) < 0){
 	perror("mapping new data segment");
 	exit(1);
       }
-      memcpy(addr, (void *) start, size);
-      if(munmap((void *) start, size) < 0){
+      memcpy(addr, segment_start, size);
+      if(munmap(segment_start, size) < 0){
 	perror("unmapping old data segment");
 	exit(1);
       }
-      if(mmap((void *) start, size, prot, MAP_SHARED | MAP_FIXED,
-	      data, 0) != (void *) start){
+      if(mmap(segment_start, size, prot, MAP_SHARED | MAP_FIXED,
+	      data, 0) != segment_start){
 	perror("mapping new data segment");
 	exit(1);
       }

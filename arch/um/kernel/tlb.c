@@ -177,9 +177,9 @@ static unsigned short vm_flags(char r, char w, char x, char p)
   return(flags);
 }
 
-/* text, init_task, data, bss, physical memory in three chunks, 
+/* text, data, init_task, data, bss, physical memory in three chunks, 
    virtual memory area, stack */
-static struct vm_area_struct process_vmas[9 * (NESTING + 1)];
+static struct vm_area_struct process_vmas[10 * (NESTING + 1)];
 static int num_process_vmas = 0;
 
 void add_perm_vma(unsigned long start, unsigned long end, char rperm, 

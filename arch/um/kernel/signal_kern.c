@@ -83,7 +83,7 @@ static int handle_signal(struct task_struct *task, unsigned long signr,
 	task->thread.signal.signal = signr;
 	task->thread.signal.sp = 0;
 	if (ka->sa.sa_flags & SA_ONSTACK) {
-		if (! on_sig_stack(current->thread.process_regs[UESP]))
+		if (! on_sig_stack(UM_SP(&current->thread.process_regs)))
 			task->thread.signal.sp = 
 			  current->sas_ss_sp + current->sas_ss_size;
 	}

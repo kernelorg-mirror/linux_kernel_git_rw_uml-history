@@ -317,7 +317,7 @@ int do_proc_op(void *t, int proc_id)
 		if(to->thread.request.op == OP_FORK_FINISH){
 			to->thread.request.u.fork_finish.from = task;
 			continue_fork(to, to->thread.extern_pid, 
-				      to->thread.request.u.fork_finish.regs);
+				      &to->thread.request.u.fork_finish.regs);
 			to->thread.request.op = OP_NONE;
 			set_tracing(to, 1);
 		}
@@ -334,18 +334,18 @@ int do_proc_op(void *t, int proc_id)
 		break;
 	case OP_FORK:
 		new = task->thread.request.u.fork.task;
-		new_pid = start_fork_tramp(task->thread.process_regs,
+		new_pid = start_fork_tramp(&task->thread.process_regs,
 					   new->thread.kernel_stack,
 					   task->thread.request.u.fork.tramp_stack);
 		new->thread.extern_pid = new_pid;
 		new->thread.request.op = OP_FORK_FINISH;
 		new->thread.request.u.fork_finish.stack = 
 			task->thread.request.u.fork.tramp_stack;
-		memcpy(new->thread.request.u.fork_finish.regs,
-		       task->thread.process_regs, 
+		memcpy(&new->thread.request.u.fork_finish.regs,
+		       &task->thread.process_regs, 
 		       sizeof(task->thread.process_regs));
 		if(task->thread.request.u.fork.sp != 0)
-			new->thread.request.u.fork_finish.regs[UESP] = 
+			UM_SP(&new->thread.request.u.fork_finish.regs) = 
 				task->thread.request.u.fork.sp;
 		break;
 	case OP_TRACE_ON:
@@ -520,7 +520,7 @@ void *get_current_task(void)
 	return(current);
 }
 
-unsigned long *process_state(void *t, unsigned long *cr2_out, int *err_out)
+void *process_state(void *t, unsigned long *cr2_out, int *err_out)
 {
 	struct task_struct *task;
 
@@ -528,17 +528,17 @@ unsigned long *process_state(void *t, unsigned long *cr2_out, int *err_out)
 	else task = t;
 	if(cr2_out) *cr2_out = task->thread.cr2;
 	if(err_out) *err_out = task->thread.err;
-	return(task->thread.process_regs);
+	return(&task->thread.process_regs);
 }
 
-unsigned long *syscall_state(void *t, void **stack_out, int *size_out)
+struct sys_pt_regs *syscall_state(void *t, void **stack_out, int *size_out)
 {
 	struct task_struct *task;
 
 	task = t;
 	if(stack_out != NULL) *stack_out = task->thread.syscall_stack;
 	if(size_out != NULL) *size_out = task->thread.syscall_stack_size;
-	return(task->thread.syscall_regs);
+	return(&task->thread.syscall_regs);
 }
 
 static void *save_stack(struct task_struct *task, unsigned long sp, 
@@ -580,7 +580,7 @@ void save_altstack(void *t, unsigned long sp)
 	task->thread.altstack_size = n;
 }
 
-unsigned long *altstack_state(void *t, void **stack_out, int *size_out)
+struct sys_pt_regs *altstack_state(void *t, void **stack_out, int *size_out)
 {
 	struct task_struct *task;
 
@@ -588,7 +588,7 @@ unsigned long *altstack_state(void *t, void **stack_out, int *size_out)
 	else task = t;
 	if(stack_out != NULL) *stack_out = task->thread.altstack;
 	if(size_out != NULL) *size_out = task->thread.altstack_size;
-	return(task->thread.altstack_regs);
+	return(&task->thread.altstack_regs);
 }
 
 void zero_address(unsigned long sp)

@@ -30,11 +30,11 @@ struct thread_struct {
   sigset_t saved_sigs;
   int nsyscalls;
   int finishing_trap;
-  unsigned long process_regs[17];
-  unsigned long syscall_regs[17];
+  struct sys_pt_regs process_regs;
+  struct sys_pt_regs syscall_regs;
   void *syscall_stack;
   int syscall_stack_size;
-  unsigned long altstack_regs[17];
+  struct sys_pt_regs altstack_regs;
   void *altstack;
   int altstack_size;
   unsigned long cr2;
@@ -74,7 +74,7 @@ struct thread_struct {
       } thread;
       struct {
 	unsigned long stack;
-	unsigned long regs[17];
+	struct sys_pt_regs regs;
 	struct task_struct *from;
       } fork_finish;
     } u;
@@ -92,8 +92,8 @@ struct thread_struct {
 
 #define INIT_THREAD { -1, 0, 0, 0, NULL, 0, 0, \
                       { 0, 0, 0 }, 0, { { 0 } }, 0, 0, \
-                      { [ 0 ... 16 ] = 0 }, { [ 0 ... 16 ] = 0 }, NULL, 0, \
-                      { [ 0 ... 16 ] = 0 }, NULL, 0, 0, 0, 0, 0, \
+                      EMPTY_REGS, EMPTY_REGS, NULL, 0, \
+                      EMPTY_REGS, NULL, 0, 0, 0, 0, 0, \
                       { -1, { [ 0 ... 5 ] = -1 }, 0, -1, 0 }, { 0 } }
 
 #define THREAD_SIZE (2*PAGE_SIZE)

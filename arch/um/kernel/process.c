@@ -13,6 +13,7 @@
 #include "user_util.h"
 #include "kern_util.h"
 #include "user.h"
+#include "sysdep/ptrace.h"
 
 void stop_pid(int pid)
 {
@@ -39,57 +40,12 @@ void cont_pid(int pid)
   kill(pid, SIGCONT);
 }
 
-static void fill_in_sigcontext(struct sigcontext *sc, unsigned long *regs,
-			       unsigned long cr2, int err)
-{
-  sc->ebx = regs[EBX];
-  sc->ecx = regs[ECX];
-  sc->edx = regs[EDX];
-  sc->esi = regs[ESI];
-  sc->edi = regs[EDI];
-  sc->ebp = regs[EBP];
-  sc->eax = regs[EAX];
-  sc->ds = regs[DS];
-  sc->es = regs[ES];
-  sc->fs = regs[FS];
-  sc->gs = regs[GS];
-  sc->eip = regs[EIP];
-  sc->cs = regs[CS];
-  sc->eflags = regs[EFL];
-  sc->esp_at_signal = regs[UESP];
-  sc->ss = regs[SS];
-  sc->err = err;
-  sc->cr2 = cr2;
-}
-
-void fill_in_regs(unsigned long *regs, void *sc_ptr)
-{
-  struct sigcontext *sc;
-
-  sc = sc_ptr;
-  regs[EBX] = sc->ebx;
-  regs[ECX] = sc->ecx;
-  regs[EDX] = sc->edx;
-  regs[ESI] = sc->esi;
-  regs[EDI] = sc->edi;
-  regs[EBP] = sc->ebp;
-  regs[EAX] = sc->eax;
-  regs[DS] = sc->ds;
-  regs[ES] = sc->es;
-  regs[FS] = sc->fs;
-  regs[GS] = sc->gs;
-  regs[EIP] = sc->eip;
-  regs[CS] = sc->cs;
-  regs[EFL] = sc->eflags;
-  regs[UESP] = sc->esp_at_signal;
-  regs[SS] = sc->ss;
-}
-
 void signal_handler(void *task, unsigned long h, int sig)
 {
   void (*handler)(int, struct sigcontext);
   struct sigcontext sc;
-  unsigned long *regs, cr2;
+  void *regs;
+  unsigned long cr2;
   int err;
 
   regs = process_state(task, &cr2, &err);
@@ -156,7 +112,7 @@ int trampoline(void *sig_stack)
   return(0);
 }
 
-int start_fork_tramp(unsigned long *saved_regs, unsigned long sig_stack,
+int start_fork_tramp(struct sys_pt_regs *saved_regs, unsigned long sig_stack,
 		     unsigned long temp_stack)
 {
   unsigned long sp;
@@ -170,8 +126,8 @@ int start_fork_tramp(unsigned long *saved_regs, unsigned long sig_stack,
 		  (void *) sig_stack);
   wait_for_stop(new_pid, SIGSTOP, 0);
 
-  /* Set the child return value to 0  */
-  saved_regs[EAX] = 0;
+  /* Set the child return value to 0 */
+  UM_SYSCALL_RET(saved_regs) = 0;
 
   return(new_pid);
 }
@@ -338,7 +294,7 @@ void (*set_signal_handler(int sig, void (*new_handler)(int)))(int)
 
 void start_syscall(void *task, int pid)
 {
-  unsigned long *syscall_regs;
+  struct sys_pt_regs *syscall_regs;
 
   if(ptrace(PTRACE_CONT, pid, 0, SIGUSR1) < 0)
     panic("Couldn't continue forked process");
@@ -346,10 +302,10 @@ void start_syscall(void *task, int pid)
   syscall_regs = syscall_state(task, NULL, NULL);
   if(ptrace(PTRACE_GETREGS, pid, 0, syscall_regs) < 0)
     panic("Couldn't get syscall state");
-  save_syscall_stack(task, syscall_regs[UESP]);
+  save_syscall_stack(task, UM_SP(syscall_regs));
 }
 
-void continue_fork(void *task, int pid, unsigned long *regs)
+void continue_fork(void *task, int pid, struct sys_pt_regs *regs)
 {
   start_syscall(task, pid);
   if(ptrace(PTRACE_SETREGS, pid, 0, regs) < 0)
@@ -358,7 +314,8 @@ void continue_fork(void *task, int pid, unsigned long *regs)
 
 void setup_altstack(unsigned long stack, int stack_size)
 {
-  unsigned long sp, *regs;
+  struct sys_pt_regs *regs;
+  unsigned long sp;
   int pid;
 
   sp = stack + stack_size - sizeof(void *);
@@ -368,7 +325,7 @@ void setup_altstack(unsigned long stack, int stack_size)
   regs = altstack_state(NULL, NULL, NULL);
   if(ptrace(PTRACE_GETREGS, pid, 0, regs) < 0)
     panic("Couldn't get altstack state");
-  save_altstack(NULL, regs[UESP]);
+  save_altstack(NULL, UM_SP(regs));
   kill(pid, SIGKILL);
   if(waitpid(pid, NULL, WNOHANG) < 0) 
     printk("setup_altstack : waitpid failed, errno = %d\n", errno);

@@ -86,17 +86,17 @@ extern void *get_current_task(void);
 extern void paging_init(void);
 extern unsigned long um_virt_to_phys(void *t, unsigned long addr);
 extern void init_flush_vm(void);
-extern unsigned long *process_state(void *t, unsigned long *cr2_out, 
-				    int *err_out);
-extern unsigned long *syscall_state(void *t, void **stack_out, 
-				    int *size_out);
+extern void *process_state(void *t, unsigned long *cr2_out, int *err_out);
+extern struct sys_pt_regs *syscall_state(void *t, void **stack_out, 
+					 int *size_out);
 extern int have_signals(void *t, int altstack);
 extern void save_syscall_stack(void *t, unsigned long sp);
 extern int redoing_syscall(void *t, unsigned long *args_out, long *result_out);
 extern void zero_address(unsigned long sp);
 extern void syscall_trace(void);
 extern void save_altstack(void *t, unsigned long sp);
-extern unsigned long *altstack_state(void *t, void **stack_out, int *size_out);
+extern struct sys_pt_regs *altstack_state(void *t, void **stack_out, 
+					  int *size_out);
 extern int hz(void);
 extern int switching_modes(void *t);
 extern int finishing_trap(void *t);
