@@ -298,7 +298,7 @@ int copy_thread(int nr, unsigned long clone_flags, unsigned long sp,
 		current->thread.request.u.fork.pid = new_pid;
 		usr1_pid(getpid());
 		p->thread.process_regs = current->thread.process_regs;
-		UM_SYSCALL_RET(&p->thread.process_regs) = 0;
+		UM_SET_SYSCALL_RETURN(&p->thread.process_regs, 0);
 		if(sp != 0) UM_SP(&p->thread.process_regs) = sp;
 		p->thread.extern_pid = new_pid;
 		p->thread.request.op = OP_FORK_FINISH;

@@ -103,7 +103,7 @@ int sys_ptrace(long request, long pid, long addr, long data)
 			break;
 
 		tmp = 0;  /* Default return condition */
-		if(addr < 17*sizeof(long)){
+		if(addr < UM_MAX_REG_OFFSET){
 			tmp = getreg(child, addr);
 			ret = put_user(tmp,(unsigned long *) data);
 		}
@@ -125,7 +125,7 @@ int sys_ptrace(long request, long pid, long addr, long data)
 		if ((addr & 3) || addr < 0)
 			break;
 
-		if (addr < 17*sizeof(long)) {
+		if (addr < UM_MAX_REG_OFFSET) {
 			ret = putreg(child, addr, data);
 			break;
 		}
@@ -192,11 +192,12 @@ int sys_ptrace(long request, long pid, long addr, long data)
 
 #ifdef PTRACE_GETREGS
 	case PTRACE_GETREGS: { /* Get all gp regs from the child. */
-	  	if (!access_ok(VERIFY_WRITE, (unsigned *)data, 17*sizeof(long))) {
+	  	if (!access_ok(VERIFY_WRITE, (unsigned *)data, 
+			       UM_MAX_REG_OFFSET)) {
 			ret = -EIO;
 			break;
 		}
-		for ( i = 0; i < 17*sizeof(long); i += sizeof(long) ) {
+		for ( i = 0; i < UM_MAX_REG_OFFSET; i += sizeof(long) ) {
 			__put_user(getreg(child, i),(unsigned long *) data);
 			data += sizeof(long);
 		}
@@ -207,11 +208,12 @@ int sys_ptrace(long request, long pid, long addr, long data)
 #ifdef PTRACE_SETREGS
 	case PTRACE_SETREGS: { /* Set all gp regs in the child. */
 		unsigned long tmp = 0;
-	  	if (!access_ok(VERIFY_READ, (unsigned *)data, 17*sizeof(long))) {
+	  	if (!access_ok(VERIFY_READ, (unsigned *)data, 
+			       UM_MAX_REG_OFFSET)) {
 			ret = -EIO;
 			break;
 		}
-		for ( i = 0; i < 17*sizeof(long); i += sizeof(long) ) {
+		for ( i = 0; i < UM_MAX_REG_OFFSET; i += sizeof(long) ) {
 			__get_user(tmp, (unsigned long *) data);
 			putreg(child, i, tmp);
 			data += sizeof(long);

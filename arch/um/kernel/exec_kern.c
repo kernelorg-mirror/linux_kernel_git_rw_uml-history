@@ -92,6 +92,7 @@ void start_thread(struct pt_regs * regs, unsigned long eip, unsigned long esp)
 	UM_IP(&current->thread.process_regs) = eip;
 	UM_SP(&current->thread.process_regs) = esp;
 	UM_ELF_ZERO(&current->thread.process_regs) = 0;
+	UM_FIX_EXEC_STACK(esp);
 }
 
 static int execve1(char *file, char **argv, char **env)

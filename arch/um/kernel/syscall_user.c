@@ -80,10 +80,10 @@ int syscall_handler(void *unused)
 	if((result == -ERESTARTNOHAND) || (result == -ERESTARTSYS) || 
 	   (result == -ERESTARTNOINTR))
 		do_signal(NULL, &result, &again);
-	UM_SYSCALL_RET(regs) = result;
+	UM_SET_SYSCALL_RETURN(regs, result);
 	set_repeat_syscall(again);
 	syscall_trace();
-	syscall_record[index].result = UM_SYSCALL_RET(regs);
+	syscall_record[index].result = result;
 	gettimeofday(&syscall_record[index].end, NULL);
 	ret_from_sys_call(NULL);
 	if(have_signals(NULL, 0)) probe_stack(UM_SP(regs));

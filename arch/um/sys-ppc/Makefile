@@ -7,8 +7,10 @@ OBJS = ptrace.o sigcontext.o semaphore.o checksum.o miscthings.o misc.o \
 	ptrace_user.o
 #bitops.o
 
-USER_CFLAGS = $(patsubst -I%,,$(CFLAGS))
-USER_CFLAGS += -I../include -I$(TOPDIR)/include
+EXTRA_CFLAGS = -I../include -I$(TOPDIR)/include
+
+USER_CFLAGS := $(patsubst -I%,,$(CFLAGS))
+USER_CFLAGS := $(patsubst -D__KERNEL__,,$(USER_CFLAGS)) $(EXTRA_CFLAGS)
 
 all: $(OBJ)
 
@@ -17,7 +19,10 @@ $(OBJ): $(OBJS)
 	$(LD) $(LINKFLAGS) --start-group $^ --end-group -o $@
 
 ptrace.o: ptrace.c
-	$(CC) -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
+	$(CC) $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
+
+miscthings.o: miscthings.c
+	$(CC) $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
 
 semaphore.c:
 	rm -f $@
@@ -67,14 +72,17 @@ asm:
 	rm -f $@
 	ln -s $(TOPDIR)/include/asm-ppc $@
 
-checksum.o: checksum.S asm ../kernel/ppc_asm.tmpl
+checksum.o: checksum.S ../kernel/ppc_asm.tmpl
+	rm -f asm
+	ln -s $(TOPDIR)/include/asm-ppc $@
 	$(CC) -I. $(AFLAGS) -D__ASSEMBLY__ -D__UM_PPC__ -c $< -o $*.o
+	rm -f asm
 
-misc.o: misc.S asm ../kernel/ppc_asm.tmpl ppc_asm.h ppc_defs.h
+misc.o: misc.S ../kernel/ppc_asm.tmpl ppc_asm.h ppc_defs.h
+	rm -f asm
+	ln -s $(TOPDIR)/include/asm-ppc asm
 	$(CC) -I. $(AFLAGS) -D__ASSEMBLY__ -D__UM_PPC__ -c $< -o $*.o
-
-sigcontext.o: sigcontext.c
-	$(CC) -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
+	rm -f asm
 
 clean:
 	rm -f $(OBJS)

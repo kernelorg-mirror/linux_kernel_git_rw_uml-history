@@ -32,7 +32,7 @@ extern syscall_handler_t sys_modify_ldt;
 	[ __NR_setfsgid32 ] = sys_setfsgid, \
 	[ __NR_pivot_root ] = sys_pivot_root, \
 	[ __NR_mincore ] = sys_mincore, \
-	[ __NR_madvise ] = sys_madvise
+	[ __NR_madvise ] = sys_madvise,
 
 #define LAST_SYSCALL __NR_madvise
 

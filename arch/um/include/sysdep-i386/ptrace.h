@@ -6,11 +6,14 @@
 #ifndef __SYSDEP_I386_PTRACE_H
 #define __SYSDEP_I386_PTRACE_H
 
+#define UM_MAX_REG (17)
+#define UM_MAX_REG_OFFSET (UM_MAX_REG * sizeof(long))
+
 struct sys_pt_regs {
-  unsigned long regs[17];
+  unsigned long regs[UM_MAX_REG];
 };
 
-#define EMPTY_REGS { { [ 0 ... 16 ] = 0 } }
+#define EMPTY_REGS { { [ 0 ... UM_MAX_REG - 1 ] = 0 } }
 
 #define UM_REG(r, n) ((r)->regs[n])
 
@@ -41,6 +44,10 @@ struct sys_pt_regs {
 #define UM_SYSCALL_ARG4_OFFSET (ESI * sizeof(long))
 #define UM_SYSCALL_ARG5_OFFSET (EDI * sizeof(long))
 #define UM_SYSCALL_ARG6_OFFSET (EBP * sizeof(long))
+
+#define UM_SET_SYSCALL_RETURN(r, result) UM_REG(r, EAX) = (result)
+
+#define UM_FIX_EXEC_STACK(sp) do ; while(0)
 
 #endif
 
