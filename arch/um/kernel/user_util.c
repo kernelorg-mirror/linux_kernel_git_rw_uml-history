@@ -331,8 +331,23 @@ int getmaster(char *line, int raw)
 	return(-1);
 }
 
+struct grantpt_info {
+	int fd;
+	int res;
+	int err;
+};
+
+static void grantpt_cb(void *arg)
+{
+	struct grantpt_info *info = arg;
+
+	info->res = grantpt(info->fd);
+	info->err = errno;
+}
+
 int get_pty(void)
 {
+	struct grantpt_info info;
 	int fd;
 
 	if((fd = open("/dev/ptmx", O_RDWR)) < 0){
@@ -340,8 +355,11 @@ int get_pty(void)
 		       errno);
 		return(-1);
 	}
-	if(grantpt(fd) < 0){
-		printk("get_ptr : Couldn't grant pty - errno = %d\n", errno);
+	info.fd = fd;
+	tracing_cb(grantpt_cb, &info);
+	if(info.res < 0){
+		printk("get_ptr : Couldn't grant pty - errno = %d\n", 
+		       info.err);
 		return(-1);
 	}
 	if(unlockpt(fd) < 0){
@@ -364,11 +382,6 @@ int raw(int fd, int complain)
 		return(-errno);
 	}
 	return(0);
-}
-
-int identity(int n)
-{
-	return(n);
 }
 
 /*
