@@ -122,7 +122,7 @@ static int mcast_open(void *data)
 		       &mreq, sizeof(mreq)) < 0) {
 		printk("mcast_open: IP_ADD_MEMBERSHIP failed, error = %d\n",
 			errno);
-		printk("There appears not to be a multicast-capable network"
+		printk("There appears not to be a multicast-capable network "
 		       "interface on the host.\n");
 		printk("eth0 should be configured in order to use the "
 		       "multicast transport.\n");
