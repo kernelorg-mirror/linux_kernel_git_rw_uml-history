@@ -48,15 +48,18 @@ void start_thread(struct pt_regs * regs, unsigned long eip, unsigned long esp)
   add_kernel_vma(current);
   flush_tlb_mm(current->mm);
   set_signal_handler(SIGSEGV, user_segv_handler);
-  set_sigstack(NULL, SIGUSR2, syscall_handler, 0, 1, -1);
   memset((void *) (esp & PAGE_MASK), 0, (esp & ~PAGE_MASK) - sizeof(void *));
   current->thread.request.op = OP_EXEC;
   current->thread.request.u.exec.ip = eip;
   current->thread.request.u.exec.sp = esp;
 }
 
-void kern_finish_exec(void *task, unsigned long ip, unsigned long sp, int pid)
+void kern_finish_exec(void *t, unsigned long ip, unsigned long sp, int pid)
 {
+  struct task_struct *task;
+
+  task = t;
+  if(task->thread.syscall_stack == NULL) start_syscall(t, pid);
   set_tracing(task, 1);
   finish_exec(pid, ip, sp);
 }
