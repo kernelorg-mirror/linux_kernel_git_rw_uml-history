@@ -45,6 +45,7 @@ static void signal_usr1(int sig)
 struct {
   unsigned long address;
   int is_write;
+  int pid;
 } segfault_record[1024];
 
 int segfault_index = 0;
@@ -180,6 +181,7 @@ static void segv_handler(struct sigcontext_struct *sc)
 {
   nsegfaults++;
   segfault_record[segfault_index].address = sc->cr2;
+  segfault_record[segfault_index].pid = getpid();
   segfault_record[segfault_index++].is_write = sc->err & 2;
   if(segfault_index == 1024) segfault_index = 0;
   segv(sc->cr2, sc->err & 2);
