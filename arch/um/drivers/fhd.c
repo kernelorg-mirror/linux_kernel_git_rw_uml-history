@@ -9,6 +9,7 @@
 #include "asm/uaccess.h"
 #include "user_util.h"
 #include "kern_util.h"
+#include "kern.h"
 
 static int fhd_open(struct inode * inode, struct file * filp);
 static int fhd_release(struct inode * inode, struct file * file);
@@ -27,8 +28,9 @@ static struct {
   char *file;
   int fd;
   int size;
-} fhd_dev[MAX_DEV] = { { "root_fs", -1, 0 }, 
-		       [ 1 ... MAX_DEV - 1 ] = { NULL, -1, -1 } };
+  int openflags;
+} fhd_dev[MAX_DEV] = { { "root_fs", -1, 0, O_RDWR }, 
+		       [ 1 ... MAX_DEV - 1 ] = { NULL, -1, -1, O_RDWR } };
 
 static int blk_sizes[MAX_DEV] = { [ 0 ... MAX_DEV - 1 ] = 512 };
 
@@ -37,6 +39,7 @@ static devfs_handle_t devfs_handle = NULL;
 static int fhd_setup(char *str)
 {
   int n;
+  int openflags = O_RDWR;
 
   n = *str++;
   if(n < '0'){
@@ -48,11 +51,16 @@ static int fhd_setup(char *str)
     printk("fhd_setup : index out of range\n");
     return(1);
   }
+  if (*str == 'r') {
+    openflags = O_RDONLY;
+    str++;
+  }
   if(*str++ != '='){
     printk("fhd_setup : Expected '='\n");
     return(1);
   }
   fhd_dev[n].file = str;
+  fhd_dev[n].openflags = openflags;
   return(1);
 }
 
@@ -73,9 +81,11 @@ int fhd_init(void)
 	blksize_size[MAJOR_NR] = blk_sizes;
 	for(i=0;i<MAX_DEV;i++){
   	        if(fhd_dev[i].file == NULL) continue;
-		if((fhd_dev[i].fd = open_fhd_fs(fhd_dev[i].file)) == -1){
-			  printk("fhd%d: Can't open \"%s\"\n", i, 
+		if((fhd_dev[i].fd = open_fhd_fs(fhd_dev[i].file,
+						fhd_dev[i].openflags)) < 0){
+			  printk("fhd%d: Can't open \"%s\":\n", i, 
 				 fhd_dev[i].file);
+			  printk("%s\n", strerror(-fhd_dev[i].fd));
 		}
 		fhd_dev[i].size = file_size(fhd_dev[i].file);
 		sprintf(name, "%d", i);
@@ -96,8 +106,11 @@ static int fhd_open(struct inode * inode, struct file * filp)
 	target =  DEVICE_NR(inode->i_rdev);
 	if(target > MAX_DEV)
 		return -ENODEV;
-	if(fhd_dev[target].file == NULL)
+	if(fhd_dev[target].fd < 0)
 	        return -ENODEV;
+	if ((filp->f_mode & FMODE_WRITE) && 
+	    (fhd_dev[target].openflags == O_RDONLY))
+	  return -EROFS;
 	return(0);
 }
 
@@ -146,7 +159,7 @@ static void do_fhd_request(request_queue_t * q)
       }
       else if(write_fhd_fs(fhd_dev[dev].fd, CURRENT->buffer, 
 			   nsect << 9) == -1){
-	printk("Error reading in do_fhd_request\n");
+	printk("Error writing in do_fhd_request\n");
 	end_request(0);
       }
       else {
