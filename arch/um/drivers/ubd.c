@@ -16,6 +16,7 @@
 #include "linux/ctype.h"
 #include "linux/capability.h"
 #include "linux/mm.h"
+#include "linux/vmalloc.h"
 #include "asm/segment.h"
 #include "asm/uaccess.h"
 #include "asm/irq.h"
@@ -478,13 +479,17 @@ __initcall(ubd_init);
 static void ubd_close(struct ubd *dev)
 {
 	close_fd(dev->fd);
-	if(dev->cow.file != NULL) close_fd(dev->cow.fd);
+	if(dev->cow.file != NULL) {
+		close_fd(dev->cow.fd);
+		vfree(dev->cow.bitmap);
+		dev->cow.bitmap = NULL;
+	}
 }
 
 static int ubd_open_dev(struct ubd *dev)
 {
 	char *backing_file;
-	int err, len, order, flags, n, bitmap_len;
+	int err, flags, n, bitmap_len;
 
 	dev->fd = open_ubd_file(dev->file, &dev->openflags, &backing_file,
 				&dev->cow.bitmap_offset, &bitmap_len, 
@@ -515,14 +520,8 @@ static int ubd_open_dev(struct ubd *dev)
 	}
 
 	if(dev->cow.file != NULL){
-		len = bitmap_len / PAGE_SIZE;
-		order = 0;
-		while(len){
-			order++;
-			len >>= 1;
-		}
 		err = -ENOMEM;
-		dev->cow.bitmap = (void *) __get_free_pages(GFP_KERNEL, order);
+		dev->cow.bitmap = (void *) vmalloc(bitmap_len);
 		if(dev->cow.bitmap == NULL) goto error;
 
 		err = read_cow_bitmap(dev->fd, dev->cow.bitmap, 
