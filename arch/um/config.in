@@ -19,3 +19,5 @@ define_bool CONFIG_INET y
 define_bool CONFIG_UNIX y
 define_bool CONFIG_UID16 y
 bool 'Symmetric multi-processing support' CONFIG_SMP
+bool '/dev file system support (EXPERIMENTAL)' CONFIG_DEVFS_FS
+dep_bool '  Debug devfs' CONFIG_DEVFS_DEBUG $CONFIG_DEVFS_FS
