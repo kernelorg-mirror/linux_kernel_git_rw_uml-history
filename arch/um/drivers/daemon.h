@@ -5,7 +5,7 @@
 
 #include "net_user.h"
 
-#define SWITCH_VERSION 2
+#define SWITCH_VERSION 3
 
 struct daemon_data {
 	char *sock_type;
@@ -13,6 +13,8 @@ struct daemon_data {
 	void *ctl_addr;
 	void *data_addr;
 	void *local_addr;
+ 	unsigned char hwaddr[ETH_ADDR_LEN];
+ 	int hw_setup;
 	int fd;
 	int control;
 	void *dev;

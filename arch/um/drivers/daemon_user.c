@@ -22,15 +22,10 @@ enum request_type { REQ_NEW_CONTROL };
 
 #define SWITCH_MAGIC 0xfeedface
 
-struct request_v2 {
+struct request_v3 {
 	unsigned long magic;
 	int version;
 	enum request_type type;
-	struct sockaddr_un sock;
-};
-
-struct reply_v2 {
-	unsigned char mac[ETH_ADDR_LEN];
 	struct sockaddr_un sock;
 };
 
@@ -53,8 +48,7 @@ static int connect_to_switch(struct daemon_data *pri)
 	struct sockaddr_un *ctl_addr = pri->ctl_addr;
 	struct sockaddr_un *local_addr = pri->local_addr;
 	struct sockaddr_un *sun;
-	struct request_v2 req;
-	struct reply_v2 reply;
+	struct request_v3 req;
 	int fd, n, err;
 
 	if((pri->control = socket(AF_UNIX, SOCK_STREAM, 0)) < 0){
@@ -103,18 +97,15 @@ static int connect_to_switch(struct daemon_data *pri)
 		goto out;		
 	}
 
-	n = read(pri->control, &reply, sizeof(reply));
-	if(n != sizeof(reply)){
+	n = read(pri->control, sun, sizeof(*sun));
+	if(n != sizeof(*sun)){
 		printk("daemon_open : read of data socket returned %d, "
 		       "errno = %d\n", n, errno);
 		err = -ENOTCONN;
 		goto out_close;		
 	}
 
-	*sun = reply.sock;
-	set_ether_mac(pri->dev, reply.mac);
 	pri->data_addr = sun;
-
 	return(fd);
 
  out_close:
@@ -153,7 +144,18 @@ static void daemon_user_init(void *data, void *dev)
 static int daemon_open(void *data)
 {
 	struct daemon_data *pri = data;
+	char addr[sizeof("255.255.255.255\0")];
 
+ 	if(!pri->hw_setup){
+ 		pri->hwaddr[0] = 0xfe;
+ 		pri->hwaddr[1] = 0xfd;
+ 		pri->hwaddr[2] = 0x0;
+ 		pri->hwaddr[3] = 0x0;
+ 		pri->hwaddr[4] = 0x0;
+ 		pri->hwaddr[5] = 0x0;
+ 		dev_ip_addr(pri->dev, addr, &pri->hwaddr[2]);
+ 		set_ether_mac(pri->dev, pri->hwaddr);
+ 	}
 	return(pri->fd);
 }
 
