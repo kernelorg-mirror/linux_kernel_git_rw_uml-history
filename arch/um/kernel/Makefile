@@ -1,6 +1,6 @@
 OBJ = um.o
 
-OBJS = process.o current.o exec_kern.o exec_user.o init_task.o irq.o \
+OBJS = process.o exec_kern.o exec_user.o init_task.o irq.o \
 	irq_user.o mem.o mem_user.o ptrace.o reboot.o resource.o \
 	setup.o signal_user.o smp.o syscall_kern.o syscall_user.o \
 	sysrq.o sys_call_table.o time.o time_kern.o tlb.o trap_kern.o \
