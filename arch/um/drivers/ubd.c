@@ -11,6 +11,7 @@
 #include "linux/init.h"
 #include "linux/devfs_fs_kernel.h"
 #include "linux/cdrom.h"
+#include <linux/proc_fs.h>
 #include "asm/segment.h"
 #include "asm/uaccess.h"
 #include "asm/irq.h"
@@ -80,6 +81,60 @@ static struct hd_driveid ubd_id = {
 	heads:		128,
 	sectors:	32,
 };
+
+static int fake_ide = 0;
+static struct proc_dir_entry *proc_ide_root = NULL;
+static struct proc_dir_entry *proc_ide = NULL;
+
+static void make_proc_ide(void)
+{
+	proc_ide_root = proc_mkdir("ide", 0);
+	proc_ide = proc_mkdir("ide0", proc_ide_root);
+}
+
+static int proc_ide_read_media(char *page, char **start, off_t off, int count,
+			       int *eof, void *data)
+{
+	int len;
+
+	strcpy(page, "disk\n");
+	len = strlen("disk\n");
+	len -= off;
+	if (len < count){
+		*eof = 1;
+		if (len <= 0) return 0;
+	}
+	else len = count;
+	*start = page + off;
+	return len;
+	
+}
+
+static void make_ide_entries(char *dev_name)
+{
+	struct proc_dir_entry *dir, *ent;
+	char name[64];
+
+	if(!fake_ide) return;
+	if(proc_ide_root == NULL) make_proc_ide();
+	dir = proc_mkdir(dev_name, proc_ide);
+	ent = create_proc_entry("media", S_IFREG|S_IRUGO, dir);
+	if(!ent) return;
+	ent->nlink = 1;
+	ent->data = NULL;
+	ent->read_proc = proc_ide_read_media;
+	ent->write_proc = NULL;
+	sprintf(name,"ide0/%s", dev_name);
+	proc_symlink(dev_name, proc_ide_root, name);
+}
+
+static int fake_ide_setup(char *str)
+{
+	fake_ide = 1;
+	return(1);
+}
+
+__setup("fake_ide", fake_ide_setup);
 
 static int ubd_setup(char *str)
 {
@@ -178,7 +233,7 @@ int ubd_init(void)
 {
 	unsigned long stack;
         int i, err;
-	char name[6];
+	char name[6], dev_name[sizeof("ubd0x")];
 	devfs_handle_t devfs_handle;
 
 	devfs_handle = devfs_mk_dir (NULL, "ubd", NULL);
@@ -219,6 +274,14 @@ int ubd_init(void)
 					S_IFBLK | S_IRUSR | S_IWUSR | S_IRGRP |
 					S_IWGRP, &ubd_blops, NULL);
 		}
+		if(!strcmp(ubd_gendisk.major_name, "ubd")){
+			sprintf(dev_name, "%s%d", ubd_gendisk.major_name, i);
+		}
+		else {
+			sprintf(dev_name, "%s%c", ubd_gendisk.major_name, 
+				i + 'a');
+		}
+		make_ide_entries(dev_name);
 	}
 	stack = alloc_stack();
 	if(start_io_thread(stack + PAGE_SIZE - sizeof(void *), 
