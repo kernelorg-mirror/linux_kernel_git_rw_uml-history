@@ -1,3 +1,8 @@
+/* 
+ * Copyright (C) 2000 Jeff Dike (jdike@karaya.com)
+ * Licensed under the GPL
+ */
+
 #include "linux/stddef.h"
 #include "linux/sys.h"
 #include "linux/sched.h"
@@ -16,24 +21,24 @@
 
 int deliver_signals(void *t, int altstack)
 {
-  struct task_struct *task;
-  unsigned long handler;
-  int signal;
+	struct task_struct *task;
+	unsigned long handler;
+	int signal;
 
-  task = t;
-  if(task->thread.npending == 0) panic("No signals in deliver_signals");
-  if(altstack != (task->thread.signal.sp != 0)) return(0);
-  signal = task->thread.signal.signal;
-  handler = task->thread.signal.handler;
-  task->thread.npending = 0;
-  if(handler == 0) panic("NULL signal handler");
-  signal_handler(task, handler, signal);
-  sigdelsetmask(&task->thread.saved_sigs, ~_BLOCKABLE);
-  spin_lock_irq(&task->sigmask_lock);
-  task->blocked = task->thread.saved_sigs;
-  recalc_sigpending(task);
-  spin_unlock_irq(&task->sigmask_lock);  
-  return(1);
+	task = t;
+	if(task->thread.npending == 0) panic("No signals in deliver_signals");
+	if(altstack != (task->thread.signal.sp != 0)) return(0);
+	signal = task->thread.signal.signal;
+	handler = task->thread.signal.handler;
+	task->thread.npending = 0;
+	if(handler == 0) panic("NULL signal handler");
+	signal_handler(task, handler, signal);
+	sigdelsetmask(&task->thread.saved_sigs, ~_BLOCKABLE);
+	spin_lock_irq(&task->sigmask_lock);
+	task->blocked = task->thread.saved_sigs;
+	recalc_sigpending(task);
+	spin_unlock_irq(&task->sigmask_lock);  
+	return(1);
 }
 
 /*
@@ -49,19 +54,19 @@ static int handle_signal(struct task_struct *task, unsigned long signr,
 
         if((error != NULL) && (*error != 0)){
 		switch (*error) {
-			case -ERESTARTNOHAND:
-			        *error = -EINTR;
-				break;
+		case -ERESTARTNOHAND:
+			*error = -EINTR;
+			break;
 
-			case -ERESTARTSYS:
-				if (!(ka->sa.sa_flags & SA_RESTART)) {
-				        *error = -EINTR;
-					break;
-				}
+		case -ERESTARTSYS:
+			if (!(ka->sa.sa_flags & SA_RESTART)) {
+				*error = -EINTR;
+				break;
+			}
 			/* fallthrough */
-			case -ERESTARTNOINTR:
-			        ret = 1;
-			        break;
+		case -ERESTARTNOINTR:
+			ret = 1;
+			break;
 		}
 	}
 	handler = ka->sa.sa_handler;
@@ -85,7 +90,7 @@ static int handle_signal(struct task_struct *task, unsigned long signr,
 	if (ka->sa.sa_flags & SA_ONSTACK) {
 		if (! on_sig_stack(UM_SP(&current->thread.process_regs)))
 			task->thread.signal.sp = 
-			  current->sas_ss_sp + current->sas_ss_size;
+				current->sas_ss_sp + current->sas_ss_size;
 	}
 
 	task->thread.signal.handler = (unsigned long) handler;
@@ -203,7 +208,7 @@ int do_signal(void *t, sigset_t *oldset, unsigned long *error, int *again_out)
 				if (task->binfmt
 				    && task->binfmt->core_dump
 				    && task->binfmt->core_dump(signr, NULL, 
-								  NULL))
+							       NULL))
 					exit_code |= 0x80;
 				unlock_kernel();
 				/* FALLTHRU */
@@ -275,3 +280,14 @@ sys_rt_sigsuspend(sigset_t *unewset, size_t sigsetsize)
 			return -EINTR;
 	}
 }
+
+/*
+ * Overrides for Emacs so that we follow Linus's tabbing style.
+ * Emacs will notice this stuff at the end of the file and automatically
+ * adjust the settings for this buffer only.  This must remain at the end
+ * of the file.
+ * ---------------------------------------------------------------------------
+ * Local variables:
+ * c-file-style: "linux"
+ * End:
+ */

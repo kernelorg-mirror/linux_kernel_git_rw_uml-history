@@ -1,3 +1,8 @@
+/* 
+ * Copyright (C) 2000 Jeff Dike (jdike@karaya.com)
+ * Licensed under the GPL
+ */
+
 #include <stdio.h>
 #include <unistd.h>
 #include <sys/time.h>
@@ -14,91 +19,102 @@ static struct itimerval profile_interval;
 
 void get_profile_timer(void)
 {
-  getitimer(ITIMER_PROF, &profile_interval);
+	getitimer(ITIMER_PROF, &profile_interval);
 }
 
 static void set_interval(int timer_type)
 {
-  struct itimerval interval;
+	struct itimerval interval;
 
-  interval.it_interval.tv_sec = 0;
-  interval.it_interval.tv_usec = 1000000/hz();
-  interval.it_value.tv_sec = 0;
-  interval.it_value.tv_usec = 1000000/hz();
-  if(setitimer(timer_type, &interval, NULL) == -1)
-    panic("setitimer failed - errno = %d\n", errno);
+	interval.it_interval.tv_sec = 0;
+	interval.it_interval.tv_usec = 1000000/hz();
+	interval.it_value.tv_sec = 0;
+	interval.it_value.tv_usec = 1000000/hz();
+	if(setitimer(timer_type, &interval, NULL) == -1)
+		panic("setitimer failed - errno = %d\n", errno);
 }
 
 void idle_timer(void)
 {
-  if(signal(SIGVTALRM, SIG_IGN) == SIG_ERR)
-    panic("Couldn't unset SIGVTALRM handler");
-  if(signal(SIGALRM, timer_handler) == SIG_ERR)
-    panic("Couldn't set SIGALRM handler");
-  set_interval(ITIMER_REAL);
+	if(signal(SIGVTALRM, SIG_IGN) == SIG_ERR)
+		panic("Couldn't unset SIGVTALRM handler");
+	if(signal(SIGALRM, timer_handler) == SIG_ERR)
+		panic("Couldn't set SIGALRM handler");
+	set_interval(ITIMER_REAL);
 }
 
 void time_init(void)
 {
-  if(signal(SIGVTALRM, timer_handler) == SIG_ERR)
-    panic("Couldn't set SIGVTALRM handler");
-  set_interval(ITIMER_VIRTUAL);
+	if(signal(SIGVTALRM, timer_handler) == SIG_ERR)
+		panic("Couldn't set SIGVTALRM handler");
+	set_interval(ITIMER_VIRTUAL);
 }
 
 void set_timers(void)
 {
-  __sighandler_t handler;
-  struct sigaction action;
+	__sighandler_t handler;
+	struct sigaction action;
 
-  set_interval(ITIMER_VIRTUAL);
-  handler = signal(SIGPROF, SIG_DFL);
-  action.sa_handler = handler;
-  sigemptyset(&action.sa_mask);
-  action.sa_flags = SA_RESTART;
-  action.sa_restorer = NULL;
-  if(sigaction(SIGPROF, &action, NULL) < 0)
-    panic("sigaction failed");
-  if(setitimer(ITIMER_PROF, &profile_interval, NULL) == -1)
-    panic("setitimer ITIMER_PROF failed - errno = %d\n", errno);
+	set_interval(ITIMER_VIRTUAL);
+	handler = signal(SIGPROF, SIG_DFL);
+	action.sa_handler = handler;
+	sigemptyset(&action.sa_mask);
+	action.sa_flags = SA_RESTART;
+	action.sa_restorer = NULL;
+	if(sigaction(SIGPROF, &action, NULL) < 0)
+		panic("sigaction failed");
+	if(setitimer(ITIMER_PROF, &profile_interval, NULL) == -1)
+		panic("setitimer ITIMER_PROF failed - errno = %d\n", errno);
 }
 
 extern unsigned long loops_per_sec;
 
 void __delay(unsigned long time)
 {
-  int i;
+	int i;
 
-  for(i=0;i<loops_per_sec;i++) ;
+	for(i=0;i<loops_per_sec;i++) ;
 }
 
 extern void __udelay(unsigned long usecs)
 {
-  int i, n;
+	int i, n;
 
-  n = loops_per_sec/1000000;
-  for(i=0;i<n;i++) ;
+	n = loops_per_sec/1000000;
+	for(i=0;i<n;i++) ;
 }
 
 extern void __const_udelay(unsigned long usecs)
 {
-  int i, n;
+	int i, n;
 
-  n = loops_per_sec/1000000;
-  for(i=0;i<n;i++) ;
+	n = loops_per_sec/1000000;
+	for(i=0;i<n;i++) ;
 }
 
 struct timeval local_offset = { 0, 0 };
 
 void do_gettimeofday(struct timeval *tv)
 {
-  gettimeofday(tv, NULL);
-  timeradd(tv, &local_offset, tv);
+	gettimeofday(tv, NULL);
+	timeradd(tv, &local_offset, tv);
 }
 
 void do_settimeofday(struct timeval *tv)
 {
-  struct timeval now;
+	struct timeval now;
 
-  gettimeofday(&now, NULL);
-  timersub(tv, &now, &local_offset);
+	gettimeofday(&now, NULL);
+	timersub(tv, &now, &local_offset);
 }
+
+/*
+ * Overrides for Emacs so that we follow Linus's tabbing style.
+ * Emacs will notice this stuff at the end of the file and automatically
+ * adjust the settings for this buffer only.  This must remain at the end
+ * of the file.
+ * ---------------------------------------------------------------------------
+ * Local variables:
+ * c-file-style: "linux"
+ * End:
+ */

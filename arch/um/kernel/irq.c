@@ -1,3 +1,8 @@
+/* 
+ * Copyright (C) 2000 Jeff Dike (jdike@karaya.com)
+ * Licensed under the GPL
+ */
+
 #include "linux/stddef.h"
 #include "asm/ptrace.h"
 #include "linux/cache.h"
@@ -81,12 +86,12 @@ int request_irq(unsigned int irq,
 		
 unsigned long probe_irq_on(void)
 {
-  return(1);
+	return(1);
 }
 
 int probe_irq_off(unsigned long n)
 {
-  return(1);
+	return(1);
 }
 
 void init_irq_proc (void)
@@ -95,5 +100,16 @@ void init_irq_proc (void)
 
 void free_irq(unsigned int irq, void *dev_id)
 {
-  panic("free_irq");
+	panic("free_irq");
 }
+
+/*
+ * Overrides for Emacs so that we follow Linus's tabbing style.
+ * Emacs will notice this stuff at the end of the file and automatically
+ * adjust the settings for this buffer only.  This must remain at the end
+ * of the file.
+ * ---------------------------------------------------------------------------
+ * Local variables:
+ * c-file-style: "linux"
+ * End:
+ */

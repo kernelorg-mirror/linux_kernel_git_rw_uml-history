@@ -1,3 +1,8 @@
+/* 
+ * Copyright (C) 2000 Jeff Dike (jdike@karaya.com)
+ * Licensed under the GPL
+ */
+
 #include <unistd.h>
 #include <stdio.h> 
 #include <stdlib.h>
@@ -11,47 +16,47 @@ unsigned long stacksizelim;
 
 int main(int argc, char **argv, char **envp)
 {
-  struct termios tt;
-  struct rlimit lim;
-  int ret, i, n;
-  char **new_argv;
+	struct termios tt;
+	struct rlimit lim;
+	int ret, i, n;
+	char **new_argv;
 
-  n = 0;
-  for(i=1;i<argc;i++) n += strlen(argv[i]);
-  if(n < 128){
-    new_argv = malloc((argc + 2) * sizeof(char *));
-    for(i=0;i<argc;i++) new_argv[i] = argv[i];
-    new_argv[argc] = padding;
-    new_argv[argc + 1] = NULL;
-    execve(new_argv[0], new_argv, envp);
-    perror("Failed to exec with padded args");
-    exit(1);
-  }
-  if(getrlimit(RLIMIT_STACK, &lim) < 0){
-    perror("getrlimit");
-    exit(1);
-  }
-  if((lim.rlim_cur == RLIM_INFINITY) || (lim.rlim_cur > 256 * 1024 * 1024)){
-    lim.rlim_cur = 8 * 1024 * 1024;
-    if(setrlimit(RLIMIT_STACK, &lim) < 0){
-      perror("setrlimit");
-      exit(1);
-    }
-  }
-  stacksizelim = lim.rlim_cur;
-  get_profile_timer();
-  tcgetattr(0, &tt);
-  ret = 0;
-  if(linux_main(argc, argv)){
-    printf("\n");
-    tcsetattr(0, TCSADRAIN, &tt);
-    execve(argv[0], argv, envp);
-    perror("Failed to exec kernel");
-    ret = 1;
-  }
-  tcsetattr(0, TCSADRAIN, &tt);
-  printf("\n");
-  return(ret);
+	n = 0;
+	for(i=1;i<argc;i++) n += strlen(argv[i]);
+	if(n < 128){
+		new_argv = malloc((argc + 2) * sizeof(char *));
+		for(i=0;i<argc;i++) new_argv[i] = argv[i];
+		new_argv[argc] = padding;
+		new_argv[argc + 1] = NULL;
+		execve(new_argv[0], new_argv, envp);
+		perror("Failed to exec with padded args");
+		exit(1);
+	}
+	if(getrlimit(RLIMIT_STACK, &lim) < 0){
+		perror("getrlimit");
+		exit(1);
+	}
+	if((lim.rlim_cur == RLIM_INFINITY) || (lim.rlim_cur > 256 * 1024 * 1024)){
+		lim.rlim_cur = 8 * 1024 * 1024;
+		if(setrlimit(RLIMIT_STACK, &lim) < 0){
+			perror("setrlimit");
+			exit(1);
+		}
+	}
+	stacksizelim = lim.rlim_cur;
+	get_profile_timer();
+	tcgetattr(0, &tt);
+	ret = 0;
+	if(linux_main(argc, argv)){
+		printf("\n");
+		tcsetattr(0, TCSADRAIN, &tt);
+		execve(argv[0], argv, envp);
+		perror("Failed to exec kernel");
+		ret = 1;
+	}
+	tcsetattr(0, TCSADRAIN, &tt);
+	printf("\n");
+	return(ret);
 }
 
 #ifdef PROFILING
@@ -60,7 +65,18 @@ extern void __real___monstartup (unsigned long, unsigned long);
 
 void __wrap___monstartup (unsigned long lowpc, unsigned long highpc)
 {
-  block_shlib_mem();
-  __real___monstartup(lowpc, highpc);
+	block_shlib_mem();
+	__real___monstartup(lowpc, highpc);
 }
 #endif
+
+/*
+ * Overrides for Emacs so that we follow Linus's tabbing style.
+ * Emacs will notice this stuff at the end of the file and automatically
+ * adjust the settings for this buffer only.  This must remain at the end
+ * of the file.
+ * ---------------------------------------------------------------------------
+ * Local variables:
+ * c-file-style: "linux"
+ * End:
+ */

@@ -1,3 +1,8 @@
+/* 
+ * Copyright (C) 2000 Jeff Dike (jdike@karaya.com)
+ * Licensed under the GPL
+ */
+
 #include "linux/sched.h"
 #include "linux/mm.h"
 #include "linux/errno.h"
@@ -39,13 +44,13 @@ int sys_ptrace(long request, long pid, long addr, long data)
 		if (child == current)
 			goto out_tsk;
 		if ((!child->dumpable ||
-		    (current->uid != child->euid) ||
-		    (current->uid != child->suid) ||
-		    (current->uid != child->uid) ||
-	 	    (current->gid != child->egid) ||
-	 	    (current->gid != child->sgid) ||
-	 	    (!cap_issubset(child->cap_permitted, current->cap_permitted)) ||
-	 	    (current->gid != child->gid)) && !capable(CAP_SYS_PTRACE))
+		     (current->uid != child->euid) ||
+		     (current->uid != child->suid) ||
+		     (current->uid != child->uid) ||
+		     (current->gid != child->egid) ||
+		     (current->gid != child->sgid) ||
+		     (!cap_issubset(child->cap_permitted, current->cap_permitted)) ||
+		     (current->gid != child->gid)) && !capable(CAP_SYS_PTRACE))
 			goto out_tsk;
 		/* the same process cannot be attached many times */
 		if (child->flags & PF_PTRACED)
@@ -74,7 +79,7 @@ int sys_ptrace(long request, long pid, long addr, long data)
 	if (child->p_pptr != current)
 		goto out_tsk;
 	switch (request) {
-	/* when I and D space are separate, these will need to be fixed. */
+		/* when I and D space are separate, these will need to be fixed. */
 	case PTRACE_PEEKTEXT: /* read word at location addr. */ 
 	case PTRACE_PEEKDATA: {
 		unsigned long tmp;
@@ -217,9 +222,9 @@ int sys_ptrace(long request, long pid, long addr, long data)
 		ret = -EIO;
 		break;
 	}
-out_tsk:
+ out_tsk:
 	free_task_struct(child);
-out:
+ out:
 	unlock_kernel();
 	return ret;
 }
@@ -227,7 +232,7 @@ out:
 void syscall_trace(void)
 {
 	if ((current->flags & (PF_PTRACED|PF_TRACESYS))
-			!= (PF_PTRACED|PF_TRACESYS))
+	    != (PF_PTRACED|PF_TRACESYS))
 		return;
 	current->exit_code = SIGTRAP;
 	current->state = TASK_STOPPED;
@@ -243,3 +248,14 @@ void syscall_trace(void)
 		current->exit_code = 0;
 	}
 }
+
+/*
+ * Overrides for Emacs so that we follow Linus's tabbing style.
+ * Emacs will notice this stuff at the end of the file and automatically
+ * adjust the settings for this buffer only.  This must remain at the end
+ * of the file.
+ * ---------------------------------------------------------------------------
+ * Local variables:
+ * c-file-style: "linux"
+ * End:
+ */

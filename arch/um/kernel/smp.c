@@ -1,3 +1,8 @@
+/* 
+ * Copyright (C) 2000 Jeff Dike (jdike@karaya.com)
+ * Licensed under the GPL
+ */
+
 #include "linux/sched.h"
 #include "linux/threads.h"
 #include "asm/smp.h"
@@ -37,7 +42,7 @@ int num_reschedules_sent = 0;
 
 void smp_send_reschedule(int cpu)
 {
-  num_reschedules_sent++;
+	num_reschedules_sent++;
 }
 
 static void show(char * str)
@@ -77,7 +82,7 @@ void synchronize_bh(void)
 
 void smp_send_stop(void)
 {
-  printk("Stopping all CPUs\n");
+	printk("Stopping all CPUs\n");
 }
 
 void smp_commence(void)
@@ -86,20 +91,20 @@ void smp_commence(void)
 
 void smp_boot_cpus(void)
 {
-  if(ncpus < 1){
-    printk("ncpus set to 1\n");
-    ncpus = 1;
-  }
-  else if(ncpus > NR_CPUS){
-    printk("ncpus can't be greater than NR_CPUS, set to %d\n", NR_CPUS);
-    ncpus = NR_CPUS;
-  }
+	if(ncpus < 1){
+		printk("ncpus set to 1\n");
+		ncpus = 1;
+	}
+	else if(ncpus > NR_CPUS){
+		printk("ncpus can't be greater than NR_CPUS, set to %d\n", NR_CPUS);
+		ncpus = NR_CPUS;
+	}
 }
 
 int setup_profiling_timer(unsigned int multiplier)
 {
-  printk("setup_profiling_timer\n");
-  return(0);
+	printk("setup_profiling_timer\n");
+	return(0);
 }
 
 #endif
@@ -108,18 +113,29 @@ int inited_cpus = 1;
 
 int pid_to_processor_id(int pid)
 {
-  int i;
+	int i;
 
-  for(i=0;i<inited_cpus;i++){
-    if(cpu_tasks[i].pid == pid) return(i);
-  }
-  panic("hard_smp_processor failed");
-  return(-1);
+	for(i=0;i<inited_cpus;i++){
+		if(cpu_tasks[i].pid == pid) return(i);
+	}
+	panic("hard_smp_processor failed");
+	return(-1);
 }
 
 #ifdef __SMP__
 int hard_smp_processor_id(void)
 {
-  return(pid_to_processor_id(getpid()));
+	return(pid_to_processor_id(getpid()));
 }
 #endif
+
+/*
+ * Overrides for Emacs so that we follow Linus's tabbing style.
+ * Emacs will notice this stuff at the end of the file and automatically
+ * adjust the settings for this buffer only.  This must remain at the end
+ * of the file.
+ * ---------------------------------------------------------------------------
+ * Local variables:
+ * c-file-style: "linux"
+ * End:
+ */
