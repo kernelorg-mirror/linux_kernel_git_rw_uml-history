@@ -14,6 +14,7 @@ extern int write(int, const char *, int);
 #endif
 
 extern int ncpus;
+extern char *linux_prog;
 
 typedef long syscall_handler_t(int, int, int, int, int, int);
 extern syscall_handler_t *sys_call_table[];

@@ -16,6 +16,8 @@ char padding[256] = { [ 0 ... 127 ] = ' ', '\0' };
 
 unsigned long stacksizelim;
 
+char *linux_prog;
+
 #define PGD_BOUND (4 * 1024 * 1024)
 #define STACKSIZE (8 * 1024 * 1024)
 
@@ -37,6 +39,7 @@ int main(int argc, char **argv, char **envp)
 		perror("Failed to exec with padded args");
 		exit(1);
 	}
+	linux_prog = argv[0];
 	block_shlib_mem();
 	if(getrlimit(RLIMIT_STACK, &lim) < 0){
 		perror("getrlimit");

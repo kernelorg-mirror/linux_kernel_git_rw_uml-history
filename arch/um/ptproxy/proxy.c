@@ -199,7 +199,7 @@ void child_proxy(pid_t pid, int status)
 	}
 }
 
-int start_debugger(int *xterm_pid, int startup, int stop)
+int start_debugger(char *prog, int *xterm_pid, int startup, int stop)
 {
 	int master, slave, child;
 	char dev[] = "/dev/ptyXX";
