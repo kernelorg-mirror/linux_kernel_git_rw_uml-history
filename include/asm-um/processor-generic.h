@@ -11,9 +11,9 @@ struct pt_regs;
 struct task_struct;
 
 #include "linux/config.h"
+#include "linux/signal.h"
 #include "asm/segment.h"
 #include "asm/ptrace.h"
-#include "asm/arch/signal.h"
 
 struct mm_struct;
 
@@ -21,7 +21,6 @@ struct mm_struct;
 
 #define SIGNAL_NONE 0
 #define SIGNAL_PENDING 1
-#define SIGNAL_HANDLING 2
 
 struct thread_struct {
 	int extern_pid;
@@ -31,16 +30,13 @@ struct thread_struct {
 	struct {
 		int state;
 		int signal;
-		unsigned long sp;
 		unsigned long handler;
 	} signal;
-	sigset_t saved_sigs;
+	struct signal_context *signal_context;
 	int nsyscalls;
 	struct sys_pt_regs process_regs;
 	struct sys_pt_regs syscall_regs;
 	struct sys_pt_regs altstack_regs;
-	void *altstack;
-	int altstack_size;
 	unsigned long cr2;
 	int err;
 	int repeat_syscall;
@@ -90,16 +86,12 @@ struct thread_struct {
 	signal: { \
                 state:	SIGNAL_NONE, \
 		signal: 0, \
-		sp:	0, \
 		handler:0 \
 	}, \
-        saved_sigs:     { { 0 } }, \
 	nsyscalls:	0, \
         process_regs:   EMPTY_REGS, \
 	syscall_regs:	EMPTY_REGS, \
 	altstack_regs:	EMPTY_REGS, \
-	altstack:	NULL, \
-	altstack_size:	0, \
 	cr2:		0, \
 	err:		0, \
 	repeat_syscall:	0, \

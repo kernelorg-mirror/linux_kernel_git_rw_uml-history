@@ -6,11 +6,12 @@
 #ifndef __SIGNAL_KERN_H__
 #define __SIGNAL_KERN_H__
 
-extern struct sys_pt_regs *altstack_state(void *t, void **stack_out,
-					  int *size_out);
+#include "sysdep/ptrace.h"
+
+extern void signal_deliverer(int sig);
+extern struct sys_pt_regs *signal_state(void *t);
 extern int probe_stack(unsigned long sp, int delta);
-extern void handling_signal(void *t);
-extern int have_signals(void *t, int altstack);
+extern int have_signals(void *t);
 
 #endif
 

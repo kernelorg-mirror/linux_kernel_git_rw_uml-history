@@ -88,9 +88,7 @@ extern void set_cmdline(char *cmd);
 extern void continue_fork(void *task, int pid, struct sys_pt_regs *regs);
 extern void input_cb(void (*proc)(void *), void *arg, int arg_len);
 extern void setup_input(void);
-extern int exit_kernel(int pid, void *task, int *signal_out);
-extern void alt_stack_handler(int);
-extern void process_stack_handler(int sig);
+extern int exit_kernel(int pid, void *task);
 extern int get_pty(void);
 extern void save_signal_state(int *sig_ptr);
 extern void fill_in_sigcontext(void *sc, struct sys_pt_regs *regs,

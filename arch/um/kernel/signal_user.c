@@ -15,6 +15,7 @@
 #include "kern_util.h"
 #include "user.h"
 #include "signal_user.h"
+#include "signal_kern.h"
 #include "sysdep/sigcontext.h"
 
 extern int timer_on;
@@ -28,7 +29,7 @@ struct sys_pt_regs signal_regs_mask;
 static int setup_signal_tramp(void *stack)
 {
 	set_sigstack(stack, page_size());
-	set_handler(SIGUSR1, alt_stack_handler, SA_ONSTACK, -1);
+	set_handler(SIGUSR1, signal_deliverer, SA_ONSTACK, -1);
 	usr1_pid(getpid());
 }
 
@@ -67,36 +68,32 @@ void setup_signal_stack(void)
 	}	
 }
 
-void *setup_altstack(unsigned long stack, int stack_size, int *size_out, 
-		     struct sys_pt_regs *regs_out)
+void setup_stack(unsigned long stack_top, struct sys_pt_regs *regs_out)
 {
-	char *new;
+	char *frame;
 	unsigned long val;
 	int i, n;
 
-	if((new = um_kmalloc(signal_stack_size)) == NULL)
-		return(NULL);
-	*size_out = signal_stack_size;
 	n = sizeof(signal_regs.regs)/sizeof(signal_regs.regs[0]);
 	for(i = 0; i < n; i++){
 		regs_out->regs[i] = signal_regs.regs[i];
 		if(signal_regs_mask.regs[i]) 
-			regs_out->regs[i] += stack + stack_size;
+			regs_out->regs[i] += stack_top;
 	}
+
+	frame = (char *) (stack_top - signal_stack_size);
 	for(i = 0; i < signal_stack_size;){
 		if(signal_stack_mask[i] == 0){
-			new[i] = signal_stack[i];
+			frame[i] = signal_stack[i];
 			i++;
 		}
 		else {
 			val = *((unsigned long *) &signal_stack[i]);
-			val += stack + stack_size;
-			*((unsigned long *) &new[i]) = val;
+			val += stack_top;
+			*((unsigned long *) &frame[i]) = val;
 			i += sizeof(unsigned long);
 		}
 	}
-	
-	return(new);
 }
 
 void set_sigstack(void *sig_stack, int size)

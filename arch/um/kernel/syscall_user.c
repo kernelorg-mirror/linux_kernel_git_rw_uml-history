@@ -5,7 +5,6 @@
 
 /* XXX FIXME : Ensure that SIGIO and SIGVTALRM can't happen immediately
  * after setting up syscall stack
- * SIGIO and SIGVTALRM should block SIGUSR2
  * block SIGVTALRM in any code that's under wait_for_stop
  */
 
@@ -44,17 +43,6 @@ struct {
 
 int syscall_index = 0;
 
-void process_stack_handler(int sig)
-{
-	signal_deliverer();
-}
-
-void alt_stack_handler(int unused)
-{
-	kill(getpid(), SIGSTOP);
-	signal_deliverer();
-}
-
 extern int timer_ready;
 extern int signal_frame_size;
 
@@ -90,7 +78,7 @@ int syscall_handler(void *unused)
 	syscall_record[index].result = result;
 	gettimeofday(&syscall_record[index].end, NULL);
 	ret_from_sys_call(NULL);
-	if(have_signals(NULL, 0)) probe_stack(UM_SP(regs), signal_frame_size);
+
 	/* XXX 
 	 * This is a race, set_user_thread has to be called with signals off
 	 */
@@ -99,15 +87,13 @@ int syscall_handler(void *unused)
 	return(0);
 }
 
-int exit_kernel(int pid, void *task, int *signal_out)
+int exit_kernel(int pid, void *task)
 {
 	void *stack;
 	struct sys_pt_regs *regs;
-	unsigned long sp;
 	int tracing, again, n, restore;
 
 	tracing = 1;
-	*signal_out = 0;
 	again = get_repeat_syscall(task);
 	set_repeat_syscall(0);
 	restore = get_restore_regs(task);
@@ -116,19 +102,11 @@ int exit_kernel(int pid, void *task, int *signal_out)
 		if(ptrace_setregs(pid, regs) < 0)
 			tracer_panic("Couldn't restore registers");
 	}
-	if(have_signals(task, 0)){
-		handling_signal(task);
+	if(have_signals(task)){
 		if(!restore) ptrace_getregs(pid, regs);
-		*signal_out = SIGUSR2;
-	}
-	else if(have_signals(task, 1)){
-		handling_signal(task);
-		if(!restore) ptrace_getregs(pid, regs);
-		regs = altstack_state(task, &stack, &n);
+		regs = signal_state(task);
 		if(ptrace_setregs(pid, regs) < 0)
 			panic("Couldn't set alternate stack state");
-		sp = um_virt_to_phys(task, UM_SP(regs));
-		memcpy((void *) sp, stack, n);
 	}
 	else if(again){
 		regs = syscall_state(task, &stack, &n);
@@ -163,8 +141,6 @@ int do_syscall(void *task, int pid)
 	if(syscall == __NR_sigreturn){
 		set_sigreturn_syscall(UM_SYSCALL_NR(regs));
 		UM_SYSCALL_NR(regs) = __NR_sigreturn;
-		if(UM_SP(regs) < UM_SP(&proc_regs)) 
-			tracer_panic("stack corruption in sigreturn");
 	}
 	else *regs = proc_regs;
 	set_tracing(task, 0);

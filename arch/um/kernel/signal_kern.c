@@ -1,5 +1,5 @@
 /* 
- * Copyright (C) 2000 Jeff Dike (jdike@karaya.com)
+ * Copyright (C) 2000, 2001 Jeff Dike (jdike@karaya.com)
  * Licensed under the GPL
  */
 
@@ -23,13 +23,10 @@
 EXPORT_SYMBOL(block_signals);
 EXPORT_SYMBOL(unblock_signals);
 
-struct sys_pt_regs *altstack_state(void *t, void **stack_out,
-				   int *size_out)
+struct sys_pt_regs *signal_state(void *t)
 {
 	struct task_struct *task = t;
 
-	*stack_out = task->thread.altstack;
-	*size_out = task->thread.altstack_size;
 	return(&task->thread.altstack_regs);
 }
 
@@ -45,25 +42,16 @@ int probe_stack(unsigned long sp, int delta)
 	return(0);
 }
 
-void handling_signal(void *t)
-{
-	struct task_struct *task = t;
-
-	task->thread.signal.state = SIGNAL_HANDLING;
-}
-
-int have_signals(void *t, int altstack)
+int have_signals(void *t)
 {
 	struct task_struct *task;
+	int ret;
 
 	if(t == NULL) task = current;
 	else task = t;
-	if(task->thread.signal.state == SIGNAL_PENDING){
-		if((altstack && (task->thread.signal.sp != 0)) ||
-		    (!altstack && (task->thread.signal.sp == 0)))
-			return(1);
-	}
-	return(0);
+	ret = (task->thread.signal.state == SIGNAL_PENDING);
+	task->thread.signal.state = SIGNAL_NONE;
+	return(ret);
 }
 
 int copy_siginfo_to_user(siginfo_t *to, siginfo_t *from)
@@ -112,9 +100,11 @@ static int handle_signal(unsigned long signr, struct k_sigaction *ka,
 			 sigset_t *oldset, unsigned long *error, 
 			 int *again_out)
 {
+	struct signal_context *context;
         __sighandler_t handler;
+	unsigned long sp;
 	sigset_t save;
-	void *altstack;
+	int frame_size;
 
 	if(again_out) *again_out = 0;
         if((error != NULL) && (*error != 0)){
@@ -135,7 +125,6 @@ static int handle_signal(unsigned long signr, struct k_sigaction *ka,
 		}
 	}
 	handler = ka->sa.sa_handler;
-
 	save = *oldset;
 
 	if (ka->sa.sa_flags & SA_ONESHOT)
@@ -149,34 +138,39 @@ static int handle_signal(unsigned long signr, struct k_sigaction *ka,
 		spin_unlock_irq(&current->sigmask_lock);
 	}
 
-	if(current->thread.signal.state != SIGNAL_NONE)
-		panic("Too many queued signals");
-	current->thread.signal.signal = signr;
-	current->thread.signal.sp = 0;
+	sp = UM_SP(&current->thread.process_regs);
 
-	if(!(ka->sa.sa_flags & SA_ONSTACK) ||
-	   on_sig_stack(UM_SP(&current->thread.process_regs))) 
-		goto out;
+	if((ka->sa.sa_flags & SA_ONSTACK) && (sas_ss_flags(sp) == 0))
+		sp = current->sas_ss_sp + current->sas_ss_size;
+	
+	frame_size = 4 * sizeof(void *) + sizeof(*context) + 
+		4 * sizeof(void *) + signal_stack_size;
 
-	current->thread.signal.sp = current->sas_ss_sp + 
-		current->sas_ss_size - sizeof(void *);
-	if(current->thread.altstack != NULL) goto out;
-	altstack = setup_altstack(current->sas_ss_sp, current->sas_ss_size,
-				  &current->thread.altstack_size,
-				  &current->thread.altstack_regs);
-	current->thread.altstack = altstack;
-	if((current->thread.altstack == NULL) ||
-	   (probe_stack(current->thread.signal.sp, 
-			current->thread.altstack_size) < 0)){
+	if(probe_stack(sp - sizeof(void *), frame_size) < 0){
+		if(signr == SIGSEGV){
+			struct k_sigaction *ka;
+
+			ka = &current->sig->action[SIGSEGV - 1];
+			ka->sa.sa_handler = SIG_DFL;
+		}
 		force_sig(SIGSEGV, current);
 		return(1);
 	}
-	probe_stack(current->thread.signal.sp, current->thread.altstack_size);
-	
- out:
+
+	current->thread.signal.signal = signr;
 	current->thread.signal.handler = (unsigned long) handler;
 	current->thread.signal.state = SIGNAL_PENDING;
-	current->thread.saved_sigs = save;
+
+	sp -= 4 * sizeof(void *) + sizeof(*context);
+	context = (struct signal_context *) sp;
+	context->regs = current->thread.process_regs;
+	context->repeat = current->thread.repeat_syscall;
+	context->sigs = save;
+	context->prev = current->thread.signal_context;
+	current->thread.signal_context = context;
+
+	sp -= 4 * sizeof(void *);
+	setup_stack(sp, &current->thread.altstack_regs);
 
 	return(0);
 }
@@ -185,10 +179,6 @@ static int handle_signal(unsigned long signr, struct k_sigaction *ka,
  * Note that 'init' is a special process: it doesn't get signals it doesn't
  * want to handle. Thus you cannot kill init even with a SIGKILL even by
  * mistake.
- *
- * Note that we go through the signals twice: once to check the signals that
- * the kernel can handle, and then we build all the user-level signal handling
- * stack-frames in one go after that.
  */
 
 static int kern_do_signal(sigset_t *oldset, unsigned long *error, 
@@ -305,9 +295,7 @@ static int kern_do_signal(sigset_t *oldset, unsigned long *error,
 
 int do_signal(unsigned long *error, int *again_out)
 {
-	if(current->thread.signal.state == SIGNAL_NONE)
-		return(kern_do_signal(NULL, error, again_out));
-	return(0);
+	return(kern_do_signal(NULL, error, again_out));
 }
 
 /*
@@ -360,29 +348,15 @@ sys_rt_sigsuspend(sigset_t *unewset, size_t sigsetsize)
 	}
 }
 
-void signal_deliverer(void)
+void signal_deliverer(int sig)
 {
-	struct task_struct *task;
-	struct sys_pt_regs regs;
-	sigset_t sigs;
 	unsigned long handler;
-	int repeat, signal;
+	int signal;
 
-#ifdef CONFIG_SMP
-#error signal_deliverer needs some SMP work
-#else
-	task = current;
-#endif
-	regs = task->thread.process_regs;
-	repeat = task->thread.repeat_syscall;
-	sigs = task->thread.saved_sigs;
-	signal = task->thread.signal.signal;
-	handler = task->thread.signal.handler;
-	task->thread.signal.state = SIGNAL_NONE;
-	signal_handler(task, handler, signal);
-	task->thread.process_regs = regs;
-	task->thread.repeat_syscall = repeat;
-	task->thread.saved_sigs = sigs;
+	stop_pid(getpid());
+	signal = current->thread.signal.signal;
+	handler = current->thread.signal.handler;
+	signal_handler(current, handler, signal);
 }
 
 void set_sigreturn_syscall(int syscall)
@@ -392,11 +366,16 @@ void set_sigreturn_syscall(int syscall)
 
 int sys_sigreturn(struct sys_pt_regs regs)
 {
-	sigdelsetmask(&current->thread.saved_sigs, ~_BLOCKABLE);
+	struct signal_context *context = current->thread.signal_context;
+
+	sigdelsetmask(&context->sigs, ~_BLOCKABLE);
 	spin_lock_irq(&current->sigmask_lock);
-	current->blocked = current->thread.saved_sigs;
+	current->blocked = context->sigs;
 	recalc_sigpending(current);
 	spin_unlock_irq(&current->sigmask_lock);
+	current->thread.process_regs = context->regs;
+	current->thread.repeat_syscall = context->repeat;
+	current->thread.signal_context = context->prev;
 	UM_SYSCALL_NR(&current->thread.process_regs) = 
 		current->thread.sigreturn_syscall;
 	return(UM_SYSCALL_RET(&regs));

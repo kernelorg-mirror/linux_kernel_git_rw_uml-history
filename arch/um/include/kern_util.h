@@ -94,7 +94,6 @@ extern void set_syscall_regs(void *t);
 extern void finish_fork_handler(int sig);
 extern int user_context(unsigned long sp);
 extern void timer_irq(int user_mode);
-extern void signal_deliverer(void);
 extern void set_repeat_syscall(int again);
 extern int get_repeat_syscall(void *t);
 extern void set_sigreturn_syscall(int syscall);
