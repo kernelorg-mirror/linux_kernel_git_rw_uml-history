@@ -7,6 +7,7 @@
 #include <fcntl.h>
 #include <sys/select.h>
 #include <sys/time.h>
+#include <sys/ioctl.h>
 #include "stdio_console.h"
 #include "user_util.h"
 #include "kern_util.h"
@@ -14,17 +15,7 @@
 
 void stdio_write(int fd, const char *string, int len)
 {
-  static int need_cr = 0;
-  int i;
-
-  for(i=0;i<len;i++){
-    if(*string == '\n') need_cr = 1;
-    else if(need_cr){
-      if(*string != '\r') write(fd, "\r", 1);
-      need_cr = 0;
-    }
-    write(fd, string++, 1);
-  }
+  write(fd, string, len);
 }
 
 void stdio_rcv_proc(int fd)
@@ -103,4 +94,15 @@ int open_vt(int n, int *pid_out)
   }
   setup_fd(slave);
   return(slave);
+}
+
+void update_console_size(int fd, unsigned short *rows_out, 
+			 unsigned short *cols_out)
+{
+  struct winsize size;
+
+  if(ioctl(fd, TIOCGWINSZ, &size) == 0){
+    *rows_out = size.ws_row;
+    *cols_out = size.ws_col;
+  }
 }
