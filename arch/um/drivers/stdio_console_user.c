@@ -48,7 +48,7 @@ void setup_fd(int fd)
   flags = fcntl(fd, F_GETFL);
   flags |= O_NONBLOCK;
   flags &= ~O_ASYNC;
-  if(fcntl(fd, F_SETFL, &flags) < 0){
+  if(fcntl(fd, F_SETFL, flags) < 0){
     perror("fcntl setting flags");
     return;
   }  
