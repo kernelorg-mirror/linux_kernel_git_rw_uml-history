@@ -148,6 +148,7 @@ static int winch_thread(int pty_fd, int pipe_fd)
 
 	while(1){
 		pause();
+
 		if(write(pipe_fd, &c, sizeof(c)) != sizeof(c)){
 			printk("winch_thread : write failed, errno = %d\n",
 			       errno);
@@ -185,7 +186,7 @@ struct winch_data {
 static void winch_tramp(void *arg)
 {
 	struct winch_data *data = arg;
-	int fds[2], pid;
+	int fds[2], pid, n;
 	char c;
 
 	if(socketpair(AF_UNIX, SOCK_STREAM, 0, fds) < 0){
@@ -204,8 +205,13 @@ static void winch_tramp(void *arg)
 	close(fds[1]);
 	data->fd_out = fds[0];
 	data->pid_out = pid;
-	if(read(fds[0], &c, sizeof(c)) != sizeof(c))
+	n = read(fds[0], &c, sizeof(c));
+	if(n != sizeof(c)){
 		printk("winch_tramp : failed to read synchronization byte\n");
+		printk("read returned %d, errno = %d\n", n, errno);
+		printk("fd %d will not support SIGWINCH\n", data->fd);
+		data->fd_out = -1;
+	}
 }
 
 void register_winch(int fd, void *device_data)

@@ -116,9 +116,14 @@ void winch_interrupt(int irq, void *data, struct pt_regs *unused)
 
 	c = generic_read(winch->fd, NULL);
 	if(c < 0){
-		if(c != -EAGAIN)
+		if(c != -EAGAIN){
 			printk("winch_interrupt : read failed, errno = %d\n", 
 			       -c);
+			printk("fd %d is losing SIGWINCH support\n", 
+			       winch->fd);
+			free_irq_by_fd(winch->fd);
+			return;
+		}
 		goto out;
 	}
 	tty = winch->line->tty;
