@@ -485,7 +485,7 @@ S: Stanford, California 94305
 S: USA
 
 N: Juan Jose Ciarlante
-W: http://juanjox.linuxhq.com/
+W: http://juanjox.kernelnotes.org/
 E: jjciarla@raiz.uncu.edu.ar
 E: jjo@mendoza.gov.ar
 D: Network driver alias support
@@ -742,6 +742,7 @@ S: USA
 
 N: Johannes Erdfelt
 E: jerdfelt@valinux.com
+E: johannes@erdfelt.com
 D: Linux/IA-64 bootloader and kernel goop, USB
 S: 6350 Stoneridge Mall Road
 S: Pleasanton, CA 94588
@@ -1736,7 +1737,7 @@ S: 64289 Darmstadt
 S: Germany 
 
 N: Mark W. McClelland
-E: mmcclelland@delphi.com
+E: mwm@i.am
 E: mark@alpha.dyndns.org
 W: http://alpha.dyndns.org/ov511/
 D: OV511 driver
