@@ -32,6 +32,11 @@ int os_open_file(char *file, struct openflags flags, int mode)
 	return(fd);
 }
 
+void os_close_file(int fd)
+{
+	close(fd);
+}
+
 int os_seek_file(int fd, __u64 offset)
 {
 	__u64 actual;
@@ -77,21 +82,33 @@ int os_pipe(int *fds, int stream)
 
 	err = socketpair(AF_UNIX, type, 0, fds);
 	if(err) return(-errno);
+
+	if((fcntl(fds[0], F_SETFD, 1) < 0) || (fcntl(fds[1], F_SETFD, 1) < 0))
+		printk("os_pipe : Setting FD_CLOEXEC failed, errno = %d", 
+		       errno);
+
 	return(0);
 }
 
 int os_set_fd_async(int fd, int owner)
 {
 	if(fcntl(fd, F_SETFL, O_ASYNC | O_NONBLOCK) < 0){
-		printk("Failed to set O_ASYNC and O_NONBLOCK on fd # %d, "
-		       "errno = %d\n", fd, errno);
+		printk("os_set_fd_async : failed to set O_ASYNC and "
+		       "O_NONBLOCK on fd # %d, errno = %d\n", fd, errno);
 		return(-errno);
 	}
+#ifdef notdef
+	if(fcntl(fd, F_SETFD, 1) < 0){
+		printk("os_set_fd_async : Setting FD_CLOEXEC failed, "
+		       "errno = %d\n", errno);
+	}
+#endif
 
 	if((fcntl(fd, F_SETSIG, SIGIO) < 0) ||
 	   (fcntl(fd, F_SETOWN, owner) < 0)){
-		printk("Failed to fcntl F_SETOWN (or F_SETSIG) "
-		       "fd %d to pid %d, errno = %d\n", fd, owner, errno);
+		printk("os_set_fd_async : Failed to fcntl F_SETOWN "
+		       "(or F_SETSIG) fd %d to pid %d, errno = %d\n", fd, 
+		       owner, errno);
 		return(-errno);
 	}
 
@@ -113,6 +130,20 @@ int os_set_fd_block(int fd, int blocking)
 		return(-errno);
 	}
 	return(0);
+}
+
+int os_accept_connection(int fd)
+{
+	int err;
+
+	err = accept(fd, NULL, 0);
+	if(err) return(-errno);
+	return(0);
+}
+
+void os_shutdown_socket(int fd)
+{
+	shutdown(fd, SHUT_RDWR);
 }
 
 /*

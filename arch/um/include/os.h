@@ -72,6 +72,9 @@ extern int os_file_size(char *file, long long *size_out);
 extern int os_pipe(int *fd, int stream);
 extern int os_set_fd_async(int fd, int owner);
 extern int os_set_fd_block(int fd, int blocking);
+extern int os_accept_connection(int fd);
+extern void os_shutdown_socket(int fd);
+extern void os_close_file(int fd);
 
 extern unsigned long os_process_pc(int pid);
 extern int os_process_parent(int pid);
