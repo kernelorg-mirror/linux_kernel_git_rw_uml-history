@@ -76,7 +76,7 @@ extern unsigned long setup_memory(unsigned long total_size,
 				  int *inode_out);
 extern void map(unsigned long virt, unsigned long phys, unsigned long len, 
 		int r, int w, int x);
-extern void unmap(unsigned long address, unsigned long len);
+extern int unmap(unsigned long address, unsigned long len);
 extern void protect(unsigned long addr, unsigned long len, int r, int w, 
 		    int x);
 extern void stop_pid(int pid);
@@ -89,7 +89,7 @@ extern void signal_handler(void *task, unsigned long handler, int sig);
 extern void syscall_handler(int unused);
 extern int have_syscall_result(void *t, long *result_out, int *again_out);
 extern int do_syscall(void *task, int pid);
-extern void wait_for_stop(int pid, int sig);
+extern int wait_for_stop(int pid, int sig, int cont_type);
 extern void *add_signal_handler(int sig, void (*handler)(int));
 extern void signal_init(void);
 extern void start_syscall_thread(void);
@@ -137,6 +137,7 @@ extern void init_irq_signals(int on_sigstack);
 extern void *um_kmalloc(int size);
 extern void raw(int fd);
 extern void cooked(int fd);
+extern int switcheroo(int fd, int prot, void *from, void *to, int size);
 #endif
 
 /*

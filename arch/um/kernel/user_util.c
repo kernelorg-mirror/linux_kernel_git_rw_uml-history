@@ -263,7 +263,7 @@ void protect(unsigned long addr, unsigned long len, int r, int w, int x)
 	}
 }
 
-void wait_for_stop(int pid, int sig)
+int wait_for_stop(int pid, int sig, int cont_type)
 {
 	int status, ret;
 
@@ -278,8 +278,9 @@ void wait_for_stop(int pid, int sig)
 				printk("process exited with signal %d\n", 
 				       WTERMSIG(status));
 			else if((WSTOPSIG(status) == SIGVTALRM) ||
+				(WSTOPSIG(status) == SIGALRM) ||
 				(WSTOPSIG(status) == SIGIO)){
-				ptrace(PTRACE_CONT, pid, 0, WSTOPSIG(status));
+				ptrace(cont_type, pid, 0, WSTOPSIG(status));
 				continue;
 			}
 			else printk("process stopped with signal %d\n", 
@@ -287,7 +288,7 @@ void wait_for_stop(int pid, int sig)
 			panic("wait_for_stop failed to wait for %d to stop "
 			      "with %d\n", pid, sig);
 		}
-		return;
+		return(status);
 	}
 }
 
@@ -338,7 +339,7 @@ int clone_and_wait(int (*fn)(void *), void *arg, void *sp, int flags)
 	int pid;
 
 	pid = clone(fn, sp, flags, arg);
-	wait_for_stop(pid, SIGSTOP);
+	wait_for_stop(pid, SIGSTOP, PTRACE_CONT);
 	return(pid);
 }
 

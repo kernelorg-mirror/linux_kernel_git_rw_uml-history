@@ -126,7 +126,7 @@ int start_fork_tramp(struct sys_pt_regs *saved_regs, unsigned long sig_stack,
 	/* Start the process and wait for it to stop itself */
 	new_pid = clone(trampoline, (void *) sp, CLONE_FILES | SIGCHLD, 
 			(void *) sig_stack);
-	wait_for_stop(new_pid, SIGSTOP);
+	wait_for_stop(new_pid, SIGSTOP, PTRACE_CONT);
 
 	/* Set the child return value to 0 */
 	UM_SYSCALL_RET(saved_regs) = 0;
@@ -170,7 +170,7 @@ void start_syscall(void *task, int pid)
 
 	if(ptrace(PTRACE_CONT, pid, 0, SIGUSR1) < 0)
 		panic("Couldn't continue forked process");
-	wait_for_stop(pid, SIGSTOP);
+	wait_for_stop(pid, SIGSTOP, PTRACE_CONT);
 	syscall_regs = syscall_state(task, NULL, NULL);
 	if(ptrace(PTRACE_GETREGS, pid, 0, syscall_regs) < 0)
 		panic("Couldn't get syscall state");
@@ -193,7 +193,7 @@ void setup_altstack(unsigned long stack, int stack_size)
 	sp = stack + stack_size - sizeof(void *);
 	pid = clone(alt_stack_handler, (void *) sp, 
 		    CLONE_VM | CLONE_FILES | SIGCHLD, NULL);
-	wait_for_stop(pid, SIGSTOP);
+	wait_for_stop(pid, SIGSTOP, PTRACE_CONT);
 	regs = altstack_state(NULL, NULL, NULL);
 	if(ptrace(PTRACE_GETREGS, pid, 0, regs) < 0)
 		panic("Couldn't get altstack state");
