@@ -75,16 +75,6 @@ static int start_kernel_proc(void *unused)
 #define XSTRING(s) #s
 #define STRING(s) XSTRING(s)
 
-static int fake_arch(char *str)
-{
-	printk("fake_arch : Changing system_utsname.machine to \"" 
-	       STRING(SUBARCH) "\".\n");
-	strcpy(system_utsname.machine, STRING(SUBARCH));
-	return(1);
-}
-
-__setup("fake_arch", fake_arch);
-
 int physmem_fd = -1;
 
 extern unsigned long high_physmem;
@@ -172,6 +162,8 @@ int linux_main(int argc, char **argv)
 		}
 	}
 	if(have_root == 0) add_arg(saved_command_line, DEFAULT_COMMAND_LINE);
+
+	strcpy(system_utsname.machine, STRING(SUBARCH));
 
 	argv1_begin = argv[1];
 	argv1_end = &argv[argc - 1][strlen(argv[argc - 1])];
