@@ -16,15 +16,15 @@
 #include "kern_util.h"
 #include "user.h"
 
-int stat_file(const char *path, int *dev_out, unsigned long *inode_out,
+int stat_file(const char *path, int *dev_out, unsigned long long *inode_out,
 	      int *mode_out, int *nlink_out, int *uid_out, int *gid_out, 
-	      unsigned long *size_out, unsigned long *atime_out,
+	      unsigned long long *size_out, unsigned long *atime_out,
 	      unsigned long *mtime_out, unsigned long *ctime_out,
-	      int *blksize_out, int *blocks_out)
+	      int *blksize_out, unsigned long long *blocks_out)
 {
-	struct stat buf;
+	struct stat64 buf;
 
-	if(lstat(path, &buf) < 0) 
+	if(lstat64(path, &buf) < 0) 
 		return(-errno);
 	if(dev_out != NULL) *dev_out = buf.st_dev;
 	if(inode_out != NULL) *inode_out = buf.st_ino;
@@ -43,9 +43,9 @@ int stat_file(const char *path, int *dev_out, unsigned long *inode_out,
 
 int file_type(const char *path, int *rdev)
 {
-	struct stat buf;
+ 	struct stat64 buf;
 
-	if(lstat(path, &buf) < 0) return(-errno);
+	if(lstat64(path, &buf) < 0) return(-errno);
 	*rdev = buf.st_rdev;
 	if(S_ISDIR(buf.st_mode)) return(HOSTFS_DIR);
 	else if(S_ISLNK(buf.st_mode)) return(HOSTFS_SYMLINK);
@@ -76,7 +76,7 @@ int open_file(char *path, int r, int w)
 	else if(!r && w) mode = O_WRONLY;
 	else if(r && w) mode = O_RDWR;
 	else panic("Impossible mode in open_file");
-	fd = open(path, mode);
+	fd = open64(path, mode);
 	if(fd < 0) return(-errno);
 	else return(fd);
 }
@@ -108,7 +108,7 @@ int read_file(int fd, unsigned long long *offset, char *buf, int len)
 {
 	int n;
 
-	if(lseek(fd, *offset, SEEK_SET) != *offset)
+	if(lseek64(fd, *offset, SEEK_SET) != *offset)
 		return(-errno);
 	n = read(fd, buf, len);
 	if(n < 0) return(-errno);
@@ -119,7 +119,8 @@ int read_file(int fd, unsigned long long *offset, char *buf, int len)
 int write_file(int fd, unsigned long long *offset, const char *buf, int len,
 	       int append)
 {
-	int n, where, off;
+	unsigned long long off;
+	int n, where;
 
 	off = *offset;
 	where = SEEK_SET;
@@ -127,7 +128,7 @@ int write_file(int fd, unsigned long long *offset, const char *buf, int len,
 		where = SEEK_END;
 		off = 0;
 	}
-	if((off = lseek(fd, off, where)) == (off_t) -1)
+	if((off = lseek64(fd, off, where)) == (off_t) -1)
 		return(-errno);
 	n = write(fd, buf, len);
 	if(n < 0) return(-errno);
@@ -139,7 +140,7 @@ int lseek_file(int fd, long long offset, int whence)
 {
 	int ret;
 
-	ret = lseek(fd, (int) offset, whence);
+	ret = lseek64(fd, offset, whence);
 	if(ret < 0) return(-errno);
 	return(0);
 }
@@ -169,7 +170,7 @@ int file_create(char *name, int ur, int uw, int ux, int gr,
 	mode |= or ? S_IROTH : 0;
 	mode |= ow ? S_IWOTH : 0;
 	mode |= ox ? S_IXOTH : 0;
-	fd = open(name, O_CREAT, mode);
+	fd = open64(name, O_CREAT, mode);
 	if(fd < 0) return(-errno);
 	close(fd);
 	return(0);
@@ -299,15 +300,15 @@ int rename_file(char *from, char *to)
 	return(0);	
 }
 
-int do_statfs(char *root, long *bsize_out, long *blocks_out, long *bfree_out,
-	      long *bavail_out, long *files_out, long *ffree_out,
+int do_statfs(char *root, long *bsize_out, long long *blocks_out, long long *bfree_out,
+	      long long *bavail_out, long long *files_out, long long *ffree_out,
 	      void *fsid_out, int fsid_size, long *namelen_out, 
 	      long *spare_out)
 {
-	struct statfs buf;
+	struct statfs64 buf;
 	int err;
 
-	err = statfs(root, &buf);
+	err = statfs64(root, &buf);
 	if(err < 0) return(-errno);
 	*bsize_out = buf.f_bsize;
 	*blocks_out = buf.f_blocks;

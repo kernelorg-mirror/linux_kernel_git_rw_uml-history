@@ -20,11 +20,11 @@ int open_ubd_fs(char *file, int *openflags)
 {
 	int fd;
 
-	if((fd = open(file, *openflags, 0)) < 0){
+	if((fd = open64(file, *openflags, 0)) < 0){
 		if((*openflags != O_RDWR) || 
 		   ((errno != EROFS) && (errno != EACCES))) return(-errno);
 		*openflags = O_RDONLY;
-		if((fd = open(file, *openflags, 0)) < 0) return(-errno);
+		if((fd = open64(file, *openflags, 0)) < 0) return(-errno);
 	}
 	return(fd);
 }
@@ -41,9 +41,9 @@ int write_ubd_fs(int fd, char *buffer, int len)
 
 int ubd_is_dir(char *file)
 {
-	struct stat buf;
+	struct stat64 buf;
 
-	if(stat(file, &buf) < 0) return(0);
+	if(stat64(file, &buf) < 0) return(0);
 	return(S_ISDIR(buf.st_mode));
 }
 
@@ -51,7 +51,7 @@ int do_io(struct io_thread_req *req)
 {
 	int n;
 
-	if(lseek(req->fd, req->offset, SEEK_SET) < 0){
+	if(lseek64(req->fd, req->offset, SEEK_SET) < 0){
 		printk("do_io - lseek failed : errno = %d\n",
 		       errno);
 		return(-1);

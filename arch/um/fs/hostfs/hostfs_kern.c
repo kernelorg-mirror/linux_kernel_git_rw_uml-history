@@ -78,12 +78,15 @@ static int read_name(struct inode *ino, char *name)
 	 * in and having them treated as int * breaks on big-endian machines
 	 */
 	int err;
-	int i_dev, i_mode, i_nlink, i_blksize, i_blocks;
-	unsigned long i_size;
-	err = stat_file(name, &i_dev, &ino->i_ino, &i_mode, &i_nlink, 
+	int i_dev, i_mode, i_nlink, i_blksize;
+	unsigned long long i_size;
+	unsigned long long i_ino;
+	unsigned long long i_blocks;
+	err = stat_file(name, &i_dev, &i_ino, &i_mode, &i_nlink, 
 			&ino->i_uid, &ino->i_gid, &i_size, &ino->i_atime, 
 			&ino->i_mtime, &ino->i_ctime, &i_blksize, &i_blocks);
 	if(err) return(err);
+	ino->i_ino = i_ino;
 	ino->i_dev = i_dev;
 	ino->i_mode = i_mode;
 	ino->i_nlink = i_nlink;
@@ -116,13 +119,27 @@ void hostfs_delete_inode(struct inode *ino)
 
 int hostfs_statfs(struct super_block *sb, struct statfs *sf)
 {
+	/* do_statfs uses struct statfs64 internally, but the linux kernel
+	 * struct statfs still has 32-bit versions for most of these fields,
+	 * so we convert them here
+	 */
 	int err;
+	long long f_blocks;
+	long long f_bfree;
+	long long f_bavail;
+	long long f_files;
+	long long f_ffree;
 
 	err = do_statfs(sb->s_root->d_inode->u.generic_ip, &sf->f_bsize,
-			&sf->f_blocks, &sf->f_bfree, &sf->f_bavail, 
-			&sf->f_files, &sf->f_ffree, &sf->f_fsid, 
-			sizeof(sf->f_fsid), &sf->f_namelen, sf->f_spare);
+			&f_blocks, &f_bfree, &f_bavail, &f_files, &f_ffree,
+			&sf->f_fsid, sizeof(sf->f_fsid), &sf->f_namelen,
+			sf->f_spare);
 	if(err) return(err);
+	sf->f_blocks = f_blocks;
+	sf->f_bfree = f_bfree;
+	sf->f_bavail = f_bavail;
+	sf->f_files = f_files;
+	sf->f_ffree = f_ffree;
 	sf->f_type = HOSTFS_SUPER_MAGIC;
 	return(0);
 }
@@ -276,7 +293,7 @@ int hostfs_readpage(struct file *file, struct page *page)
 	long long start;
 	int err = 0;
 
-	start = page->index << PAGE_CACHE_SHIFT;
+	start = (long long) page->index << PAGE_CACHE_SHIFT;
 	buffer = kmap(page);
 	err = read_file((int) file->private_data, &start, buffer,
 			PAGE_CACHE_SIZE);

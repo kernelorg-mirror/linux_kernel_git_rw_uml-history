@@ -155,25 +155,26 @@ void remap_data(void *segment_start, void *segment_end)
 
 __u64 file_size(char *file)
 {
-	struct stat buf;
+	struct stat64 buf;
 
-	if(stat(file, &buf) == -1){
+	if(stat64(file, &buf) == -1){
 		printk("Couldn't stat \"%s\" : errno = %d\n", file, errno);
-		return(-1);
+		return(-errno);
 	}
 	if(S_ISBLK(buf.st_mode)){
-		int size, fd;
+		long long size;
+		int fd;
 
-		if((fd = open(file, O_RDONLY)) < 0){
+		if((fd = open64(file, O_RDONLY)) < 0){
 			printk("Couldn't open \"%s\", errno = %d\n", file,
 			       errno);
-			return(-1);
+			return(-errno);
 		}
 		if(ioctl(fd, BLKGETSIZE, &size) < 0){
 			printk("Couldn't get the block size of \"%s\", "
 			       "errno = %d\n", file, errno);
 			close(fd);
-			return(-1);
+			return(-errno);
 		}
 		size *= 512;
 		close(fd);
