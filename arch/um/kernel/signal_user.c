@@ -17,6 +17,7 @@
 #include "signal_user.h"
 #include "signal_kern.h"
 #include "sysdep/sigcontext.h"
+#include "sigcontext.h"
 
 extern int timer_on;
 

@@ -25,6 +25,7 @@
 #include "mem_user.h"
 #include "user.h"
 #include "process.h"
+#include "sigcontext.h"
 #include "sysdep/sigcontext.h"
 #include "init.h"
 
@@ -356,13 +357,16 @@ void irq_handler(int sig, struct sigcontext sc)
 	unprotect_kernel_mem();
 	timer_on = 0;
 	user_mode = user_context(SC_SP(&sc));
-	if(user_mode) timer_ready = 1;
+	if(user_mode){
+		fill_in_regs(process_state(NULL), &sc);
+		timer_ready = 1;
+	}
 	change_sig(SIGUSR1, 1);
 	(*handlers[sig])(sig, &sc, user_mode);
 	if(user_mode) interrupt_end();
 	block_signals();
 	change_sig(SIGUSR1, 0);
-	set_user_thread(NULL, user_mode, 0, 0);
+	set_user_thread(NULL, user_mode, 1, 0);
 	errno = save_errno;
 	if(user_mode) timer_ready = 0;
 	timer_on = save_timer;
@@ -376,14 +380,17 @@ void sig_handler(int sig, struct sigcontext sc)
 	unprotect_kernel_mem();
 	timer_on = 0;
 	user_mode = user_context(SC_SP(&sc));
-	if(user_mode) timer_ready = 1;
+	if(user_mode){
+		fill_in_regs(process_state(NULL), &sc);
+		timer_ready = 1;
+	}
 	change_sig(SIGUSR1, 1);
 	unblock_signals();
 	(*handlers[sig])(sig, &sc, user_mode);
 	if(user_mode) interrupt_end();
 	block_signals();
 	change_sig(SIGUSR1, 0);
-	set_user_thread(NULL, user_mode, 0, 0);
+	set_user_thread(NULL, user_mode, 1, 0);
 	errno = save_errno;
 	if(user_mode) timer_ready = 0;
 	timer_on = save_timer;

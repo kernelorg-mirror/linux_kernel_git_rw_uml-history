@@ -91,8 +91,6 @@ extern void setup_input(void);
 extern int exit_kernel(int pid, void *task);
 extern int get_pty(void);
 extern void save_signal_state(int *sig_ptr);
-extern void fill_in_sigcontext(void *sc, struct sys_pt_regs *regs,
-			       unsigned long cr2, int err);
 extern int activate_fd(int irq, int fd, void *dev_id);
 extern void reactivate_fd(int fd);
 extern void free_irq_fd(void *dev_id);

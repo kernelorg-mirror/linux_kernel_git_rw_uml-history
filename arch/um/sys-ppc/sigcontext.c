@@ -31,6 +31,16 @@ void fill_in_sigcontext(void *scontext, struct sys_pt_regs *regs,
         /*(sc->regs) = *regs; */
 }
 
+void fill_in_regs(struct sys_pt_regs *regs, void *sc_ptr)
+{
+        struct sigcontext_struct *sc;
+
+        sc = sc_ptr;
+
+        // FIXME: need to investigate what's going on with struct pt_regs etc.
+        *regs = *(sc->regs);
+}
+
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.
  * Emacs will notice this stuff at the end of the file and automatically
