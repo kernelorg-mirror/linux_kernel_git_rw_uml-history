@@ -18,7 +18,6 @@
 void do_exec(int old_pid, int new_pid)
 {
 	struct sys_pt_regs regs;
-	int status;
 
 	if((ptrace(PTRACE_ATTACH, new_pid, 0, 0) < 0) ||
 	   (ptrace(PTRACE_CONT, new_pid, 0, 0) < 0) ||
