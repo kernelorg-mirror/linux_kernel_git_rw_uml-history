@@ -282,7 +282,7 @@ void segv_handler(int sig, void *sc, int usermode)
 	struct sigcontext_struct *context = sc;
 	int index;
 
-	if(!SEGV_IS_FIXABLE(context)){
+	if(usermode && !SEGV_IS_FIXABLE(context)){
 		bad_segv(SC_FAULT_ADDR(context), SC_IP(context), 
 			 SC_FAULT_WRITE(context));
 		return;
