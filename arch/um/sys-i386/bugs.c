@@ -28,7 +28,8 @@ static char token(int fd, char *buf, int len, char stop)
 	do {
 		n = read(fd, ptr, sizeof(*ptr));
 		c = *ptr++;
-		if(n != sizeof(*ptr)){
+		if(n == 0) return(0);
+		else if(n != sizeof(*ptr)){
 			printk("Reading /proc/cpuinfo failed, "
 			       "errno = %d\n", errno);
 			return(-errno);
@@ -58,7 +59,7 @@ static void check_cpu_feature(char *feature, int *have_it)
 	buf[len - 1] = '\0';
 	while(1){
 		c = token(fd, buf, len - 1, ':');
-		if(c < 0) goto out;
+		if(c <= 0) goto out;
 		else if(c != ':'){
 			printk("Failed to find ':' in /proc/cpuinfo\n");
 			goto out;
