@@ -120,6 +120,7 @@ static int new_thread_proc(void *t)
 	task->thread.extern_pid = pid;
 	stop_pid(pid);
 	set_cmdline("(kernel thread)");
+	init_flush_vm();
 	if(current->thread.request.u.cswitch.from != NULL)
 		schedule_tail(current->thread.request.u.cswitch.from);
 	return((*fn)(arg));
@@ -693,6 +694,8 @@ void *get_fault_addr(void)
 {
 	return(current->thread.fault_addr);
 }
+
+EXPORT_SYMBOL(get_fault_addr);
 
 void set_fault_addr(void *addr)
 {
