@@ -82,8 +82,8 @@ struct thread_struct {
 };
 
 #define EMPTY_MM \
-{ NULL, NULL, NULL, NULL, { 0 }, { 0 }, 0,  { { 0 }, 0, { { } } }, { }, 0, \
- 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, \
+{ NULL, NULL, NULL, NULL, { 0 }, { 0 }, 0, { { 0 }, 0, { { } } }, { }, 0, \
+ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, \
    NULL }
 
 #define INIT_MMAP \
