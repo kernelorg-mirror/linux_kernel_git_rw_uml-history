@@ -74,4 +74,6 @@ modules:
 
 fastdep:
 
+dep:
+
 include $(TOPDIR)/Rules.make

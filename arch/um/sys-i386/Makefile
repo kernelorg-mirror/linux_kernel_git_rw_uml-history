@@ -30,6 +30,8 @@ clean:
 
 fastdep:
 
+dep:
+
 archmrproper:
 	rm -f $(SYMLINKS)
 

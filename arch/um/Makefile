@@ -2,7 +2,7 @@ ARCH_DIR = arch/um
 
 include arch/$(ARCH)/Makefile-$(SUBARCH)
 
-EXTRAVERSION := $(EXTRAVERSION)-18um
+EXTRAVERSION := $(EXTRAVERSION)-19um
 include/linux/version.h: arch/$(ARCH)/Makefile
 
 # Recalculate MODLIB to reflect the EXTRAVERSION changes (via KERNELRELEASE)
@@ -28,8 +28,10 @@ PROFILE += -pg -DPROFILING
 LINK_PROFILE = $(PROFILE) -Wl,--wrap,__monstartup
 endif
 
-SUBDIRS += $(ARCH_DIR)/fs $(ARCH_DIR)/drivers \
-	$(ARCH_DIR)/kernel $(ARCH_DIR)/sys-$(SUBARCH)
+ARCH_SUBDIRS = $(ARCH_DIR)/fs $(ARCH_DIR)/drivers $(ARCH_DIR)/kernel \
+	$(ARCH_DIR)/sys-$(SUBARCH)
+
+SUBDIRS += $(ARCH_SUBDIRS)
 
 LIBS += $(shell [ -e $(ARCH_DIR)/fs/fs.o ] && echo $(ARCH_DIR)/fs/fs.o) \
 	$(ARCH_DIR)/kernel/um.o $(ARCH_DIR)/drivers/um_drivers.o \
@@ -86,19 +88,20 @@ $(ARCH_DIR)/main.o: $(ARCH_DIR)/main.c
 	$(CC) $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
 
 archmrproper:
-	$(MAKE) -C $(ARCH_DIR)/sys-$(SUBARCH) archmrproper
+	for d in $(ARCH_SUBDIRS); do $(MAKE) -C $$d archmrproper; done
 	rm -f $(SYMLINK_HEADERS) $(ARCH_SYMLINKS) include/asm \
 		$(ARCH_DIR)/link.ld \
 		$(addprefix $(ARCH_DIR)/kernel/,$(KERN_SYMLINKS))
 
 archclean: sysclean
-	$(MAKE) $(MFLAGS) -C $(ARCH_DIR)/util clean
+	for d in $(ARCH_SUBDIRS); do $(MAKE) -C $$d clean; done
 	find . \( -name '*.bb' -o -name '*.bbg' -o -name '*.da' \
 		-o -name '*.gcov' \) -type f -print | xargs rm -f
 	rm -f linux x.i gmon.out $(ARCH_DIR)/link.ld $(GEN_HEADERS)
 	@$(MAKEBOOT) clean
 
 archdep: 
+	for d in $(ARCH_SUBDIRS); do $(MAKE) -C $$d fastdep; done
 	@$(MAKEBOOT) dep
 
 $(SYMLINK_HEADERS):

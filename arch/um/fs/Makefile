@@ -14,3 +14,7 @@ obj-y += $(join $(subdir-y),$(subdir-y:%=/%.o))
 obj-m += $(join $(subdir-m),$(subdir-m:%=/%.o))
 
 include $(TOPDIR)/Rules.make
+
+dep:
+
+clean:
