@@ -75,14 +75,13 @@ $(ARCH_DIR)/main.o: $(ARCH_DIR)/main.c
 
 archmrproper:
 	$(MAKE) -C $(ARCH_DIR)/sys-$(SUBARCH) archmrproper
-	rm -f linux x.i $(ARCH_SYMLINKS) include/asm \
+	rm -f $(ARCH_SYMLINKS) include/asm \
 		$(addprefix $(ARCH_DIR)/kernel/,$(KERN_SYMLINKS))
 
 archclean:
 	find . \( -name '*.bb' -o -name '*.bbg' -o -name '*.da' \
 		-o -name '*.gcov' \) -type f -print | xargs rm -f
-	rm -f gmon.out
-	rm -f link.ld
+	rm -f linux x.i gmon.out link.ld
 	@$(MAKEBOOT) clean
 
 archdep: $(ARCH_SYMLINKS)
