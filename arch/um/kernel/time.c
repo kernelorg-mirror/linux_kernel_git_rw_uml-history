@@ -79,7 +79,7 @@ void idle_timer(void)
 	set_interval(ITIMER_REAL);
 }
 
-static long get_host_hz(void)
+static unsigned long long get_host_hz(void)
 {
 	char mhzline[16], *end;
 	int ret, mult, mhz, rest, len;
@@ -112,7 +112,7 @@ static long get_host_hz(void)
 	return(1000000 * mhz + rest);
 }
 
-int host_hz = 0;
+unsigned long long host_hz = 0;
 
 void time_init(void)
 {

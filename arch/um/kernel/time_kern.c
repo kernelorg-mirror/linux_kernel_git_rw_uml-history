@@ -39,7 +39,7 @@ static int first_tick;
 static unsigned long long prev_tsc;
 static long long delta;   		/* Deviation per interval */
 
-extern int host_hz;
+extern unsigned long long host_hz;
 
 void timer_irq(union uml_pt_regs *regs)
 {
