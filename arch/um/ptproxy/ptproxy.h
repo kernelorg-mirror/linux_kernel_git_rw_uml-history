@@ -19,6 +19,8 @@ struct debugger
 	int wait_options;
 	int *wait_status_ptr;
 	unsigned int waiting : 1;
+	unsigned int real_wait : 1;
+	unsigned int expecting_child : 1;
 	int (*handle_trace) (debugger_state *, pid_t);
 
 	debugee_state *debugee;

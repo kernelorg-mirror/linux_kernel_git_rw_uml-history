@@ -70,6 +70,7 @@ void kill_child_dead(int pid)
 
 int debug = 0;
 int debug_stop = 1;
+int debug_parent = 0;
 
 int honeypot = 0;
 
@@ -137,12 +138,43 @@ static void sleeping_process_signal(int pid, int sig)
 	}
 }
 
+static int parent_pid(int child)
+{
+	char stat[sizeof("/proc/nnnnn/stat\0")];
+	char data[256];
+	int pid, n, fd;
+
+	if(child == -1) return(-1);
+
+	snprintf(stat, sizeof(stat), "/proc/%d/stat", child);
+	fd = open(stat, O_RDONLY);
+	if(fd < 0){
+		printk("Couldn't open '%s', errno = %d\n", stat);
+		return(-1);
+	}
+
+	n = read(fd, data, sizeof(data));
+	close(fd);
+
+	if(n < 0){
+		printk("Couldn't read '%s', errno = %d\n", stat);
+		return(-1);
+	}
+
+	pid = -1;
+	/* XXX This will break if there is a space in the command */
+	n = sscanf(data, "%*d %*s %*c %d", &pid);
+	if(n != 1) printk("Failed to scan '%s'\n", data);
+
+	return(pid);
+}
 
 #ifdef CONFIG_SMP
 #error need to make these arrays
 #endif
 
 int debugger_pid = -1;
+int debugger_parent = -1;
 int debugger_fd = -1;
 int gdb_pid = -1;
 
@@ -177,7 +209,7 @@ int signals(int (*init_proc)(void *), void *sp)
 	void *task = NULL;
 	unsigned long eip = 0;
 	int status, pid = 0, sig, cont_type, tracing = 0, op = 0;
-	int last_index, proc_id, n, strace = 0;
+	int last_index, proc_id, n, err, strace = 0;
 
 	capture_signal_stack();
 	signal(SIGPIPE, SIG_IGN);
@@ -201,16 +233,33 @@ int signals(int (*init_proc)(void *), void *sp)
 	set_handler(SIGINT, last_ditch_exit, SA_ONESHOT | SA_NODEFER, -1);
 	set_handler(SIGTERM, last_ditch_exit, SA_ONESHOT | SA_NODEFER, -1);
 	set_handler(SIGHUP, last_ditch_exit, SA_ONESHOT | SA_NODEFER, -1);
-	if(debug){
-		if(gdb_pid != -1) 
-			debugger_pid = attach_debugger(pid, gdb_pid, 1);
-		else debugger_pid = init_ptrace_proxy(pid, 1, debug_stop);
-	}
-	set_cmdline("(tracing thread)");
 	if(debug_trace){
 		printk("Tracing thread pausing to be attached\n");
 		stop();
 	}
+	if(debug){
+		if(gdb_pid != -1) 
+			debugger_pid = attach_debugger(pid, gdb_pid, 1);
+		else debugger_pid = init_ptrace_proxy(pid, 1, debug_stop);
+		if(debug_parent){
+			debugger_parent = parent_pid(debugger_pid);
+			err = attach(debugger_parent);
+			if(err){
+				printk("Failed to attach debugger parent %d, "
+				       "errno = %d\n", debugger_parent, err);
+				debugger_parent = -1;
+			}
+			else {
+				if(ptrace(PTRACE_SYSCALL, debugger_parent, 
+					  0, 0) < 0){
+					printk("Failed to continue debugger "
+					       "parent, errno = %d\n", errno);
+					debugger_parent = -1;
+				}
+			}
+		}
+	}
+	set_cmdline("(tracing thread)");
 	while(1){
 		if((pid = waitpid(-1, &status, WUNTRACED)) <= 0){
 			if(errno != ECHILD){
@@ -226,6 +275,10 @@ int signals(int (*init_proc)(void *), void *sp)
 			/* XXX Figure out how to deal with gdb and SMP */
 			else cont = debugger_signal(status, cpu_tasks[0].pid);
 			if(cont == PTRACE_SYSCALL) strace = 1;
+			continue;
+		}
+		else if(pid == debugger_parent){
+			debugger_parent_signal(status, pid);
 			continue;
 		}
 		nsignals++;
@@ -358,7 +411,7 @@ static int __init uml_debugtrace_setup(char *line, int *add)
 	debug_trace = 1;
 	return 0;
 }
-__uml_setup("debugtrace=", uml_debugtrace_setup,
+__uml_setup("debugtrace", uml_debugtrace_setup,
 "debugtrace\n"
 "    Causes the tracing thread to pause until it is attached by a\n"
 "    debugger and continued.  This is mostly for debugging crashes\n"
@@ -508,12 +561,24 @@ void do_longjmp(void *p)
 
 static int __init uml_debug_setup(char *line, int *add)
 {
+	char *next;
+
 	debug = 1;
-	if(!strcmp(line, "=go")){
-		debug_stop = 0;
-		*add = 0;
+	*add = 0;
+	if(*line != '=') return(0);
+	line++;
+
+	while(line != NULL){
+		next = strchr(line, ',');
+		if(next) *next++ = '\0';
+		
+		if(!strcmp(line, "go"))	debug_stop = 0;
+		else if(!strcmp(line, "parent")) debug_parent = 1;
+		else printk("Unknown debug option : '%s'\n", line);
+
+		line = next;
 	}
-	return 0;
+	return(0);
 }
 
 __uml_setup("debug", uml_debug_setup,

@@ -9,15 +9,17 @@ terms and conditions.
 #include <errno.h>
 #include <sys/wait.h>
 #include <sys/ptrace.h>
+#include <asm/ptrace.h>
 
 #include "ptproxy.h"
 #include "sysdep.h"
 #include "wait.h"
-
-#include <asm/ptrace.h>
+#include "user_util.h"
 #include "sysdep/ptrace.h"
+#include "sysdep/ptrace_user.h"
+#include "sysdep/sigcontext.h"
 
-int proxy_wait_return (struct debugger *debugger, pid_t unused)
+int proxy_wait_return(struct debugger *debugger, pid_t unused)
 {
 	debugger->waiting = 0;
 
@@ -42,6 +44,27 @@ int proxy_wait_return (struct debugger *debugger, pid_t unused)
 
 	/* pause will return -EINTR, which happens to be right for wait */
 	debugger_normal_return(debugger, -1);
+	return(0);
+}
+
+int real_wait_return(struct debugger *debugger)
+{
+	unsigned long ip;
+	int err, pid;
+
+	pid = debugger->pid;
+	ip = ptrace(PTRACE_PEEKUSER, pid, PT_IP_OFFSET, 0);
+	ip = IP_RESTART_SYSCALL(ip);
+	err = ptrace(PTRACE_POKEUSER, pid, PT_IP_OFFSET, ip);
+	if(ptrace(PTRACE_POKEUSER, pid, PT_IP_OFFSET, ip) < 0)
+		tracer_panic("real_wait_return : Failed to restart system "
+			     "call, errno = %d\n");
+	if((ptrace(PTRACE_SYSCALL, debugger->pid, 0, SIGCHLD) < 0) ||
+	   (ptrace(PTRACE_SYSCALL, debugger->pid, 0, 0) < 0) ||
+	   (ptrace(PTRACE_SYSCALL, debugger->pid, 0, 0) < 0) ||
+	   debugger_normal_return(debugger, -1))
+		tracer_panic("real_wait_return : gdb failed to wait, "
+			     "errno = %d\n");
 	return(0);
 }
 

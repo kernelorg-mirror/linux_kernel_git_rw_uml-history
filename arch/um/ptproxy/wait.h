@@ -5,4 +5,10 @@ Copyright (C) 1999 Lars Brinkhoff.  See the file COPYING for licensing
 terms and conditions.
 **********************************************************************/
 
-extern int proxy_wait_return (struct debugger *debugger, pid_t unused);
+#ifndef __PTPROXY_WAIT_H
+#define __PTPROXY_WAIT_H
+
+extern int proxy_wait_return(struct debugger *debugger, pid_t unused);
+extern int real_wait_return(struct debugger *debugger);
+
+#endif

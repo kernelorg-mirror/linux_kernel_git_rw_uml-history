@@ -58,6 +58,12 @@ int debugger_syscall (debugger_state *debugger, pid_t child)
 
 	case __NR_waitpid:
 	case __NR_wait4:
+		if(debugger->real_wait){
+			debugger->handle_trace = debugger_normal_return;
+			syscall_continue (debugger->pid);
+			debugger->real_wait = 0;
+			break;
+		}
 		debugger->wait_status_ptr = (int *) arg2;
 		debugger->wait_options = arg3;
 		if(debugger->debugee->event){
@@ -97,6 +103,28 @@ int debugger_syscall (debugger_state *debugger, pid_t child)
 	return(ret);
 }
 
+static int current_parent_syscall = 0;
+
+static int parent_syscall(int pid)
+{
+	long arg1, arg2, arg3, arg4, arg5;
+
+	if(current_parent_syscall == 0){
+		current_parent_syscall = get_syscall(pid, &arg1, &arg2, &arg3,
+						     &arg4, &arg5);
+		if((current_parent_syscall == __NR_waitpid) || 
+		   (current_parent_syscall == __NR_wait4)){
+			ptrace(PTRACE_SYSCALL, pid, 0, 0);
+		}
+		else ptrace(PTRACE_SYSCALL, pid, 0, 0);
+	}
+	else {
+		ptrace(PTRACE_SYSCALL, pid, 0, 0);
+		current_parent_syscall = 0;
+	}
+	return(0);
+}
+
 int debugger_normal_return(debugger_state *debugger, pid_t unused)
 {
 	debugger->handle_trace = debugger_syscall;
@@ -124,6 +152,8 @@ void init_proxy (pid_t debugger_pid, int stopped, int status)
 	debugger.handle_trace = debugger_syscall;
 	debugger.debugee = &debugee;
 	debugger.waiting = 0;
+	debugger.real_wait = 0;
+	debugger.expecting_child = 0;
 
 	debugee.pid = 0;
 	debugee.traced = 0;
@@ -136,12 +166,25 @@ void init_proxy (pid_t debugger_pid, int stopped, int status)
 
 int debugger_proxy(int status, int pid)
 {
-	int ret = 0;
+	int ret = 0, sig;
 
 	if(WIFSTOPPED(status)){
-		if (WSTOPSIG (status) == SIGTRAP)
+		sig = WSTOPSIG(status);
+		if (sig == SIGTRAP)
 			ret = (*debugger.handle_trace)(&debugger, pid);
-		else ptrace(PTRACE_SYSCALL, debugger.pid, 0, WSTOPSIG(status));
+		else if(sig == SIGCHLD){
+			if(debugger.expecting_child){
+				ptrace(PTRACE_SYSCALL, debugger.pid, 0, sig);
+				debugger.expecting_child = 0;
+			}
+			else if(debugger.waiting)
+				real_wait_return(&debugger);
+			else {
+				ptrace(PTRACE_SYSCALL, debugger.pid, 0, sig);
+				debugger.real_wait = 1;
+			}
+		}
+		else ptrace(PTRACE_SYSCALL, debugger.pid, 0, sig);
 	}
 	else if(WIFEXITED(status)){
 		tracer_panic("debugger (pid %d) exited with status %d", 
@@ -165,14 +208,27 @@ void child_proxy(pid_t pid, int status)
 
 	if(WIFSTOPPED(status)){
 		debugee.stopped = 1;
+		debugger.expecting_child = 1;
 		kill(debugger.pid, SIGCHLD);
 	}
 	else if(WIFEXITED(status) || WIFSIGNALED(status)){
 		debugee.zombie = 1;
+		debugger.expecting_child = 1;
 		kill(debugger.pid, SIGCHLD);
 	}
 	else panic("proxy got unknown status (0x%x) on child (pid %d)", 
 		   status, pid);
+}
+
+void debugger_parent_signal(int status, int pid)
+{
+	int sig;
+
+	if(WIFSTOPPED(status)){
+		sig = WSTOPSIG(status);
+		if(sig == SIGTRAP) parent_syscall(pid);
+		else ptrace(PTRACE_SYSCALL, pid, 0, sig);
+	}
 }
 
 void fake_child_exit(void)
