@@ -87,6 +87,22 @@ void mconsole_version(struct mconsole_request *req)
 	mconsole_reply(req, version);
 }
 
+#define UML_MCONSOLE_HELPTEXT "OK
+Commands:
+    version - Get kernel version
+    help - Print this message
+    halt - Halt UML
+    reboot - Reboot UML
+    config <dev>=<config> - Add a new device to UML; 
+	same syntax as command line
+    remove <dev> - Remove a device from the client
+"
+
+void mconsole_help(struct mconsole_request *req)
+{
+	mconsole_reply(req, UML_MCONSOLE_HELPTEXT) ;
+}
+
 void mconsole_halt(struct mconsole_request *req)
 {
 	mconsole_reply(req, "OK");
