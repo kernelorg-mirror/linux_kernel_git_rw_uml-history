@@ -93,7 +93,7 @@ void segv(unsigned long address, unsigned long ip, int is_write, int is_user)
 		printk("Page disappeared while handling fault");
 		force_sigbus();
 	}
-	flush_tlb_range(mm, page, page + PAGE_SIZE);
+	flush_tlb_page(vma, page);
 	up(&mm->mmap_sem);
 }
 
@@ -105,6 +105,7 @@ void flush_thread(void)
 {
 	flush_tlb_all();
 	current->thread.starting_exec = 1;
+	current->thread.mm_changes = 0;
 }
 
 spinlock_t trap_lock = SPIN_LOCK_UNLOCKED;

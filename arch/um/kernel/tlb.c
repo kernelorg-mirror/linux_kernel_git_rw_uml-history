@@ -3,12 +3,13 @@
  * Licensed under the GPL
  */
 
+#include "linux/sched.h"
+#include "linux/malloc.h"
 #include "asm/pgtable.h"
 #include "asm/pgalloc.h"
 #include "asm/a.out.h"
 #include "asm/processor.h"
-#include "linux/sched.h"
-#include "linux/malloc.h"
+#include "asm/mmu_context.h"
 #include "user_util.h"
 #include "kern_util.h"
 #include "kern.h"
@@ -29,14 +30,14 @@ static void fix_range(struct mm_struct *proc_mm, unsigned long start_addr,
 	   (current->thread.extern_pid != getpid()))
 		panic("fix_range fixing wrong address space");
 	if(current->thread.real_mm->pgd == NULL){
-		current->thread.real_mm->pgd = (pgd_t *) get_zeroed_page(GFP_KERNEL);
+		current->thread.real_mm->pgd = pgd_alloc();
 		if(current->thread.real_mm->pgd == NULL) 
 			panic("fix_range couldn't allocate pgd");
 	}
 	mm = proc_mm;
 	for(addr=start_addr;addr<end_addr;){
-		/* These two tests depend on start_vm and end_vm being on pgdir (4M)
-		 * boundaries.
+		/* These two tests depend on start_vm and end_vm being on
+		 * pgdir (4M) boundaries.
 		 */
 		if(addr == start_vm) mm = &init_mm;
 		else if(addr == end_vm) mm = proc_mm;
@@ -47,7 +48,8 @@ static void fix_range(struct mm_struct *proc_mm, unsigned long start_addr,
 		if(pmd_present(*npmd)){
 			save_npte = *pte_offset(npmd, addr);
 			opte = pte_alloc(opmd, addr);
-			if(opte == NULL) panic("pte_alloc failed in fix_range");
+			if(opte == NULL) 
+				panic("pte_alloc failed in fix_range");
 			npte = pte_offset(npmd, addr);
 			if(pte_write(*npte) != pte_write(save_npte))
 				panic("pte writeability changed in fix_range");
@@ -130,36 +132,75 @@ void init_flush_vm(void)
 	}
 }
 
+int barriers = 0;
+int page_changes = 0;
+int page_flushes = 0;
+int range_flushes = 0;
+
 void flush_tlb_range(struct mm_struct *mm, unsigned long start, 
 		     unsigned long end)
 {
-	if(mm != current->mm) return;
+	if(mm != current->mm){
+		struct mm_changes *changes = mm->segments;
+		if(changes != NULL){
+			changes->barrier = changes->count;
+			barriers++;
+		}
+		return;
+	}
 	fix_range(mm, start, end);
 }
 
 void flush_tlb_mm(struct mm_struct *mm)
 {
-	if((mm != current->mm) || (mm->mmap == NULL)) return;
-	fix_range(mm, 0, STACK_TOP);
+	flush_tlb_range(mm, 0, STACK_TOP);
 }
 
 void flush_tlb_kernel_vm(void)
 {
-	/*  fix_range(NULL, start_vm, end_vm);*/
-	if(current->mm != NULL) fix_range(current->mm, 0, STACK_TOP);
-	else fix_range(NULL, start_vm, end_vm);
+	if(current->mm != NULL){
+		struct mm_changes *changes = current->mm->segments;
+		if((changes == NULL) || 
+		   (current->thread.mm_changes < changes->barrier) ||
+		   (changes->count - current->thread.mm_changes > 
+		    CHANGES_PAGES(changes))){
+			range_flushes++;
+			fix_range(current->mm, 0, STACK_TOP);
+			if(changes != NULL)
+				current->thread.mm_changes = changes->count;
+		}
+		else {
+			unsigned long page;
+			int i;
+
+			for(i=current->thread.mm_changes;i<changes->count;i++){
+				page_flushes++;
+				page = CHANGES_PAGE(changes, i);
+				fix_range(current->mm, page, page + PAGE_SIZE);
+			}
+			current->thread.mm_changes = changes->count;
+		}
+	}
+        fix_range(NULL, start_vm, end_vm);
 }
 
 void flush_tlb_page(struct vm_area_struct *vma, unsigned long address)
 {
-	if(vma->vm_mm != current->mm) return;
 	address &= PAGE_MASK;
+	if(vma->vm_mm != current->mm){
+		struct mm_changes *changes = vma->vm_mm->segments;
+		if(changes != NULL){
+			ADD_CHANGE(changes, address);
+			page_changes++;
+		}
+		return;
+	}
 	fix_range(current->mm, address, address + PAGE_SIZE);
 }
 
 void flush_tlb_all(void)
 {
-	fix_range(current->mm, 0, STACK_TOP);
+	flush_tlb_range(current->mm, 0, STACK_TOP);
 }
 
 static pgprot_t vm_prot(char r, char w, char x, char p)

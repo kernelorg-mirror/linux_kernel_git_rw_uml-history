@@ -1,3 +1,8 @@
+/* 
+ * Copyright (C) 2000 Jeff Dike (jdike@karaya.com)
+ * Licensed under the GPL
+ */
+
 #ifndef __UM_PROCESSOR_H
 #define __UM_PROCESSOR_H
 
@@ -14,71 +19,72 @@ struct mm_struct;
 #define current_text_addr() (0L)
 
 struct thread_struct {
-  int extern_pid;
-  int tracing;
-  int forking;
-  unsigned long kernel_stack;
-  struct mm_struct *real_mm;
-  int block_sigs;
-  int starting_exec;
-  struct {
-    int signal;
-    unsigned long sp;
-    unsigned long handler;
-  } signal;
-  int npending;
-  sigset_t saved_sigs;
-  int nsyscalls;
-  int finishing_trap;
-  struct sys_pt_regs process_regs;
-  struct sys_pt_regs syscall_regs;
-  void *syscall_stack;
-  int syscall_stack_size;
-  struct sys_pt_regs altstack_regs;
-  void *altstack;
-  int altstack_size;
-  unsigned long cr2;
-  int err;
-  int check_sigs;
-  int restore_state;
-  struct {
-    int id;
-    unsigned long args[6];
-    int have_result;
-    int result;
-    int again;
-  } syscall;
-  struct {
-    int op;
-    union {
-      struct {
-	unsigned long ip;
-	unsigned long sp;
-      } exec;
-      struct {
-	struct task_struct *task;
-	unsigned long tramp_stack;
-	unsigned long sp;
-      } fork;
-      struct {
-	struct task_struct *to;
-	struct task_struct *from;
-      } cswitch;
-      struct {
-	int (*proc)(void *);
-	void *arg;
-	int flags;
-	int new_pid;
-	struct task_struct *new_task;
-	int cpu;
-      } thread;
-      struct {
-	unsigned long stack;
-	struct sys_pt_regs regs;
-	struct task_struct *from;
-      } fork_finish;
-    } u;
-  } request;
+	int extern_pid;
+	int tracing;
+	int forking;
+	unsigned long kernel_stack;
+	struct mm_struct *real_mm;
+	int block_sigs;
+	int starting_exec;
+	struct {
+		int signal;
+		unsigned long sp;
+		unsigned long handler;
+	} signal;
+	int npending;
+	sigset_t saved_sigs;
+	int nsyscalls;
+	int finishing_trap;
+	struct sys_pt_regs process_regs;
+	struct sys_pt_regs syscall_regs;
+	void *syscall_stack;
+	int syscall_stack_size;
+	struct sys_pt_regs altstack_regs;
+	void *altstack;
+	int altstack_size;
+	unsigned long cr2;
+	int err;
+	int check_sigs;
+	int restore_state;
+	int mm_changes;
+	struct {
+		int id;
+		unsigned long args[6];
+		int have_result;
+		int result;
+		int again;
+	} syscall;
+	struct {
+		int op;
+		union {
+			struct {
+				unsigned long ip;
+				unsigned long sp;
+			} exec;
+			struct {
+				struct task_struct *task;
+				unsigned long tramp_stack;
+				unsigned long sp;
+			} fork;
+			struct {
+				struct task_struct *to;
+				struct task_struct *from;
+			} cswitch;
+			struct {
+				int (*proc)(void *);
+				void *arg;
+				int flags;
+				int new_pid;
+				struct task_struct *new_task;
+				int cpu;
+			} thread;
+			struct {
+				unsigned long stack;
+				struct sys_pt_regs regs;
+				struct task_struct *from;
+			} fork_finish;
+		} u;
+	} request;
 };
 
 #define EMPTY_MM \
@@ -92,7 +98,7 @@ struct thread_struct {
 #define INIT_THREAD { -1, 0, 0, 0, NULL, 0, 0, \
                       { 0, 0, 0 }, 0, { { 0 } }, 0, 0, \
                       EMPTY_REGS, EMPTY_REGS, NULL, 0, \
-                      EMPTY_REGS, NULL, 0, 0, 0, 0, 0, \
+                      EMPTY_REGS, NULL, 0, 0, 0, 0, 0, 0, \
                       { -1, { [ 0 ... 5 ] = -1 }, 0, -1, 0 }, { 0 } }
 
 #define THREAD_SIZE (2*PAGE_SIZE)
@@ -159,3 +165,14 @@ extern struct cpuinfo_um cpu_data[];
 #define get_wchan(p) (0)
 
 #endif
+
+/*
+ * Overrides for Emacs so that we follow Linus's tabbing style.
+ * Emacs will notice this stuff at the end of the file and automatically
+ * adjust the settings for this buffer only.  This must remain at the end
+ * of the file.
+ * ---------------------------------------------------------------------------
+ * Local variables:
+ * c-file-style: "linux"
+ * End:
+ */

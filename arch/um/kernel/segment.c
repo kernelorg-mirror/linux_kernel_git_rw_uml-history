@@ -4,13 +4,32 @@
  */
 
 #include "linux/sched.h"
+#include "linux/mm.h"
+#include "asm/mmu_context.h"
 
 void release_segments(struct mm_struct *mm)
 {
+	struct mm_changes *changes = mm->segments;
+
+	if(changes != NULL) free_page((unsigned long) changes);
+	mm->segments = NULL;
+}
+
+void activate_mm(struct mm_struct *old_mm, struct mm_struct *new_mm)
+{
+	struct mm_changes *new;
+
+	new = (struct mm_changes *) get_free_page(GFP_KERNEL);
+	new_mm->segments = new;
+	if(new == NULL) return;
+	new->count = 0;
+	new->barrier = -1;
 }
 
 void copy_segments(struct task_struct *p, struct mm_struct *new_mm)
 {
+	activate_mm(p->mm, new_mm);
+	p->thread.mm_changes = 0;
 }
 
 /*
