@@ -16,8 +16,6 @@ extern pgd_t swapper_pg_dir[1024];
 #define flush_icache_range(from, to) do ; while (0)
 #define flush_icache_page(vma,pg) do ; while (0)
 
-extern void set_pte(pte_t *pteptr, pte_t pteval);
-
 extern pte_t * pte_alloc(pmd_t * pmd, unsigned long address);
 extern void pte_free(pte_t *pte);
 
@@ -199,6 +197,8 @@ extern inline void pgd_clear(pgd_t * pgdp)	{ }
 #define pte_page(x) \
     (mem_map+((unsigned long)((__pa(pte_val(x)) >> PAGE_SHIFT))))
 
+#define set_pte(pteptr, pteval) ((*(pteptr)) = (pteval))
+
 /*
  * The following only work if pte_present() is true.
  * Undefined behaviour if not..
@@ -277,6 +277,8 @@ extern inline pmd_t * pmd_offset(pgd_t * dir, unsigned long address)
 
 #define module_map      vmalloc
 #define module_unmap    vfree
+
+#include <asm-generic/pgtable.h>
 
 #endif
 

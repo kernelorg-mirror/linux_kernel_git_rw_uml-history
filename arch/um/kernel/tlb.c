@@ -70,7 +70,7 @@ static void fix_range(struct mm_struct *proc_mm, unsigned long start_addr,
 						x = 1;
 					}
 				}
-				if(opte->pte != npte->pte){
+				if(pte_val(*opte) != pte_val(*npte)){
 					if(!pte_present(*opte))
 						map(addr, page_address(pte_page(*npte)), PAGE_SIZE, r, w, x);
 					else if(pte_page(*opte) != pte_page(*npte)){
