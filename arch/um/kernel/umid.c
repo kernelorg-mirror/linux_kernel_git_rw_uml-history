@@ -92,7 +92,7 @@ static int actually_do_remove(char *dir)
 
 	if((directory = opendir(dir)) == NULL){
 		printk("actually_do_remove : couldn't open directory '%s', "
-		       "errno = %d", dir, errno);
+		       "errno = %d\n", dir, errno);
 		return(1);
 	}
 	while((ent = readdir(directory)) != NULL){

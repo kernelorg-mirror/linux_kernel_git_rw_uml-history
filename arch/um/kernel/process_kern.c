@@ -197,7 +197,7 @@ int kernel_thread1(int (*fn)(void *), void * arg, unsigned long flags,
 	usr1_pid(getpid());
 	extern_pid = current->thread.request.u.thread.new_pid;
 	if(extern_pid < 0){
-		printk(KERN_ERR "Kernel thread failed : errno = %d", 
+		printk(KERN_ERR "Kernel thread failed : errno = %d\n", 
 		       -extern_pid);
 		return(extern_pid);
 	}
@@ -347,7 +347,7 @@ int copy_thread(int nr, unsigned long clone_flags, unsigned long sp,
 					   stack, clone_vm, fork_tramp);
 		if(new_pid < 0){
 			printk(KERN_ERR "copy_thread : clone failed - "
-			       "errno = %d", -new_pid);
+			       "errno = %d\n", -new_pid);
 			return(new_pid);
 		}
 
