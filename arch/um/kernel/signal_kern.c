@@ -102,7 +102,8 @@ static int handle_signal(struct task_struct *task, unsigned long signr,
 		spin_unlock_irq(&task->sigmask_lock);
 	}
 
-	if(task->thread.npending == 1) panic("Too many queued signals");
+	if(task->thread.signal.state != SIGNAL_NONE)
+		panic("Too many queued signals");
 	task->thread.signal.signal = signr;
 	task->thread.signal.sp = 0;
 	if (ka->sa.sa_flags & SA_ONSTACK) {
@@ -112,7 +113,7 @@ static int handle_signal(struct task_struct *task, unsigned long signr,
 	}
 
 	task->thread.signal.handler = (unsigned long) handler;
-	task->thread.npending = 1;
+	task->thread.signal.state = SIGNAL_PENDING;
 	task->thread.saved_sigs = save;
 
 	return(ret);
@@ -315,7 +316,7 @@ void signal_deliverer(void)
 	sigs = task->thread.saved_sigs;
 	signal = task->thread.signal.signal;
 	handler = task->thread.signal.handler;
-	task->thread.npending = 0;
+	task->thread.signal.state = SIGNAL_NONE;
 	signal_handler(task, handler, signal);
 	task->thread.process_regs = regs;
 	task->thread.repeat_syscall = repeat;
