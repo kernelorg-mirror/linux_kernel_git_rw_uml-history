@@ -4,7 +4,9 @@
 #include <dirent.h>
 #include <errno.h>
 #include <utime.h>
+#include <string.h>
 #include <sys/stat.h>
+#include <sys/vfs.h>
 #include "user_util.h"
 
 /* Had to steal this from linux/module.h because that file can't be included
@@ -82,4 +84,7 @@ EXPORT_SYMBOL(closedir);
 EXPORT_SYMBOL(seekdir);
 EXPORT_SYMBOL(telldir);
 
+EXPORT_SYMBOL(statfs);
+
+EXPORT_SYMBOL(memcpy);
 EXPORT_SYMBOL(identity);

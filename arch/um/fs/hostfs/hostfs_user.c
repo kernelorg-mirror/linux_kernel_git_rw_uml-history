@@ -11,20 +11,22 @@
 #include <utime.h>
 #include <sys/stat.h>
 #include <sys/time.h>
+#include <sys/vfs.h>
 #include "hostfs.h"
 #include "kern_util.h"
 #include "user.h"
 
-int stat_file(const char *path, int *dev_out, int *mode_out, int *nlink_out,
-	      int *uid_out, int *gid_out, unsigned long *size_out, 
-	      unsigned long *atime_out, unsigned long *mtime_out, 
-	      unsigned long *ctime_out, int *blksize_out, 
-	      int *blocks_out)
+int stat_file(const char *path, int *dev_out, unsigned long *inode_out,
+	      int *mode_out, int *nlink_out, int *uid_out, int *gid_out, 
+	      unsigned long *size_out, unsigned long *atime_out,
+	      unsigned long *mtime_out, unsigned long *ctime_out,
+	      int *blksize_out, int *blocks_out)
 {
 	struct stat buf;
 
 	if(lstat(path, &buf) < 0) return(-errno);
 	if(dev_out != NULL) *dev_out = buf.st_dev;
+	if(inode_out != NULL) *inode_out = buf.st_ino;
 	if(mode_out != NULL) *mode_out = buf.st_mode;
 	if(nlink_out != NULL) *nlink_out = buf.st_nlink;
 	if(uid_out != NULL) *uid_out = buf.st_uid;
@@ -82,7 +84,7 @@ void *open_dir(char *path, int *err_out)
 	return(dir);
 }
 
-char *read_dir(void *stream, unsigned long *pos, int *len_out)
+char *read_dir(void *stream, unsigned long long *pos, int *len_out)
 {
 	DIR *dir = stream;
 	struct dirent *ent;
@@ -107,15 +109,22 @@ int read_file(int fd, unsigned long long *offset, char *buf, int len)
 	return(n);
 }
 
-int write_file(int fd, unsigned long long *offset, const char *buf, int len)
+int write_file(int fd, unsigned long long *offset, const char *buf, int len,
+	       int append)
 {
-	int n;
+	int n, where, off;
 
-	if(lseek(fd, *offset, SEEK_SET) != *offset)
+	off = *offset;
+	where = SEEK_SET;
+	if(append){
+		where = SEEK_END;
+		off = 0;
+	}
+	if((off = lseek(fd, off, where)) == (off_t) -1)
 		return(-errno);
 	n = write(fd, buf, len);
 	if(n < 0) return(-errno);
-	*offset += n;
+	*offset = off + n;
 	return(n);
 }
 
@@ -165,7 +174,6 @@ int set_attr(const char *file, struct hostfs_iattr *attrs)
 	int err, ma;
 
 	if(attrs->ia_valid & HOSTFS_ATTR_MODE){
-		not_implemented();
 		if(chmod(file, attrs->ia_mode) != 0) return(-errno);
 	}
 	if(attrs->ia_valid & HOSTFS_ATTR_UID){
@@ -188,26 +196,24 @@ int set_attr(const char *file, struct hostfs_iattr *attrs)
 	else {
 		if(attrs->ia_valid & HOSTFS_ATTR_ATIME){
 			not_implemented();
-			err = stat_file(file, NULL, NULL, NULL, NULL, NULL,
-					NULL, NULL, &buf.modtime, NULL, NULL,
-					NULL);
+			err = stat_file(file, NULL, NULL, NULL, NULL, NULL, 
+					NULL, NULL, NULL, &buf.modtime, NULL,
+					NULL, NULL);
 			if(err != 0) return(err);
 			buf.actime = attrs->ia_atime;
 			if(utime(file, &buf) != 0) return(-errno);
 		}
 		if(attrs->ia_valid & HOSTFS_ATTR_MTIME){
 			not_implemented();
-			err = stat_file(file, NULL, NULL, NULL, NULL, NULL,
-					NULL, &buf.actime, NULL, NULL, NULL,
-					NULL);
+			err = stat_file(file, NULL, NULL, NULL, NULL, NULL, 
+					NULL, NULL, &buf.actime, NULL, NULL, 
+					NULL, NULL);
 			if(err != 0) return(err);
 			buf.modtime = attrs->ia_mtime;
 			if(utime(file, &buf) != 0) return(-errno);
 		}
 	}
-	if(attrs->ia_valid & HOSTFS_ATTR_CTIME){
-		not_implemented();
-	}
+	if(attrs->ia_valid & HOSTFS_ATTR_CTIME) ;
 	if(attrs->ia_valid & HOSTFS_ATTR_ATIME_SET){
 		not_implemented();
 	}
@@ -269,7 +275,7 @@ int do_readlink(char *file, char *buf, int size)
 	err = readlink(file, buf, size);
 	if(err < 0) return(-errno);
 	if(err < size) buf[err] = '\0';
-	return(err);	
+	return(0);	
 }
 
 int rename_file(char *from, char *to)
@@ -278,7 +284,36 @@ int rename_file(char *from, char *to)
 
 	err = rename(from, to);
 	if(err < 0) return(-errno);
-	return(err);	
+	return(0);	
+}
+
+int do_statfs(char *root, long *bsize_out, long *blocks_out, long *bfree_out,
+	      long *bavail_out, long *files_out, long *ffree_out,
+	      void *fsid_out, int fsid_size, long *namelen_out, 
+	      long *spare_out)
+{
+	struct statfs buf;
+	int err;
+
+	err = statfs(root, &buf);
+	if(err < 0) return(-errno);
+	*bsize_out = buf.f_bsize;
+	*blocks_out = buf.f_blocks;
+	*bfree_out = buf.f_bfree;
+	*bavail_out = buf.f_bavail;
+	*files_out = buf.f_files;
+	*ffree_out = buf.f_ffree;
+	memcpy(fsid_out, &buf.f_fsid, 
+	       sizeof(buf.f_fsid) > fsid_size ? fsid_size : 
+	       sizeof(buf.f_fsid));
+	*namelen_out = buf.f_namelen;
+	spare_out[0] = buf.f_spare[0];
+	spare_out[1] = buf.f_spare[1];
+	spare_out[2] = buf.f_spare[2];
+	spare_out[3] = buf.f_spare[3];
+	spare_out[4] = buf.f_spare[4];
+	spare_out[5] = buf.f_spare[5];
+	return(0);
 }
 
 /*
