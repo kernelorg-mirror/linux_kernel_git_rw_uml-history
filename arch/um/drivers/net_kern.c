@@ -317,6 +317,10 @@ static int eth_configure(struct uml_net *device, int n)
 	dev->set_config = NULL;
 	dev->accept_fastpath = 0;
 	dev->br_port = 0;
+	dev->mem_start = NULL;
+	dev->mem_end = NULL;
+	dev->rmem_start = 0;
+	dev->rmem_end = 0;
 
 	rtnl_lock();
 	err = register_netdevice(dev);
@@ -401,23 +405,44 @@ struct list_head transports = LIST_HEAD_INIT(transports);
 
 struct list_head eth_cmd_line = LIST_HEAD_INIT(eth_cmd_line);
 
+static int check_transport(struct transport *transport, char *eth, int n)
+{
+	int len, err;
+
+	len = strlen(transport->name);
+	if(strncmp(eth, transport->name, len))
+		return(0);
+
+	eth += len;
+	if(*eth == ',')
+		eth++;
+	else if(*eth != '\0')
+		return(0);
+
+	err = transport->setup(eth, &devices[n]);
+	if(!err)
+		return(1);
+
+	return(err);
+}
+
 void register_transport(struct transport *new)
 {
 	struct list_head *ele, *next;
 	struct eth_init *eth;
-	char *str;
-	int err;
+	int match;
 
 	list_add(&new->list, &transports);
 
 	list_for_each_safe(ele, next, &eth_cmd_line){
 		eth = list_entry(ele, struct eth_init, list);
-		if(!strncmp(eth->init, new->name, strlen(new->name))){
-			str = eth->init + strlen(new->name);
-			err = new->setup(str, &devices[eth->index]);
-			if(!err) eth_configure(&devices[eth->index], 
-					       eth->index);
+		match = check_transport(new, eth->init, eth->index);
+		if(match < 0)
+			return;
+		else if(match == 1){
+			eth_configure(&devices[eth->index], eth->index);
 			list_del(&eth->list);
+			return;
 		}
 	}
 }
@@ -426,13 +451,15 @@ static int eth_setup_common(char *str, int index)
 {
 	struct list_head *ele;
 	struct transport *transport;
+	int match;
 
 	list_for_each(ele, &transports){
 		transport = list_entry(ele, struct transport, list);
-		if(!strncmp(str, transport->name, strlen(transport->name))){
-			str += strlen(transport->name);
-			return(transport->setup(str, &devices[index]));
-		}
+		match = check_transport(transport, str, index);
+		if(match == 1)
+			return(0);
+		else if(match < 0)
+			return(match);
 	}
 
 	return(-1);
@@ -620,6 +647,8 @@ int setup_etheraddr(char *str, unsigned char *addr)
 	char *end;
 	int i;
 
+	if(str == NULL)
+		return(0);
 	for(i=0;i<6;i++){
 		addr[i] = simple_strtoul(str, &end, 16);
 		if((end == str) ||
@@ -627,7 +656,7 @@ int setup_etheraddr(char *str, unsigned char *addr)
 			printk(KERN_ERR 
 			       "setup_etheraddr: failed to parse '%s' "
 			       "as an ethernet address\n", str);
-			return(-1);
+			return(0);
 		}
 		str = end + 1;
 	}
@@ -635,9 +664,9 @@ int setup_etheraddr(char *str, unsigned char *addr)
 		printk(KERN_ERR 
 		       "Attempt to assign a broadcast ethernet address to a "
 		       "device disallowed\n");
-		return(-1);
+		return(0);
 	}
-	return(0);
+	return(1);
 }
 
 void dev_ip_addr(void *d, char *buf, char *bin_buf)
@@ -708,6 +737,24 @@ void iter_addresses(void *d, void (*cb)(unsigned char *, unsigned char *,
 	}
 }
 
+int dev_netmask(void *d, void *m)
+{
+	struct net_device *dev = d;
+	struct in_device *ip = dev->ip_ptr;
+	struct in_ifaddr *in;
+	__u32 *mask_out = m;
+
+	if(ip == NULL) 
+		return(1);
+
+	in = ip->ifa_list;
+	if(in == NULL) 
+		return(1);
+
+	*mask_out = in->ifa_mask;
+	return(0);
+}
+
 void *get_output_buffer(int *len_out)
 {
 	void *ret;
@@ -726,27 +773,23 @@ void free_output_buffer(void *buffer)
 int tap_setup_common(char *str, char *type, char **dev_name, char *mac, 
 		     int *have_mac, char **gate_addr)
 {
-	int err;
+	char *mac_str = NULL, *remain;
 
-	if(*str != ','){
-		printk(KERN_ERR 
-		       "ethertap_setup: expected ',' after '%s'\n", type);
+	remain = split_if_spec(str, dev_name, &mac_str, gate_addr, NULL);
+	if(remain != NULL){
+		printk("tap_setup_common - Extra garbage on specification : "
+		       "'%s'\n", remain);
 		return(1);
 	}
-	str++;
-	if(*str != ',') *dev_name = str;
-	str = strchr(str, ',');
-	if(str == NULL) return(0);
-	*str++ = '\0';
-	if(*str != ','){
-		err = setup_etheraddr(str, mac);
-		if(!err) *have_mac = 1;
-	}
-	str = strchr(str, ',');
-	if(str == NULL) return(0);
-	*str++ = '\0';
-	if(*str != '\0') *gate_addr = str;
+
+	if(setup_etheraddr(mac_str, mac))
+		*have_mac = 1;
 	return(0);
+}
+
+unsigned short eth_protocol(struct sk_buff *skb)
+{
+	return(eth_type_trans(skb, skb->dev));
 }
 
 /*
