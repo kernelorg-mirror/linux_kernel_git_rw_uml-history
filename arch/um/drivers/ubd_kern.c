@@ -868,7 +868,7 @@ static int ubd_revalidate(kdev_t rdev)
 	struct ubd *dev;
 	struct hd_struct *part;
 
-	n = DEVICE_NR(rdev) >> UBD_SHIFT;
+	n = DEVICE_NR(rdev);
 	offset = n << UBD_SHIFT;
 	dev = &ubd_dev[n];
 	part = &ubd_part[offset];
