@@ -181,6 +181,21 @@ int sys_sigaction(int sig, const struct old_sigaction *act,
 	return ret;
 }
 
+struct sel_arg_struct {
+	unsigned long n;
+	fd_set *inp, *outp, *exp;
+	struct timeval *tvp;
+};
+
+int old_select(struct sel_arg_struct *arg)
+{
+	struct sel_arg_struct a;
+
+	if (copy_from_user(&a, arg, sizeof(a)))
+		return -EFAULT;
+	/* sys_select() does the appropriate kernel locking */
+	return sys_select(a.n, a.inp, a.outp, a.exp, a.tvp);
+}
 
 /*
  * sys_ipc() is the de-multiplexer for the SysV IPC calls..
@@ -386,7 +401,8 @@ void set_have_result(void *t)
 	task->thread.syscall.have_result = 1;
 }
 
-int current_syscall(void *t, unsigned long *args_out)
+int current_syscall(void *t, unsigned long *args_out, int *again_out, 
+		    long *result_out)
 {
 	struct task_struct *task;
 
@@ -398,17 +414,9 @@ int current_syscall(void *t, unsigned long *args_out)
 	args_out[3] = task->thread.syscall.args[3];
 	args_out[4] = task->thread.syscall.args[4];
 	args_out[5] = task->thread.syscall.args[5];
+	if(again_out) *again_out = task->thread.syscall.again;
+	if(result_out) *result_out = task->thread.syscall.result;
 	return(task->thread.syscall.id);
-}
-
-int redoing_syscall(void *t, unsigned long *args_out, long *result_out)
-{
-	struct task_struct *task;
-
-	task = t;
-	if(task->thread.syscall.again == 0) return(-1);
-	*result_out = task->thread.syscall.result;
-	return(current_syscall(task, args_out));
 }
 
 spinlock_t syscall_lock = SPIN_LOCK_UNLOCKED;
