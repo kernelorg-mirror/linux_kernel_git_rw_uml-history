@@ -6,12 +6,23 @@ OBJS = process.o current.o exec_kern.o exec_user.o init_task.o irq.o \
 	syscall_user.o sys_call_table.o time.o time_kern.o tlb.o trap_kern.o \
 	trap_user.o um_arch.o user_util.o
 
-OX_OBJS = ksyms.o process_kern.o signal_kern.o
+OX_OBJS = ksyms.o process_kern.o signal_kern.o user_syms.o
 
 EXTRA_CFLAGS += -I../include
 
 USER_CFLAGS = $(patsubst -I%,,$(CFLAGS))
 USER_CFLAGS += -I../include
+
+ifeq ($(CONFIG_MODULES), y)
+  DMODULES = -DCONFIG_MODULES
+endif
+
+ifeq ($(CONFIG_MODVERSIONS), y)
+  DMODVERSIONS = -DCONFIG_MODVERSIONS
+endif
+
+CFLAGS_user_syms.o = -DAUTOCONF_INCLUDED $(DMODULES) $(DMODVERSIONS) -I- \
+	-I../include
 
 all: $(OBJ) unmap_fin.o
 
