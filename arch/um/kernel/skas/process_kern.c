@@ -101,6 +101,8 @@ int copy_thread_skas(int nr, unsigned long clone_flags, unsigned long sp,
   	int pid;
 
 	if(current->thread.forking){
+		if(clone_flags & CLONE_VM)
+			return(-EINVAL);
 	  	pid = user_thread(p->thread.kernel_stack);
 		if(pid < 0)
 		  	return(pid);
