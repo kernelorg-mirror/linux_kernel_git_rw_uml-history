@@ -1,6 +1,6 @@
 include arch/$(ARCH)/Makefile-$(SUBARCH)
 
-EXTRAVERSION := $(EXTRAVERSION)-5um
+EXTRAVERSION := $(EXTRAVERSION)-6um
 include/linux/version.h: arch/$(ARCH)/Makefile
 
 # Recalculate MODLIB to reflect the EXTRAVERSION changes (via KERNELRELEASE)
@@ -51,7 +51,7 @@ ARCH_INCLUDE = $(TOPDIR)/$(ARCH_DIR)/include
 
 CFLAGS += $(DEBUG) $(PROFILE) $(ARCH_CFLAGS) -D__arch_um__ \
 	-DSUBARCH=\"$(SUBARCH)\" -DNESTING=$(NESTING) -D_LARGEFILE64_SOURCE \
-	-I$(ARCH_INCLUDE) -Derrno=kernel_errno
+	-I$(ARCH_INCLUDE) -Derrno=kernel_errno -DPATCHLEVEL=$(PATCHLEVEL)
 
 LINKFLAGS += -r
 
