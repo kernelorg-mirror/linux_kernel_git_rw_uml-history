@@ -1,4 +1,4 @@
-EXTRAVERSION = -1um
+EXTRAVERSION = -2um
 
 SUBARCH = i386
 
@@ -28,13 +28,13 @@ LIBS += $(ARCH_DIR)/kernel/um.a $(ARCH_DIR)/drivers/um_drivers.o
 
 KERN_SYMLINKS = semaphore.c old-checksum.c checksum.S
 
-linux: include/asm/arch $(ARCH_DIR)/main.o vmlinux
+linux: include/asm-um/arch $(ARCH_DIR)/main.o vmlinux
 	mv vmlinux vmlinux.o
 	gcc -Wl,-T,$(ARCH_DIR)/link.ld $(LINK_PROFILE) -o linux -static \
 		$(ARCH_DIR)/main.o vmlinux.o $(UM_LIBS)
 
 archmrproper:
-	rm -f linux x.i include/asm/arch include/asm \
+	rm -f linux x.i include/asm-um/arch include/asm \
 		$(addprefix $(ARCH_DIR)/kernel/,$(KERN_SYMLINKS))
 
 archclean:
@@ -44,8 +44,8 @@ archdep:
 	@$(MAKEBOOT) dep
 
 patch: distclean
-	cd .. && diff -Naur -X ../exclude-files orig um > ../um.diff || \
-		[ $$? = 1 ]
+	cd .. && { diff -Naur -X ../exclude-files orig um > ../um.diff || \
+		   [ $$? = 1 ]; }
 
-include/asm/arch:
-	cd $(TOPDIR)/include/asm-um ; ln -sf ../asm-$(SUBARCH) arch;
+include/asm-um/arch:
+	cd $(TOPDIR)/include/asm-um && ln -sf ../asm-$(SUBARCH) arch;
