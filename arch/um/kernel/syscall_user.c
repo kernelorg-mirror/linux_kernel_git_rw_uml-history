@@ -81,7 +81,7 @@ int syscall_handler(void *unused)
 	again = 0;
 	if((result == -ERESTARTNOHAND) || (result == -ERESTARTSYS) || 
 	   (result == -ERESTARTNOINTR))
-		do_signal(NULL, &result, &again);
+		do_signal(&result, &again);
 	UM_SET_SYSCALL_RETURN(regs, result);
 	set_repeat_syscall(again);
 	syscall_trace();

@@ -237,12 +237,7 @@ void ret_from_sys_call(void *t)
 	if(task == NULL) task = current;
 	do_bh();
 	if(task->need_resched) schedule();
-	if((task->sigpending != 0) && 
-	   (task->thread.signal.state == SIGNAL_NONE)){
-		block_signals();
-		do_signal(task, NULL, NULL);
-		unblock_signals();
-	}
+	if(task->sigpending != 0) do_signal(NULL, NULL);
 }
 
 void release_thread(struct task_struct *task)
@@ -667,9 +662,8 @@ void disable_hlt(void)
 void interrupt_end(void)
 {
 	if(current->need_resched) schedule();
-	if(current->thread.signal.state == SIGNAL_NONE)
-		do_signal(current, NULL, NULL);
-	if(current->thread.signal.state > SIGNAL_PENDING) 
+	do_signal(NULL, NULL);
+	if(current->thread.signal.state != SIGNAL_NONE)
 		probe_stack(UM_SP(&current->thread.process_regs));
 }
 

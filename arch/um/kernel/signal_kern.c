@@ -129,16 +129,13 @@ static int handle_signal(struct task_struct *task, unsigned long signr,
  * stack-frames in one go after that.
  */
 
-static int kern_do_signal(void *t, sigset_t *oldset, unsigned long *error, 
+static int kern_do_signal(sigset_t *oldset, unsigned long *error, 
 			  int *again_out)
 {
-        struct task_struct *task;
 	siginfo_t info;
 	struct k_sigaction *ka;
 	int again;
 
-	task = t;
-	if(task == NULL) task = current;
 	if (!oldset)
 		oldset = &current->blocked;
 
@@ -146,24 +143,24 @@ static int kern_do_signal(void *t, sigset_t *oldset, unsigned long *error,
 	for (;;) {
 		unsigned long signr;
 
-		spin_lock_irq(&task->sigmask_lock);
-		signr = dequeue_signal(&task->blocked, &info);
-		spin_unlock_irq(&task->sigmask_lock);
+		spin_lock_irq(&current->sigmask_lock);
+		signr = dequeue_signal(&current->blocked, &info);
+		spin_unlock_irq(&current->sigmask_lock);
 
 		if (!signr)
 			break;
 
-		if ((task->ptrace & PT_PTRACED) && signr != SIGKILL) {
+		if ((current->ptrace & PT_PTRACED) && signr != SIGKILL) {
 			/* Let the debugger run.  */
-			task->exit_code = signr;
-			task->state = TASK_STOPPED;
-			notify_parent(task, SIGCHLD);
+			current->exit_code = signr;
+			current->state = TASK_STOPPED;
+			notify_parent(current, SIGCHLD);
 			schedule();
 
 			/* We're back.  Did the debugger cancel the sig?  */
-			if (!(signr = task->exit_code))
+			if (!(signr = current->exit_code))
 				continue;
-			task->exit_code = 0;
+			current->exit_code = 0;
 
 			/* The debugger continued.  Ignore SIGSTOP.  */
 			if (signr == SIGSTOP)
@@ -174,18 +171,18 @@ static int kern_do_signal(void *t, sigset_t *oldset, unsigned long *error,
 				info.si_signo = signr;
 				info.si_errno = 0;
 				info.si_code = SI_USER;
-				info.si_pid = task->p_pptr->pid;
-				info.si_uid = task->p_pptr->uid;
+				info.si_pid = current->p_pptr->pid;
+				info.si_uid = current->p_pptr->uid;
 			}
 
 			/* If the (new) signal is now blocked, requeue it.  */
-			if (sigismember(&task->blocked, signr)) {
-				send_sig_info(signr, &info, task);
+			if (sigismember(&current->blocked, signr)) {
+				send_sig_info(signr, &info, current);
 				continue;
 			}
 		}
 
-		ka = &task->sig->action[signr-1];
+		ka = &current->sig->action[signr-1];
 		if (ka->sa.sa_handler == SIG_IGN) {
 			if (signr != SIGCHLD)
 				continue;
@@ -199,7 +196,7 @@ static int kern_do_signal(void *t, sigset_t *oldset, unsigned long *error,
 			int exit_code = signr;
 
 			/* Init gets no signals it doesn't want.  */
-			if (task->pid == 1)
+			if (current->pid == 1)
 				continue;
 
 			switch (signr) {
@@ -207,15 +204,15 @@ static int kern_do_signal(void *t, sigset_t *oldset, unsigned long *error,
 				continue;
 
 			case SIGTSTP: case SIGTTIN: case SIGTTOU:
-				if (is_orphaned_pgrp(task->pgrp))
+				if (is_orphaned_pgrp(current->pgrp))
 					continue;
 				/* FALLTHRU */
 
 			case SIGSTOP:
-				task->state = TASK_STOPPED;
-				task->exit_code = signr;
-				if (!(task->p_pptr->sig->action[SIGCHLD-1].sa.sa_flags & SA_NOCLDSTOP))
-					notify_parent(task, SIGCHLD);
+				current->state = TASK_STOPPED;
+				current->exit_code = signr;
+				if (!(current->p_pptr->sig->action[SIGCHLD-1].sa.sa_flags & SA_NOCLDSTOP))
+					notify_parent(current, SIGCHLD);
 				schedule();
 				continue;
 
@@ -227,25 +224,27 @@ static int kern_do_signal(void *t, sigset_t *oldset, unsigned long *error,
 				/* FALLTHRU */
 
 			default:
-				sigaddset(&task->pending.signal, signr);
-				recalc_sigpending(task);
-				task->flags |= PF_SIGNALED;
+				sigaddset(&current->pending.signal, signr);
+				recalc_sigpending(current);
+				current->flags |= PF_SIGNALED;
 				do_exit(exit_code);
 				/* NOTREACHED */
 			}
 		}
 
 		/* Whee!  Actually deliver the signal.  */
-		again = handle_signal(task, signr, ka, oldset, error);
+		again = handle_signal(current, signr, ka, oldset, error);
 		if(again_out && (*again_out == 0)) *again_out = again;
 		return(1);
 	}
 	return(0);
 }
 
-int do_signal(void *t, unsigned long *error, int *again_out)
+int do_signal(unsigned long *error, int *again_out)
 {
-	return(kern_do_signal(t, NULL, error, again_out));
+	if(current->thread.signal.state == SIGNAL_NONE)
+		return(kern_do_signal(NULL, error, again_out));
+	return(0);
 }
 
 /*
@@ -266,7 +265,7 @@ sys_sigsuspend(int history0, int history1, old_sigset_t mask)
 	while (1) {
 		current->state = TASK_INTERRUPTIBLE;
 		schedule();
-		if (kern_do_signal(current, &saveset, NULL, NULL))
+		if (kern_do_signal(&saveset, NULL, NULL))
 			return -EINTR;
 	}
 }
@@ -293,7 +292,7 @@ sys_rt_sigsuspend(sigset_t *unewset, size_t sigsetsize)
 	while (1) {
 		current->state = TASK_INTERRUPTIBLE;
 		schedule();
-		if (kern_do_signal(current, &saveset, NULL, NULL))
+		if (kern_do_signal(&saveset, NULL, NULL))
 			return -EINTR;
 	}
 }

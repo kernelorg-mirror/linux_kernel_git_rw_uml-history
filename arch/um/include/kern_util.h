@@ -31,7 +31,7 @@ extern int current_pid(void);
 extern void do_bh(void);
 extern void set_init_pid(int pid);
 extern unsigned long alloc_stack(void);
-extern int do_signal(void *t, unsigned long *error, int *again_out);
+extern int do_signal(unsigned long *error, int *again_out);
 extern int is_stack_fault(unsigned long sp);
 extern unsigned long segv(unsigned long address, unsigned long ip, 
 			  int is_write, int is_user);
