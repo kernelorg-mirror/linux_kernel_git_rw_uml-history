@@ -15,6 +15,7 @@
 #include "linux/proc_fs.h"
 #include "linux/ctype.h"
 #include "linux/capability.h"
+#include "linux/mm.h"
 #include "asm/segment.h"
 #include "asm/uaccess.h"
 #include "asm/irq.h"
@@ -79,17 +80,13 @@ static struct gendisk fake_gendisk = {
 #define OPEN_FLAGS O_RDWR
 #endif
 
-#define DEFAULT_UBD { \
-	file: 		NULL, \
-	is_dir:		0, \
-	count:		0, \
-	fd:		-1, \
-	size:		-1, \
-	boot_openflags:	OPEN_FLAGS, \
-	openflags:	OPEN_FLAGS, \
-	real:		NULL, \
-	fake:		NULL, \
-}
+struct cow {
+	char *file;
+	int fd;
+	unsigned long *bitmap;
+	int bitmap_len;
+        int data_offset;
+};
 
 struct ubd {
 	char *file;
@@ -101,17 +98,42 @@ struct ubd {
 	int openflags;
 	devfs_handle_t real;
 	devfs_handle_t fake;
-} ubd_dev[MAX_DEV] = { 
+	struct cow cow;
+};
+
+#define DEFAULT_COW { \
+	file:			NULL, \
+        fd:			-1, \
+        bitmap:			NULL, \
+        bitmap_len:		0, \
+        data_offset:		0, \
+}
+
+#define DEFAULT_UBD { \
+	file: 			NULL, \
+	is_dir:			0, \
+	count:			0, \
+	fd:			-1, \
+	size:			-1, \
+	boot_openflags:		OPEN_FLAGS, \
+	openflags:		OPEN_FLAGS, \
+	real:			NULL, \
+	fake:			NULL, \
+        cow:			DEFAULT_COW, \
+}
+
+struct ubd ubd_dev[MAX_DEV] = { 
 { 
-	file: 		"root_fs",
-	is_dir:		0, 
-	count:		0, 
-	fd:		-1, 
-	size:		0, 
-	boot_openflags:	OPEN_FLAGS, 
-	openflags:	OPEN_FLAGS,
-	real:		NULL,
-	fake:		NULL,
+	file: 			"root_fs",
+	is_dir:			0, 
+	count:			0, 
+	fd:			-1, 
+	size:			0, 
+	boot_openflags:		OPEN_FLAGS, 
+	openflags:		OPEN_FLAGS,
+	real:			NULL,
+	fake:			NULL,
+	cow:			DEFAULT_COW,
 }, 
 [ 1 ... MAX_DEV - 1 ] = DEFAULT_UBD
 };
@@ -176,10 +198,20 @@ static int fake_ide_setup(char *str)
 
 __setup("fake_ide", fake_ide_setup);
 
+static char *ubd_strdup(char *string)
+{
+	char *new;
+
+	new = kmalloc(strlen(string) + 1, GFP_KERNEL);
+	if(new == NULL) return(NULL);
+	strcpy(new, string);
+	return(new);
+}
+
 static int ubd_setup_common(char *str, int *index_out, int copy_name)
 {
-	int n;
-	int sync, perm = O_RDWR;
+	char *backing_file;
+	int n, sync, perm = O_RDWR;
 
 	if(index_out) *index_out = -1;
 	n = *str++;
@@ -226,12 +258,23 @@ static int ubd_setup_common(char *str, int *index_out, int copy_name)
 		printk(KERN_ERR "ubd_setup : Expected '='\n");
 		return(1);
 	}
-	if(copy_name){
-		ubd_dev[n].file = kmalloc(strlen(str) + 1, GFP_ATOMIC);
-		if(ubd_dev[n].file == NULL) return(0);
-		strcpy(ubd_dev[n].file, str);
+	backing_file = strchr(str, ',');
+	if(backing_file){
+		*backing_file = '\0';
+		backing_file++;
 	}
-	else ubd_dev[n].file = str;
+	if(copy_name){
+		ubd_dev[n].file = ubd_strdup(str);
+		if(ubd_dev[n].file == NULL) return(0);
+		if(backing_file != NULL){
+			ubd_dev[n].cow.file = ubd_strdup(backing_file);
+			if(ubd_dev[n].cow.file == NULL) return(0);
+		}
+	}
+        else {
+		ubd_dev[n].file = str;
+		ubd_dev[n].cow.file = backing_file;
+	}
 	ubd_dev[n].boot_openflags = perm | sync;
 	return(1);
 }
@@ -289,7 +332,8 @@ static void ubd_handler(void)
 		       "errno = %d\n", getpid(), errno);
 		return;
 	}
-	if((req.offset != ((__u64) (CURRENT->sector)) << 9) ||
+        
+        if((req.offset != ((__u64) (CURRENT->sector)) << 9) ||
 	   (req.length != (CURRENT->current_nr_sectors) << 9))
 		panic("I/O op mismatch");
 	
@@ -437,8 +481,73 @@ int ubd_init(void)
 
 __initcall(ubd_init);
 
+static void ubd_close(struct ubd *dev)
+{
+	close_fd(dev->fd);
+	if(dev->cow.file != NULL) close_fd(dev->cow.fd);
+}
+
+static int ubd_open_dev(struct ubd *dev)
+{
+	char *backing_file;
+	int err, len, order, flags, n;
+
+	dev->fd = open_ubd_file(dev->file, &dev->openflags, &backing_file,
+				&dev->cow.bitmap_len, &dev->cow.data_offset);
+
+	if((dev->fd == -ENOENT) && (dev->cow.file != NULL)){
+		printk(KERN_INFO "Creating \"%s\" as COW file for \"%s\"\n",
+		       dev->file, dev->cow.file);
+		n = dev - ubd_dev;
+		dev->fd = create_cow_file(dev->file, dev->cow.file, 1 << 9,
+					  &dev->cow.bitmap_len, 
+					  &dev->cow.data_offset);
+		if(dev->fd < 0){
+			printk(KERN_ERR "Creation of COW file \"%s\" failed, "
+			       "errno = %d\n", dev->file, -dev->fd);
+		}
+	}
+
+	if(dev->fd < 0) return(dev->fd);
+
+	if(dev->cow.file == NULL) dev->cow.file = backing_file;
+	if((backing_file != NULL) && strcmp(dev->cow.file, backing_file)){
+		printk(KERN_WARNING "Backing file mismatch - \"%s\" "
+		       "requested, \"%s\" specified in COW header of \"%s\"\n",
+		       dev->cow.file, backing_file, dev->file);
+		printk(KERN_WARNING "Using \"%s\"\n", backing_file);
+		dev->cow.file = backing_file;
+	}
+
+	if(dev->cow.file != NULL){
+		len = dev->cow.bitmap_len / PAGE_SIZE;
+		order = 0;
+		while(len){
+			order++;
+			len >>= 1;
+		}
+		err = -ENOMEM;
+		dev->cow.bitmap = (void *) __get_free_pages(GFP_KERNEL, order);
+		if(dev->cow.bitmap == NULL) goto error;
+
+		err = read_cow_bitmap(dev->fd, dev->cow.bitmap,
+				      dev->cow.bitmap_len);
+		if(err) goto error;
+
+		flags = O_RDONLY;
+		err = open_ubd_file(dev->cow.file, &flags, NULL, NULL, NULL);
+		if(err < 0) goto error;
+		dev->cow.fd = err;
+	}
+	return(0);
+ error:
+	close_fd(dev->fd);
+	return(err);
+}
+
 static int ubd_open(struct inode * inode, struct file * filp)
 {
+	char *file;
 	int n;
 
 	n = DEVICE_NR(inode->i_rdev);
@@ -448,26 +557,23 @@ static int ubd_open(struct inode * inode, struct file * filp)
 		ubd_dev[n].is_dir = 1;
 		return(0);
 	}
-	ubd_dev[n].size = file_size(ubd_dev[n].file);
+	ubd_dev[n].openflags = ubd_dev[n].boot_openflags;
+	if((ubd_dev[n].count == 0) && (ubd_open_dev(&ubd_dev[n]) < 0)){
+		printk(KERN_ERR "ubd%d: Can't open \"%s\": errno = %d\n", n, 
+		       ubd_dev[n].file, -ubd_dev[n].fd);
+	}
+	if(ubd_dev[n].fd < 0)
+	        return -ENODEV;
+	file = ubd_dev[n].cow.file ? ubd_dev[n].cow.file : ubd_dev[n].file;
+	ubd_dev[n].size = file_size(file);
 	if(ubd_dev[n].size < 0) return(ubd_dev[n].size);
 	ubd_part[n].start_sect = 0;
 	ubd_part[n].nr_sects = ubd_dev[n].size / blk_sizes[n];
 	sizes[n] = ubd_dev[n].size / BLOCK_SIZE;
-	ubd_dev[n].openflags = ubd_dev[n].boot_openflags;
-	if(ubd_dev[n].count == 0){
-		if((ubd_dev[n].fd = open_ubd_fs(ubd_dev[n].file,
-						&ubd_dev[n].openflags)) < 0){
-			printk(KERN_ERR 
-			       "ubd%d: Can't open \"%s\": errno = %d\n", n, 
-			       ubd_dev[n].file, -ubd_dev[n].fd);
-		}
-	}
-	if(ubd_dev[n].fd < 0)
-	        return -ENODEV;
 	ubd_dev[n].count++;
 	if ((filp->f_mode & FMODE_WRITE) && 
 	    ((ubd_dev[n].openflags & ~O_SYNC) == O_RDONLY)){
-	        if(--ubd_dev[n].count == 0) close_fd(ubd_dev[n].fd);
+	        if(--ubd_dev[n].count == 0) ubd_close(&ubd_dev[n]);
 	        return -EROFS;
 	}
 	return(0);
@@ -480,8 +586,42 @@ static int ubd_release(struct inode * inode, struct file * file)
 	n =  DEVICE_NR(inode->i_rdev);
 	if(n > MAX_DEV)
 		return -ENODEV;
-	if(--ubd_dev[n].count == 0) close_fd(ubd_dev[n].fd);
+	if(--ubd_dev[n].count == 0) ubd_close(&ubd_dev[n]);
 	return(0);
+}
+
+int cow_read = 0;
+int cow_write = 0;
+
+void cowify_req(struct io_thread_req *req, struct ubd *dev)
+{
+        int i, update_bitmap, sector = req->offset >> 9;
+
+	if(req->length > (sizeof(req->sector_mask) * 8) << 9)
+		panic("Operation too long");
+	if(req->read) {
+		for(i = 0; i < req->length >> 9; i++){
+			if(ubd_test_bit(sector + i, dev->cow.bitmap)){
+				ubd_set_bit(i, &req->sector_mask);
+				cow_read++;
+			}
+                }
+        } 
+        else {
+		update_bitmap = 0;
+		for(i = 0; i < req->length >> 9; i++){
+			cow_write++;
+			ubd_set_bit(i, &req->sector_mask);
+			if(!ubd_test_bit(sector + i, dev->cow.bitmap))
+				update_bitmap = 1;
+			ubd_set_bit(sector + i, dev->cow.bitmap);
+		}
+		if(update_bitmap){
+			req->bitmap_start = sector / (sizeof(long) * 8);
+			req->bitmap_end = (sector + i) / (sizeof(long) * 8);
+			req->bitmap_end++;
+		}
+	}
 }
 
 static void do_one_request(void)
@@ -501,11 +641,24 @@ static void do_one_request(void)
 		end_request(1);
 		return;
 	}
+
 	req.read = (CURRENT->cmd == READ);
-	req.fd = ubd_dev[dev].fd;
+	req.fds[0] = (ubd_dev[dev].cow.file != NULL) ? 
+		ubd_dev[dev].cow.fd : ubd_dev[dev].fd;
+	req.fds[1] = ubd_dev[dev].fd;
+	req.offsets[0] = 0;
+	req.offsets[1] = ubd_dev[dev].cow.data_offset;
 	req.offset = ((__u64) block) << 9;
 	req.length = nsect << 9;
 	req.buffer = CURRENT->buffer;
+	req.sectorsize = 1 << 9;
+	req.sector_mask = 0;
+	req.bitmap = ubd_dev[dev].cow.bitmap;
+	req.bitmap_start = -1;
+	req.bitmap_end = -1;
+
+        if(ubd_dev[dev].cow.file != NULL) cowify_req(&req, &ubd_dev[dev]);
+
 	if(thread_fds[0] == -1){
 		do_io(&req);
 		ubd_finish();
