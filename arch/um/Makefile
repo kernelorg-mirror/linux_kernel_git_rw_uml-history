@@ -48,4 +48,4 @@ patch:
 	make symlinks
 
 include/asm/arch:
-	cd include/asm-um ; ln -sf ../asm-$(SUBARCH) arch;
+	cd $(TOPDIR)/include/asm-um ; ln -sf ../asm-$(SUBARCH) arch;
