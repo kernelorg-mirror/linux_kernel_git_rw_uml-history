@@ -16,10 +16,9 @@
 #include "kern_util.h"
 #include "kern.h"
 
-static void fix_range(struct mm_struct *proc_mm, unsigned long start_addr, 
+static void fix_range(struct mm_struct *mm, unsigned long start_addr, 
 		      unsigned long end_addr, int force)
 {
-	struct mm_struct *mm;
 	pgd_t *npgd;
 	pmd_t *npmd;
 	pte_t *npte;
@@ -29,29 +28,19 @@ static void fix_range(struct mm_struct *proc_mm, unsigned long start_addr,
 	if((current->thread.extern_pid != -1) && 
 	   (current->thread.extern_pid != getpid()))
 		panic("fix_range fixing wrong address space");
-	mm = proc_mm;
-	if(mm == NULL){
-		start_addr = start_vm;
-		end_addr = end_vm;
-	}
+	if(mm == NULL) return;
 	for(addr=start_addr;addr<end_addr;){
 		if(addr == TASK_SIZE){
 			/* Skip over kernel text, kernel data, and physical
-			 * memory, which don't have ptes, and look at kernel
-			 * vm, which does, and which may need remapping
-			 */
-			addr = start_vm;
-			continue;
-		}
-		if((addr == end_vm) && (addr < STACK_TOP - ABOVE_KMEM)){
-			/* Skip over gprof buffer, if any, because it doesn't
-			 * have ptes either
+			 * memory, which don't have ptes, plus kernel virtual
+			 * memory, which is flushed separately, and remap
+			 * the process stack.  The only way to get here is
+			 * if (end_addr == STACK_TOP) > TASK_SIZE, which is
+			 * only true in the honeypot case.
 			 */
 			addr = STACK_TOP - ABOVE_KMEM;
 			continue;
 		}
-		if((addr >= start_vm) && (addr < end_vm)) mm = &init_mm;
-		else mm = proc_mm;
 		npgd = pgd_offset(mm, addr);
 		npmd = pmd_offset(npgd, addr);
 		if(pmd_present(*npmd)){
@@ -64,24 +53,6 @@ static void fix_range(struct mm_struct *proc_mm, unsigned long start_addr,
 				r = 0;
 				w = 0;
 			}
-			if(mm == &init_mm){
-				unsigned long mask;
-
-				mask = PAGE_MASK | _PAGE_NEWPAGE | 
-					_PAGE_NEWPROT;
-				if((pte_val(*npte) & ~mask) ==
-				   pgprot_val(PAGE_KERNEL)){
-					r = 1;
-					w = 1;
-					x = 1;
-				}
-				else if((pte_val(*npte) & ~mask) == 
-					pgprot_val(PAGE_KERNEL_RO)){
-					r = 1;
-					w = 0;
-					x = 1;
-				}
-			}
 			if(force || !pte_present(*npte) || pte_newpage(*npte)){
 				if(munmap((void *) addr, PAGE_SIZE) < 0)
 					panic("munmap failed, errno = %d\n",
@@ -92,100 +63,108 @@ static void fix_range(struct mm_struct *proc_mm, unsigned long start_addr,
 			}
 			else if(pte_newprot(*npte))
 				protect(addr, PAGE_SIZE, r, w, x);
-			if(mm == proc_mm) *npte = pte_mkuptodate(*npte);
+			*npte = pte_mkuptodate(*npte);
 			addr += PAGE_SIZE;
 		}
 		else {
-			unsigned long end, len;
-
-			end = (addr + PMD_SIZE) & PMD_MASK;
-			len = end - addr;
 			if(force || pmd_newpage(*npmd)){
-				if(munmap((void *) addr, len) < 0)
+				if(munmap((void *) addr, PMD_SIZE) < 0)
 					panic("munmap failed, errno = %d\n",
 					      errno);
-				if(mm == proc_mm) pmd_mkuptodate(*npmd);
 			}
-			addr += len;
+			addr += PMD_SIZE;
 		}
 	}
 }
 
-void init_flush_vm(void)
+static void flush_tlb_kernel_vm(void)
 {
+	struct mm_struct *mm;
 	pgd_t *npgd;
 	pmd_t *npmd;
 	pte_t *npte;
 	unsigned long addr;
 	int r, w, x;
-  
-	for(addr=start_vm;addr<end_vm;){
-		npgd = pgd_offset(&init_mm, addr);
+
+	mm = &init_mm;
+	for(addr = start_vm; addr < end_vm;){
+		npgd = pgd_offset(mm, addr);
 		npmd = pmd_offset(npgd, addr);
 		if(pmd_present(*npmd)){
+			unsigned long mask = PAGE_MASK | _PAGE_NEWPAGE | 
+				_PAGE_NEWPROT;
 			npte = pte_offset(npmd, addr);
-			if(pte_present(*npte)){
-				unsigned long mask;
 
-				mask = PAGE_MASK | _PAGE_NEWPAGE | 
-					_PAGE_NEWPROT;
-				r = pte_read(*npte);
-				w = pte_write(*npte);
-				x = pte_exec(*npte);
-				if((pte_val(*npte) & ~mask) == 
-				   pgprot_val(PAGE_KERNEL)){
-					r = 1;
-					w = 1;
-					x = 1;
-				}
-				else if((pte_val(*npte) & ~mask) == 
-					pgprot_val(PAGE_KERNEL_RO)){
-					r = 1;
-					w = 0;
-					x = 1;
-				}
-				map(addr, pte_address(*npte),
-				    PAGE_SIZE, r, w, x);
+			if((pte_val(*npte) & ~mask) == 
+			   pgprot_val(PAGE_KERNEL)){
+				r = 1;
+				w = 1;
+				x = 1;
 			}
+			else {
+				r = 1;
+				w = 0;
+				x = 1;
+			}
+			if(!pte_present(*npte) || pte_newpage(*npte)){
+				if(munmap((void *) addr, PAGE_SIZE) < 0)
+					panic("munmap failed, errno = %d\n",
+					      errno);
+				if(pte_present(*npte))
+					map(addr, pte_address(*npte),
+					    PAGE_SIZE, r, w, x);
+			}
+			else if(pte_newprot(*npte))
+				protect(addr, PAGE_SIZE, r, w, x);
 			addr += PAGE_SIZE;
+
 		}
-		else addr += PTRS_PER_PMD * PTRS_PER_PTE * PAGE_SIZE;
+		else {
+			if(pmd_newpage(*npmd)){
+				if(munmap((void *) addr, PMD_SIZE) < 0)
+					panic("munmap failed, errno = %d\n",
+					      errno);
+			}
+			addr += PMD_SIZE;
+		}
 	}
 }
 
 void flush_tlb_range(struct mm_struct *mm, unsigned long start, 
 		     unsigned long end)
 {
-	if(mm == current->mm) fix_range(mm, start, end, 0);
+	if(mm != current->mm) return;
+
+	/* Assumes that the range start ... end is entirely within
+	 * either process memory or kernel vm
+	 */
+	if((start >= start_vm) && (start < end_vm)) flush_tlb_kernel_vm();
+	else fix_range(mm, start, end, 0);
 }
 
 void flush_tlb_mm(struct mm_struct *mm)
 {
-	flush_tlb_range(mm, 0, STACK_TOP);
-}
+	if(mm != current->mm) return;
 
-void flush_tlb_kernel_vm(void)
-{
-	if(current->mm != NULL) fix_range(current->mm, 0, STACK_TOP, 0);
-        else fix_range(NULL, start_vm, end_vm, 0);
-
+	fix_range(mm, 0, STACK_TOP, 0);
+	flush_tlb_kernel_vm();
 }
 
 void flush_tlb_page(struct vm_area_struct *vma, unsigned long address)
 {
 	address &= PAGE_MASK;
-	if(vma->vm_mm == current->mm) 
-		fix_range(current->mm, address, address + PAGE_SIZE, 0);
+	flush_tlb_range(vma->vm_mm, address, address + PAGE_SIZE);
 }
 
 void flush_tlb_all(void)
 {
-	flush_tlb_range(current->mm, 0, STACK_TOP);
+	flush_tlb_mm(current->mm);
 }
 
 void force_flush_all(void)
 {
 	fix_range(current->mm, 0, STACK_TOP, 1);
+	flush_tlb_kernel_vm();
 }
 
 pgd_t *pgd_offset_proc(struct mm_struct *mm, unsigned long address)

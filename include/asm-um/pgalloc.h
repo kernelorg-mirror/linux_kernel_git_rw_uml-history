@@ -120,7 +120,6 @@ static inline void pte_free_slow(pte_t *pte)
 
 extern void flush_tlb_all(void);
 extern void flush_tlb_mm(struct mm_struct *mm);
-extern void flush_tlb_kernel_vm(void);
 extern void flush_tlb_range(struct mm_struct *mm, unsigned long start, 
 			    unsigned long end);
 extern void flush_tlb_page(struct vm_area_struct *vma, unsigned long vmaddr);
