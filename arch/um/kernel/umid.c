@@ -3,16 +3,17 @@
 #include <fcntl.h>
 #include <errno.h>
 #include <string.h>
-#include <sys/stat.h>
 #include <stdlib.h>
 #include <dirent.h>
 #include <signal.h>
+#include <sys/stat.h>
+#include <sys/param.h>
 #include "user.h"
 #include "umid.h"
 #include "init.h"
 
 #define UMID_LEN 64
-#define UML_DIR "/tmp/uml/"
+#define UML_DIR "~/.uml/"
 
 static char umid[UMID_LEN] = { 0 };
 static char *uml_dir = UML_DIR;
@@ -189,6 +190,34 @@ static int __init set_uml_dir(char *name, int *add)
 
 static int __init make_uml_dir(void)
 {
+	char dir[MAXPATHLEN + 1] = { '\0' };
+	int len;
+
+	if(*uml_dir == '~'){
+		char *home = getenv("HOME");
+
+		if(home == NULL){
+			printk("make_uml_dir : no value in environment for "
+			       "$HOME\n");
+			exit(1);
+		}
+		strncpy(dir, home, sizeof(dir));
+		uml_dir++;
+	}
+	len = strlen(dir);
+	strncat(dir, uml_dir, sizeof(dir) - len);
+	len = strlen(dir);
+	if((len > 0) && (len < sizeof(dir) - 1) && (dir[len - 1] != '/')){
+		dir[len] = '/';
+		dir[len + 1] = '\0';
+	}
+
+	if((uml_dir = malloc(strlen(dir) + 1)) == NULL){
+		printf("make_uml_dir : malloc failed, errno = %d\n", errno);
+		exit(1);
+	}
+	strcpy(uml_dir, dir);
+	
 	if((mkdir(uml_dir, 0777) < 0) && (errno != EEXIST)){
 	        printk("Failed to mkdir %s - errno = %i\n", uml_dir, errno);
 		return(-1);
