@@ -84,9 +84,10 @@ int activate_fd(int irq, int fd, void *dev_id)
 		return(-retval);
 	}
 	pid = external_pid();
-	if((retval = fcntl(fd, F_SETOWN, pid)) < 0){
-		printk("Failed to fcntl F_SETOWN fd %d to pid %d, "
-		       "errno = %d\n", pid, errno);
+	if(((retval = fcntl(fd, F_SETOWN, pid)) < 0) ||
+	   ((retval = fcntl(fd, F_SETSIG, 0)) < 0)){
+		printk("Failed to fcntl F_SETOWN (or F_SETSIG) "
+		       "fd %d to pid %d, errno = %d\n", pid, errno);
 		return(-retval);
 	}
 	new_fd = um_kmalloc(sizeof(*new_fd));
