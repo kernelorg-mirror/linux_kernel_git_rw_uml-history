@@ -4,7 +4,7 @@ OBJ = sys.o
 	$(CC) $(AFLAGS) -D__ASSEMBLY__ -D__UM_PPC__ -c $< -o $*.o
 
 OBJS = ptrace.o sigcontext.o semaphore.o checksum.o miscthings.o misc.o \
-	segment.o ptrace_user.o
+	ptrace_user.o
 #bitops.o
 
 USER_CFLAGS = $(patsubst -I%,,$(CFLAGS))
@@ -74,10 +74,6 @@ misc.o: misc.S asm ../kernel/ppc_asm.tmpl ppc_asm.h ppc_defs.h
 	$(CC) -I. $(AFLAGS) -D__ASSEMBLY__ -D__UM_PPC__ -c $< -o $*.o
 
 sigcontext.o: sigcontext.c
-	$(CC) -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
-
-segment.o: segment.c
-	rm -f asm
 	$(CC) -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
 
 clean:

@@ -147,22 +147,9 @@ void init_flush_vm(void)
 	}
 }
 
-int barriers = 0;
-int page_changes = 0;
-int page_flushes = 0;
-int range_flushes = 0;
-
 void flush_tlb_range(struct mm_struct *mm, unsigned long start, 
 		     unsigned long end)
 {
-	if((mm != NULL) && ((mm != current->mm) ||
-			    (atomic_read(&mm->mm_count) > 1))){
-		struct mm_changes *changes = mm->context.segments;
-		if(changes != NULL){
-			changes->barrier = changes->count;
-			barriers++;
-		}
-	}
 	if(mm == current->mm) fix_range(mm, start, end, 0);
 }
 
@@ -173,46 +160,13 @@ void flush_tlb_mm(struct mm_struct *mm)
 
 void flush_tlb_kernel_vm(void)
 {
-	if(current->mm != NULL){
-		struct mm_changes *changes = current->mm->context.segments;
-		if((changes == NULL) || 
-		   (current->thread.mm_changes < changes->barrier) ||
-		   (changes->count - current->thread.mm_changes > 
-		    CHANGES_PAGES(changes))){
-			range_flushes++;
-			fix_range(current->mm, 0, STACK_TOP, 0);
-			if(changes != NULL)
-				current->thread.mm_changes = changes->count;
-		}
-		else {
-			unsigned long page;
-			int i;
-
-			for(i=current->thread.mm_changes;i<changes->count;i++){
-				page_flushes++;
-				page = CHANGES_PAGE(changes, i);
-				fix_range(current->mm, page, 
-					  page + PAGE_SIZE, 0);
-			}
-			current->thread.mm_changes = changes->count;
-		}
-	}
-        fix_range(NULL, start_vm, end_vm, 0);
+	if(current->mm != NULL) fix_range(current->mm, 0, STACK_TOP, 0);
+        else fix_range(NULL, start_vm, end_vm, 0);
 }
 
 void flush_tlb_page(struct vm_area_struct *vma, unsigned long address)
 {
 	address &= PAGE_MASK;
-#ifdef notdef
-	if((vma->vm_mm != current->mm) || 
-	   (atomic_read(&vma->vm_mm->mm_count) > 1)){
-		struct mm_changes *changes = vma->vm_mm->segments;
-		if(changes != NULL){
-			ADD_CHANGE(changes, address);
-			page_changes++;
-		}
-	}
-#endif
 	if(vma->vm_mm == current->mm) 
 		fix_range(current->mm, address, address + PAGE_SIZE, 0);
 }
