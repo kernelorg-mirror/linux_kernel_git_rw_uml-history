@@ -80,7 +80,6 @@ int io_thread(void *arg)
 {
 	struct io_thread_req req;
 	int n;
-	char c = '\0';
 
 	while(1){
 		n = read(kernel_fds[0], &req, sizeof(req));
@@ -91,7 +90,7 @@ int io_thread(void *arg)
 			continue;
 		}
 		do_io(&req);
-		if(write(kernel_fds[1], &c, sizeof(c)) != sizeof(c))
+		if(write(kernel_fds[1], &req, sizeof(req)) != sizeof(req))
 			printk("io_thread - write failed, errno = %d\n",
 			       errno);
 	}
