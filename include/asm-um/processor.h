@@ -32,6 +32,10 @@ struct thread_struct {
   int npending;
   sigset_t saved_sigs;
   int nsyscalls;
+  unsigned long process_regs[17];
+  unsigned long syscall_regs[17];
+  void *syscall_stack;
+  int syscall_stack_size;
   struct {
     int id;
     unsigned long args[5];
@@ -47,7 +51,6 @@ struct thread_struct {
 	unsigned long sp;
       } exec;
       struct {
-	unsigned long regs[17];
 	struct task_struct *task;
 	unsigned long tramp_stack;
       } fork;
@@ -83,6 +86,7 @@ struct thread_struct {
 
 #define INIT_THREAD { -1, 0, 0, 0, 0, NULL, 0, 0, 0, \
                       { [ 0 ... 31 ] = { 0, 0 } }, 0, { { 0 } }, 0, \
+                      { [ 0 ... 16 ] = 0 }, { [ 0 ... 16 ] = 0 }, NULL, 0, \
                       { -1, { -1, -1, -1, -1, -1 }, 0, -1, 0 }, { 0 } }
 
 #define THREAD_SIZE (2*PAGE_SIZE)
