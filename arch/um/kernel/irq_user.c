@@ -8,6 +8,8 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
+#include <string.h>
+#include <sys/poll.h>
 #include <sys/types.h>
 #include <sys/time.h>
 #include "user_util.h"
@@ -22,43 +24,42 @@ struct irq_fd {
 	int fd;
 	int irq;
 	int pid;
+	int events;
 };
 
 static struct irq_fd *active_fds = NULL;
-static fd_set active_fd_mask;
-static int max_fd = -1;
+
+static struct pollfd *pollfds = NULL;
+static int pollfds_num = 0;
+static int pollfds_size = 0;
 
 extern int io_count, intr_count;
 
 void sigio_handler(int sig, void *sc, int usermode)
 {
 	struct irq_fd *irq_fd, *next;
-	struct timeval tv;
-	fd_set fds;
-	int i, n, fd;
+	int i, n;
 
 	while(1){
-		tv.tv_sec = 0;
-		tv.tv_usec = 0;
-		fds = active_fd_mask;
-		if((n = select(max_fd + 1, &fds, NULL, NULL, &tv)) < 0){
+		if((n = poll(pollfds, pollfds_num, 0)) < 0){
 			if(errno == EINTR) continue;
-			printk("sigio_handler : select returned %d, "
+			printk("sigio_handler : poll returned %d, "
 			       "errno = %d\n", n, errno);
 			break;
 		}
 		if(n == 0) break;
-		for(i=0;i<=max_fd;i++){
-			if(FD_ISSET(i, &fds)) FD_CLR(i, &active_fd_mask);
+		for(i = 0; i < pollfds_num; i++){
+			if(pollfds[i].revents != 0) pollfds[i].events = 0;
 		}
-		for(irq_fd=active_fds;irq_fd != NULL;irq_fd = next){
-			/* These mysterious assignments protect us against
+		i = 0;
+		for(irq_fd = active_fds; irq_fd != NULL; irq_fd = next){
+			/* This mysterious assignment protects us against
 			 * the irq handler freeing the irq from under us.
 			 */
 			next = irq_fd->next;
-			fd = irq_fd->fd;
-			if(FD_ISSET(irq_fd->fd, &fds))
+			if(pollfds[i].revents != 0)
 				do_IRQ(irq_fd->irq, usermode);
+			i++;
 		}
 	}
 }
@@ -66,7 +67,7 @@ void sigio_handler(int sig, void *sc, int usermode)
 int activate_fd(int irq, int fd, void *dev_id)
 {
 	struct irq_fd *new_fd;
-	int pid, retval;
+	int pid, retval, events = POLLIN | POLLPRI;
 
 	for(new_fd = active_fds;new_fd;new_fd = new_fd->next){
 		if(new_fd->fd == fd){
@@ -89,37 +90,85 @@ int activate_fd(int irq, int fd, void *dev_id)
 	}
 	new_fd = um_kmalloc(sizeof(*new_fd));
 	if(new_fd == NULL) return(-ENOMEM);
+	pollfds_num++;
+	if(pollfds_num > pollfds_size){
+		struct pollfd *tmp_pfd;
+
+		tmp_pfd = um_kmalloc(pollfds_num * sizeof(pollfds[0]));
+		if(tmp_pfd == NULL){
+			pollfds_num--;
+			return(-ENOMEM);
+		}
+		if(pollfds != NULL){
+			/* Push the new one on the front of the array */
+			memcpy(&tmp_pfd[1], pollfds,
+			       sizeof(pollfds[0]) * pollfds_size);
+			kfree(pollfds);
+		}
+		pollfds = tmp_pfd;
+		pollfds_size = pollfds_num;
+	}
 	new_fd->next = active_fds;
 	new_fd->id = dev_id;
 	new_fd->irq = irq;
 	new_fd->fd = fd;
 	new_fd->pid = external_pid();
+	new_fd->events = events;
 	active_fds = new_fd;
-	if(fd > max_fd) max_fd = fd;
-	FD_SET(fd, &active_fd_mask);
+
+	pollfds[0].fd = fd;
+	pollfds[0].events  = events;
+	pollfds[0].revents = 0;
 	return(0);
 }
 
 void free_irq_fd(void *dev_id)
 {
 	struct irq_fd **prev;
+	int i = 0;
 
 	prev = &active_fds;
 	while(*prev != NULL){
 		if((*prev)->id == dev_id){
 			struct irq_fd *old_fd = *prev;
+			if(pollfds[i].fd != (*prev)->fd){
+				printk("free_irq_fd - mismatch between "
+				       "active_fds and pollfds, fd %d vs %d\n",
+				       (*prev)->fd, pollfds[i].fd);
+				return;
+			}
+			memcpy(&pollfds[i], &pollfds[i + 1],
+			       (pollfds_num - i - 1) * sizeof(pollfds[0]));
+			pollfds_num--;
 			*prev = (*prev)->next;
-			FD_CLR(old_fd->fd, &active_fd_mask);
 			kfree(old_fd);
-			return;
+			continue;
 		}
 		prev = &(*prev)->next;
+		i++;
 	}
 }
 
 void reactivate_fd(int fd)
 {
-	FD_SET(fd, &active_fd_mask);
+	struct irq_fd *irq;
+	int i = 0;
+	
+	for(irq=active_fds; irq != NULL; irq = irq->next){
+		if(irq->fd == fd) break;
+		i++;
+	}
+	if(irq == NULL){
+		printk("reactivate_fd doesn't have descriptor %d\n", fd);
+		return;
+	}
+	if(pollfds[i].fd != fd){
+		printk("reactivate_fd - mismatch between active_fds and "
+		       "pollfds, fd %d vs %d, need %d\n", irq->fd, 
+		       pollfds[i].fd, fd);
+		return;
+	}
+	pollfds[i].events = irq->events;
 }
 
 void forward_interrupts(int pid)
