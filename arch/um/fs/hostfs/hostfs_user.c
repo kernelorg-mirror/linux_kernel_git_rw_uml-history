@@ -67,13 +67,13 @@ int open_file(char *path, int r, int w)
 	else return(fd);
 }
 
-void *open_dir(char *path, int *err_out, unsigned long *pos_out)
+void *open_dir(char *path, int *err_out)
 {
 	DIR *dir;
 
 	dir = opendir(path);
 	*err_out = errno;
-	if(dir != NULL) *pos_out = telldir(dir);
+	if(dir == NULL) return(NULL);
 	return(dir);
 }
 
@@ -90,6 +90,27 @@ char *read_dir(void *stream, unsigned long *pos, int *len_out)
 	return(ent->d_name);
 }
 
+int read_file(int fd, unsigned long long *offset, char *buf, int len)
+{
+	int n;
+
+	if(lseek(fd, *offset, SEEK_SET) != *offset)
+		return(-errno);
+	n = read(fd, buf, len);
+	if(n < 0) return(-errno);
+	*offset += n;
+	return(n);
+}
+
+int lseek_file(int fd, unsigned long long offset, int whence)
+{
+	int off;
+
+	off = lseek(fd, offset, whence);
+	if(off < 0) return(-errno);
+	return(off);
+}
+
 void close_file(void *stream)
 {
 	close((int) stream);
@@ -98,6 +119,27 @@ void close_file(void *stream)
 void close_dir(void *stream)
 {
 	closedir(stream);
+}
+
+int file_create(char *name, int ur, int uw, int ux, int gr, 
+		int gw, int gx, int or, int ow, int ox)
+{
+	int mode, fd;
+
+	mode = 0;
+	mode |= ur ? S_IRUSR : 0;
+	mode |= uw ? S_IWUSR : 0;
+	mode |= ux ? S_IXUSR : 0;
+	mode |= gr ? S_IRGRP : 0;
+	mode |= gw ? S_IWGRP : 0;
+	mode |= gx ? S_IXGRP : 0;
+	mode |= or ? S_IROTH : 0;
+	mode |= ow ? S_IWOTH : 0;
+	mode |= ox ? S_IXOTH : 0;
+	fd = open(name, O_CREAT, mode);
+	if(fd < 0) return(-errno);
+	close(fd);
+	return(0);
 }
 
 /*

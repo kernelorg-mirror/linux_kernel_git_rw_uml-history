@@ -60,3 +60,5 @@ EXPORT_SYMBOL(readdir);
 EXPORT_SYMBOL(closedir);
 EXPORT_SYMBOL(seekdir);
 EXPORT_SYMBOL(telldir);
+EXPORT_SYMBOL(read);
+EXPORT_SYMBOL(lseek);

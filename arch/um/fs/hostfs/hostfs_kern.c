@@ -12,18 +12,6 @@
 #include "hostfs.h"
 #include "kern_util.h"
 
-int hostfs_d_revalidate(struct dentry *dentry, int flags)
-{
-	not_implemented();
-	return(-EINVAL);	
-}
-
-int hostfs_d_hash(struct dentry *dentry, struct qstr *name)
-{
-	not_implemented();
-	return(-EINVAL);	
-}
-
 int hostfs_d_compare(struct dentry *dentry, struct qstr *name1, 
 		     struct qstr *name2)
 {
@@ -37,8 +25,6 @@ int hostfs_d_delete(struct dentry *dentry)
 }
 
 struct dentry_operations hostfs_dentry_ops = {
-	d_revalidate:		hostfs_d_revalidate,
-	d_hash:			hostfs_d_hash,
         d_compare:		hostfs_d_compare,
 	d_delete:		hostfs_d_delete,
 };
@@ -55,13 +41,19 @@ static char *root_ino = "/";
 
 static struct inode_operations hostfs_iops;
 
+static int read_inode(struct inode *ino)
+{
+	return(stat_file((char *) ino->i_ino, (int *) &ino->i_dev, 
+			 (int *) &ino->i_mode, (int *) &ino->i_nlink, 
+			 &ino->i_uid, &ino->i_gid, 
+			 (unsigned long *) &ino->i_size, 
+			 &ino->i_atime, &ino->i_mtime, &ino->i_ctime, 
+			 (int *) &ino->i_blksize, (int *) &ino->i_blocks));
+}
+
 void hostfs_read_inode(struct inode *ino)
 {
-	stat_file((char *) ino->i_ino, (int *) &ino->i_dev, 
-		  (int *) &ino->i_mode, (int *) &ino->i_nlink, &ino->i_uid, 
-		  &ino->i_gid, (unsigned long *) &ino->i_size, 
-		  &ino->i_atime, &ino->i_mtime, &ino->i_ctime, 
-		  (int *) &ino->i_blksize, (int *) &ino->i_blocks);
+	read_inode(ino);
 }
 
 void hostfs_write_inode(struct inode *ino, int wait)
@@ -73,11 +65,6 @@ void hostfs_delete_inode(struct inode *ino)
 {
 	kfree((void *) ino->i_ino);
 	clear_inode(ino);
-}
-
-void hostfs_put_super(struct super_block *sb)
-{
-	not_implemented();
 }
 
 int hostfs_statfs(struct super_block *sb, struct statfs *sf)
@@ -92,32 +79,39 @@ int hostfs_remount_fs(struct super_block *sb, int *flag, char *data)
 	return(-EINVAL);
 }
 
-void hostfs_clear_inode(struct inode *ino)
-{
-	not_implemented();
-}
-
 static struct super_operations hostfs_sbops = { 
 	read_inode:	hostfs_read_inode,
 	write_inode:    hostfs_write_inode,
 	put_inode:	force_delete,
 	delete_inode:	hostfs_delete_inode,
-	put_super:      hostfs_put_super,
 	statfs:		hostfs_statfs,
 	remount_fs:     hostfs_remount_fs,
-	clear_inode:    hostfs_clear_inode,
 };
 
 loff_t hostfs_llseek(struct file *file, loff_t off, int whence)
 {
-	not_implemented();
-	return(-EINVAL);
+	int err;
+
+	err = lseek_file((int) file->private_data, off, whence);
+	if(err < 0) return(err);
+	return(default_llseek(file, off, whence));
 }
 
 ssize_t hostfs_read(struct file *file, char *buf, size_t len, loff_t *start)
 {
-	not_implemented();
-	return(-EINVAL);
+	int i;
+
+	/* Probe the buffer, since it is a user buffer and may not be mapped
+	 * in yet.  In that case, the probes will cause segfaults, which will
+	 * cause the pages to be mapped in.
+	 */
+	current->thread.fault_addr = &&out;
+	for(i = 0; i < len; i += PAGE_SIZE) buf[i] = 0;
+	buf[len - 1] = 0;
+	current->thread.fault_addr = NULL;
+	return(read_file((int) file->private_data, start, buf, len));
+ out:
+	return(-EFAULT);
 }
 
 ssize_t hostfs_write(struct file *file, const char *buf, size_t len, 
@@ -135,7 +129,7 @@ int hostfs_readdir(struct file *file, void *ent, filldir_t filldir)
 	int error, len;
 
 	data = file->private_data;
-	dir = open_dir((char *) data->inode->i_ino, &error, &file->f_pos);
+	dir = open_dir((char *) data->inode->i_ino, &error);
 	if(dir == NULL) return(-error);
 	while((name = read_dir(dir, &file->f_pos, &len)) != NULL){
 		error = (*filldir)(ent, name, len, file->f_pos, 
@@ -191,14 +185,12 @@ int hostfs_dir_open(struct inode *ino, struct file *file)
 
 int hostfs_file_release(struct inode *ino, struct file *file)
 {
-	not_implemented();
 	close_file(file->private_data);
 	return(0);
 }
 
 int hostfs_dir_release(struct inode *ino, struct file *file)
 {
-	not_implemented();
 	if(file->private_data == NULL) panic("No private_data");
 	kfree(file->private_data);
 	file->private_data = NULL;
@@ -272,43 +264,74 @@ static struct file_operations hostfs_dir_fops = {
 	writev:		hostfs_writev,
 };
 
-int hostfs_create(struct inode *ino, struct dentry *dentry, int mode)
-{
-	not_implemented();
-	return(-EINVAL);
-}
- 
 static struct inode *get_inode(struct super_block *sb, const char *path,
-			       int len)
+			       const char *file, int len, int *error)
 {
 	struct inode *inode;
 	enum hostfs_file_type type;
 	char *new_path;
+	int err;
 
 	inode = get_empty_inode();
 	if(inode == NULL) return(NULL);
 	inode->i_sb = sb;
 	inode->i_op = &hostfs_iops;
+	if(path != NULL) len += strlen(path) + 1;
 	new_path = kmalloc(len + 1, GFP_KERNEL);
 	if(new_path == NULL){
 		iput(inode);
 		return(NULL);
 	}
-	strncpy(new_path, path, len);
+	*new_path = '\0';
+	if(path != NULL){
+		strcpy(new_path, path);
+		strcat(new_path, "/");
+	}
+	strncat(new_path, file, len);
 	new_path[len] = '\0';
 	inode->i_ino = (unsigned long) new_path;
-	type = file_type(path);
+	type = file_type(new_path);
 	if(type == HOSTFS_DIR) inode->i_fop = &hostfs_dir_fops;
 	else inode->i_fop = &hostfs_file_fops;
+	err = read_inode(inode);
+	if(err < 0){
+		if(err) *error = err;
+		return(NULL);
+	}
+	if(err) *error = 0;
+	insert_inode_hash(inode);
 	return(inode);
 }
 
+int hostfs_create(struct inode *dir, struct dentry *dentry, int mode)
+{
+	struct inode *inode;
+	int error;
+
+	not_implemented();
+	inode = get_inode(dir->i_sb, (char *) dir->i_ino, dentry->d_name.name,
+			  dentry->d_name.len, &error);
+	if(error) return(error);
+	error = file_create((char *) inode->i_ino, 
+			    mode | S_IRUSR, mode | S_IWUSR, mode | S_IXUSR, 
+			    mode | S_IRGRP, mode | S_IWGRP, mode | S_IXGRP, 
+			    mode | S_IROTH, mode | S_IWOTH, mode | S_IXOTH);
+	if(error){
+		iput(inode);
+		return(error);
+	}
+	d_instantiate(dentry, inode);
+	return(0);
+}
+ 
 struct dentry *hostfs_lookup(struct inode *ino, struct dentry *dentry)
 {
 	struct inode *inode;
+	int error;
 
-	inode = get_inode(ino->i_sb, dentry->d_name.name, dentry->d_name.len);
-	if(inode == NULL) return(ERR_PTR(-ENOENT));
+	inode = get_inode(ino->i_sb, (char *) ino->i_ino, dentry->d_name.name,
+			  dentry->d_name.len, &error);
+	if(error) return(ERR_PTR(error));
 	dentry->d_op = &hostfs_dentry_ops;
 	d_add(dentry, inode);
 	return(NULL);
@@ -409,10 +432,9 @@ struct super_block *hostfs_read_super(struct super_block *sb, void *data,
 	sb->s_blocksize_bits = 10;
 	sb->s_magic = HOSTFS_SUPER_MAGIC;
 	sb->s_op = &hostfs_sbops;
-	root_inode = get_inode(sb, (char *) HOSTFS_ROOT_INO, 
-			       strlen((char *) HOSTFS_ROOT_INO));
+	root_inode = get_inode(sb, NULL, (char *) HOSTFS_ROOT_INO, 
+			       strlen((char *) HOSTFS_ROOT_INO), NULL);
 	if(root_inode == NULL) return(NULL);
-	hostfs_read_inode(root_inode);
 	sb->s_root = d_alloc_root(root_inode);
 	return(sb);
 }
