@@ -83,6 +83,20 @@ int activate_ipi(int fd, int pid)
 	return(os_set_fd_async(fd, pid));
 }
 
+static void maybe_sigio_broken(int fd, int type)
+{
+	if(isatty(fd)){
+		if((type == IRQ_WRITE) && !pty_output_sigio){
+			write_sigio_workaround();
+			add_sigio_fd(fd, 0);
+		}
+		else if((type == IRQ_READ) && !pty_close_sigio){
+			write_sigio_workaround();
+			add_sigio_fd(fd, 1);			
+		}
+	}
+}
+
 int activate_fd(int irq, int fd, int type, void *dev_id)
 {
 	struct irq_fd *new_fd;
@@ -140,10 +154,7 @@ int activate_fd(int irq, int fd, int type, void *dev_id)
 						      events :	events,
 						      revents :	0 });
 
-	if((type == IRQ_WRITE) && isatty(fd) && (pty_sigio_works == 0)){
-		write_sigio_workaround(fd);
-		add_sigio_fd(fd);
-	}
+	maybe_sigio_broken(fd, type);
 
 	return(0);
 
@@ -234,10 +245,7 @@ void reactivate_fd(int fd, int irqnum)
 	irq = find_irq_by_fd(fd, irqnum, &i);
 	if(irq == NULL) return;
 	pollfds[i].events = irq->events;
-	if((irq->type == IRQ_WRITE) && isatty(fd) && (pty_sigio_works == 0)){
-		write_sigio_workaround(fd);
-		add_sigio_fd(fd);
-	}
+	maybe_sigio_broken(fd, irq->type);
 }
 
 void deactivate_fd(int fd, int irqnum)

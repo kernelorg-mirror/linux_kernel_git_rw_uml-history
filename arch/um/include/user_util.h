@@ -44,7 +44,8 @@ extern unsigned long _stext, _etext, _sdata, _edata, __bss_start, _end;
 extern unsigned long _unprotected_end;
 extern unsigned long brk_start;
 
-extern int pty_sigio_works;
+extern int pty_output_sigio;
+extern int pty_close_sigio;
 
 extern void *open_maps(void);
 extern void close_maps(void *fd);
@@ -104,7 +105,7 @@ extern void check_sigio(void);
 extern int run_kernel_thread(int (*fn)(void *), void *arg, void **jmp_ptr);
 extern int user_read(int fd, char *buf, int len);
 extern int user_write(int fd, char *buf, int len);
-extern void write_sigio_workaround(int fd);
+extern void write_sigio_workaround(void);
 extern void arch_check_bugs(void);
 extern int arch_handle_signal(int sig, struct uml_pt_regs *regs);
 extern void user_time_init(void);

@@ -21,7 +21,8 @@
 #include "helper.h"
 #include "os.h"
 
-int pty_sigio_works = 0;
+int pty_output_sigio = 0;
+int pty_close_sigio = 0;
 
 static int got_sigio = 0;
 
@@ -46,20 +47,12 @@ static int openpty_cb(void *arg)
 	return(0);
 }
 
-void __init check_sigio(void)
+void __init check_one_sigio(void (*proc)(int, int))
 {
 	struct sigaction old, new;
 	struct termios tt;
 	struct openpty_arg pty;
-	int master, slave, flags, n, err;
-	char buf[512];
-
-	if(access("/dev/ptmx", R_OK) && access("/dev/ptyp0", R_OK)){
-		printk("No pseudo-terminals available - skipping pty SIGIO "
-		       "check\n");
-		return;
-	}
-	printk("Checking that host ptys support output SIGIO...");
+	int master, slave, flags, err;
 
 	err = run_helper_thread(openpty_cb, &pty, CLONE_FILES, NULL, 2);
 	if(err < 0){
@@ -98,7 +91,24 @@ void __init check_sigio(void)
 	new.sa_handler = handler;
 	if(sigaction(SIGIO, &new, NULL) < 0)
 		panic("check_sigio : sigaction 2 failed, errno = %d\n", errno);
+
+	got_sigio = 0;
+	(*proc)(master, slave);
 		
+	close(master);
+	close(slave);
+
+	if(sigaction(SIGIO, &old, NULL) < 0)
+		panic("check_sigio : sigaction 3 failed, errno = %d\n", errno);
+}
+
+static void tty_output(int master, int slave)
+{
+	int n;
+	char buf[512];
+
+	printk("Checking that host ptys support output SIGIO...");
+
 	while(write(master, buf, sizeof(buf)) > 0) ;
 	if(errno != EAGAIN)
 		panic("check_sigio : write failed, errno = %d\n", errno);
@@ -107,16 +117,33 @@ void __init check_sigio(void)
 
 	if(got_sigio){
 		printk("Yes\n");
-		pty_sigio_works = 1;
+		pty_output_sigio = 1;
 	}
 	else if(errno == EAGAIN) printk("No, enabling workaround\n");
 	else panic("check_sigio : read failed, errno = %d\n", errno);
+}
 
-	close(master);
+static void tty_close(int master, int slave)
+{
+	printk("Checking that host ptys support SIGIO on close...");
+
 	close(slave);
+	if(got_sigio){
+		printk("Yes\n");
+		pty_close_sigio = 1;
+	}
+	else printk("No, enabling workaround\n");
+}
 
-	if(sigaction(SIGIO, &old, NULL) < 0)
-		panic("check_sigio : sigaction 3 failed, errno = %d\n", errno);
+void __init check_sigio(void)
+{
+	if(access("/dev/ptmx", R_OK) && access("/dev/ptyp0", R_OK)){
+		printk("No pseudo-terminals available - skipping pty SIGIO "
+		       "check\n");
+		return;
+	}
+	check_one_sigio(tty_output);
+	check_one_sigio(tty_close);
 }
 
 static int write_sigio_pid = -1;
@@ -237,9 +264,9 @@ static void update_thread(void)
 	set_signals(flags);
 }
 
-int add_sigio_fd(int fd)
+int add_sigio_fd(int fd, int read)
 {
-	int err, i, n;
+	int err, i, n, events;
 
 	for(i = 0; i < current_poll.used; i++)
 		if(current_poll.poll[i].fd == fd) return(0);
@@ -251,8 +278,11 @@ int add_sigio_fd(int fd)
 	for(i = 0; i < current_poll.used; i++)
 		next_poll.poll[i] = current_poll.poll[i];
 
+	if(read) events = POLLIN;
+	else events = POLLOUT;
+
 	next_poll.poll[n - 1] = ((struct pollfd) { fd : 	fd,
-						   events :	POLLOUT,
+						   events :	events,
 						   revents :	0 });
 	update_thread();
 	return(0);
@@ -302,12 +332,12 @@ static int setup_initial_poll(int fd)
 	return(0);
 }
 
-void write_sigio_workaround(int fd)
+void write_sigio_workaround(void)
 {
 	unsigned long stack;
 	int err;
 
-	if((write_sigio_pid != -1) || pty_sigio_works || !isatty(fd)) return;
+	if(write_sigio_pid != -1) return;
 
 	/* XXX This needs SMP locking */
 	err = os_pipe(write_sigio_fds, 1);
