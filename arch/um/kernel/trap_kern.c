@@ -91,7 +91,7 @@ unsigned long segv(unsigned long address, unsigned long ip, int is_write,
 	void *catcher;
 	int handled;
 
-        if((address >= start_vm) && (address < end_vm)){
+        if(!is_user && (address >= start_vm) && (address < end_vm)){
                 flush_tlb_kernel_vm();
                 return(0);
         }
