@@ -6,8 +6,8 @@
 void show_regs(struct pt_regs_subarch *regs)
 {
         printk("\n");
-        printk("EIP: %04x:[<%08lx>] CPU: %d",0xffff & regs->xcs, regs->eip,
-	       smp_processor_id());
+        printk("EIP: %04x:[<%08lx>] CPU: %d %s",0xffff & regs->xcs, regs->eip,
+	       smp_processor_id(), print_tainted());
         if (regs->xcs & 3)
                 printk(" ESP: %04x:%08lx",0xffff & regs->xss, regs->esp);
         printk(" EFLAGS: %08lx\n    %s\n", regs->eflags, print_tainted());

@@ -42,7 +42,6 @@ $(USER_OBJS) : %.o: %.c
 	$(CC) $(CFLAGS_$@) $(USER_CFLAGS) -c -o $@ $<
 
 unmap.o: unmap.c
-	echo $(UNMAP_CFLAGS)
 	$(CC) $(UNMAP_CFLAGS) -c -o $@ $<
 
 unmap_fin.o : unmap.o

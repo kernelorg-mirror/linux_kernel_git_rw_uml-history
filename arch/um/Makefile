@@ -1,6 +1,6 @@
 include arch/$(ARCH)/Makefile-$(SUBARCH)
 
-EXTRAVERSION := $(EXTRAVERSION)-3um
+EXTRAVERSION := $(EXTRAVERSION)-4um
 include/linux/version.h: arch/$(ARCH)/Makefile
 
 # Recalculate MODLIB to reflect the EXTRAVERSION changes (via KERNELRELEASE)
@@ -82,7 +82,7 @@ archmrproper:
 archclean:
 	find . \( -name '*.bb' -o -name '*.bbg' -o -name '*.da' \
 		-o -name '*.gcov' \) -type f -print | xargs rm -f
-	rm -f linux x.i gmon.out link.ld
+	rm -f linux x.i gmon.out $(ARCH_DIR)/link.ld
 	@$(MAKEBOOT) clean
 
 archdep: $(ARCH_SYMLINKS)
