@@ -17,3 +17,4 @@ define_int CONFIG_UNIX98_PTY_COUNT 256
 define_bool CONFIG_NET_UMN y
 define_bool CONFIG_INET y
 define_bool CONFIG_UNIX y
+bool 'Symmetric multi-processing support' CONFIG_SMP
