@@ -110,8 +110,9 @@ static int open_one_chan(struct chan *chan, int input, int output, int primary)
 {
 	int fd;
 
-	if(chan->opened || (chan->ops->open == NULL)) return(0);
-	fd = (*chan->ops->open)(input, output, primary, chan->data);
+	if(chan->opened) return(0);
+	if(chan->ops->open == NULL) fd = 0;
+	else fd = (*chan->ops->open)(input, output, primary, chan->data);
 	if(fd < 0) return(fd);
 	chan->fd = fd;
 
@@ -173,9 +174,11 @@ void close_chan(struct list_head *chans)
 	 */
         for(ele = chans->prev; ele != chans; ele = ele->prev){
                 chan = list_entry(ele, struct chan, list);
+		if(!chan->opened) continue;
 		if(chan->ops->close != NULL)
 			(*chan->ops->close)(chan->fd, chan->data);
 		chan->opened = 0;
+		chan->fd = -1;
 	}
 }
 
@@ -416,7 +419,8 @@ void chan_interrupt(struct list_head *chans, struct tq_struct *task,
 		if(err == -EIO){
 			if(chan->primary){
 				if(tty != NULL) tty_hangup(tty);
-				line_close_chan(dev);
+				line_disable(dev);
+				close_chan(chans);
 				free_chan(chans);
 				return;
 			}

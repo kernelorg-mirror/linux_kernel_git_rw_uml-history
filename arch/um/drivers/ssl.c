@@ -253,7 +253,7 @@ static void ssl_exit(void)
 
 	if(!ssl_init_done) return;
 	for(i=0;i<sizeof(serial_lines)/sizeof(serial_lines[0]);i++){
-		line_close_chan(&serial_lines[i]);
+		close_chan(&serial_lines[i].chan_list);
 	}
 }
 

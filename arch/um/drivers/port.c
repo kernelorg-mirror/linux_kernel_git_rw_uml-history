@@ -20,7 +20,6 @@
 #include "helper.h"
 
 struct port_chan {
-	int fd;
 	int raw;
 	int socket[2];
 	struct termios tt;
@@ -49,8 +48,7 @@ void *port_init(char *str, int device, struct chan_opts *opts)
 	if((kern_data = port_data(port)) == NULL) return(NULL);
 
 	if((data = um_kmalloc(sizeof(*data))) == NULL) return(NULL);
-	*data = ((struct port_chan) { fd : 		-1,
-				      raw : 		opts->raw,
+	*data = ((struct port_chan) { raw : 		opts->raw,
 				      socket : 		{ -1, -1 },
 				      kernel_data :	kern_data });
 	
@@ -67,7 +65,6 @@ int port_open(int input, int output, int primary, void *d)
 		tcgetattr(fd, &data->tt);
 		raw(fd, 0);
 	}
-	data->fd = fd;
 	return(fd);
 }
 
@@ -75,9 +72,10 @@ void port_close(int fd, void *d)
 {
 	struct port_chan *data = d;
 
-	close(data->fd);
 	shutdown(data->socket[0], SHUT_RDWR);
+	data->socket[0] = -1;
 	shutdown(data->socket[1], SHUT_RDWR);
+	data->socket[1] = -1;
 }
 
 int port_console_write(int fd, const char *buf, int n, void *d)

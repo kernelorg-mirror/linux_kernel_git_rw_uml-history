@@ -246,7 +246,7 @@ static void console_exit(void)
 	if(!con_init_done) return;
 	line_close(&vts[0]);
 	for(i=0;i<sizeof(vts)/sizeof(vts[0]);i++){
-		line_close_chan(&vts[i]);
+		close_chan(&vts[i].chan_list);
 	}
 }
 

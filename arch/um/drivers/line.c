@@ -165,9 +165,8 @@ int line_setup_irq(int fd, int input, int output, void *data)
 	return(err);
 }
 
-void line_close_chan(struct line *line)
+void line_disable(struct line *line)
 {
-	close_chan(&line->chan_list);
 	if(!line->have_irq) return;
 
 	free_irq(line->driver->read_irq, line);
@@ -229,7 +228,7 @@ void line_close(struct line *line)
 	if((line->tty != NULL) && (line->tty->count == 1))
 		line->tty = NULL;
 	if(line->count == 0)
-		line_close_chan(line);
+		line_disable(line);
 }
 
 void line_setup(struct line *lines, int num, char *init)

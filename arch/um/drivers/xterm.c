@@ -20,7 +20,6 @@
 
 struct xterm_chan {
 	int pid;
-	int fd;
 	char *title;
 	int device;
 	int raw;
@@ -77,7 +76,6 @@ int xterm_open(int input, int output, int primary, void *d)
 	if(data->stack == 0) free_stack(stack);
 	tcsetattr(slave, TCSANOW, &data->tt);
 	if(data->raw) raw(slave, 0);
-	data->fd = slave;
 	data->pid = pid;
 
 	return(slave);
