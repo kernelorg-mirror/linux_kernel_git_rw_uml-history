@@ -22,7 +22,6 @@
 
 struct port_chan {
 	int raw;
-	int socket[2];
 	struct termios tt;
 	void *kernel_data;
 };
@@ -50,7 +49,6 @@ void *port_init(char *str, int device, struct chan_opts *opts)
 
 	if((data = um_kmalloc(sizeof(*data))) == NULL) return(NULL);
 	*data = ((struct port_chan) { raw : 		opts->raw,
-				      socket : 		{ -1, -1 },
 				      kernel_data :	kern_data });
 	
 	return(data);
@@ -61,7 +59,7 @@ int port_open(int input, int output, int primary, void *d)
 	struct port_chan *data = d;
 	int fd;
 
-	fd = port_wait(data->kernel_data, data->socket);
+	fd = port_wait(data->kernel_data);
 	if((fd >= 0) && data->raw){
 		tcgetattr(fd, &data->tt);
 		raw(fd, 0);
@@ -73,10 +71,8 @@ void port_close(int fd, void *d)
 {
 	struct port_chan *data = d;
 
-	shutdown(data->socket[0], SHUT_RDWR);
-	data->socket[0] = -1;
-	shutdown(data->socket[1], SHUT_RDWR);
-	data->socket[1] = -1;
+	port_remove_dev(data->kernel_data);
+	close(fd);
 }
 
 int port_console_write(int fd, const char *buf, int n, void *d)
@@ -97,7 +93,7 @@ void port_free(void *d)
 struct chan_ops port_ops = {
 	init:		port_init,
 	open:		port_open,
-	close:		port_close,
+	close:		generic_close,
 	read:	        generic_read,
 	write:		generic_write,
 	console_write:	port_console_write,
@@ -109,7 +105,7 @@ struct chan_ops port_ops = {
 int port_listen_fd(int port)
 {
 	struct sockaddr_in addr;
-	int fd;
+	int fd, err;
 
 	fd = socket(PF_INET, SOCK_STREAM, 0);
 	if(fd == -1) return(-errno);
@@ -117,15 +113,23 @@ int port_listen_fd(int port)
 	addr.sin_family = AF_INET;
 	addr.sin_port = htons(port);
 	addr.sin_addr.s_addr = htonl(INADDR_ANY);
-	if(bind(fd, (struct sockaddr *) &addr, sizeof(addr)) < 0) 
-		return(-errno);
+	if(bind(fd, (struct sockaddr *) &addr, sizeof(addr)) < 0){
+		err = -errno;
+		goto out;
+	}
   
-	if(listen(fd, 1) < 0) return(-errno);
+	if(listen(fd, 1) < 0){
+		err = -errno;
+		goto out;
+	}
 
 	return(fd);
+ out:
+	os_close_file(fd);
+	return(err);
 }
 
-static int rcv_fd(int fd)
+int port_rcv_fd(int fd)
 {
 	int new, n;
 	char buf[CMSG_SPACE(sizeof(new))];
@@ -163,7 +167,7 @@ static int rcv_fd(int fd)
 
 struct port_pre_exec_data {
 	int sock_fd;
-	int pipe_fds[2];
+	int pipe_fd;
 };
 
 void port_pre_exec(void *arg)
@@ -174,8 +178,9 @@ void port_pre_exec(void *arg)
 	dup2(data->sock_fd, 1);
 	dup2(data->sock_fd, 2);
 	close(data->sock_fd);
-	dup2(data->pipe_fds[1], 3);
-	close(data->pipe_fds[1]);
+	dup2(data->pipe_fd, 3);
+	shutdown(3, SHUT_RD);
+	close(data->pipe_fd);
 }
 
 int port_connection(int fd, int *socket)
@@ -188,21 +193,25 @@ int port_connection(int fd, int *socket)
 	if((new = accept(fd, NULL, 0)) < 0) return(-errno);
 
 	err = os_pipe(socket, 0);
-	if(err) return(err);
+	if(err) goto out_close;
 
 	data = ((struct port_pre_exec_data)
 		{ sock_fd : 		new,
-		  pipe_fds :		{ socket[0], socket[1] } });
+		  pipe_fd :		socket[1] });
 
 	err = run_helper(port_pre_exec, &data, argv, NULL);
+	if(err < 0) goto out_shutdown;
 
-	if(err < 0){
-		shutdown(socket[0], SHUT_RDWR);
-		shutdown(socket[1], SHUT_RDWR);
-		return(err);
-	}
+	return(new);
 
-	return(rcv_fd(socket[0]));
+ out_shutdown:
+	shutdown(socket[0], SHUT_RDWR);
+	close(socket[0]);
+	shutdown(socket[1], SHUT_RDWR);	
+	close(socket[1]);
+ out_close:
+	close(new);
+	return(err);
 }
 
 /*

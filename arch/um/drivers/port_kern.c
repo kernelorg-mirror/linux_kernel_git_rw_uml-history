@@ -1,5 +1,5 @@
 /* 
- * Copyright (C) 2001 Jeff Dike (jdike@karaya.com)
+ * Copyright (C) 2001, 2002 Jeff Dike (jdike@karaya.com)
  * Licensed under the GPL
  */
 
@@ -14,6 +14,8 @@
 #include "kern.h"
 #include "irq_user.h"
 #include "port.h"
+#include "init.h"
+#include "os.h"
 
 struct port_list {
 	struct list_head list;
@@ -21,6 +23,7 @@ struct port_list {
 	int port;
 	int fd;
 	spinlock_t lock;
+	struct list_head pending;
 	struct list_head connections;
 };
 
@@ -33,15 +36,68 @@ struct connection {
 	struct list_head list;
 	int fd;
 	int socket[2];
+	struct port_list *port;
 };
+
+static void pipe_interrupt(int irq, void *data, struct pt_regs *regs)
+{
+	struct connection *conn = data;
+	int fd;
+
+	list_del(&conn->list);
+
+	fd = port_rcv_fd(conn->socket[0]);
+	if(fd < 0){
+		printk("os_accept_connection returned %d\n", -fd);
+		os_close_file(conn->fd);
+	}
+	conn->fd = fd;
+	list_add(&conn->list, &conn->port->connections);
+
+	up(&conn->port->sem);
+}
 
 struct list_head ports = LIST_HEAD_INIT(ports);
 
 static void port_interrupt(int irq, void *data, struct pt_regs *regs)
 {
 	struct port_list *port = data;
+	struct connection *conn;
+	int fd, socket[2];
 
-	up(&port->sem);
+	fd = port_connection(port->fd, socket);
+	if(fd < 0){
+		printk("port_connection returned %d\n", -fd);
+		goto out;
+	}
+
+	conn = kmalloc(sizeof(*conn), GFP_ATOMIC);
+	if(conn == NULL){
+		printk("port_interrupt : failed to allocate connection\n");
+		goto out_close;
+	}
+	*conn = ((struct connection) 
+		{ list :	LIST_HEAD_INIT(conn->list),
+		  fd :		fd,
+		  socket : 	{ socket[0], socket[1] },
+		  port :	port });
+
+	if(um_request_irq(TELNETD_IRQ, socket[0], IRQ_READ, pipe_interrupt, 
+			  SA_INTERRUPT | SA_SHIRQ | SA_SAMPLE_RANDOM, 
+			  "telnetd", conn)){
+		printk(KERN_ERR "Failed to get IRQ for telnetd\n");
+		goto out_free;
+	}
+
+	list_add(&conn->list, &port->pending);
+	goto out;
+
+ out_free:
+	kfree(conn);
+ out_close:
+	os_close_file(fd);
+ out:
+	reactivate_fd(port->fd, ACCEPT_IRQ);
 } 
 
 void *port_data(int port_num)
@@ -65,13 +121,13 @@ void *port_data(int port_num)
 	if(fd < 0){
 		printk(KERN_ERR "binding to port %d failed, errno = %d\n",
 		       port_num, -fd);
-		return(NULL);
+		goto out_free;
 	}
 	if(um_request_irq(ACCEPT_IRQ, fd, IRQ_READ, port_interrupt, 
 			  SA_INTERRUPT | SA_SHIRQ | SA_SAMPLE_RANDOM, "port",
 			  port)){
 		printk(KERN_ERR "Failed to get IRQ for port %d\n", port_num);
-		return(NULL);
+		goto out_close;
 	}
 
 	*port = ((struct port_list) 
@@ -80,6 +136,7 @@ void *port_data(int port_num)
 		  lock :	SPIN_LOCK_UNLOCKED,
 		  port : 	port_num,
 		  fd : 		fd,
+		  pending :	LIST_HEAD_INIT(port->pending),
 		  connections :	LIST_HEAD_INIT(port->connections) });
 	list_add(&port->list, &ports);
 
@@ -90,48 +147,72 @@ void *port_data(int port_num)
 		return(NULL);
 	}
 
-	*dev = ((struct port_dev) 
-		{ port : 	port,
-		  fd :		-1 });
+	*dev = ((struct port_dev) { port : 	port,
+				    fd :	-1 });
 	return(dev);
+
+ out_free:
+	kfree(port);
+ out_close:
+	os_close_file(fd);
+	return(NULL);
 }
 
-int port_wait(void *data, int *socket_out)
+void port_remove_dev(void *d)
+{
+	struct port_dev *dev = d;
+
+	kfree(dev);
+}
+
+static void free_port(void)
+{
+	struct list_head *ele;
+	struct port_list *port;
+
+	list_for_each(ele, &ports){
+		port = list_entry(ele, struct port_list, list);
+		os_close_file(port->fd);
+	}
+}
+
+__uml_exitcall(free_port);
+
+int port_wait(void *data)
 {
 	struct port_dev *dev = data;
 	struct connection *conn;
 	struct port_list *port = dev->port;
-	int fd, socket[2];
 
-	if(down_interruptible(&port->sem)) return(-ERESTARTSYS);
+	while(1){
+		if(down_interruptible(&port->sem)) return(-ERESTARTSYS);
 
-	spin_lock(&port->lock);
-	reactivate_fd(port->fd, ACCEPT_IRQ);
+		spin_lock(&port->lock);
 
-	fd = port_connection(port->fd, socket);
-	if(fd < 0){
-		printk("port_connection returned %d\n", -fd);
-		return(fd);
+		conn = list_entry(port->connections.next, struct connection, 
+				  list);
+		list_del(&conn->list);
+		spin_unlock(&port->lock);
+
+		os_shutdown_socket(conn->socket[0]);
+		os_close_file(conn->socket[0]);
+		os_shutdown_socket(conn->socket[1]);
+		os_close_file(conn->socket[1]);	
+
+		/* This is done here because freeing an IRQ can't be done
+		 * within the IRQ handler.  So, pipe_interrupt always ups
+		 * the semaphore regardless of whether it got a successful
+		 * connection.  Then we loop here throwing out failed 
+		 * connections until a good one is found.
+		 */
+		free_irq(TELNETD_IRQ, conn);
+
+		if(conn->fd >= 0) break;
+		os_close_file(conn->fd);
+		kfree(conn);
 	}
-	conn = kmalloc(sizeof(*conn), GFP_ATOMIC);
-	if(conn == NULL){
-		printk("port_wait : failed to allocate connection\n");
-		close(fd);
-		return(-ENOMEM);
-	}
-	*conn = ((struct connection) 
-		{ list :	LIST_HEAD_INIT(conn->list),
-		  fd :		fd,
-		  socket : 	{ socket[0], socket[1] } });
-	list_add(&conn->list, &port->connections);
-
-	conn = list_entry(port->connections.next, struct connection, list);
-	list_del(&conn->list);
-	spin_unlock(&port->lock);
 
 	dev->fd = conn->fd;
-	socket_out[0] = conn->socket[0];
-	socket_out[1] = conn->socket[1];
 	kfree(conn);
 
 	return(dev->fd);
