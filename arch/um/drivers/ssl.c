@@ -36,12 +36,14 @@ static struct ssl {
 	struct list_head chan_list;
 	int count;
 	struct tty_struct *tty;
+	struct semaphore sem;
 } private[NR_PORTS] = { [0 ... NR_PORTS - 1] = 
 			{ init_str :	"pty", 
 			  init_pri :	INIT_STATIC,
 			  chan_list : 	{ }, 
 			  count : 	0, 
-			  tty : 	NULL } };
+			  tty : 	NULL,
+			  sem :		{ }  } };
 
 static void ssl_interrupt(int irq, void *dev, struct pt_regs *unused)
 {
@@ -84,13 +86,13 @@ int ssl_open(struct tty_struct *tty, struct file *filp)
 				private[line].init_pri, line, &opts);
 		private[line].init_str = NULL;
 	}
-	down(&ssl_sem);
+	down(&private[line].sem);
 	if(tty == NULL) panic("NULL tty in ssl_open");
 	private[line].tty = tty;
 	tty->driver_data = &private[line];
 	open_chan(&private[line].chan_list, setup_ssl_irq, &private[line]);
-	up(&ssl_sem);	
 	private[line].count++;
+	up(&private[line].sem);
 	return(0);
 }
 
@@ -100,7 +102,10 @@ static void ssl_close(struct tty_struct *tty, struct file * filp)
 
 	line = MINOR(tty->device) - tty->driver.minor_start;
 	private[line].count--;
-	if(private[line].count == 0) private[line].tty = NULL;
+	if(private[line].count == 0){
+		close_chan(&private[line].chan_list);
+		private[line].tty = NULL;
+	}
 }
 
 static int ssl_write(struct tty_struct * tty, int from_user,
@@ -219,6 +224,8 @@ extern void tty_unregister_devfs (struct tty_driver *driver, unsigned minor);
 
 int ssl_init(void)
 {
+	int i;
+
 	printk(KERN_INFO "Initializing software serial port version %d\n", 
 	       ssl_version);
   
@@ -258,6 +265,10 @@ int ssl_init(void)
 	ssl_driver.hangup = ssl_hangup;
 	if (tty_register_driver(&ssl_driver))
 		panic("Couldn't register ssl driver\n");
+
+	for(i = 0; i < sizeof(private)/sizeof(private[0]); i++)
+		sema_init(&private[i].sem, 1);
+
 	add_winch_handler(&winch);
 	return(0);
 }
@@ -301,6 +312,7 @@ __channel_help(ssl_chan_setup, "ssl");
 
 static void ssl_exit(void)
 {
+#ifdef notdef
 	int i;
 
 	for(i=0;i<sizeof(private)/sizeof(private[0]);i++){
@@ -309,6 +321,7 @@ static void ssl_exit(void)
 			close_chan(&private[i].chan_list);
 		}
 	}
+#endif
 }
 
 __exitcall(ssl_exit);

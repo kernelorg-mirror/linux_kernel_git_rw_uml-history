@@ -73,17 +73,20 @@ static struct vt {
 	struct list_head chan_list;
 	int count;
 	struct tty_struct *tty;
+	struct semaphore sem;
 } vts[MAX_TTYS] = { { init_str : 	"fd:0,fd:1",
 		      init_pri :	INIT_STATIC,
 		      chan_list : 	LIST_HEAD_INIT(vts[0].chan_list), 
 		      count : 		0, 
-		      tty : 		NULL }, 
+		      tty : 		NULL,
+		      sem :		{ } },
 		    [ 1 ... MAX_TTYS - 1 ] = 
 		    { init_str :	"xterm", 
 		      init_pri :	INIT_STATIC,
 		      chan_list : 	{ }, 
 		      count : 		0, 
-		      tty : 		NULL } };
+		      tty : 		NULL,
+		      sem :		{ } } };
 
 static void console_interrupt(int irq, void *dev, struct pt_regs *unused)
 {
@@ -91,8 +94,6 @@ static void console_interrupt(int irq, void *dev, struct pt_regs *unused)
 
 	if(term->count > 0) chan_interrupt(&term->chan_list, term->tty);
 }
-
-DECLARE_MUTEX(stdio_sem);
 
 static int setup_console_irq(int fd, int input, int output, void *data)
 {
@@ -116,13 +117,13 @@ static int open_console(int line, struct tty_struct *tty)
 {
 	int err;
 
-	down(&stdio_sem);
+	down(&vts[line].sem);
 	err = open_console_nocount(line);
 	if(err) goto out;
 	vts[line].count++;
 	vts[line].tty = tty;
  out:
-	up(&stdio_sem);
+	up(&vts[line].sem);
 	return(-err);
 }
 
@@ -238,6 +239,9 @@ int stdio_init(void)
 		tty_register_devfs(&console_driver, 0, i);
 	}
 
+	for(i = 0; i < sizeof(vts)/sizeof(vts[0]); i++)
+		sema_init(&vts[i].sem, 1);
+	
 	INIT_LIST_HEAD(&vts[0].chan_list);
 	parse_chan_pair(vts[0].init_str, &vts[0].chan_list, INIT_STATIC, 0,
 			&opts);
