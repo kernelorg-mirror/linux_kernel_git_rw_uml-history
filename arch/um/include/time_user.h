@@ -13,5 +13,7 @@ extern void set_timers(int set_signal);
 extern void idle_sleep(int secs);
 extern void enable_timer(void);
 extern void disable_timer(void);
+extern void time_lock(void);
+extern void time_unlock(void);
 
 #endif
