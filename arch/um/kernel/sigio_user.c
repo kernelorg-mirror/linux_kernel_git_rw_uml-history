@@ -158,8 +158,9 @@ void __init check_sigio(void)
  */
 static int write_sigio_pid = -1;
 
-/* XXX SMP - these two are used by the sigio thread, need to make sure this
- * is safe.
+/* These arrays are initialized before the sigio thread is started, and
+ * the descriptors closed after it is killed.  So, it can't see them change.
+ * On the UML side, they are changed under the sigio_lock.
  */
 static int write_sigio_fds[2] = { -1, -1 };
 static int sigio_private[2] = { -1, -1 };

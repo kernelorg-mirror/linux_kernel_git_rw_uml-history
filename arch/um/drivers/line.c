@@ -416,16 +416,18 @@ void winch_interrupt(int irq, void *data, struct pt_regs *unused)
 	reactivate_fd(winch->fd, WINCH_IRQ);
 }
 
+DECLARE_MUTEX(winch_handler_sem);
 LIST_HEAD(winch_handlers);
 
 void register_winch_irq(int fd, int tty_fd, int pid, void *line)
 {
 	struct winch *winch;
 
+	down(&winch_handler_sem);
 	winch = kmalloc(sizeof(*winch), GFP_KERNEL);
 	if(winch == NULL){
 		printk("register_winch_irq - kmalloc failed\n");
-		return;
+		goto out;
 	}
 	*winch = ((struct winch) { list : 	LIST_HEAD_INIT(winch->list),
 				   fd : 	fd,
@@ -437,6 +439,8 @@ void register_winch_irq(int fd, int tty_fd, int pid, void *line)
 			  SA_INTERRUPT | SA_SHIRQ | SA_SAMPLE_RANDOM, 
 			  "winch", winch) < 0)
 		printk("register_winch_irq - failed to register IRQ\n");
+ out:
+	up(&winch_handler_sem);
 }
 
 static void winch_cleanup(void)

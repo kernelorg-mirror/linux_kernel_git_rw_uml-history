@@ -157,22 +157,27 @@ int mconsole_unlink_socket(void)
 	return 0;
 }
 
-static int notify_sock = -1; /* XXX SMP */
+static int notify_sock = -1;
 
 int mconsole_notify(char *sock_name, int type, const void *data, int len)
 {
 	struct sockaddr_un target;
 	struct mconsole_notify packet;
-	int n, err;
+	int n, err = 0;
 
+	lock_notify();
 	if(notify_sock < 0){
 		notify_sock = socket(PF_UNIX, SOCK_DGRAM, 0);
 		if(notify_sock < 0){
 			printk("mconsole_notify - socket failed, errno = %d\n",
 			       errno);
-			return(-errno);
+			err = -errno;
 		}
 	}
+	unlock_notify();
+	
+	if(err)
+		return(err);
 
 	target.sun_family = AF_UNIX;
 	strcpy(target.sun_path, sock_name);

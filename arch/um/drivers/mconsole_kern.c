@@ -40,6 +40,11 @@ static struct notifier_block reboot_notifier = {
 	priority:		0,
 };
 
+/* Safe without explicit locking for now.  Tasklets provide their own 
+ * locking, and the interrupt handler is safe because it can't interrupt
+ * itself and it can only happen on CPU 0.
+ */
+
 LIST_HEAD(mc_requests);
 
 void mc_task_proc(void *unused)
@@ -154,6 +159,8 @@ void mconsole_stop(struct mc_request *req)
 	reactivate_fd(req->originating_fd, MCONSOLE_IRQ);
 	mconsole_reply(req, "", 0, 0);
 }
+
+/* This list is populated by __initcall routines. */
 
 LIST_HEAD(mconsole_devices);
 
@@ -305,6 +312,18 @@ static int create_proc_mconsole(void)
 	ent->read_proc = NULL;
 	ent->write_proc = write_proc_mconsole;
 	return(0);
+}
+
+static spinlock_t notify_spinlock = SPIN_LOCK_UNLOCKED;
+
+void lock_notify(void)
+{
+	spin_lock(&notify_spinlock);
+}
+
+void unlock_notify(void)
+{
+	spin_unlock(&notify_spinlock);
 }
 
 __initcall(create_proc_mconsole);

@@ -18,6 +18,7 @@
 #include "asm/hardirq.h"
 #include "user_util.h"
 #include "kern_util.h"
+#include "irq_user.h"
 #include "kern.h"
 #include "os.h"
 
@@ -28,19 +29,26 @@ int smp_num_cpus = 1;
 spinlock_cacheline_t kernel_flag_cacheline = {SPIN_LOCK_UNLOCKED};
 
 /* Per CPU bogomips and other parameters */
-struct cpuinfo_um cpu_data[NR_CPUS]; /* XXX SMP */
+
+/* The only piece used here is the ipi pipe, which is set before SMP is
+ * started and never changed.
+ */
+struct cpuinfo_um cpu_data[NR_CPUS];
 
 /* CPU online map, set by smp_boot_cpus */
 unsigned long cpu_online_map;
 
-atomic_t global_bh_count; /* XXX SMP */
-
-unsigned char global_irq_holder = NO_PROC_ID; /* XXX SMP */
-unsigned volatile long global_irq_lock; /* XXX SMP */
+atomic_t global_bh_count;
 
 /* Set when the idlers are all forked */
-int smp_threads_ready = 0; /* XXX SMP */
-int num_reschedules_sent = 0; /* XXX SMP */
+int smp_threads_ready = 0;
+
+/* Not used by UML */
+unsigned char global_irq_holder = 0;
+unsigned volatile long global_irq_lock;
+
+/* A statistic, can be a little off */
+static int num_reschedules_sent = 0;
 
 void smp_send_reschedule(int cpu)
 {
@@ -89,8 +97,8 @@ void smp_send_stop(void)
 }
 
 
-static atomic_t smp_commenced = ATOMIC_INIT(0);  /* XXX SMP */
-static volatile unsigned long smp_callin_map = 0; /* XXX SMP */
+static atomic_t smp_commenced = ATOMIC_INIT(0);
+static volatile unsigned long smp_callin_map = 0;
 
 void smp_commence(void)
 {
@@ -130,8 +138,6 @@ static int idle_proc(void *unused)
 	return(0);
 }
 
-int inited_cpus = 1; /* XXX SMP */
-
 static int idle_thread(int (*fn)(void *), int cpu)
 {
 	struct task_struct *new_task;
@@ -146,7 +152,6 @@ static int idle_thread(int (*fn)(void *), int cpu)
 
 	cpu_tasks[cpu].pid = new_task->thread.extern_pid;
 	cpu_tasks[cpu].task = new_task;
-	inited_cpus++;
 	init_tasks[cpu] = new_task;
 	new_task->processor = cpu;
 	new_task->cpus_allowed = 1 << cpu;
@@ -244,11 +249,11 @@ int hard_smp_processor_id(void)
 	return(pid_to_processor_id(os_getpid()));
 }
 
-static spinlock_t call_lock = SPIN_LOCK_UNLOCKED; /* XXX SMP */
-static atomic_t scf_started; /* XXX SMP */
-static atomic_t scf_finished; /* XXX SMP */
+static spinlock_t call_lock = SPIN_LOCK_UNLOCKED;
+static atomic_t scf_started;
+static atomic_t scf_finished;
 static void (*func)(void *info);
-static void *info; /* XXX SMP */
+static void *info;
 
 void smp_call_function_slave(int cpu)
 {
