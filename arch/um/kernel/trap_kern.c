@@ -75,10 +75,9 @@ unsigned long segv(unsigned long address, unsigned long ip, int is_write,
 			goto bad;
 		}
 		pte = pte_offset(pmd, page);
-		pte_mkyoung(*pte);
-		if(is_write) pte_mkdirty(*pte);
-	} while(is_write && !pte_write(*pte));
-	if(is_write && !pte_write(*pte)) panic("page not writeable");
+	} while(!pte_present(*pte));
+	*pte = pte_mkyoung(*pte);
+	if(pte_write(*pte)) *pte = pte_mkdirty(*pte);
 	flush_tlb_page(vma, page);
 	up_read(&mm->mmap_sem);
 	return(0);
