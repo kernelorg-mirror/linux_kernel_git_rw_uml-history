@@ -24,10 +24,12 @@ static inline long dup(unsigned int fd)
 
 extern long sys_close(unsigned int fd);
 
-static inline long close(unsigned int fd)
+static inline long um_close(unsigned int fd)
 {
   return(sys_close(fd));
 }
+
+#define close(fd) um_close(fd)
 
 extern long sys_waitpid(pid_t pid, unsigned int * stat_addr, int options);
 
