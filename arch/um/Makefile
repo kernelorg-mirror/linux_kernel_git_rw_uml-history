@@ -14,7 +14,7 @@ LIBS += $(foreach dir,$(subdir-y),$(ARCH_DIR)/$(dir)/built-in.o)
 include $(ARCH_DIR)/Makefile-$(SUBARCH)
 include $(ARCH_DIR)/Makefile-os-$(OS)
 
-EXTRAVERSION := $(EXTRAVERSION)-18um
+EXTRAVERSION := $(EXTRAVERSION)-19um
 
 include/linux/version.h: arch/$(ARCH)/Makefile
 
@@ -29,7 +29,7 @@ ifeq ($(CONFIG_DEBUGSYM),y)
 CFLAGS := $(subst -fomit-frame-pointer,,$(CFLAGS))
 endif
 
-PROFILE += -pg -DPROFILING
+PROFILE += -pg
 
 CFLAGS-$(CONFIG_DEBUGSYM) += -g
 CFLAGS-$(CONFIG_GCOV) += -fprofile-arcs -ftest-coverage
