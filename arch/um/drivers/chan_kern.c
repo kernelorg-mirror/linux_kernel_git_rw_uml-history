@@ -6,6 +6,7 @@
 #include <linux/kernel.h>
 #include <linux/stddef.h>
 #include <linux/tty.h>
+#include <linux/tty_flip.h>
 #include <asm/irq.h>
 #include "chan.h"
 #include "user_util.h"
@@ -19,8 +20,10 @@ void tty_interrupt(struct io_chan *chan, void *tty_ptr, int count)
 	if(count == 0) return;
 	n = tty_read(&chan->in, tty);
 	if(tty) tty_flip_buffer_push(tty);
-	if(n > 0) chan->in.hung_up = 0;
-	if(n >= 0) reactivate_fd(chan->in.fd);
+	if(n > 0){
+		chan->in.hung_up = 0;
+		reactivate_fd(chan->in.fd);
+	}
 }
 
 void tty_eof(void *tty_ptr, int *hung_up)
@@ -37,14 +40,18 @@ void tty_receive_char(void *tty_ptr, char ch)
 	struct tty_struct *tty = tty_ptr;
 
 	if(tty == NULL) return;
-	if (tty->flip.count >= TTY_FLIPBUF_SIZE)
-		return;
+
+	if (I_IXON(tty) && !I_IXOFF(tty) && !tty->raw) {
+		if (ch == STOP_CHAR(tty))
+			stop_tty(tty);
+		else if (ch == START_CHAR(tty))
+			start_tty(tty);
+	}
+
 	if((tty->flip.flag_buf_ptr == NULL) || 
 	   (tty->flip.char_buf_ptr == NULL))
 		return;
-	tty->flip.count++;
-	*tty->flip.flag_buf_ptr++ = TTY_NORMAL;
-	*tty->flip.char_buf_ptr++ = ch;
+	tty_insert_flip_char(tty, ch, TTY_NORMAL);
 }
 
 static void accept_interrupt(int irq, void *dev, struct pt_regs *unused)

@@ -22,13 +22,11 @@
 
 int tty_read(struct chan *chan, void *tty)
 {
-	int n, count = 0;
+	int n;
 	char ch;
 
-	while((n = read(chan->fd, &ch, sizeof(ch))) == sizeof(ch)){
+	while((n = read(chan->fd, &ch, sizeof(ch))) == sizeof(ch))
 		tty_receive_char(tty, ch);
-		count++;
-	}
 	if(n < 0){
 		if(errno == EIO){
 			tty_eof(tty, &chan->hung_up);
@@ -39,6 +37,7 @@ int tty_read(struct chan *chan, void *tty)
 			 return(-1);
 		}
 	}
+	else if(n == 0) return(0);
 	return(1);
 }
 
