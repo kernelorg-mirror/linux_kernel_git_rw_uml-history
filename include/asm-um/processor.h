@@ -42,6 +42,7 @@ struct thread_struct {
 	int repeat_syscall;
 	int mm_changes;
 	void *fault_addr;
+	void *fault_catcher;
 	void *brk;
 	int sigreturn_syscall;
 	struct {
@@ -220,7 +221,7 @@ extern struct cpuinfo_um boot_cpu_data;
 
 #define my_cpu_data		cpu_data[smp_processor_id()]
 
-#ifdef __SMP__
+#ifdef CONFIG_SMP
 extern struct cpuinfo_um cpu_data[];
 #define current_cpu_data cpu_data[smp_processor_id()]
 #else

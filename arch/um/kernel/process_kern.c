@@ -666,19 +666,12 @@ void *um_kmalloc(int size)
 	return(kmalloc(size, GFP_KERNEL));
 }
 
-void *get_fault_addr(void)
+unsigned long get_fault_addr(void)
 {
-	return(current->thread.fault_addr);
+	return((unsigned long) current->thread.fault_addr);
 }
 
 EXPORT_SYMBOL(get_fault_addr);
-
-void set_fault_addr(void *addr)
-{
-	current->thread.fault_addr = addr;
-}
-
-EXPORT_SYMBOL(set_fault_addr);
 
 int singlestepping(void *t)
 {

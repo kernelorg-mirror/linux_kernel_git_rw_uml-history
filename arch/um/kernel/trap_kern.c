@@ -43,12 +43,12 @@ unsigned long segv(unsigned long address, unsigned long ip, int is_write,
 		else if(expand_stack(vma, address)) ok = 0;
 	}
 	if(!ok){
-		if(current->thread.fault_addr != NULL){
-			unsigned long new_ip = 
-				(unsigned long) current->thread.fault_addr;
+		if (current->thread.fault_catcher != NULL) {
 			current->thread.fault_addr = (void *) address;
 			up_read(&mm->mmap_sem);
-			return(new_ip);
+			do_longjmp(current->thread.fault_catcher);
+		} else if(current->thread.fault_addr != NULL){
+			panic("fault_addr set but no fault catcher");
 		}
 		if(!is_user) 
 			panic("Kernel mode fault at addr 0x%lx, ip 0x%lx", 

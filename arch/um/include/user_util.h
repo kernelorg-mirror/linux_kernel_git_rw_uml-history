@@ -110,7 +110,6 @@ extern void process_stack_handler(int sig);
 extern int get_pty(void);
 extern void save_signal_state(int *sig_ptr);
 extern void change_sig(int signal, int on);
-extern void fill_in_regs(struct sys_pt_regs *regs, void *sc);
 extern void fill_in_sigcontext(void *sc, struct sys_pt_regs *regs,
 			       unsigned long cr2, int err);
 extern int activate_fd(int irq, int fd, void *dev_id);
@@ -147,6 +146,7 @@ extern void remap_profiling_buffers(void);
 extern int load_initrd(char *filename, void *buf, int size);
 extern int ptrace_getregs(long pid, struct sys_pt_regs *regs_out);
 extern int ptrace_setregs(long pid, struct sys_pt_regs *regs_in);
+extern void do_longjmp(void *p);
 #endif
 
 /*

@@ -9,6 +9,7 @@
 #include <errno.h>
 #include <sched.h>
 #include <fcntl.h>
+#include <setjmp.h>
 #include <sys/ptrace.h>
 #include <sys/time.h>
 #include <sys/wait.h>
@@ -84,10 +85,6 @@ extern int io_nsignals, io_count, intr_count;
 
 extern void signal_usr1(int sig);
 
-struct timeval last_exit;
-int last_status;
-int last_pid;
-
 int tracing_pid;
 
 int signals(int (*init_proc)(void *), void *sp)
@@ -131,9 +128,6 @@ int signals(int (*init_proc)(void *), void *sp)
 		}
 		nsignals++;
 		if(WIFEXITED(status)){
-			gettimeofday(&last_exit, NULL);
-			last_status = WIFEXITED(status);
-			last_pid = pid;
 		}
 #ifdef notdef
 		{
@@ -286,7 +280,6 @@ int nsegfaults = 0;
 void segv_handler(int sig, void *sc, int usermode)
 {
 	struct sigcontext_struct *context = sc;
-	unsigned long new_ip;
 	int index;
 
 	lock_trap();
@@ -299,9 +292,8 @@ void segv_handler(int sig, void *sc, int usermode)
 	segfault_record[index].is_write = SC_FAULT_WRITE(context);
 	segfault_record[index].sp = SC_SP(context);
 	segfault_record[index].is_user = usermode;
-	new_ip = segv(SC_FAULT_ADDR(context), SC_IP(context), 
-		      SC_FAULT_WRITE(context), usermode);
-	if(new_ip != 0)	SC_IP(context) = new_ip;
+	segv(SC_FAULT_ADDR(context), SC_IP(context), SC_FAULT_WRITE(context),
+	     usermode);
 }
 
 static void (*handlers[])(int, void *, int) = {
@@ -342,6 +334,13 @@ void sig_handler(int sig, struct sigcontext sc)
 	change_sig(SIGUSR1, 0);
 	set_user_thread(NULL, user_mode, 0);
 	errno = save_errno;
+}
+
+void do_longjmp(void *p)
+{
+    jmp_buf *jbuf = (jmp_buf *)p;
+
+    longjmp(*jbuf, 1);
 }
 
 /*
