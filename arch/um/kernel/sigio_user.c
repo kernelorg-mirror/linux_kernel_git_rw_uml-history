@@ -189,10 +189,11 @@ static int need_poll(int n)
 
 static void update_thread(void)
 {
+	unsigned long flags;
 	int n;
 	char c;
 
-	block_signals();
+	flags = set_signals(0);
 	n = write(sigio_private[0], &c, sizeof(c));
 	if(n != sizeof(c)){
 		printk("add_sigio_fd : write failed, errno = %d\n", errno);
@@ -205,7 +206,7 @@ static void update_thread(void)
 		goto fail;
 	}
 
-	unblock_signals();
+	set_signals(flags);
 	return;
  fail:
 	kill(write_sigio_pid, SIGKILL);
@@ -214,7 +215,7 @@ static void update_thread(void)
 	close(sigio_private[1]);	
 	close(write_sigio_fds[0]);
 	close(write_sigio_fds[1]);
-	unblock_signals();
+	set_signals(flags);
 }
 
 int add_sigio_fd(int fd)

@@ -77,13 +77,14 @@ static int flush_buffer(struct line *line)
 
 int line_write(struct line *line, const char *buf, int len)
 {
+	unsigned long flags;
 	int n, err;
 
 	if(line->head != line->tail){
-		block_signals();
+		local_irq_save(flags);
 		buffer_data(line, buf, len);
 		err = flush_buffer(line);
-		unblock_signals();
+		local_irq_restore(flags);
 		if(err <= 0) return(len);
 	}
 	else {
@@ -275,7 +276,8 @@ void register_winch_irq(int fd, int tty_fd, int pid, void *line)
 				   line :	line });
 	list_add(&winch->list, &winch_handlers);
 	if(um_request_irq(WINCH_IRQ, fd, IRQ_READ, winch_interrupt, 
-			  SA_INTERRUPT | SA_SHIRQ, "winch", winch) < 0)
+			  SA_INTERRUPT | SA_SHIRQ | SA_SAMPLE_RANDOM, 
+			  "winch", winch) < 0)
 		printk("register_winch_irq - failed to register IRQ\n");
 }
 

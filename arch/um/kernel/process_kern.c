@@ -163,6 +163,7 @@ void set_current(void *t)
 void *_switch_to(void *prev, void *next)
 {
 	struct task_struct *from, *to;
+	unsigned long flags;
 	int vtalrm, alrm, err;
 	char c;
 
@@ -173,7 +174,7 @@ void *_switch_to(void *prev, void *next)
 
 	if(CPU(from) == 0) forward_interrupts(to->thread.extern_pid);
 	forward_ipi(cpu_data[CPU(from)].ipi_pipe[0], to->thread.extern_pid);
-	block_signals();
+	local_irq_save(flags);
 
 	vtalrm = change_sig(SIGVTALRM, 0);
 	alrm = change_sig(SIGALRM, 0);
@@ -193,7 +194,7 @@ void *_switch_to(void *prev, void *next)
 	change_sig(SIGALRM, alrm);
 
 	flush_tlb_all();
-	unblock_signals();
+	local_irq_restore(flags);
 
 	return(current->thread.prev_sched);
 }
