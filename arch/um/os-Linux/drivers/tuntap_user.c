@@ -146,7 +146,7 @@ static int tuntap_open(void *data)
 		ifr.ifr_flags = IFF_TAP | IFF_NO_PI;
 		strncpy(ifr.ifr_name, pri->dev_name, sizeof(ifr.ifr_name) - 1);
 		if(ioctl(pri->fd, TUNSETIFF, (void *) &ifr) < 0){
-			printk("TUNSETIFF failed, errno = %d", errno);
+			printk("TUNSETIFF failed, errno = %d\n", errno);
 			os_close_file(pri->fd);
 			return(-errno);
 		}

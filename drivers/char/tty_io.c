@@ -996,9 +996,7 @@ static int init_dev(kdev_t device, struct tty_struct **ret_tty)
 			goto release_mem_out;
 		}
 	}
-#ifdef CONFIG_TTY_LOG
-	tty->log_fd = -1;
-#endif
+
 	goto success;
 
 	/*
@@ -2085,6 +2083,9 @@ static void initialize_tty_struct(struct tty_struct *tty)
 	spin_lock_init(&tty->read_lock);
 	INIT_LIST_HEAD(&tty->tty_files);
 	INIT_TQUEUE(&tty->SAK_tq, 0, 0);
+#ifdef CONFIG_TTY_LOG
+	tty->log_fd = -1;
+#endif
 }
 
 /*

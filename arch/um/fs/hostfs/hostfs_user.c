@@ -121,20 +121,32 @@ char *read_dir(void *stream, unsigned long long *pos,
 
 int read_file(int fd, unsigned long long *offset, char *buf, int len)
 {
-	int n;
+	int n, err;
 
-	n = pread64(fd, buf, len, *offset);
-	if(n < 0) return(-errno);
+	err = os_seek_file(fd, *offset);
+	if(err)
+		return(err);
+
+	n = os_read_file(fd, buf, len);
+	if(n < 0) 
+		return(n);
+
 	*offset += n;
 	return(n);
 }
 
 int write_file(int fd, unsigned long long *offset, const char *buf, int len)
 {
-	int n;
+	int n, err;
 
-	n = pwrite64(fd, buf, len, *offset);
-	if(n < 0) return(-errno);
+	err = os_seek_file(fd, *offset);
+	if(err)
+		return(err);
+
+	n = os_write_file(fd, buf, len);
+	if(n < 0) 
+		return(n);
+
 	*offset += n;
 	return(n);
 }
