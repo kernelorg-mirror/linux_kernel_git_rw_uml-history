@@ -24,6 +24,7 @@
 #include "user.h"
 #include "process.h"
 #include "sysdep/ptrace.h"
+#include "sysdep/sigcontext.h"
 
 void stop_pid(int pid)
 {
@@ -163,10 +164,10 @@ void trace_myself(void)
 void signal_handler(void *task, unsigned long h, int sig)
 {
 	void (*handler)(int, struct sigcontext);
-	struct sigcontext sc;
 	void *regs;
 	unsigned long cr2;
 	int err;
+	UM_ALLOCATE_SC(sc);
 
 	regs = process_state(task, &cr2, &err);
 	fill_in_sigcontext(&sc, regs, cr2, err);

@@ -4,11 +4,18 @@
  */
 
 #include "asm/unistd.h"
-#include "kern_util.h"
+
+typedef long syscall_handler_t(struct sys_pt_regs regs);
+
+#define EXECUTE_SYSCALL(syscall, regs) (*sys_call_table[syscall])(regs)
 
 extern syscall_handler_t sys_modify_ldt;
+extern syscall_handler_t old_mmap_i386;
+extern syscall_handler_t old_select;
 
 #define ARCH_SYSCALLS \
+	[ __NR_mmap ] = old_mmap_i386, \
+	[ __NR_select ] = old_select, \
 	[ __NR_vm86old ] = sys_ni_syscall, \
         [ __NR_modify_ldt ] = sys_modify_ldt, \
 	[ __NR_lchown32 ] = sys_lchown, \

@@ -84,7 +84,6 @@ extern syscall_handler_t sys_gettimeofday;
 extern syscall_handler_t sys_settimeofday;
 extern syscall_handler_t sys_getgroups16;
 extern syscall_handler_t sys_setgroups16;
-extern syscall_handler_t old_select;
 extern syscall_handler_t sys_symlink;
 extern syscall_handler_t sys_lstat;
 extern syscall_handler_t sys_readlink;
@@ -92,7 +91,6 @@ extern syscall_handler_t sys_uselib;
 extern syscall_handler_t sys_swapon;
 extern syscall_handler_t sys_reboot;
 extern syscall_handler_t old_readdir;
-extern syscall_handler_t old_mmap;
 extern syscall_handler_t sys_munmap;
 extern syscall_handler_t sys_truncate;
 extern syscall_handler_t sys_ftruncate;
@@ -137,7 +135,6 @@ extern syscall_handler_t sys_getpgid;
 extern syscall_handler_t sys_fchdir;
 extern syscall_handler_t sys_bdflush;
 extern syscall_handler_t sys_sysfs;
-extern syscall_handler_t sys_personality;
 extern syscall_handler_t sys_ni_syscall;
 extern syscall_handler_t sys_setfsuid16;
 extern syscall_handler_t sys_setfsgid16;
@@ -312,7 +309,6 @@ syscall_handler_t *sys_call_table[] = {
 	[ __NR_settimeofday ] = sys_settimeofday,
 	[ __NR_getgroups ] = sys_getgroups16,
 	[ __NR_setgroups ] = sys_setgroups16,
-	[ __NR_select ] = old_select,
 	[ __NR_symlink ] = sys_symlink,
 	[ __NR_oldlstat ] = sys_lstat,
 	[ __NR_readlink ] = sys_readlink,
@@ -320,7 +316,6 @@ syscall_handler_t *sys_call_table[] = {
 	[ __NR_swapon ] = sys_swapon,
 	[ __NR_reboot ] = sys_reboot,
 	[ __NR_readdir ] = old_readdir,
-	[ __NR_mmap ] = old_mmap,
 	[ __NR_munmap ] = sys_munmap,
 	[ __NR_truncate ] = sys_truncate,
 	[ __NR_ftruncate ] = sys_ftruncate,
@@ -364,7 +359,7 @@ syscall_handler_t *sys_call_table[] = {
 	[ __NR_fchdir ] = sys_fchdir,
 	[ __NR_bdflush ] = sys_bdflush,
 	[ __NR_sysfs ] = sys_sysfs,
-	[ __NR_personality ] = sys_personality,
+	[ __NR_personality ] = (syscall_handler_t *) sys_personality,
 	[ __NR_afs_syscall ] = sys_ni_syscall,
 	[ __NR_setfsuid ] = sys_setfsuid16,
 	[ __NR_setfsgid ] = sys_setfsgid16,

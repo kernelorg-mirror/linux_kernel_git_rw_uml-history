@@ -17,6 +17,7 @@
 #include "asm/ipc.h"
 #include "kern_util.h"
 #include "user_util.h"
+#include "sysdep/syscalls.h"
 
 long um_mount(char * dev_name, char * dir_name, char * type,
 	      unsigned long new_flags, void * data)
@@ -104,19 +105,15 @@ struct mmap_arg_struct {
 	unsigned long offset;
 };
 
-int old_mmap(struct mmap_arg_struct *arg)
+int old_mmap(unsigned long addr, unsigned long len,
+	     unsigned long prot, unsigned long flags,
+	     unsigned long fd, unsigned long offset)
 {
-	struct mmap_arg_struct a;
-	int err = -EFAULT;
-
-	if (copy_from_user(&a, arg, sizeof(a)))
+	int err = -EINVAL;
+	if (offset & ~PAGE_MASK)
 		goto out;
 
-	err = -EINVAL;
-	if (a.offset & ~PAGE_MASK)
-		goto out;
-
-	err = do_mmap2(a.addr, a.len, a.prot, a.flags, a.fd, a.offset >> PAGE_SHIFT);
+	err = do_mmap2(addr, len, prot, flags, fd, offset >> PAGE_SHIFT);
  out:
 	return err;
 }
@@ -173,22 +170,6 @@ int sys_sigaction(int sig, const struct old_sigaction *act,
 	}
 
 	return ret;
-}
-
-struct sel_arg_struct {
-	unsigned long n;
-	fd_set *inp, *outp, *exp;
-	struct timeval *tvp;
-};
-
-int old_select(struct sel_arg_struct *arg)
-{
-	struct sel_arg_struct a;
-
-	if (copy_from_user(&a, arg, sizeof(a)))
-		return -EFAULT;
-	/* sys_select() does the appropriate kernel locking */
-	return sys_select(a.n, a.inp, a.outp, a.exp, a.tvp);
 }
 
 /*
@@ -333,6 +314,8 @@ int sys_sigaltstack(const stack_t *uss, stack_t *uoss)
 
 int nsyscalls = 0;
 
+extern syscall_handler_t *sys_call_table[];
+
 long execute_syscall(struct sys_pt_regs regs)
 {
 	long res;
@@ -345,7 +328,7 @@ long execute_syscall(struct sys_pt_regs regs)
 		panic("syscall thread activated without a system call");
 	if((syscall >= NR_syscalls) || (syscall < 0))
 		return(-ENOSYS);
-	res = (*sys_call_table[syscall])(regs);
+	res = EXECUTE_SYSCALL(syscall, regs);
 	return(res);
 }
 

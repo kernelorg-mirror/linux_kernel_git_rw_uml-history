@@ -6,6 +6,7 @@
 #ifndef __SYS_SIGCONTEXT_I386_H
 #define __SYS_SIGCONTEXT_I386_H
 
+#define UM_ALLOCATE_SC(name) struct sigcontext name
 #define SC_FAULT_ADDR(sc) ((sc)->cr2)
 #define SC_FAULT_WRITE(sc) (((sc)->err) & 2)
 #define SC_IP(sc) ((sc)->eip)

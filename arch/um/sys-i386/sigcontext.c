@@ -34,29 +34,6 @@ void fill_in_sigcontext(void *sc_ptr, struct sys_pt_regs *regs,
 	sc->cr2 = cr2;
 }
 
-void fill_in_regs(struct sys_pt_regs *regs, void *sc_ptr)
-{
-	struct sigcontext *sc;
-
-	sc = sc_ptr;
-	regs->regs[EBX] = sc->ebx;
-	regs->regs[ECX] = sc->ecx;
-	regs->regs[EDX] = sc->edx;
-	regs->regs[ESI] = sc->esi;
-	regs->regs[EDI] = sc->edi;
-	regs->regs[EBP] = sc->ebp;
-	regs->regs[EAX] = sc->eax;
-	regs->regs[DS] = sc->ds;
-	regs->regs[ES] = sc->es;
-	regs->regs[FS] = sc->fs;
-	regs->regs[GS] = sc->gs;
-	regs->regs[EIP] = sc->eip;
-	regs->regs[CS] = sc->cs;
-	regs->regs[EFL] = sc->eflags;
-	regs->regs[UESP] = sc->esp_at_signal;
-	regs->regs[SS] = sc->ss;
-}
-
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.
  * Emacs will notice this stuff at the end of the file and automatically

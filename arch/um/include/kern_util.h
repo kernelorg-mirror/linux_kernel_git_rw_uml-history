@@ -19,9 +19,6 @@ extern int ncpus;
 extern char *linux_prog;
 extern char *gdb_init;
 
-typedef long syscall_handler_t(struct sys_pt_regs regs);
-extern syscall_handler_t *sys_call_table[];
-
 #define ROUND_DOWN(addr) ((void *)(((unsigned long) addr) & PAGE_MASK))
 #define ROUND_UP(addr) ROUND_DOWN(((unsigned long) addr) + PAGE_SIZE - 1)
 

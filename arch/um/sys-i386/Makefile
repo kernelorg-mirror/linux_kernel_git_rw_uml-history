@@ -1,7 +1,7 @@
 OBJ = sys.o
 
 OBJS = checksum.o ldt.o old-checksum.o ptrace.o ptrace_user.o semaphore.o \
-	sigcontext.o
+	sigcontext.o syscalls.o
 OX_OBJS = ksyms.o
 
 EXTRA_CFLAGS = -I../include
