@@ -58,7 +58,7 @@ void sigio_handler(int sig, void *sc, int usermode)
 		irq_fd = active_fds;
 		for(i = 0; i < pollfds_num; i++){
 			if(pollfds[i].revents != 0){
-				irq_fd->current_events = pollfds[i].events;
+				irq_fd->current_events = pollfds[i].revents;
 				pollfds[i].events = 0;
 			}
 			irq_fd = irq_fd->next;
