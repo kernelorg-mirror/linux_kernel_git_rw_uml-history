@@ -21,7 +21,7 @@ CFLAGS := $(subst -fomit-frame-pointer,,$(CFLAGS))
 
 LINKFLAGS += -r
 
-SUBDIRS += $(ARCH_DIR)/kernel $(ARCH_DIR)/drivers
+SUBDIRS += $(ARCH_DIR)/drivers $(ARCH_DIR)/kernel 
 
 LIBS += $(ARCH_DIR)/kernel/um.a $(ARCH_DIR)/drivers/um_drivers.o
 
