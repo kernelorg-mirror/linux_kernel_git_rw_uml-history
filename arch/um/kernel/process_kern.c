@@ -127,7 +127,9 @@ static int new_thread_proc(void *t)
 	init_flush_vm();
 	if(current->thread.request.u.cswitch.from != NULL)
 		schedule_tail(current->thread.request.u.cswitch.from);
-	return((*fn)(arg));
+	(*fn)(arg);
+	do_exit(0);
+	return(0);
 }
 
 unsigned long alloc_stack(void)
