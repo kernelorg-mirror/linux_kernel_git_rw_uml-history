@@ -32,7 +32,7 @@ extern unsigned long physmem;
 
 #define __va_space (8*1024*1024)
 
-#define __pa(x)	((unsigned long) ((x) - (physmem)))
+#define __pa(x)	((unsigned long) (x) - (physmem))
 #define __va(x)	((void *) ((x) + (physmem)))
 
 #define virt_to_page(kaddr)	(mem_map + (__pa(kaddr) >> PAGE_SHIFT))
