@@ -13,6 +13,7 @@
 #include <asm/uaccess.h>
 #include "hostfs.h"
 #include "kern_util.h"
+#include "kern.h"
 #include "user_util.h"
 
 int hostfs_d_delete(struct dentry *dentry)
@@ -45,7 +46,7 @@ static char *dentry_name(struct dentry *dentry, int extra)
 	}
 	root = parent->d_inode->u.generic_ip;
 	len += strlen(root);
-	name = kmalloc(len + extra, GFP_KERNEL);
+	name = kmalloc(len + extra + 1, GFP_KERNEL);
 	if(name == NULL) return(NULL);
 
 	name[len] = '\0';
@@ -71,12 +72,18 @@ static char *inode_name(struct inode *ino, int extra)
 
 static int read_name(struct inode *ino, char *name)
 {
-	return(stat_file(name, (int *) &ino->i_dev, &ino->i_ino, 
-			 (int *) &ino->i_mode, (int *) &ino->i_nlink, 
-			 &ino->i_uid, &ino->i_gid, 
-			 (unsigned long *) &ino->i_size, 
-			 &ino->i_atime, &ino->i_mtime, &ino->i_ctime, 
-			 (int *) &ino->i_blksize, (int *) &ino->i_blocks));
+	int err;
+
+	err = stat_file(name, (int *) &ino->i_dev, &ino->i_ino, 
+			(int *) &ino->i_mode, (int *) &ino->i_nlink, 
+			&ino->i_uid, &ino->i_gid, 
+			(unsigned long *) &ino->i_size, 
+			&ino->i_atime, &ino->i_mtime, &ino->i_ctime, 
+			(int *) &ino->i_blksize, (int *) &ino->i_blocks);
+	if(err) return(err);
+	if((ino->i_sb->s_dev == ROOT_DEV) && (ino->i_uid == getuid()))
+		ino->i_uid = 0;
+	return(0);
 }
 
 static int read_inode(struct inode *ino)
@@ -111,26 +118,20 @@ int hostfs_statfs(struct super_block *sb, struct statfs *sf)
 	return(0);
 }
 
-int hostfs_remount_fs(struct super_block *sb, int *flag, char *data)
-{
-	not_implemented();
-	return(-EINVAL);
-}
-
 static struct super_operations hostfs_sbops = { 
 	put_inode:	force_delete,
 	delete_inode:	hostfs_delete_inode,
 	statfs:		hostfs_statfs,
-	remount_fs:     hostfs_remount_fs,
 };
 
 loff_t hostfs_llseek(struct file *file, loff_t off, int whence)
 {
 	int err;
 
-	err = lseek_file((int) file->private_data, off, whence);
+	err = default_llseek(file, off, whence);
 	if(err < 0) return(err);
-	return(default_llseek(file, off, whence));
+	lseek_file((int) file->private_data, off, whence);
+	return(0);
 }
 
 ssize_t hostfs_write(struct file *file, const char *buf, size_t len, 
@@ -232,31 +233,10 @@ int hostfs_dir_release(struct inode *ino, struct file *file)
 
 int hostfs_fsync(struct file *file, struct dentry *dentry, int datasync)
 {
-	not_implemented();
-	return(-EINVAL);
+	return(0);
 }
 
 int hostfs_fasync(int fd, struct file *file, int on)
-{
-	not_implemented();
-	return(-EINVAL);
-}
-
-int hostfs_lock(struct file *file, int op, struct file_lock *fl)
-{
-	not_implemented();
-	return(-EINVAL);
-}
-
-ssize_t hostfs_readv(struct file *file, const struct iovec *iov, 
-		     unsigned long count, loff_t *off)
-{
-	not_implemented();
-	return(-EINVAL);
-}
-
-ssize_t hostfs_writev(struct file *file, const struct iovec *iov,
-		      unsigned long count, loff_t *off)
 {
 	not_implemented();
 	return(-EINVAL);
@@ -272,10 +252,7 @@ static struct file_operations hostfs_file_fops = {
 	open:		hostfs_file_open,
 	release:	hostfs_file_release,
 	fsync:		hostfs_fsync,
-	fasync:		hostfs_fasync,
-	lock:		hostfs_lock,
-	readv:		hostfs_readv,
-	writev:		hostfs_writev,
+	fasync:		hostfs_fasync
 };
 
 static struct file_operations hostfs_dir_fops = {
@@ -286,10 +263,7 @@ static struct file_operations hostfs_dir_fops = {
 	open:		hostfs_dir_open,
 	release:	hostfs_dir_release,
 	fsync:		hostfs_fsync,
-	fasync:		hostfs_fasync,
-	lock:		hostfs_lock,
-	readv:		hostfs_readv,
-	writev:		hostfs_writev,
+	fasync:		hostfs_fasync
 };
 
 int hostfs_writepage(struct page *page)
@@ -640,8 +614,8 @@ static struct address_space_operations hostfs_link_aops = {
 	readpage:	hostfs_link_readpage,
 };
 
-struct super_block *hostfs_read_super(struct super_block *sb, void *data,
-				      int silent)
+static struct super_block *hostfs_read_super_common(struct super_block *sb, 
+						    char *data)
 {
 	struct inode * root_inode;
 	char *name;
@@ -670,11 +644,36 @@ struct super_block *hostfs_read_super(struct super_block *sb, void *data,
 	return(sb);
 }
 
+struct super_block *hostfs_read_super(struct super_block *sb, void *data, 
+				      int silent)
+{
+	return(hostfs_read_super_common(sb, data));
+}
+
+struct super_block *hostfs_root_read_super(struct super_block *sb, void *data, 
+					   int silent)
+{
+	struct buffer_head * bh;
+	struct super_block *ret = NULL;
+	kdev_t dev = sb->s_dev;
+	int blocksize = get_hardblocksize(dev);
+
+	if(blocksize == 0) blocksize = 1024;
+	if(!(bh = bread (dev, 0, blocksize))) return NULL;
+	if(strncmp(bh->b_data, "HOSTFS:", strlen("HOSTFS:"))) goto out;
+	ret = hostfs_read_super_common(sb, bh->b_data + strlen("HOSTFS:"));
+ out:
+	brelse (bh);
+	return(ret);
+}
+
 DECLARE_FSTYPE(hostfs_type, "hostfs", hostfs_read_super, 0);
+DECLARE_FSTYPE_DEV(hostfs_root_type, "root hostfs", hostfs_root_read_super);
 
 static int __init init_hostfs(void)
 {
-	return register_filesystem(&hostfs_type);
+	return(register_filesystem(&hostfs_type) ||
+	       register_filesystem(&hostfs_root_type));
 }
 
 static void __exit exit_hostfs(void)

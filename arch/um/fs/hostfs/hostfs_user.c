@@ -129,13 +129,13 @@ int write_file(int fd, unsigned long long *offset, const char *buf, int len,
 	return(n);
 }
 
-int lseek_file(int fd, unsigned long long offset, int whence)
+int lseek_file(int fd, long long offset, int whence)
 {
-	int off;
+	int ret;
 
-	off = lseek(fd, offset, whence);
-	if(off < 0) return(-errno);
-	return(off);
+	ret = lseek(fd, (int) offset, whence);
+	if(ret < 0) return(-errno);
+	return(0);
 }
 
 void close_file(void *stream)

@@ -26,6 +26,7 @@ extern void *sbrk(int increment);
 extern void *malloc(int size);
 extern void perror(char *err);
 extern int kill(int pid, int sig);
+extern int getuid(void);
 
 #endif __KERN_H__
 
