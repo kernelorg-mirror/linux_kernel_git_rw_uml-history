@@ -105,6 +105,8 @@ extern int run_kernel_thread(int (*fn)(void *), void *arg, void **jmp_ptr);
 extern int user_read(int fd, char *buf, int len);
 extern int user_write(int fd, char *buf, int len);
 extern void write_sigio_workaround(int fd);
+extern void arch_check_bugs(void);
+extern int arch_handle_signal(int sig, struct uml_pt_regs *regs);
 
 #endif
 

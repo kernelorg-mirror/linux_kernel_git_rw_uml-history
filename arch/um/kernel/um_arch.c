@@ -1,5 +1,5 @@
 /* 
- * Copyright (C) 2000 Jeff Dike (jdike@karaya.com)
+ * Copyright (C) 2000, 2002 Jeff Dike (jdike@karaya.com)
  * Licensed under the GPL
  */
 
@@ -348,6 +348,7 @@ void __init setup_arch(char **cmdline_p)
 
 void __init check_bugs(void)
 {
+	arch_check_bugs();
 	check_ptrace();
 	check_sigio();
 }
