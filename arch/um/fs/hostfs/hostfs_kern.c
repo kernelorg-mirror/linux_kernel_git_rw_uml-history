@@ -1,0 +1,462 @@
+/* 
+ * Copyright (C) 2000 Jeff Dike (jdike@karaya.com)
+ * Licensed under the GPL
+ */
+
+#include <linux/stddef.h>
+#include <linux/fs.h>
+#include <linux/version.h>
+#include <linux/module.h>
+#include <linux/init.h>
+#include <linux/slab.h>
+#include "hostfs.h"
+#include "kern_util.h"
+
+int hostfs_d_revalidate(struct dentry *dentry, int flags)
+{
+	not_implemented();
+	return(-EINVAL);	
+}
+
+int hostfs_d_hash(struct dentry *dentry, struct qstr *name)
+{
+	not_implemented();
+	return(-EINVAL);	
+}
+
+int hostfs_d_compare(struct dentry *dentry, struct qstr *name1, 
+		     struct qstr *name2)
+{
+	not_implemented();
+	return(-EINVAL);	
+}
+
+int hostfs_d_delete(struct dentry *dentry)
+{
+	not_implemented();
+	return(-EINVAL);	
+}
+
+void hostfs_d_release(struct dentry *dentry)
+{
+	not_implemented();
+}
+
+void hostfs_d_iput(struct dentry *dentry, struct inode *ino)
+{
+	not_implemented();
+}
+
+struct dentry_operations hostfs_dentry_ops = {
+	d_revalidate:		hostfs_d_revalidate,
+	d_hash:			hostfs_d_hash,
+        d_compare:		hostfs_d_compare,
+	d_delete:		hostfs_d_delete,
+	d_release:		hostfs_d_release,
+	d_iput:			hostfs_d_iput,
+};
+
+struct hostfs_dir_data {
+	struct inode *inode;
+	void *stream;
+};
+
+static char *root_ino = "/";
+#define HOSTFS_ROOT_INO ((unsigned long) root_ino)
+
+#define HOSTFS_SUPER_MAGIC 0x00c0ffee
+
+static struct inode_operations hostfs_iops;
+
+void hostfs_read_inode(struct inode *ino)
+{
+	stat_file((char *) ino->i_ino, (int *) &ino->i_dev, 
+		  (int *) &ino->i_mode, (int *) &ino->i_nlink, &ino->i_uid, 
+		  &ino->i_gid, (unsigned long *) &ino->i_size, 
+		  &ino->i_atime, &ino->i_mtime, &ino->i_ctime, 
+		  (int *) &ino->i_blksize, (int *) &ino->i_blocks);
+}
+
+void hostfs_write_inode(struct inode *ino, int wait)
+{
+	not_implemented();
+}
+
+void hostfs_delete_inode(struct inode *ino)
+{
+	kfree((void *) ino->i_ino);
+	clear_inode(ino);
+}
+
+void hostfs_put_super(struct super_block *sb)
+{
+	not_implemented();
+}
+
+int hostfs_statfs(struct super_block *sb, struct statfs *sf)
+{
+	not_implemented();
+	return(-EINVAL);
+}
+
+int hostfs_remount_fs(struct super_block *sb, int *flag, char *data)
+{
+	not_implemented();
+	return(-EINVAL);
+}
+
+void hostfs_clear_inode(struct inode *ino)
+{
+	not_implemented();
+}
+
+static struct super_operations hostfs_sbops = { 
+	read_inode:	hostfs_read_inode,
+	write_inode:    hostfs_write_inode,
+	put_inode:	force_delete,
+	delete_inode:	hostfs_delete_inode,
+	put_super:      hostfs_put_super,
+	statfs:		hostfs_statfs,
+	remount_fs:     hostfs_remount_fs,
+	clear_inode:    hostfs_clear_inode,
+};
+
+loff_t hostfs_llseek(struct file *file, loff_t off, int whence)
+{
+	not_implemented();
+	return(-EINVAL);
+}
+
+ssize_t hostfs_read(struct file *file, char *buf, size_t len, loff_t *start)
+{
+	not_implemented();
+	return(-EINVAL);
+}
+
+ssize_t hostfs_write(struct file *file, const char *buf, size_t len, 
+		     loff_t *start)
+{
+	not_implemented();
+	return(-EINVAL);
+}
+
+int hostfs_readdir(struct file *file, void *ent, filldir_t filldir)
+{
+	struct hostfs_dir_data *data;
+	char *name;
+	int error, len;
+
+	data = file->private_data;
+	while((name = read_dir(data->stream, file->f_pos, &len)) != NULL){
+		error = (*filldir)(ent, name, len, file->f_pos, 
+				   (unsigned long) data->inode, DT_UNKNOWN);
+		if(error) break;
+		file->f_pos++;
+	}
+	return(0);
+}
+
+unsigned int hostfs_poll(struct file *file, struct poll_table_struct *table)
+{
+	not_implemented();
+	return(-EINVAL);
+}
+
+int hostfs_ioctl(struct inode *ino, struct file *file, unsigned int code,
+		 unsigned long data)
+{
+	not_implemented();
+	return(-EINVAL);
+}
+
+int hostfs_mmap(struct file *file, struct vm_area_struct *vma)
+{
+	not_implemented();
+	return(-EINVAL);
+}
+
+int hostfs_file_open(struct inode *ino, struct file *file)
+{
+	int r = 0, w = 0, fd;
+
+	if(file->f_mode & FMODE_READ) r = 1;
+	if(file->f_mode & FMODE_WRITE) w = 1;
+	fd = open_file((char *) ino->i_ino, r, w);
+	if(fd < 0) return(fd);
+	file->private_data = (void *) fd;
+	return(0);
+}
+
+int hostfs_dir_open(struct inode *ino, struct file *file)
+{
+	void *dir;
+	struct hostfs_dir_data *data;
+	int err;
+
+	data = kmalloc(sizeof(struct hostfs_dir_data), GFP_KERNEL);
+	if(data == NULL) return(-ENOMEM);
+	dir = open_dir((char *) ino->i_ino, &err);
+	if(dir == NULL){
+		kfree(data);
+		return(-err);
+	}
+	data->inode = ino;
+	data->stream = dir;
+	file->private_data = data;
+	return(0);	
+}
+
+int hostfs_file_release(struct inode *ino, struct file *file)
+{
+	not_implemented();
+	close_file(file->private_data);
+	return(0);
+}
+
+int hostfs_dir_release(struct inode *ino, struct file *file)
+{
+	not_implemented();
+	if(file->private_data == NULL) panic("No private_data");
+	close_dir(((struct hostfs_dir_data *) file->private_data)->stream);
+	kfree(file->private_data);
+	file->private_data = NULL;
+	return(0);
+}
+
+int hostfs_fsync(struct file *file, struct dentry *dentry, int datasync)
+{
+	not_implemented();
+	return(-EINVAL);
+}
+
+int hostfs_fasync(int fd, struct file *file, int on)
+{
+	not_implemented();
+	return(-EINVAL);
+}
+
+int hostfs_lock(struct file *file, int op, struct file_lock *fl)
+{
+	not_implemented();
+	return(-EINVAL);
+}
+
+ssize_t hostfs_readv(struct file *file, const struct iovec *iov, 
+		     unsigned long count, loff_t *off)
+{
+	not_implemented();
+	return(-EINVAL);
+}
+
+ssize_t hostfs_writev(struct file *file, const struct iovec *iov,
+		      unsigned long count, loff_t *off)
+{
+	not_implemented();
+	return(-EINVAL);
+}
+
+static struct file_operations hostfs_file_fops = {
+	owner:		NULL,
+	llseek:		hostfs_llseek,
+	read:		hostfs_read,
+	write:		hostfs_write,
+	poll:		hostfs_poll,
+	ioctl:		hostfs_ioctl,
+	mmap:		hostfs_mmap,
+	open:		hostfs_file_open,
+	release:	hostfs_file_release,
+	fsync:		hostfs_fsync,
+	fasync:		hostfs_fasync,
+	lock:		hostfs_lock,
+	readv:		hostfs_readv,
+	writev:		hostfs_writev,
+};
+
+static struct file_operations hostfs_dir_fops = {
+	owner:		NULL,
+	llseek:		hostfs_llseek,
+	read:		hostfs_read,
+	write:		hostfs_write,
+	readdir:	hostfs_readdir,
+	poll:		hostfs_poll,
+	ioctl:		hostfs_ioctl,
+	mmap:		hostfs_mmap,
+	open:		hostfs_dir_open,
+	release:	hostfs_dir_release,
+	fsync:		hostfs_fsync,
+	fasync:		hostfs_fasync,
+	lock:		hostfs_lock,
+	readv:		hostfs_readv,
+	writev:		hostfs_writev,
+};
+
+int hostfs_create(struct inode *ino, struct dentry *dentry, int mode)
+{
+	not_implemented();
+	return(-EINVAL);
+}
+ 
+static struct inode *get_inode(struct super_block *sb, const char *path,
+			       int len)
+{
+	struct inode *inode;
+	enum hostfs_file_type type;
+	char *new_path;
+
+	inode = get_empty_inode();
+	if(inode == NULL) return(NULL);
+	inode->i_sb = sb;
+	inode->i_op = &hostfs_iops;
+	new_path = kmalloc(len + 1, GFP_KERNEL);
+	if(new_path == NULL){
+		iput(inode);
+		return(NULL);
+	}
+	strncpy(new_path, path, len);
+	new_path[len] = '\0';
+	inode->i_ino = (unsigned long) new_path;
+	type = file_type(path);
+	if(type == HOSTFS_DIR) inode->i_fop = &hostfs_dir_fops;
+	else inode->i_fop = &hostfs_file_fops;
+	return(inode);
+}
+
+struct dentry *hostfs_lookup(struct inode *ino, struct dentry *dentry)
+{
+	struct inode *inode;
+
+	not_implemented();
+	inode = get_inode(ino->i_sb, dentry->d_name.name, dentry->d_name.len);
+	if(inode == NULL) return(ERR_PTR(-ENOENT));
+	dentry->d_op = &hostfs_dentry_ops;
+	d_add(dentry, inode);
+	return(NULL);
+}
+
+int hostfs_link(struct dentry *from, struct inode *ino, struct dentry *to)
+{
+	not_implemented();
+	return(-EINVAL);
+}
+
+int hostfs_unlink(struct inode *ino, struct dentry *dentry)
+{
+	not_implemented();
+	return(-EINVAL);
+}
+
+int hostfs_symlink(struct inode *ino, struct dentry *dentry, const char *to)
+{
+	not_implemented();
+	return(-EINVAL);
+}
+
+int hostfs_mkdir(struct inode *ino, struct dentry *dentry, int mode)
+{
+	not_implemented();
+	return(-EINVAL);
+}
+
+int hostfs_rmdir(struct inode *ino, struct dentry *dentry)
+{
+	not_implemented();
+	return(-EINVAL);
+}
+
+int hostfs_mknod(struct inode *ino, struct dentry *dentry, int mode, int dev)
+{
+	not_implemented();
+	return(-EINVAL);
+}
+
+int hostfs_rename(struct inode *from_ino, struct dentry *from,
+		  struct inode *to_ino, struct dentry *to)
+{
+	not_implemented();
+	return(-EINVAL);
+}
+
+void hostfs_truncate(struct inode *ino)
+{
+	not_implemented();
+}
+
+int hostfs_permission(struct inode *ino, int desired)
+{
+	int r = 0, w = 0, x = 0;
+
+	if(desired & MAY_READ) r = 1;
+	if(desired & MAY_WRITE) w = 1;
+	if(desired & MAY_EXEC) x = 1;
+	return(access_file((char *) ino->i_ino, r, w, x));
+}
+
+int hostfs_setattr(struct dentry *dentry, struct iattr *attr)
+{
+	not_implemented();
+	return(-EINVAL);
+}
+
+int hostfs_getattr(struct dentry *dentry, struct iattr *attr)
+{
+	not_implemented();
+	return(-EINVAL);
+}
+
+static struct inode_operations hostfs_iops = {
+	create:		hostfs_create,
+	lookup:		hostfs_lookup,
+	link:		hostfs_link,
+	unlink:		hostfs_unlink,
+	symlink:	hostfs_symlink,
+	mkdir:		hostfs_mkdir,
+	rmdir:		hostfs_rmdir,
+	mknod:		hostfs_mknod,
+	rename:		hostfs_rename,
+	truncate:	hostfs_truncate,
+	permission:	hostfs_permission,
+	setattr:	hostfs_setattr,
+	getattr:	hostfs_getattr,
+};
+
+struct super_block *hostfs_read_super(struct super_block *sb, void *data,
+				      int silent)
+{
+	struct inode * root_inode;
+
+	sb->s_blocksize = 1024;
+	sb->s_blocksize_bits = 10;
+	sb->s_magic = HOSTFS_SUPER_MAGIC;
+	sb->s_op = &hostfs_sbops;
+	root_inode = get_inode(sb, (char *) HOSTFS_ROOT_INO, 
+			       strlen((char *) HOSTFS_ROOT_INO));
+	if(root_inode == NULL) return(NULL);
+	sb->s_root = d_alloc_root(root_inode);
+	return(sb);
+}
+
+DECLARE_FSTYPE(hostfs_type, "hostfs", hostfs_read_super, 0);
+
+static int __init init_hostfs(void)
+{
+	return register_filesystem(&hostfs_type);
+}
+
+static void __exit exit_hostfs(void)
+{
+	unregister_filesystem(&hostfs_type);
+}
+
+module_init(init_hostfs)
+module_exit(exit_hostfs)
+
+/*
+ * Overrides for Emacs so that we follow Linus's tabbing style.
+ * Emacs will notice this stuff at the end of the file and automatically
+ * adjust the settings for this buffer only.  This must remain at the end
+ * of the file.
+ * ---------------------------------------------------------------------------
+ * Local variables:
+ * c-file-style: "linux"
+ * End:
+ */

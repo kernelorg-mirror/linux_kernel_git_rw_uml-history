@@ -21,10 +21,11 @@ CFLAGS += $(PROFILE)
 LINK_PROFILE = $(PROFILE) -Wl,--wrap,__monstartup
 endif
 
-SUBDIRS += $(ARCH_DIR)/drivers $(ARCH_DIR)/kernel $(ARCH_DIR)/sys-$(SUBARCH)
+SUBDIRS += $(ARCH_DIR)/fs $(ARCH_DIR)/drivers $(ARCH_DIR)/kernel \
+	$(ARCH_DIR)/sys-$(SUBARCH)
 
-LIBS += $(ARCH_DIR)/kernel/um.o $(ARCH_DIR)/drivers/um_drivers.o \
-	$(ARCH_DIR)/sys-$(SUBARCH)/sys.o 
+LIBS += $(ARCH_DIR)/fs/fs.o $(ARCH_DIR)/kernel/um.o \
+	$(ARCH_DIR)/drivers/um_drivers.o $(ARCH_DIR)/sys-$(SUBARCH)/sys.o 
 
 ifeq ($(CONFIG_PT_PROXY), y)
 SUBDIRS += $(ARCH_DIR)/ptproxy

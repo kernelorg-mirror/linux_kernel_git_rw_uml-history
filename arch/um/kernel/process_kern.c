@@ -720,6 +720,13 @@ int singlestepping(void *t)
 	return(ret);
 }
 
+void not_implemented(void)
+{
+	printk("Something isn't implemented in here\n");
+}
+
+EXPORT_SYMBOL(not_implemented);
+
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.
  * Emacs will notice this stuff at the end of the file and automatically

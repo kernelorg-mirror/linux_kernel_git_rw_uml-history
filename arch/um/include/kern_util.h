@@ -122,6 +122,7 @@ extern void add_process_vmas(void);
 extern void check_stack_overflow(void *ptr);
 extern void trap_handler(int sig);
 extern int singlestepping(void *t);
+extern void not_implemented(void);
 #endif
 
 /*
