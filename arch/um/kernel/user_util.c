@@ -13,6 +13,7 @@
 #include <sys/ptrace.h>
 #include <sys/mount.h>
 #include <sys/utsname.h>
+#include <sys/param.h>
 #include <ctype.h>
 #include <signal.h>
 #include <wait.h>
@@ -310,43 +311,47 @@ void close_fd(int fd)
 	close(fd);
 }
 
-char *tempdir = "";
+char *tempdir = NULL;
 
-int __init find_tempdir(void)
+static void __init find_tempdir(void)
 {
 	char *dirs[] = { "TMP", "TEMP", "TMPDIR", NULL };
 	int i;
-	char *dir;
+	char *dir = NULL;
 
-	if (*tempdir == 0) return 0;	/* We've already been called */
+	if(tempdir != NULL) return;	/* We've already been called */
 	for(i = 0; dirs[i]; i++){
-		tempdir = getenv(dirs[i]);
-		if (tempdir != NULL) break;
+		dir = getenv(dirs[i]);
+		if(dir != NULL) break;
 	}
-	if(tempdir == NULL)
-		tempdir = "/tmp";
-	if(*tempdir != 0) {
-		dir = malloc(strlen(tempdir) + 2);
-		strcpy(dir, tempdir);
-		strcat(dir, "/");
-		tempdir = dir;
+	if(dir == NULL) dir = "/tmp";
+	else if(*dir == '\0') dir = NULL;
+	if(dir != NULL) {
+		tempdir = malloc(strlen(dir) + 2);
+		if(tempdir == NULL){
+			fprintf(stderr, "Failed to malloc tempdir, "
+				"errno = %d\n", errno);
+			return;
+		}
+		strcpy(tempdir, dir);
+		strcat(tempdir, "/");
 	}
-	return 0;
 }
-__uml_initcall(find_tempdir);
 
 int make_tempfile(const char *template, char **out_tempname, int do_unlink)
 {
-	char tempname[strlen(tempdir) + strlen(template) + 1];
+	char tempname[MAXPATHLEN];
 	int fd;
 
+	find_tempdir();
 	if (*template != '/')
 		strcpy(tempname, tempdir);
 	else
 		*tempname = 0;
 	strcat(tempname, template);
 	if((fd = mkstemp(tempname)) < 0){
-		fprintf(stderr, "open - cannot create %s: %s\n", tempname, strerror(errno));
+		fprintf(stderr, "open - cannot create %s: %s\n", tempname, 
+			strerror(errno));
 		return -1;
 	}
 	if(do_unlink && (unlink(tempname) < 0)){
