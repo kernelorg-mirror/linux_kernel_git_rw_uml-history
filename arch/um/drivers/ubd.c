@@ -84,7 +84,7 @@ struct cow {
 	char *file;
 	int fd;
 	unsigned long *bitmap;
-	int bitmap_len;
+	int bitmap_offset;
         int data_offset;
 };
 
@@ -105,7 +105,7 @@ struct ubd {
 	file:			NULL, \
         fd:			-1, \
         bitmap:			NULL, \
-        bitmap_len:		0, \
+	bitmap_offset:		0, \
         data_offset:		0, \
 }
 
@@ -484,17 +484,18 @@ static void ubd_close(struct ubd *dev)
 static int ubd_open_dev(struct ubd *dev)
 {
 	char *backing_file;
-	int err, len, order, flags, n;
+	int err, len, order, flags, n, bitmap_len;
 
 	dev->fd = open_ubd_file(dev->file, &dev->openflags, &backing_file,
-				&dev->cow.bitmap_len, &dev->cow.data_offset);
+				&dev->cow.bitmap_offset, &bitmap_len, 
+				&dev->cow.data_offset);
 
 	if((dev->fd == -ENOENT) && (dev->cow.file != NULL)){
 		printk(KERN_INFO "Creating \"%s\" as COW file for \"%s\"\n",
 		       dev->file, dev->cow.file);
 		n = dev - ubd_dev;
 		dev->fd = create_cow_file(dev->file, dev->cow.file, 1 << 9,
-					  &dev->cow.bitmap_len, 
+					  &dev->cow.bitmap_offset, &bitmap_len,
 					  &dev->cow.data_offset);
 		if(dev->fd < 0){
 			printk(KERN_ERR "Creation of COW file \"%s\" failed, "
@@ -514,7 +515,7 @@ static int ubd_open_dev(struct ubd *dev)
 	}
 
 	if(dev->cow.file != NULL){
-		len = dev->cow.bitmap_len / PAGE_SIZE;
+		len = bitmap_len / PAGE_SIZE;
 		order = 0;
 		while(len){
 			order++;
@@ -524,12 +525,13 @@ static int ubd_open_dev(struct ubd *dev)
 		dev->cow.bitmap = (void *) __get_free_pages(GFP_KERNEL, order);
 		if(dev->cow.bitmap == NULL) goto error;
 
-		err = read_cow_bitmap(dev->fd, dev->cow.bitmap,
-				      dev->cow.bitmap_len);
+		err = read_cow_bitmap(dev->fd, dev->cow.bitmap, 
+				      dev->cow.bitmap_offset, bitmap_len);
 		if(err) goto error;
 
 		flags = O_RDONLY;
-		err = open_ubd_file(dev->cow.file, &flags, NULL, NULL, NULL);
+		err = open_ubd_file(dev->cow.file, &flags, NULL, NULL, NULL, 
+				    NULL);
 		if(err < 0) goto error;
 		dev->cow.fd = err;
 	}
@@ -618,6 +620,7 @@ void cowify_req(struct io_thread_req *req, struct ubd *dev)
 			req->bitmap_start = sector / (sizeof(long) * 8);
 			req->bitmap_end = (sector + i) / (sizeof(long) * 8);
 			req->bitmap_end++;
+			req->bitmap_offset = dev->cow.bitmap_offset;
 		}
 	}
 }
@@ -659,6 +662,7 @@ static void do_one_request(void)
 	req.sectorsize = 1 << 9;
 	req.sector_mask = 0;
 	req.bitmap = ubd_dev[dev].cow.bitmap;
+	req.bitmap_offset = -1;
 	req.bitmap_start = -1;
 	req.bitmap_end = -1;
 	req.error = 0;

@@ -18,16 +18,19 @@ struct io_thread_req {
 	int sectorsize;
 	unsigned long sector_mask;
 	unsigned long *bitmap;
+	unsigned long bitmap_offset;
 	unsigned long bitmap_start;
 	unsigned long bitmap_end;
 	int error;
 };
 
 extern int open_ubd_file(char *file, int *openflags, char **backing_file_out, 
-			 int *bitmap_len_out, int *data_offset_out);
+			 int *bitmap_offset_out, int *bitmap_len_out, 
+			 int *data_offset_out);
 extern int create_cow_file(char *cow_file, char *backing_file, int sectorsize, 
-			   int *bitmap_len_out, int *data_offset_out);
-extern int read_cow_bitmap(int fd, void *buf, int len);
+			   int *bitmap_offset_out, int *bitmap_len_out,
+			   int *data_offset_out);
+extern int read_cow_bitmap(int fd, void *buf, int offset, int len);
 extern int read_ubd_fs(int fd, void *buffer, int len);
 extern int write_ubd_fs(int fd, char *buffer, int len);
 extern int start_io_thread(unsigned long sp, int *fds_out);
