@@ -55,7 +55,7 @@ $(USER_OBJS) : %.o: %.c
 frame.o: frame.c
 	$(CC) $(CFLAGS_$@) -c -o $@ $<
 
-QUOTE = 'my $$config=`cat $(TOPDIR)/.config`; $$config =~ s/"/\\"/g ; while(<STDIN>) { $$_ =~ s/CONFIG/$$config/; print $$_ }'
+QUOTE = 'my $$config=`cat $(TOPDIR)/.config`; $$config =~ s/"/\\"/g ; $$config =~ s/\n/\\n"\n"/g ; while(<STDIN>) { $$_ =~ s/CONFIG/$$config/; print $$_ }'
 
 config.c : config.c.in $(TOPDIR)/.config
 	$(PERL) -e $(QUOTE) < config.c.in > $@
