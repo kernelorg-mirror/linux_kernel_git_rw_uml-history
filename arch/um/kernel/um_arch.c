@@ -154,7 +154,10 @@ static char *usage_string =
 "    filesystem can have its contents read in the virtual \n"
 "    machine by running dd on the device. n must be in the range\n"
 "    0 to 7. Appending an 'r' to the number will cause that device\n"
-"    to be mounted read-only. For example ubd1r=./ext_fs\n\n";
+"    to be mounted read-only. For example ubd1r=./ext_fs\n\n"
+"umid=<name>\n"
+"    This is used to assign a unique identity to this UML machine\n"
+"    Used for naming the pid file and console socket\n";
 
 static void Usage(void)
 {
@@ -240,7 +243,7 @@ int linux_main(int argc, char **argv)
 						 NULL, 0);
 #endif
 		else if(!strncmp(argv[i], "umid=", strlen("umid="))){
-			create_pid_file(&argv[i][strlen("umid=")]);
+			set_umid(&argv[i][strlen("umid=")]);
 		}
 		else if(!strncmp(argv[i], "iomem=",strlen("iomem="))){
 			parse_iomem(&argv[i][strlen("iomem=")]);
