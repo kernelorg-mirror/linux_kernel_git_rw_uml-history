@@ -9,10 +9,10 @@
 
 void release_segments(struct mm_struct *mm)
 {
-	struct mm_changes *changes = mm->segments;
+	struct mm_changes *changes = mm->context.segments;
 
 	if(changes != NULL) free_page((unsigned long) changes);
-	mm->segments = NULL;
+	mm->context.segments = NULL;
 }
 
 void activate_mm(struct mm_struct *old_mm, struct mm_struct *new_mm)
@@ -20,7 +20,7 @@ void activate_mm(struct mm_struct *old_mm, struct mm_struct *new_mm)
 	struct mm_changes *new;
 
 	new = NULL; /* (struct mm_changes *) get_free_page(GFP_KERNEL); */
-	new_mm->segments = new;
+	new_mm->context.segments = new;
 	if(new == NULL) return;
 	new->count = 0;
 	new->barrier = -1;

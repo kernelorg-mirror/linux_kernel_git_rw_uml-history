@@ -5,8 +5,8 @@
 
 O_TARGET := um_drivers.o
 
-M_OBJS = 
-O_OBJS =
+obj-y =
+obj-m =
 
 EXTRA_CFLAGS = -I../include
 
@@ -27,31 +27,31 @@ CFLAGS_eth_kern.o := $(CFLAGS)
 CFLAGS_eth_user.o := $(USER_CFLAGS)
 
 ifeq ($(CONFIG_STDIO_CONSOLE), y)
-  O_OBJS += stdio_console.o stdio_console_user.o
+  obj-y += stdio_console.o stdio_console_user.o
 endif
 
 ifeq ($(CONFIG_SSL), y)
-  O_OBJS += ssl.o
+  obj-y += ssl.o
 endif
 
 ifeq ($(CONFIG_SSL), y)
-  O_OBJS += chan_user.o chan_kern.o
+  obj-y += chan_user.o chan_kern.o
 else
 ifeq ($(CONFIG_STDIO_CONSOLE), y)
-  O_OBJS += chan_user.o chan_kern.o
+  obj-y += chan_user.o chan_kern.o
 endif
 endif
 
 ifeq ($(CONFIG_BLK_DEV_UBD),y)
-  O_OBJS += ubd.o ubd_user.o
+  obj-y += ubd.o ubd_user.o
 endif
 
 ifeq ($(CONFIG_NET_UMN), y)
-  O_OBJS += umn_user.o umn_kern.o
+  obj-y += umn_user.o umn_kern.o
 endif
 
 ifeq ($(CONFIG_NET_UM_ETH), y)
-  O_OBJS += eth_kern.o eth_user.o
+  obj-y += eth_kern.o eth_user.o
 endif
 
 override CFLAGS =

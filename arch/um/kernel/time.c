@@ -71,31 +71,6 @@ void set_timers(int set_signal)
 		panic("setitimer ITIMER_PROF failed - errno = %d\n", errno);
 }
 
-extern unsigned long loops_per_sec;
-
-void __delay(unsigned long time)
-{
-	int i;
-
-	for(i=0;i<loops_per_sec;i++) ;
-}
-
-extern void __udelay(unsigned long usecs)
-{
-	int i, n;
-
-	n = loops_per_sec/1000000;
-	for(i=0;i<n;i++) ;
-}
-
-extern void __const_udelay(unsigned long usecs)
-{
-	int i, n;
-
-	n = loops_per_sec/1000000;
-	for(i=0;i<n;i++) ;
-}
-
 struct timeval local_offset = { 0, 0 };
 
 void do_gettimeofday(struct timeval *tv)

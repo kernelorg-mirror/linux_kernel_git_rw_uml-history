@@ -9,6 +9,7 @@
 #include "linux/sched.h"
 #include "linux/interrupt.h"
 #include "linux/init.h"
+#include "linux/delay.h"
 #include "asm/param.h"
 #include "asm/current.h"
 #include "kern_util.h"
@@ -56,6 +57,29 @@ void timer(int irq, void *dev, struct pt_regs *regs)
 	write_lock(&xtime_lock);
 	gettimeofday(&xtime, NULL);
 	write_unlock(&xtime_lock);
+}
+
+void __delay(unsigned long time)
+{
+	int i;
+
+	for(i=0;i<loops_per_jiffy * HZ;i++) ;
+}
+
+extern void __udelay(unsigned long usecs)
+{
+	int i, n;
+
+	n = (loops_per_jiffy * HZ) / 1000000;
+	for(i=0;i<n;i++) ;
+}
+
+extern void __const_udelay(unsigned long usecs)
+{
+	int i, n;
+
+	n = (loops_per_jiffy * HZ) / 1000000;
+	for(i=0;i<n;i++) ;
 }
 
 int __init timer_init(void)
