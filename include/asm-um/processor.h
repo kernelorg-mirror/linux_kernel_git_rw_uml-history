@@ -64,12 +64,6 @@ struct thread_struct {
 	int cpu;
       } thread;
       struct {
-	int op;
-	void (*proc)(int);
-	void *arg;
-	int pid;
-      } input_request;
-      struct {
 	unsigned long stack;
 	unsigned long regs[17];
 	struct task_struct *from;
