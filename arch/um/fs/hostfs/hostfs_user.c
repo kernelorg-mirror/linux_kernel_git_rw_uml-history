@@ -268,6 +268,7 @@ int do_readlink(char *file, char *buf, int size)
 
 	err = readlink(file, buf, size);
 	if(err < 0) return(-errno);
+	if(err < size) buf[err] = '\0';
 	return(err);	
 }
 
