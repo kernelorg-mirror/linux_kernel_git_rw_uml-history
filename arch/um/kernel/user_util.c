@@ -1,5 +1,5 @@
 /* 
- * Copyright (C) 2000 Jeff Dike (jdike@karaya.com)
+ * Copyright (C) 2000, 2001 Jeff Dike (jdike@karaya.com)
  * Licensed under the GPL
  */
 
@@ -316,46 +316,6 @@ int clone_and_wait(int (*fn)(void *), void *arg, void *sp, int flags)
 	return(pid);
 }
 
-int getmaster(char *line, int raw)
-{
-        struct termios tt;
-	struct stat stb;
-	char *pty, *bank, *cp;
-	int master;
-
-	pty = &line[strlen("/dev/ptyp")];
-	for (bank = "pqrs"; *bank; bank++) {
-		line[strlen("/dev/pty")] = *bank;
-		*pty = '0';
-		if (stat(line, &stb) < 0)
-			break;
-		for (cp = "0123456789abcdef"; *cp; cp++) {
-			*pty = *cp;
-			master = open(line, O_RDWR);
-			if (master >= 0) {
-				char *tp = &line[strlen("/dev/")];
-				int ok;
-
-				/* verify slave side is usable */
-				*tp = 't';
-				ok = access(line, R_OK|W_OK) == 0;
-				*tp = 'p';
-				if (ok) {
-					if(raw){
-						tcgetattr(master, &tt);
-						cfmakeraw(&tt);
-						tcsetattr(master, TCSADRAIN, 
-							  &tt);
-					}
-					return(master);
-				}
-				(void) close(master);
-			}
-		}
-	}
-	return(-1);
-}
-
 struct grantpt_info {
 	int fd;
 	int res;
@@ -415,6 +375,17 @@ void setup_machinename(char *machine_out)
 
 	uname(&host);
 	strcpy(machine_out, host.machine);
+}
+
+char host_info[(_UTSNAME_LENGTH + 1) * 4 + _UTSNAME_NODENAME_LENGTH + 1];
+
+void setup_hostinfo(void)
+{
+	struct utsname host;
+
+	uname(&host);
+	sprintf(host_info, "%s %s %s %s %s", host.sysname, host.nodename,
+		host.release, host.version, host.machine);
 }
 
 /*

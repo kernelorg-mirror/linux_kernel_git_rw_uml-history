@@ -44,6 +44,10 @@ extern void *brk_start;
 
 extern int physmem_inode;
 
+extern int tracing_pid;
+
+extern char host_info[];
+
 extern void *open_maps(void);
 extern int read_map(void *fd, unsigned long *start_out, 
 		    unsigned long *end_out, char *r_out, char *w_out, 
@@ -97,7 +101,6 @@ extern void (*set_signal_handler(int sig, void (*new_handler)(int)))(int);
 extern void continue_execing_proc(int pid);
 extern int linux_main(int argc, char **argv);
 extern void remap_data(void *segment_start, void *segment_end);
-extern int getmaster(char *line, int raw);
 extern void set_cmdline(char *cmd);
 extern void continue_fork(void *task, int pid, struct sys_pt_regs *regs);
 extern void input_cb(void (*proc)(void *), void *arg, int arg_len);
@@ -129,6 +132,7 @@ extern void idle_sleep(int secs);
 extern int get_one_stack(char **stack_out, struct sys_pt_regs *regs_out);
 extern void sig_handler(int sig);
 extern void setup_machinename(char *machine_out);
+extern void setup_hostinfo(void);
 #endif
 
 /*
