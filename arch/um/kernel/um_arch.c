@@ -110,8 +110,8 @@ void set_cmdline(char *cmd)
 static char *usage_string = 
 "User Mode Linux v%s"
 " available at http://user-mode-linux.sourceforge.net/\n\n"
-"--help\n    Gives this help lines\n"
-"--version\n    Gives the version # of the compiled kernel\n"
+"--help\n    Prints this message\n"
+"--version\n    Gives the version number of the kernel\n"
 "root=<file containing the root fs>\n"
 "    This is actually used by the generic kernel in exactly the same\n"
 "    way as in any other kernel. If you configure a number of block\n"
@@ -155,10 +155,7 @@ static char *usage_string =
 "    machine by running dd on the device. n must be in the range\n"
 "    0 to 7. Appending an 'r' to the number will cause that device\n"
 "    to be mounted read-only. For example ubd1r=./ext_fs\n\n"
-"ubd=<number>\n"
-"    This causes the ubd device to take over a different major\n"
-"    number than the one assigned to it. This is useful for making\n"
-"    it appear to be an \"hd\" device.\n\n";
+"ubd=<number>\n";
 
 static void Usage(void)
 {
