@@ -26,7 +26,9 @@ static int ubd_ioctl(struct inode * inode, struct file * file,
 
 #define MAX_DEV (8)
 
-static int blk_sizes[MAX_DEV] = { [ 0 ... MAX_DEV - 1 ] = 512 };
+static int blk_sizes[MAX_DEV] = { [ 0 ... MAX_DEV - 1 ] = BLOCK_SIZE };
+
+static int hardsect_sizes[MAX_DEV] = { [ 0 ... MAX_DEV - 1 ] = BLOCK_SIZE };
 
 static int sizes[MAX_DEV] = { [ 0 ... MAX_DEV - 1 ] = 0 };
 
@@ -276,6 +278,7 @@ int ubd_init(void)
 	elevator_init(&q->elevator, ELEVATOR_NOOP);
 	read_ahead[MAJOR_NR] = 8;		/* 8 sector (4kB) read-ahead */
 	blksize_size[MAJOR_NR] = blk_sizes;
+	hardsect_size[MAJOR_NR] = hardsect_sizes;
 	ubd_gendisk.next = gendisk_head;
 	gendisk_head = &ubd_gendisk;	
 	if (fake_major != 0){
