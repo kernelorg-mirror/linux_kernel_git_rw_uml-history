@@ -5,6 +5,7 @@
 #include "linux/init.h"
 #include "linux/bootmem.h"
 #include "linux/spinlock.h"
+#include "linux/utsname.h"
 #include "asm/page.h"
 #include "asm/pgtable.h"
 #include "asm/ptrace.h"
@@ -67,6 +68,16 @@ static int start_kernel_proc(void *unused)
   start_kernel();
   return(0);
 }
+
+static int fake_arch(char *str)
+{
+    printk("fake_arch : Changing system_utsname.machine to \"" SUBARCH
+	   "\".\n");
+    strcpy(system_utsname.machine, SUBARCH);
+    return(1);
+}
+
+__setup("fake_arch", fake_arch);
 
 int physmem_fd = -1;
 
