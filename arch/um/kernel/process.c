@@ -4,10 +4,12 @@
 #include <sched.h>
 #include <errno.h>
 #include <string.h>
+#include <stdarg.h>
 #include <sys/time.h>
 #include <sys/ptrace.h>
 #include <sys/wait.h>
 #include <asm/ptrace.h>
+#include <asm/sigcontext.h>
 #include "user_util.h"
 #include "kern_util.h"
 #include "user.h"
@@ -37,27 +39,81 @@ void cont_pid(int pid)
   kill(pid, SIGCONT);
 }
 
+static void fill_in_sigcontext(struct sigcontext *sc, unsigned long *regs,
+			       unsigned long cr2, int err)
+{
+  sc->ebx = regs[EBX];
+  sc->ecx = regs[ECX];
+  sc->edx = regs[EDX];
+  sc->esi = regs[ESI];
+  sc->edi = regs[EDI];
+  sc->ebp = regs[EBP];
+  sc->eax = regs[EAX];
+  sc->ds = regs[DS];
+  sc->es = regs[ES];
+  sc->fs = regs[FS];
+  sc->gs = regs[GS];
+  sc->eip = regs[EIP];
+  sc->cs = regs[CS];
+  sc->eflags = regs[EFL];
+  sc->esp_at_signal = regs[UESP];
+  sc->ss = regs[SS];
+  sc->err = err;
+  sc->cr2 = cr2;
+}
+
+void fill_in_regs(unsigned long *regs, void *sc_ptr)
+{
+  struct sigcontext *sc;
+
+  sc = sc_ptr;
+  regs[EBX] = sc->ebx;
+  regs[ECX] = sc->ecx;
+  regs[EDX] = sc->edx;
+  regs[ESI] = sc->esi;
+  regs[EDI] = sc->edi;
+  regs[EBP] = sc->ebp;
+  regs[EAX] = sc->eax;
+  regs[DS] = sc->ds;
+  regs[ES] = sc->es;
+  regs[FS] = sc->fs;
+  regs[GS] = sc->gs;
+  regs[EIP] = sc->eip;
+  regs[CS] = sc->cs;
+  regs[EFL] = sc->eflags;
+  regs[UESP] = sc->esp_at_signal;
+  regs[SS] = sc->ss;
+}
+
 void signal_handler(void *task, unsigned long h, int sig)
 {
-  __sighandler_t handler, segv_handler;
+  void (*handler)(int, struct sigcontext);
+  struct sigcontext sc;
+  unsigned long *regs, cr2;
+  int err;
 
-  handler = (__sighandler_t) h;
-  segv_handler = set_signal_handler(SIGSEGV, user_segv_handler);
-  set_user_thread(task, 1);
-  (*handler)(sig);
-  set_user_thread(task, 0);
-  set_signal_handler(SIGSEGV, segv_handler);
+  regs = process_state(task, &cr2, &err);
+  fill_in_sigcontext(&sc, regs, cr2, err);
+  handler = (void (*)(int, struct sigcontext)) h;
+  set_user_thread(task, 1, 0);
+  (*handler)(sig, sc);
+  set_user_thread(task, 0, 0);
 }
 
 void set_sigstack(void *sig_stack, int sig, void (*handler)(int), 
-		  int nodefer, int mask_sig)
+		  int nodefer, ...)
 {
   struct sigaction action;
   stack_t stack;
+  va_list ap;
+  int mask;
 
+  va_start(ap, nodefer);
   action.sa_handler = handler;
   sigemptyset(&action.sa_mask);
-  if(mask_sig != -1) sigaddset(&action.sa_mask, mask_sig);
+  while((mask = va_arg(ap, int)) != -1){
+    sigaddset(&action.sa_mask, mask);
+  }
   if(nodefer) action.sa_flags = SA_NODEFER;
   else action.sa_flags = 0;
   action.sa_restorer = NULL;
@@ -87,10 +143,10 @@ static void io_handler(int sig)
 
 int trampoline(void *sig_stack)
 {
-  set_sigstack(sig_stack, SIGSEGV, user_segv_handler, 0, SIGVTALRM);
-  set_sigstack(sig_stack, SIGUSR1, fork_handler, 1, SIGVTALRM);
+  set_sigstack(sig_stack, SIGSEGV, segv_handler, 0, SIGVTALRM, SIGUSR1, -1);
+  set_sigstack(sig_stack, SIGUSR1, fork_handler, 1, SIGVTALRM, -1);
   set_sigstack(NULL, SIGUSR2, process_stack_handler, 1, -1);
-  set_sigstack(sig_stack, SIGVTALRM, timer_handler, 0, -1);
+  set_sigstack(sig_stack, SIGVTALRM, timer_handler, 0, SIGUSR1, -1);
   set_timers();
   if(ptrace(PTRACE_TRACEME, 0, 0, 0) < 0)
     panic("ptrace PTRACE_TRACEME failed");
@@ -316,4 +372,13 @@ void setup_altstack(unsigned long stack, int stack_size)
   kill(pid, SIGKILL);
   if(waitpid(pid, NULL, WNOHANG) < 0) 
     printk("setup_altstack : waitpid failed, errno = %d\n", errno);
+}
+
+void change_sig(int signal, int on)
+{
+  sigset_t sigset;
+
+  sigemptyset(&sigset);
+  sigaddset(&sigset, signal);
+  sigprocmask(on ? SIG_UNBLOCK : SIG_BLOCK, &sigset, NULL);
 }
