@@ -25,10 +25,24 @@ extern int write(int, const char *, int);
       } \
   } while(0)
 
-enum { OP_NONE, OP_EXEC, OP_SWITCH, OP_THREAD, OP_INPUT, OP_FORK, 
-       OP_FORK_FINISH };
+struct input_info {
+  enum { INPUT_REBOOT, INPUT_HALT, INPUT_NEW_FD, INPUT_CB, 
+	 INPUT_ENABLE_FD } op;
+  union {
+    struct {
+      int fd;
+      void (*proc)(int);
+    } new_fd;
+    struct {
+      void (*proc)(void *);
+      int size;
+      char data[128];
+    } cb;
+    int enable;
+  } u;
+};
 
-enum { INPUT_NONE, INPUT_HALT, INPUT_REBOOT, INPUT_NEW_FD, INPUT_CB };
+enum { OP_NONE, OP_EXEC, OP_SWITCH, OP_THREAD, OP_FORK, OP_FORK_FINISH };
 
 struct init_thread {
   int (*proc)(void *);
@@ -104,7 +118,7 @@ extern int trampoline(void *unused);
 extern int start_fork_tramp(unsigned long *saved_regs, 
 			    unsigned long sig_stack, unsigned long temp_stack);
 extern void register_pid(int pid, int is_main);
-extern int kill_aux_pids(void);
+extern void kill_aux_pids(void);
 extern void trace_myself(void);
 extern void block_shlib_mem(void);
 extern void unblock_shlib_mem(void);
@@ -124,5 +138,8 @@ extern int getmaster(char *line);
 extern void set_cmdline(char *cmd);
 extern void continue_fork(int pid, unsigned long *regs);
 extern void enable_fd(int fd);
+extern void input_op(int op);
+extern void input_new_fd(void (*proc)(int), int fd);
+extern void input_cb(void (*proc)(void *), void *arg, int arg_len);
 
 #endif
