@@ -34,9 +34,12 @@ EXPORT_SYMBOL(page_mem_map);
 
 EXPORT_SYMBOL(os_open_file);
 EXPORT_SYMBOL(os_read_file);
+EXPORT_SYMBOL(os_write_file);
 EXPORT_SYMBOL(os_seek_file);
 EXPORT_SYMBOL(os_pipe);
 EXPORT_SYMBOL(helper_wait);
+EXPORT_SYMBOL(os_shutdown_socket);
+EXPORT_SYMBOL(os_connect_socket);
 EXPORT_SYMBOL(run_helper);
 EXPORT_SYMBOL(tracing_pid);
 EXPORT_SYMBOL(start_thread);
