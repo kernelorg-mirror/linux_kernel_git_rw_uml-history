@@ -24,8 +24,8 @@ struct io_thread_req {
 };
 
 extern int open_ubd_file(char *file, int *openflags, char **backing_file_out, 
-			 int *bitmap_offset_out, 
-			 unsigned long *bitmap_len_out, int *data_offset_out);
+			 int *bitmap_offset_out, unsigned long *bitmap_len_out,
+			 int *data_offset_out, int *create_cow_out);
 extern int create_cow_file(char *cow_file, char *backing_file, int sectorsize, 
 			   int *bitmap_offset_out, 
 			   unsigned long *bitmap_len_out,

@@ -99,7 +99,6 @@ static int read_cow_header(int fd, int *magic_out, char **backing_file_out,
 		goto out;
 	}
 
-	err = 0;
 	magic = header->v1.magic;
 	if(magic == COW_MAGIC) {
 		version = header->v1.version;
@@ -111,7 +110,6 @@ static int read_cow_header(int fd, int *magic_out, char **backing_file_out,
 
 	*magic_out = COW_MAGIC;
 
-	err = -EINVAL;
 	if(version == 1){
 		if(n < sizeof(header->v1)){
 			printk("read_cow_header - failed to read V1 header\n");
@@ -152,15 +150,17 @@ static int read_cow_header(int fd, int *magic_out, char **backing_file_out,
 
 int open_ubd_file(char *file, int *openflags, char **backing_file_out, 
 		  int *bitmap_offset_out, unsigned long *bitmap_len_out, 
-		  int *data_offset_out)
+		  int *data_offset_out, int *create_cow_out)
 {
 	struct stat64 buf;
 	time_t mtime;
 	__u64 size;
+	char *backing_file;
         int fd, err, sectorsize, magic, mode = 0644;
 
-	if(backing_file_out != NULL) *backing_file_out = NULL;
         if((fd = open64(file, *openflags, mode)) < 0){
+		if((errno == ENOENT) && (create_cow_out != NULL))
+			*create_cow_out = 1;
                 if(((*openflags & O_ACCMODE) != O_RDWR) || 
                    ((errno != EROFS) && (errno != EACCES))) return(-errno);
 		*openflags &= ~O_ACCMODE;
@@ -169,17 +169,33 @@ int open_ubd_file(char *file, int *openflags, char **backing_file_out,
         }
 	if(backing_file_out == NULL) return(fd);
 
-	err = read_cow_header(fd, &magic, backing_file_out, &mtime, &size, 
+	err = read_cow_header(fd, &magic, &backing_file, &mtime, &size, 
 			      &sectorsize, bitmap_offset_out);
-	if(err) goto error;
+	if(err && (*backing_file_out != NULL)){
+		printk("Failed to read COW header from COW file \"%s\", "
+		       "errno = %d\n", file, err);
+		goto error;
+	}
 	
-	if(magic != COW_MAGIC){
-  		*backing_file_out = NULL;
-  		return(fd);
-  	}
+	if((*backing_file_out != NULL) &&
+	   strcmp(*backing_file_out, backing_file)){
+		printk("Backing file mismatch - \"%s\" requested,\n"
+		       "\"%s\" specified in COW header of \"%s\"\n",
+		       *backing_file_out, backing_file, file);
+		printk("Using \"%s\"\n", backing_file);
+	}
+
+	if(*backing_file_out == NULL) return(fd);
+	
+	*backing_file_out = backing_file;
 
   	err = stat64(*backing_file_out, &buf);
-  	if(err) goto error;
+  	if(err){
+		printk("Failed to stat backing file \"%s\", errno = %d\n",
+		       *backing_file_out, errno);
+		err = -errno;
+		goto error;
+	}
 
   	err = -EINVAL;
   	if(buf.st_size != size){
@@ -271,7 +287,7 @@ int create_cow_file(char *cow_file, char *backing_file, int sectorsize,
 	__u64 size;
 
 	flags = O_RDWR | O_CREAT;
-	fd = open_ubd_file(cow_file, &flags, NULL, NULL, NULL, NULL);
+	fd = open_ubd_file(cow_file, &flags, NULL, NULL, NULL, NULL, NULL);
 	if(fd < 0) return(fd);
 
 	err = -ENOMEM;
@@ -296,7 +312,10 @@ int create_cow_file(char *cow_file, char *backing_file, int sectorsize,
 		goto out_free;
 
 	err = stat64(header->backing_file, &buf);
-	if(err < 0) goto out_free;
+	if(err < 0){
+		err = -errno;
+		goto out_free;
+	}
 
 	header->mtime = htonl(buf.st_mtime);
 	header->size = htonll(buf.st_size);
@@ -471,6 +490,28 @@ int start_io_thread(unsigned long sp, int *fd_out)
 	}
 	return(pid);
 }
+
+#ifdef notdef
+int start_io_thread(unsigned long sp, int *fd_out)
+{
+	int pid;
+
+	if((kernel_fd = get_pty()) < 0) return(-1);
+	raw(kernel_fd, 0);
+	if((*fd_out = open(ptsname(kernel_fd), O_RDWR)) < 0){
+		printk("Couldn't open tty for IO\n");
+		return(-1);
+	}
+
+	pid = clone(io_thread, (void *) sp, CLONE_FILES | CLONE_VM | SIGCHLD,
+		    NULL);
+	if(pid < 0){
+		printk("start_io_thread - clone failed : errno = %d\n", errno);
+		return(-errno);
+	}
+	return(pid);
+}
+#endif
 
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.
