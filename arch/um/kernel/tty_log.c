@@ -13,6 +13,7 @@
 #include <sys/time.h>
 #include "init.h"
 #include "user.h"
+#include "kern_util.h"
 #include "os.h"
 
 #define TTY_LOG_DIR "./"
@@ -31,7 +32,7 @@ struct tty_log_buf {
 	int len;
 };
 
-int open_tty_log(void *tty)
+int open_tty_log(void *tty, void *current_tty)
 {
 	struct timeval tv;
 	struct tty_log_buf data;
@@ -41,8 +42,9 @@ int open_tty_log(void *tty)
 	if(tty_log_fd != -1){
 		data = ((struct tty_log_buf) { .what 	= TTY_LOG_OPEN,
 					       .tty  = (unsigned long) tty,
-					       .len  = 0 });
+					       .len  = sizeof(current_tty) });
 		write(tty_log_fd, &data, sizeof(data));
+		write(tty_log_fd, current_tty, data.len);
 		return(tty_log_fd);
 	}
 
@@ -73,7 +75,7 @@ void close_tty_log(int fd, void *tty)
 	close(fd);
 }
 
-int write_tty_log(int fd, char *buf, int len, void *tty)
+static int write_tty_log_chunk(int fd, char *buf, int len, void *tty)
 {
 	struct tty_log_buf data;
 
@@ -84,6 +86,27 @@ int write_tty_log(int fd, char *buf, int len, void *tty)
 		write(tty_log_fd, &data, sizeof(data));
 	}
 	return(write(fd, buf, len));
+}
+
+int write_tty_log(int fd, char *buf, int len, void *tty)
+{
+	int total = 0, try, missed, n;
+	char chunk[64];
+
+	while(len > 0){
+		try = (len > sizeof(chunk)) ? sizeof(chunk) : len;
+		missed = copy_from_user_proc(chunk, buf, try);
+		try -= missed;
+		n = write_tty_log_chunk(fd, chunk, try, tty);
+		if(n != try)
+			return(-errno);
+		if(missed != 0)
+			return(-EFAULT);
+
+		len -= try;
+		total += try;
+	}
+	return(total);
 }
 
 static int __init set_tty_log_dir(char *name, int *add)

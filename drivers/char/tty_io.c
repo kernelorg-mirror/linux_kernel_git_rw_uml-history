@@ -1291,7 +1291,7 @@ static void release_dev(struct file * filp)
 	release_mem(tty, idx);
 }
 
-extern int open_tty_log(void *tty); 
+extern int open_tty_log(void *tty, void *current_tty); 
 
 /*
  * tty_open and tty_release keep up the tty count that contains the
@@ -1447,7 +1447,7 @@ init_dev_done:
 
 #ifdef CONFIG_TTY_LOG
 	if(tty->log_fd < 0)
-	       tty->log_fd = open_tty_log(tty);
+	       tty->log_fd = open_tty_log(tty, current->tty);
 #endif
 	return 0;
 }
