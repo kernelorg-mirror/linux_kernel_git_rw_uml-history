@@ -637,8 +637,22 @@ void start_tty(struct tty_struct *tty)
 	wake_up_interruptible(&tty->write_wait);
 }
 
-extern int write_tty_log(int fd, const unsigned char *buf, int len, void *tty,
-			 int direction);
+#ifdef CONFIG_TTY_LOG
+
+int (*open_log)(void *, void *) = NULL;
+int (*write_log)(int, const char *, int, void *, int) = NULL;
+void (*close_log)(int, void *) = NULL;
+
+void register_tty_logger(int (*opener)(void *, void *),
+			 int (*writer)(int, const char *, int, void *, int),
+			 void (*closer)(int, void *))
+{
+        open_log = opener;
+	write_log = writer;
+	close_log = closer;
+}
+
+#endif
 
 static ssize_t tty_read(struct file * file, char * buf, size_t count, 
 			loff_t *ppos)
@@ -683,8 +697,8 @@ static ssize_t tty_read(struct file * file, char * buf, size_t count,
 	if (i > 0){
 		inode->i_atime = CURRENT_TIME;
 #ifdef CONFIG_TTY_LOG
-		if(tty->log_fd >= 0) 
-		  write_tty_log(tty->log_fd, buf, i, tty, 1);
+		if((tty->log_fd >= 0) && (write_log != NULL))
+			(*write_log)(tty->log_fd, buf, i, tty, 1);
 #endif
 	}
 	return i;
@@ -741,8 +755,8 @@ static inline ssize_t do_tty_write(
 		file->f_dentry->d_inode->i_mtime = CURRENT_TIME;
 		ret = written;
 #ifdef CONFIG_TTY_LOG
-		if(tty->log_fd >= 0) 
-		  write_tty_log(tty->log_fd, buf - ret, ret, tty, 0);
+		if((tty->log_fd >= 0) && (write_log != NULL))
+			(*write_log)(tty->log_fd, buf - ret, ret, tty, 0);
 #endif
 	}
 	up(&tty->atomic_write);
@@ -1054,8 +1068,6 @@ static void release_mem(struct tty_struct *tty, int idx)
 	free_tty_struct(tty);
 }
 
-extern int close_tty_log(int fd, void *tty);
-
 /*
  * Even releasing the tty structures is a tricky business.. We have
  * to be very careful that the structures are all released at the
@@ -1285,7 +1297,8 @@ static void release_dev(struct file * filp)
 	flush_scheduled_tasks();
 
 #ifdef CONFIG_TTY_LOG
-	if(tty->log_fd >= 0) close_tty_log(tty->log_fd, tty);
+	if((tty->log_fd >= 0) && (close_log != NULL))
+		(*close_log)(tty->log_fd, tty);
 #endif
 
 	/* 
@@ -1294,8 +1307,6 @@ static void release_dev(struct file * filp)
 	 */
 	release_mem(tty, idx);
 }
-
-extern int open_tty_log(void *tty, void *current_tty); 
 
 /*
  * tty_open and tty_release keep up the tty count that contains the
@@ -1450,8 +1461,8 @@ init_dev_done:
 	}
 
 #ifdef CONFIG_TTY_LOG
-	if(tty->log_fd < 0)
-	       tty->log_fd = open_tty_log(tty, current->tty);
+	if((tty->log_fd < 0) && (open_log != NULL))
+	       tty->log_fd = (*open_log)(tty, current->tty);
 #endif
 	return 0;
 }
