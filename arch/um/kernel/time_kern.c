@@ -79,7 +79,6 @@ int __init timer_init(void)
 			      NULL)) != 0)
 		printk("timer_init : request_irq failed - errno = %d\n", -err);
 	timer_irq_inited = 1;
-	idle_timer();
 	return(0);
 }
 

@@ -420,6 +420,8 @@ int current_pid(void)
 
 static void do_idle(void)
 {
+	idle_timer();
+
 	while(1){
 		/* endless idle loop with no priority at all */
 		current->nice = 20;
