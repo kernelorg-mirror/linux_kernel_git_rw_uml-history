@@ -5,6 +5,16 @@ ENTRY(_start)
 SECTIONS
 {
   . = START() + SIZEOF_HEADERS;
+
+  . = ALIGN(4096);
+  .thread_private : {
+    __start_thread_private = .;
+    errno = .;
+    arch/um/kernel/unmap_fin.o (.data)
+    __end_thread_private = .;
+  }
+
+  . = ALIGN(4096);
   .remap : { arch/um/kernel/unmap_fin.o (.text) }
 
   . = ALIGN(4096);		/* Init code and data */
