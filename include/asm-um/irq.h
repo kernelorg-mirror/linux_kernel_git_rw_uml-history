@@ -1,6 +1,11 @@
 #ifndef __UM_IRQ_H
 #define __UM_IRQ_H
 
+/* The i386 irq.h has a struct task_struct in a prototype without including
+ *  sched.h.  This forward declaration kills the resulting warning.
+ */
+struct task_struct;
+
 #include "asm/arch/irq.h"
 #include "asm/ptrace.h"
 
