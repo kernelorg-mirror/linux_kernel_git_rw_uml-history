@@ -18,7 +18,7 @@ DRIVERS += $(foreach dir,$(drivers-y),$(ARCH_DIR)/$(dir)/built-in.o)
 include $(ARCH_DIR)/Makefile-$(SUBARCH)
 include $(ARCH_DIR)/Makefile-os-$(OS)
 
-EXTRAVERSION := $(EXTRAVERSION)-35um
+EXTRAVERSION := $(EXTRAVERSION)-36um
 
 include/linux/version.h: arch/$(ARCH)/Makefile
 
