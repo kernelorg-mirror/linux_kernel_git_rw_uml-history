@@ -42,26 +42,6 @@ int get_cpuinfo(char * buffer){
 	return(strlen(buffer));
 }
 
-extern int ntimers, ios;
-
-int get_irq_list(char *buf)
-{
-	char *p = buf;
-	int i;
-
-	p += sprintf(p, "           ");
-	for (i=0; i<smp_num_cpus; i++)
-		p += sprintf(p, "CPU%d       ", i);
-	*p++ = '\n';
-	p += sprintf(p, "%3d: ", 0);
-	p += sprintf(p, "%10u ", ntimers);
-	p += sprintf(p, "  %s\n", "timer");
-	p += sprintf(p, "%3d: ", 1);
-	p += sprintf(p, "%10u ", ios);
-	p += sprintf(p, "  %s\n", "I/O");
-	return(p - buf);
-}
-
 pte_t * __bad_pagetable(void)
 {
 	panic("Someone should implement __bad_pagetable");
@@ -74,12 +54,11 @@ static int start_kernel_proc(void *unused)
 {
 	int pid;
 
+	block_signals();
 	pid = getpid();
 	set_extern_pid(0, pid);
-	add_signal_handler(SIGSEGV, segv_handler);
-	signal_init();
 	printk("idle thread pid = %d\n", pid);
-	block_signals(NULL);
+	block_signals();
 #ifdef __SMP__
 	cpu_tasks[0].pid = pid;
 	cpu_tasks[0].task = current;
@@ -214,11 +193,11 @@ int linux_main(int argc, char **argv)
 	signal_stack = (unsigned long) alloc_bootmem_low_pages(PAGE_SIZE);
 	stack_protections(signal_stack, PAGE_SIZE);
 	init_info.proc = start_kernel_proc;
-	init_info.sp = (void *) init_task.thread.kernel_stack +  2 * PAGE_SIZE -
-		sizeof(unsigned long);
+	init_info.sp = (void *) init_task.thread.kernel_stack + 
+		2 * PAGE_SIZE -	sizeof(unsigned long);
 	setup_input();
-	clone(signals, (void *) signal_stack + PAGE_SIZE - sizeof(unsigned long), 
-	      CLONE_FILES | SIGCHLD, &init_info);
+	clone(signals, (void *) signal_stack + PAGE_SIZE - 
+	      sizeof(unsigned long), CLONE_FILES | SIGCHLD, &init_info);
 	set_cmdline("(input thread)");
 	return(input_loop());
 }
@@ -230,11 +209,6 @@ void setup_arch(char **cmdline_p)
 	paging_init();
 	*cmdline_p = saved_command_line;
 	current->thread.real_mm = &init_real_mm;
-}
-
-void init_IRQ(void)
-{
-	return;
 }
 
 void check_bugs(void)
