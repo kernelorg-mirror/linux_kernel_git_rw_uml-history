@@ -330,15 +330,12 @@ static int uml_net_set_mac(struct net_device *dev, void *addr)
 {
 	struct uml_net_private *lp = dev->priv;
 	struct sockaddr *hwaddr = addr;
-	int err;
 
 	spin_lock(&lp->lock);
-
-	err = (*lp->set_mac)(hwaddr, &lp->user);
-
+	memcpy(dev->dev_addr, hwaddr->sa_data, ETH_ALEN);
 	spin_unlock(&lp->lock);
 
-	return err;
+	return(0);
 }
 
 static int uml_net_change_mtu(struct net_device *dev, int new_mtu)
@@ -408,14 +405,16 @@ static int eth_configure(struct uml_net *device, int n)
 	dev->irq = UM_ETH_IRQ;
 
 	lp = dev->priv;
+	lp->list = ((struct list_head) LIST_HEAD_INIT(lp->list));
 	spin_lock_init(&lp->lock);
+	lp->dev = dev;
 	init_timer(&lp->tl);
 	lp->tl.function = uml_net_user_timer_expire;
-	lp->list = ((struct list_head) LIST_HEAD_INIT(lp->list));
 	memset(&lp->stats, 0, sizeof(lp->stats));
 	lp->fd = -1;
+	memcpy(lp->mac, device->mac, sizeof(lp->mac));
+	lp->have_mac = device->have_mac;
 	lp->protocol = device->kern->protocol;
-	lp->set_mac = device->kern->set_mac;
 	lp->open = device->user->open;
 	lp->close = device->user->close;
 	lp->remove = device->user->remove;
@@ -527,8 +526,29 @@ struct notifier_block uml_inetaddr_notifier = {
 
 static int uml_net_init(void)
 {
+	struct list_head *ele;
+	struct uml_net_private *lp;	
+	struct in_device *ip;
+	struct in_ifaddr *in;
+
 	mconsole_register_dev(&net_mc);
 	register_inetaddr_notifier(&uml_inetaddr_notifier);
+
+	/* Devices may have been opened already, so the uml_inetaddr_notifier
+	 * didn't get a chance to run for them.  This fakes it so that
+	 * addresses which have already been set up get handled properly.
+	 */
+	list_for_each(ele, &opened){
+		lp = list_entry(ele, struct uml_net_private, list);
+		ip = lp->dev->ip_ptr;
+		if(ip == NULL) continue;
+		in = ip->ifa_list;
+		while(in != NULL){
+			uml_inetaddr_event(NULL, NETDEV_UP, in);
+			in = in->ifa_next;
+		}
+	}	
+
 	return(0);
 }
 
