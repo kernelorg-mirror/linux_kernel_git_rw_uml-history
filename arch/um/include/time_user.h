@@ -11,5 +11,7 @@ extern void switch_timers(int to_real);
 extern void user_time_init(void);
 extern void set_timers(int set_signal);
 extern void idle_sleep(int secs);
+extern void enable_timer(void);
+extern void disable_timer(void);
 
 #endif

@@ -64,7 +64,6 @@ void init_new_thread(void *sig_stack, void (*usr1_handler)(int))
 	if(usr1_handler) set_handler(SIGUSR1, usr1_handler, flags, -1);
 	signal(SIGCHLD, SIG_IGN);
 	signal(SIGHUP, SIG_IGN);
-	set_timers(1);  /* XXX A bit of a race here */
 	init_irq_signals(sig_stack != NULL);
 }
 

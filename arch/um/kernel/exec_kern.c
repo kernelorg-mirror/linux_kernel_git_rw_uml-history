@@ -17,6 +17,7 @@
 #include "tlb.h"
 #include "2_5compat.h"
 #include "os.h"
+#include "time_user.h"
 
 /* See comment above fork_tramp for why sigstop is defined and used like
  * this
@@ -62,6 +63,8 @@ void flush_thread(void)
 	unprotect_stack((unsigned long) current);
 	os_usr1_process(os_getpid());
 
+	if(current->processor == 0)
+		enable_timer();
 	free_page(stack);
 	protect(uml_reserved, high_physmem - uml_reserved, 1, 1, 0, 1);
 	task_protections((unsigned long) current);

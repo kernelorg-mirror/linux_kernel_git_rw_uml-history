@@ -25,7 +25,8 @@ int hz(void)
 	return(HZ);
 }
 
-int timer_irq_inited = 0; /* XXX SMP */
+/* Changed at early boot */
+int timer_irq_inited = 0;
 
 /* kern_timer_on and missed_ticks are modified after kernel memory has been 
  * write-protected, so this puts it in a section which will be left 
@@ -47,6 +48,8 @@ void boot_timer_handler(int sig)
 {
 	struct pt_regs regs;
 
+	if(!kern_timer_on) 
+		return;
 	regs.regs.is_user = 0;
 	do_timer(&regs);
 }

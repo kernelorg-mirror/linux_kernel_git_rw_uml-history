@@ -39,6 +39,24 @@ static void set_interval(int timer_type)
 		panic("setitimer failed - errno = %d\n", errno);
 }
 
+void enable_timer(void)
+{
+	struct itimerval enable = ((struct itimerval) { { 0, 1000000/hz() },
+							{ 0, 1000000/hz() }});
+	if(setitimer(ITIMER_VIRTUAL, &enable, NULL))
+		printk("enable_timer - setitimer failed, errno = %d\n",
+		       errno);
+}
+
+void disable_timer(void)
+{
+	struct itimerval disable = ((struct itimerval) { { 0, 0 }, { 0, 0 }});
+
+	if(setitimer(ITIMER_VIRTUAL, &disable, NULL))
+		printk("disable_timer - setitimer failed, errno = %d\n",
+		       errno);
+}
+
 void switch_timers(int to_real)
 {
 	struct itimerval disable = ((struct itimerval) { { 0, 0 }, { 0, 0 }});
@@ -61,13 +79,19 @@ void switch_timers(int to_real)
 		       errno);
 }
 
-void idle_timer(void)
+void idle_timer(int cpu)
 {
 	if(signal(SIGVTALRM, SIG_IGN) == SIG_ERR)
 		panic("Couldn't unset SIGVTALRM handler");
-	set_handler(SIGALRM, (__sighandler_t) alarm_handler, 
-		    SA_NODEFER | SA_RESTART, SIGUSR1, SIGIO, SIGWINCH, -1);
-	set_interval(ITIMER_REAL);
+	
+	if(cpu == 0){
+		set_handler(SIGALRM, (__sighandler_t) alarm_handler, 
+			    SA_NODEFER | SA_RESTART, SIGUSR1, SIGIO, SIGWINCH,
+			    -1);
+		set_interval(ITIMER_REAL);
+	}
+	else if(signal(SIGALRM, SIG_IGN) == SIG_ERR)
+		panic("Couldn't unset SIGALRM handler");
 }
 
 void user_time_init(void)

@@ -60,7 +60,7 @@ extern void init_flush_vm(void);
 extern void *syscall_sp(void *t);
 extern void syscall_trace(void);
 extern int hz(void);
-extern void idle_timer(void);
+extern void idle_timer(int cpu);
 extern unsigned int do_IRQ(int irq, struct uml_pt_regs *regs);
 extern int external_pid(void *t);
 extern int pid_to_processor_id(int pid);
@@ -117,7 +117,6 @@ extern void arch_switch(void);
 extern int is_valid_pid(int pid);
 extern void free_irq(unsigned int, void *);
 extern int um_in_interrupt(void);
-
 #endif
 
 /*

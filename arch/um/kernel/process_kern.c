@@ -41,7 +41,11 @@
 #include "2_5compat.h"
 #include "os.h"
 
-struct cpu_task cpu_tasks[NR_CPUS] = { [0 ... NR_CPUS - 1] = { -1, NULL } }; /* XXX SMP */
+/* This is a per-cpu array.  A processor only modifies its entry and it only
+ * cares about its entry, so it's OK if another processor is modifying its
+ * entry.
+ */
+struct cpu_task cpu_tasks[NR_CPUS] = { [0 ... NR_CPUS - 1] = { -1, NULL } };
 
 struct task_struct *get_task(int pid, int require)
 {
@@ -152,6 +156,8 @@ static void new_thread_handler(int sig)
 	current->thread.regs.regs.sc = (void *) (&sig + 1);
 	suspend_new_thread(current->thread.switch_pipe[0]);
 
+	if(current->processor == 0)
+		enable_timer();
 	free_page(current->thread.temp_stack);
 	set_cmdline("(kernel thread)");
 	force_flush_all();
@@ -203,9 +209,9 @@ void *_switch_to(void *prev, void *next)
 {
 	struct task_struct *from, *to;
 	unsigned long flags;
-	int vtalrm, alrm, prof, err;
+	int err, vtalrm, alrm, prof;
 	char c;
-	static int reading;
+	static int reading; /* XXX SMP */
 
 	from = prev;
 	to = next;
@@ -221,6 +227,9 @@ void *_switch_to(void *prev, void *next)
 	vtalrm = change_sig(SIGVTALRM, 0);
 	alrm = change_sig(SIGALRM, 0);
 	prof = change_sig(SIGPROF, 0);
+
+	if(current->processor == 0)
+		disable_timer();
 
 	c = 0;
 	set_current(to);
@@ -254,6 +263,9 @@ void *_switch_to(void *prev, void *next)
 	if(jail){
 		while(!reading) sched_yield();
 	}
+
+	if(current->processor == 0)
+		enable_timer();
 
 	change_sig(SIGVTALRM, vtalrm);
 	change_sig(SIGALRM, alrm);
@@ -301,6 +313,8 @@ void finish_fork_handler(int sig)
 	current->thread.regs.regs.sc = (void *) (&sig + 1);
 	suspend_new_thread(current->thread.switch_pipe[0]);
 	
+	if(current->processor == 0)
+		enable_timer();
 	force_flush_all();
 	if(current->mm != current->p_pptr->mm)
 		protect(uml_reserved, high_physmem - uml_reserved, 1, 1, 0, 1);
@@ -470,7 +484,7 @@ int current_pid(void)
 
 void cpu_idle(void)
 {
- 	if(CPU(current) == 0) idle_timer();
+ 	idle_timer(current->processor);
 
 	atomic_inc(&init_mm.mm_count);
 	current->mm = &init_mm;
@@ -742,8 +756,9 @@ void set_thread_sc(void *sc)
 int smp_sigio_handler(void)
 {
 #ifdef CONFIG_SMP
-	IPI_handler(hard_smp_processor_id());
-	if (hard_smp_processor_id() != 0) return(1);
+	IPI_handler(current->processor);
+	if(current->processor != 0)
+		return(1);
 #endif
 	return(0);
 }
