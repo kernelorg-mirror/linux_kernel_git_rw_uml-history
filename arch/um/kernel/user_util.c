@@ -10,6 +10,7 @@
 #include <sys/mman.h> 
 #include <sys/stat.h>
 #include <sys/ptrace.h>
+#include <sys/mount.h>
 #include <ctype.h>
 #include <signal.h>
 #include <wait.h>
@@ -143,7 +144,24 @@ int file_size(char *file)
 		printk("Couldn't stat \"%s\" : errno = %d\n", file, errno);
 		return(-1);
 	}
-	if(S_ISBLK(buf.st_mode)) return(-1);
+	if(S_ISBLK(buf.st_mode)){
+		int size, fd;
+
+		if((fd = open(file, O_RDONLY)) < 0){
+			printk("Couldn't open \"%s\", errno = %d\n", file,
+			       errno);
+			return(-1);
+		}
+		if(ioctl(fd, BLKGETSIZE, &size) < 0){
+			printk("Couldn't get the block size of \"%s\", "
+			       "errno = %d\n", file, errno);
+			close(fd);
+			return(-1);
+		}
+		size *= 512;
+		close(fd);
+		return(size);
+	}
 	return(buf.st_size);
 }
 
@@ -388,11 +406,6 @@ int raw(int fd, int complain)
 		return(-errno);
 	}
 	return(0);
-}
-
-int identity(int n)
-{
-	return(n);
 }
 
 /*
