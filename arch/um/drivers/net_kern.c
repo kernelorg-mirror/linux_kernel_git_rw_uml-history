@@ -261,20 +261,24 @@ static int eth_configure(int n, void *init, char *mac,
 	struct uml_net_private *lp;
 	int save, err, size;
 
+	size = transport->private_size + sizeof(struct uml_net_private) + 
+		sizeof(((struct uml_net_private *) 0)->user);
+
 	device = kmalloc(sizeof(*device), GFP_KERNEL);
 	if(device == NULL){
 		printk(KERN_ERR "eth_configure failed to allocate uml_net\n");
 		return(1);
 	}
 
+	*device = ((struct uml_net) { .list 	= LIST_HEAD_INIT(device->list),
+				      .dev 	= NULL,
+				      .index	= n,
+				      .mac	= { [ 0 ... 5 ] = 0 },
+				      .have_mac	= 0 });
+
 	spin_lock(&devices_lock);
 	list_add(&device->list, &devices);
 	spin_unlock(&devices_lock);
-
-	device->index = n;
-
-	size = transport->private_size + sizeof(struct uml_net_private) + 
-		sizeof(((struct uml_net_private *) 0)->user);
 
 	if(setup_etheraddr(mac, device->mac))
 		device->have_mac = 1;
@@ -290,6 +294,8 @@ static int eth_configure(int n, void *init, char *mac,
 		printk(KERN_ERR "eth_configure: failed to allocate device\n");
 		return(1);
 	}
+	memset(dev, 0, sizeof(*dev) + size);
+
 	snprintf(dev->name, sizeof(dev->name), "eth%d", n);
 	dev->priv = (void *) &dev[1];
 	device->dev = dev;
@@ -308,34 +314,6 @@ static int eth_configure(int n, void *init, char *mac,
 	dev->do_ioctl = uml_net_ioctl;
 	dev->watchdog_timeo = (HZ >> 1);
 	dev->irq = UM_ETH_IRQ;
-	dev->init = NULL;
-	dev->master = NULL;
-	dev->neigh_setup = NULL;
-	dev->owner = NULL;
-	dev->state = 0;
-	dev->next_sched = 0;
-	dev->get_wireless_stats = 0;
-	dev->wireless_handlers = 0;
-	dev->gflags = 0;
-	dev->mc_list = NULL;
-	dev->mc_count = 0;
-	dev->promiscuity = 0;
-	dev->atalk_ptr = NULL;
-	dev->ip_ptr = NULL;
-	dev->dn_ptr = NULL;
-	dev->ip6_ptr = NULL;
-	dev->ec_ptr = NULL;
-	atomic_set(&dev->refcnt, 0);
-	dev->features = 0;
-	dev->uninit = NULL;
-	dev->destructor = NULL;
-	dev->set_config = NULL;
-	dev->accept_fastpath = 0;
-	dev->br_port = 0;
-	dev->mem_start = 0;
-	dev->mem_end = 0;
-	dev->rmem_start = 0;
-	dev->rmem_end = 0;
 
 	rtnl_lock();
 	err = register_netdevice(dev);
@@ -374,6 +352,7 @@ static int eth_configure(int n, void *init, char *mac,
 
 	if(transport->user->init) 
 		(*transport->user->init)(&lp->user, dev);
+
 	if(device->have_mac)
 		set_ether_mac(dev, device->mac);
 	return(0);
@@ -488,7 +467,6 @@ void register_transport(struct transport *new)
 			kfree(init);
 		}
 		list_del(&eth->list);
-		return;
 	}
 }
 
