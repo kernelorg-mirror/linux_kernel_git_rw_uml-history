@@ -50,6 +50,9 @@ stdio_console_user.o : stdio_console_user.c
 umn_user.o : umn_user.c
 	gcc -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
 
+eth_user.o : eth_user.c
+	gcc -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
+
 clean:
 	rm -f $(OBJS)
 
