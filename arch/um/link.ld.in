@@ -73,7 +73,7 @@ SECTIONS
   {
     _sdata = .;
     PROVIDE (sdata = .);
-    . = ALIGN(8192);		/* init_task */
+    . = ALIGN(16384);		/* init_task */
     *(.data.init_task)
     *(.data)
     *(.gnu.linkonce.d*)

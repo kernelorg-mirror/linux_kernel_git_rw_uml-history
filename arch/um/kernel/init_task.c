@@ -18,7 +18,7 @@ struct mm_struct init_mm = INIT_MM(init_mm);
 /*
  * Initial task structure.
  *
- * We need to make sure that this is 8192-byte aligned due to the
+ * We need to make sure that this is 16384-byte aligned due to the
  * way process stacks are handled. This is done by having a special
  * "init_task" linker map entry..
  */
@@ -30,10 +30,17 @@ __attribute__((__section__(".data.init_task"))) =
 struct task_struct *alloc_task_struct(void){
 	struct task_struct *task;
 
-	task = (struct task_struct *) __get_free_pages(GFP_KERNEL,1);
+	task = (struct task_struct *) __get_free_pages(GFP_KERNEL,2);
 	if(task == NULL) return(NULL);
-	stack_protections((unsigned long) task, 2 * PAGE_SIZE);
+	protect(((unsigned long) task) + PAGE_SIZE, PAGE_SIZE, 0, 0, 0);
+	stack_protections((unsigned long) task + 2 * PAGE_SIZE, 2 * PAGE_SIZE);
 	return(task);
+}
+
+void free_task_struct(struct task_struct *task)
+{
+	protect(((unsigned long) task) + PAGE_SIZE, PAGE_SIZE, 1, 1, 0);
+	free_pages((unsigned long) task, 2);
 }
 
 /*

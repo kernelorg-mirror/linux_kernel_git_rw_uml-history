@@ -146,7 +146,7 @@ static int start_kernel_thread(struct task_struct *task, int (*fn)(void *),
 	int extern_pid;
 	unsigned long sp;
 
-	sp = ((unsigned long) task) + 2 * PAGE_SIZE - sizeof(void *);
+	sp = ((unsigned long) task) + 4 * PAGE_SIZE - sizeof(void *);
 	task->thread.request.u.thread.proc = fn;
 	task->thread.request.u.thread.arg = arg;
 	task->thread.extern_pid = -1;
@@ -271,7 +271,7 @@ int copy_thread(int nr, unsigned long clone_flags, unsigned long sp,
 		struct pt_regs * regs)
 {
 	p->thread = (struct thread_struct) INIT_THREAD;
-	p->thread.kernel_stack = (unsigned long) p;
+	p->thread.kernel_stack = (unsigned long) p + 2 * PAGE_SIZE;
 	p->thread.tracing = current->thread.forking;
 	p->thread.real_mm = kmalloc(sizeof(*p->thread.real_mm), GFP_KERNEL);
 	*p->thread.real_mm = ((struct mm_struct) EMPTY_MM);
@@ -708,12 +708,6 @@ void set_fault_addr(void *addr)
 }
 
 EXPORT_SYMBOL(set_fault_addr);
-
-void check_stack_overflow(void *ptr)
-{
-	if((((unsigned long) ptr) & PAGE_MASK) == (unsigned long) current)
-		panic("Stack overflowed onto current_task page");
-}
 
 int singlestepping(void *t)
 {

@@ -179,10 +179,12 @@ int linux_main(int argc, char **argv)
 	free_bootmem(__pa(physmem) + bootmap_size, 
 		     high_physmem - physmem - bootmap_size);
 
-	init_task.thread.kernel_stack = (unsigned long) &init_task;
+	init_task.thread.kernel_stack = (unsigned long) &init_task + 
+		2 * PAGE_SIZE;
 #ifndef __SMP__
 	current = &init_task;
 #endif
+	protect(((unsigned long) &init_task) + PAGE_SIZE, PAGE_SIZE, 0, 0, 0);
 	stack_protections(init_task.thread.kernel_stack, 2 * PAGE_SIZE);
 	sp = (void *) init_task.thread.kernel_stack + 2 * PAGE_SIZE - 
 		sizeof(unsigned long);

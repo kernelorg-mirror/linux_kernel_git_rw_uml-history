@@ -6,7 +6,7 @@ struct task_struct;
 #ifdef __SMP__
 extern struct task_struct *current_task[];
 
-#define CURRENT_TASK(dummy) (((unsigned long) &dummy) & (PAGE_MASK << 1))
+#define CURRENT_TASK(dummy) (((unsigned long) &dummy) & (PAGE_MASK << 2))
 
 #define current ({ int dummy; (struct task_struct *) CURRENT_TASK(dummy); })
 

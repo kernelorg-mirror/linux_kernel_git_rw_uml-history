@@ -111,8 +111,8 @@ typedef struct {
 } mm_segment_t;
 
 extern struct task_struct *alloc_task_struct(void);
+extern void free_task_struct(struct task_struct *task);
 
-#define free_task_struct(task) free_pages((unsigned long) task, 1)
 #define get_task_struct(tsk)      atomic_inc(&virt_to_page(tsk)->count)
 
 extern void release_thread(struct task_struct *);

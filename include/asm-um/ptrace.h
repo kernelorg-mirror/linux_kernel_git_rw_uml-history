@@ -23,4 +23,6 @@ extern int putreg(struct task_struct *child, unsigned long regno,
 	      unsigned long value);
 unsigned long getreg(struct task_struct *child, unsigned long regno);
 
+#define INIT_TASK_SIZE (4 * PAGE_SIZE)
+
 #endif
