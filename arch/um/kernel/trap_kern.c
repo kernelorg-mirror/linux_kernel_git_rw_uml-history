@@ -49,34 +49,14 @@ unsigned long segv(unsigned long address, unsigned long ip, int is_write,
 		if((vma->vm_flags & VM_STACK_FLAGS) != VM_STACK_FLAGS) ok = 0;
 		else if(expand_stack(vma, address)) ok = 0;
 	}
-	if(!ok){
-		if (current->thread.fault_catcher != NULL) {
-			current->thread.fault_addr = (void *) address;
-			up_read(&mm->mmap_sem);
-			do_longjmp(current->thread.fault_catcher);
-		} 
-		else if(current->thread.fault_addr != NULL){
-			panic("fault_addr set but no fault catcher");
-		}
-		if(!is_user) 
-			panic("Kernel mode fault at addr 0x%lx, ip 0x%lx", 
-			      address, ip);
-		si.si_signo = SIGSEGV;
-		si.si_code = SEGV_ACCERR;
-		si.si_addr = (void *) address;
-		current->thread.cr2 = address;
-		current->thread.err = is_write;
-		force_sig_info(SIGSEGV, &si, current);
-		up_read(&mm->mmap_sem);
-		return(0);
-	}
+	if(!ok) goto bad;
 	page = address & PAGE_MASK;
 	if(page == (unsigned long) current + PAGE_SIZE)
 		panic("Kernel stack overflow");
 	pgd = pgd_offset(mm, page);
 	pmd = pmd_offset(pgd, page);
 	do {
- survive:
+	survive:
 		switch (handle_mm_fault(mm, vma, address, is_write)) {
 		case 1:
 			current->min_flt++;
@@ -92,9 +72,7 @@ unsigned long segv(unsigned long address, unsigned long ip, int is_write,
 			}
 			/* Fall through to bad area case */
 		case 0:
-			up_read(&mm->mmap_sem);
-			force_sig(SIGBUS, current);
-			return(0);
+			goto bad;
 		}
 		pte = pte_offset(pmd, page);
 		pte_mkyoung(*pte);
@@ -102,6 +80,26 @@ unsigned long segv(unsigned long address, unsigned long ip, int is_write,
 	} while(is_write && !pte_write(*pte));
 	if(is_write && !pte_write(*pte)) panic("page not writeable");
 	flush_tlb_page(vma, page);
+	up_read(&mm->mmap_sem);
+	return(0);
+ bad:
+	if (current->thread.fault_catcher != NULL) {
+		current->thread.fault_addr = (void *) address;
+		up_read(&mm->mmap_sem);
+		do_longjmp(current->thread.fault_catcher);
+	} 
+	else if(current->thread.fault_addr != NULL){
+		panic("fault_addr set but no fault catcher");
+	}
+	if(!is_user) 
+		panic("Kernel mode fault at addr 0x%lx, ip 0x%lx", 
+		      address, ip);
+	si.si_signo = SIGSEGV;
+	si.si_code = SEGV_ACCERR;
+	si.si_addr = (void *) address;
+	current->thread.cr2 = address;
+	current->thread.err = is_write;
+	force_sig_info(SIGSEGV, &si, current);
 	up_read(&mm->mmap_sem);
 	return(0);
 }
