@@ -46,6 +46,7 @@
 #include "mem_user.h"
 #include "init.h"
 #include "os.h"
+#include "tempfile.h"
 
 struct mem_region physmem_region; /* XXX SMP */
 

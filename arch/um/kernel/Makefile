@@ -4,9 +4,9 @@ obj-y = config.o exec_kern.o exec_user.o exitcode.o frame_kern.o frame.o \
 	helper.o init_task.o irq.o irq_user.o ksyms.o mem.o mem_user.o \
 	process.o process_kern.o ptrace.o reboot.o resource.o setup.o \
 	sigio_user.o sigio_kern.o signal_kern.o signal_user.o smp.o \
-	syscall_kern.o syscall_user.o sysrq.o sys_call_table.o time.o \
-	time_kern.o tlb.o trap_kern.o trap_user.o uaccess_user.o um_arch.o \
-	umid.o user_syms.o user_util.o
+	syscall_kern.o syscall_user.o sysrq.o sys_call_table.o tempfile.o \
+	time.o time_kern.o tlb.o trap_kern.o trap_user.o uaccess_user.o \
+	um_arch.o umid.o user_syms.o user_util.o
 
 ifeq ($(CONFIG_BLK_DEV_INITRD), y)
   obj-y += initrd_kern.o initrd_user.o
@@ -15,8 +15,8 @@ endif
 # user_syms.o not included here because Rules.make has its own ideas about
 # building anything in export-objs
 
-USER_OBJS = $(filter %_user.o,$(obj-y)) config.o process.o time.o umid.o \
-	user_util.o helper.o
+USER_OBJS = $(filter %_user.o,$(obj-y)) config.o helper.o process.o \
+	tempfile.o time.o umid.o user_util.o 
 
 export-objs = ksyms.o process_kern.o signal_kern.o user_syms.o
 
