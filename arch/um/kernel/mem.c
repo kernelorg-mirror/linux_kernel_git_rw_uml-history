@@ -80,6 +80,16 @@ void paging_init(void)
 	free_area_init(zones_size);
 }
 
+static int meminfo_22 = 0;
+
+static int meminfo_compat(char *str)
+{
+	meminfo_22 = 1;
+	return(1);
+}
+
+__setup("22_meminfo", meminfo_compat);
+
 void si_meminfo(struct sysinfo *val)
 {
 	val->totalram = totalram_pages;
@@ -89,6 +99,12 @@ void si_meminfo(struct sysinfo *val)
 	val->totalhigh = 0;
 	val->freehigh = 0;
 	val->mem_unit = PAGE_SIZE;
+	if(meminfo_22){
+		val->freeram <<= PAGE_SHIFT;
+		val->bufferram <<= PAGE_SHIFT;
+		val->totalram <<= PAGE_SHIFT;
+		val->sharedram <<= PAGE_SHIFT;
+	}
 }
 
 pte_t *get_pte_kernel_slow(pmd_t *pmd, unsigned long offset)
