@@ -41,6 +41,8 @@ extern void *region_va(unsigned long phys);
 
 extern struct page *page_mem_map(struct page *page);
 
+extern struct page *pfn_to_page(unsigned long pfn);
+
 #define VALID_PAGE(page) (page_mem_map(page) != NULL)
 
 extern struct page *arch_validate(struct page *page, int mask, int order);
