@@ -33,6 +33,8 @@ EXPORT_SYMBOL(phys_mem_map);
 EXPORT_SYMBOL(page_mem_map);
 
 EXPORT_SYMBOL(os_open_file);
+EXPORT_SYMBOL(os_read_file);
+EXPORT_SYMBOL(os_seek_file);
 EXPORT_SYMBOL(os_pipe);
 EXPORT_SYMBOL(helper_wait);
 EXPORT_SYMBOL(run_helper);
