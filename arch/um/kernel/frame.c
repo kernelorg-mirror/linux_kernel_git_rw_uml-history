@@ -224,7 +224,7 @@ static void si_handler(int sig, siginfo_t *si)
 static int si_child(void *arg)
 {
 	raw_si = arg;
-	child_common(&raw_si->common, (sighandler_t) si_handler, 0, 
+	child_common(&raw_si->common, (sighandler_t) si_handler, 1, 
  		     SA_SIGINFO);
 	return(-1);
 }
@@ -286,7 +286,6 @@ void capture_signal_stack(void)
 	sig_top = (unsigned long) sigstack + PAGE_SIZE;
 
 	/* Get the sigcontext, no sigrestorer layout */
-
 	raw_sc.restorer = 0;
 	base = capture_stack_common(sc_child, &raw_sc, &raw_sc.common, 
 				    (void *) top, sigstack, PAGE_SIZE, 

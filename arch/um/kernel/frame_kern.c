@@ -74,7 +74,7 @@ int setup_signal_stack_si(unsigned long stack_top, int sig,
 			  struct pt_regs *regs, siginfo_t *info, 
 			  sigset_t *mask)
 {
-	unsigned long start, sc, sigs, sr;
+	unsigned long start, sc, sigs;
 	void *sip;
 	int sig_size = _NSIG_WORDS * sizeof(unsigned long);
 
@@ -84,11 +84,8 @@ int setup_signal_stack_si(unsigned long stack_top, int sig,
 	sc = start + signal_frame_si.common.len;
 	sigs = sc + sc_size(&signal_frame_sc.arch);
 
-	if(restorer == NULL){
-		sr = (unsigned long) signal_frame_si.common.data;
-		sr += signal_frame_si.common.sr_index;
-		restorer = *((void (**)(void)) sr);
-	}
+	if(restorer == NULL)
+		panic("setup_signal_stack_si - no restorer");
 
 	if(copy_sc_to_user((void *) sc, regs) ||
 	   copy_to_user((void *) start, signal_frame_si.common.data,
@@ -112,32 +109,34 @@ int setup_signal_stack_sc(unsigned long stack_top, int sig,
 			  unsigned long handler, void (*restorer)(void), 
 			  struct pt_regs *regs, sigset_t *mask)
 {
+	struct frame_common *frame = &signal_frame_sc_sr.common;
+	void *user_sc;
 	int sig_size = (_NSIG_WORDS - 1) * sizeof(unsigned long);
 	unsigned long sigs, sr;
-	unsigned long start = stack_top - signal_frame_sc_sr.common.len - 
-		sig_size;
-	void *user_sc = (void *) (start + signal_frame_sc_sr.sc_index);
+	unsigned long start = stack_top - frame->len - sig_size;
 
+	user_sc = (void *) (start + signal_frame_sc_sr.sc_index);
 	if(restorer == NULL){
-		sr = (unsigned long) signal_frame_sc_sr.common.data;
-		sr += signal_frame_sc_sr.common.sr_index;
-		restorer = *((void (**)(void)) sr);
+		frame = &signal_frame_sc.common;
+		user_sc = (void *) (start + signal_frame_sc.sc_index);
+		sr = (unsigned long) frame->data;
+		sr += frame->sr_index;
+		sr = *((unsigned long *) sr);
+		restorer = ((void (*)(void)) sr);
 	}
 
-	sigs = start + signal_frame_sc_sr.common.len;
-	if(copy_to_user((void *) start, signal_frame_sc_sr.common.data, 
-			signal_frame_sc_sr.common.len) ||
-	   copy_to_user((void *) (start + signal_frame_sc_sr.common.sig_index),
-			&sig, sizeof(sig)) ||
+	sigs = start + frame->len;
+	if(copy_to_user((void *) start, frame->data, frame->len) ||
+	   copy_to_user((void *) (start + frame->sig_index), &sig, 
+			sizeof(sig)) ||
 	   copy_sc_to_user(user_sc, regs) ||
 	   copy_to_user(sc_sigmask(user_sc), mask, sizeof(mask->sig[0])) ||
 	   copy_to_user((void *) sigs, &mask->sig[1], sig_size) ||
-	   copy_restorer(restorer, start, signal_frame_sc_sr.common.sr_index,
-			 signal_frame_sc_sr.common.sr_relative))
+	   copy_restorer(restorer, start, frame->sr_index, frame->sr_relative))
 		return(1);
 
 	PT_REGS_IP(regs) = handler;
-	PT_REGS_SP(regs) = start + signal_frame_sc_sr.common.sp_index;
+	PT_REGS_SP(regs) = start + frame->sp_index;
 
 	return(0);
 }
