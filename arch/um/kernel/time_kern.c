@@ -18,8 +18,6 @@ extern rwlock_t xtime_lock;
 
 extern struct timeval xtime;
 
-int ntimers = 0;
-
 int hz(void)
 {
 	return(HZ);
@@ -38,7 +36,7 @@ void timer_handler(int sig)
 	if(user_mode){
 		interrupt_end();
 		block_signals();
-	}		
+	}
 	change_sig(SIGUSR1, 0);
 	set_user_thread(NULL, user_mode, 0);
 	errno = save_errno;

@@ -192,8 +192,7 @@ void map(unsigned long virt, unsigned long phys, unsigned long len, int r,
 	phys -= physmem;
 	if(mmap((void *) virt, len, prot, MAP_SHARED | MAP_FIXED, physmem_fd,
 		phys) != (void *) virt){
-		perror("Mapping a page");
-		exit(1);
+		panic("Error mapping a page - errno = %d", errno);
 	}
 }
 
