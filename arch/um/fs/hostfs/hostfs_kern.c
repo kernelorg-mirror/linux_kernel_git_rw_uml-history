@@ -874,7 +874,7 @@ static char *get_root(char *mount_arg)
 		len += strlen(slash);
 	}
 
-	if(mount_arg == NULL)
+	if((mount_arg == NULL) || (*mount_arg == '\0'))
 		mount_arg = DEFAULT_ROOT;
 
 	len += strlen(mount_arg) + 1;
