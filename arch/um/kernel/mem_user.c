@@ -83,6 +83,8 @@ int create_mem_file(unsigned long len)
 		perror("write");
 		exit(1);
 	}
+	if(fcntl(fd, F_SETFD, 1) != 0)
+		perror("Setting FD_CLOEXEC failed");
 	return(fd);
 }
 

@@ -304,7 +304,8 @@ int get_one_stack(char **stack_out, struct sys_pt_regs *regs_out)
 						  (void *) sp, NULL);
 		sp += sizeof(unsigned long);
 	}
-	ptrace(PTRACE_KILL, pid, 0, 0);
+	kill(pid, SIGKILL);
+	kill(pid, SIGCONT);
 	waitpid(pid, NULL, 0);
 	n = page_size() - (UM_SP(regs_out) & ~page_mask());
 	*stack_out = stack;
