@@ -29,7 +29,7 @@ extern int set_signals(int enable);
 extern void block_signals(void);
 extern void unblock_signals(void);
 
-#define local_irq_save(flags) do { (flags) = get_signals(); } while(0)
+#define local_irq_save(flags) do { (flags) = set_signals(0); } while(0)
 
 #define local_irq_restore(flags) do { set_signals(flags); } while(0)
 
@@ -41,7 +41,7 @@ extern void unblock_signals(void);
 #define __cli() block_signals()
 #define cli() block_signals()
 
-#define __save_flags(x) local_irq_save(x)
+#define __save_flags(x) do { (flags) = get_signals(); } while(0)
 #define save_flags(x) __save_flags(x)
 
 #define __restore_flags(x) local_irq_restore(x)
