@@ -40,35 +40,16 @@ void exit_thread(void)
 {
 }
 
-struct {
-  int pid;
-  int sig;
-  struct timeval start;
-  struct timeval end;
-} handle_record[1024];
-
-int handle_index = 0;
-int nhandles = 0;
-
-int handling_signal = 0;
-
 void signal_handler(void *task, unsigned long h, int sig)
 {
   __sighandler_t handler, segv_handler;
-  int index;
 
-  nhandles++;
-  index = handle_index++;
-  handle_record[index].pid = getpid();
-  handle_record[index].sig = sig;
-  gettimeofday(&handle_record[index].start, NULL);
   handler = (__sighandler_t) h;
   segv_handler = set_signal_handler(SIGSEGV, user_segv_handler);
   set_user_thread(task, 1);
   (*handler)(sig);
   set_user_thread(task, 0);
   set_signal_handler(SIGSEGV, segv_handler);
-  gettimeofday(&handle_record[index].end, NULL);
 }
 
 void set_sigstack(void *sig_stack, int sig, void (*handler)(int), 
@@ -95,15 +76,28 @@ void set_sigstack(void *sig_stack, int sig, void (*handler)(int),
     panic("sigaction failed");
 }
 
+void fork_handler(int sig)
+{  
+  finish_fork();
+}
+
+static void io_handler(int sig)
+{
+  printf("thread got SIGIO\n");
+  stop();
+}
+
 int trampoline(void *sig_stack)
 {
   set_sigstack(sig_stack, SIGSEGV, user_segv_handler, 1, 0, SIGVTALRM);
+  set_sigstack(sig_stack, SIGUSR1, fork_handler, 1, 0, SIGVTALRM);
   set_sigstack(NULL, SIGUSR2, syscall_handler, 0, 1, -1);
   set_sigstack(sig_stack, SIGVTALRM, timer_handler, 1, 0, -1);
   set_timers();
   if(ptrace(PTRACE_TRACEME, 0, 0, 0) < 0)
     panic("ptrace PTRACE_TRACEME failed");
   set_cmdline(current_cmd());
+  kill(getpid(), SIGSTOP);
   kill(getpid(), SIGSTOP);
   return(0);
 }
@@ -122,10 +116,8 @@ int start_fork_tramp(unsigned long *saved_regs, unsigned long sig_stack,
 		  (void *) sig_stack);
   wait_for_stop(new_pid, SIGSTOP);
 
-  /* Set the child return value to 0 and restore the registers */
+  /* Set the child return value to 0  */
   saved_regs[EAX] = 0;
-  if(ptrace(PTRACE_SETREGS, new_pid, 0, saved_regs) < 0)
-    panic("Couldn't save registers");
 
   return(new_pid);
 }
@@ -183,6 +175,7 @@ int input_loop(void)
   int i, j, n;
 
   signal(SIGUSR1, handler);
+  signal(SIGIO, io_handler);
   while(1){
     do {
       fds = input_fds;
@@ -227,4 +220,13 @@ void (*set_signal_handler(int sig, void (*new_handler)(int)))(int)
   action.sa_handler = new_handler;
   sigaction(sig, &action, NULL);
   return(old_handler);
+}
+
+void continue_fork(int pid, unsigned long *regs)
+{
+  if(ptrace(PTRACE_CONT, pid, 0, SIGUSR1) < 0)
+    panic("Couldn't continue forked process");
+  wait_for_stop(pid, SIGSTOP);
+  if(ptrace(PTRACE_SETREGS, pid, 0, regs) < 0)
+    panic("Couldn't save registers");
 }
