@@ -12,6 +12,7 @@
 #include "asm/termbits.h"
 #include "asm/irq.h"
 #include "ssl.h"
+#include "chan.h"
 #include "user_util.h"
 #include "kern_util.h"
 #include "kern.h"
@@ -29,55 +30,34 @@ static struct termios *ssl_termios[NR_PORTS];
 static struct termios *ssl_termios_locked[NR_PORTS];
 
 static struct ssl {
-	int master_fd;
+	struct io_chan chan;
 	int count;
-	int hung_up;
 	struct tty_struct *tty;
-} private[NR_PORTS] = { [0 ... NR_PORTS - 1] = { -1, 0, 1, NULL } };
-
-void ssl_receive_char(int line, char ch)
-{
-	struct tty_struct *tty;
-
-	tty = private[line].tty;
-	if(tty == NULL) return;
-	if (tty->flip.count >= TTY_FLIPBUF_SIZE)
-		return;
-	if((tty->flip.flag_buf_ptr == NULL) || 
-	   (tty->flip.char_buf_ptr == NULL))
-		return;
-	tty->flip.count++;
-	*tty->flip.flag_buf_ptr++ = TTY_NORMAL;
-	*tty->flip.char_buf_ptr++ = ch;
-	tty_flip_buffer_push(tty);
-}
-
-void ssl_eof(int line)
-{
-	struct tty_struct *tty;
-
-	tty = private[line].tty;
-	if(tty == NULL) return;
-	if(!private[line].hung_up) tty_hangup(tty);
-	private[line].hung_up = 1;
-}
+} private[NR_PORTS] = { [0 ... NR_PORTS - 1] = 
+			{ PTY_CHAN_INIT(NULL, 0, INIT_STATIC), 0, NULL } };
 
 static void ssl_interrupt(int irq, void *dev, struct pt_regs *unused)
 {
 	struct ssl *line = dev;
-	int n;
 
-	if(line->count == 0) return;
-	n = ssl_read(line->master_fd, line - private);
-	if(n > 0) line->hung_up = 0;
-	if(n >= 0) reactivate_fd(line->master_fd);
+	tty_interrupt(&line->chan, line->tty, line->count);
+}
+
+static int setup_ssl_irq(int fd, void *data)
+{
+	return(um_request_irq(SSL_IRQ, fd, ssl_interrupt, 
+			      SA_INTERRUPT | SA_SHIRQ, "ssl", data));
+}
+
+void ssl_announce(char *dev_name, int dev)
+{
+	printk("Serial line %d assigned device '%s'\n", dev, dev_name);
 }
 
 DECLARE_MUTEX(ssl_sem);
 
-int ssl_open(struct tty_struct *tty, struct file * filp)
+int ssl_open(struct tty_struct *tty, struct file *filp)
 {
-	char dev[sizeof("/dev/ptyxx\0")] = "/dev/ptyxx";
 	int line, err;
 
 	line = MINOR(tty->device) - tty->driver.minor_start;
@@ -87,19 +67,13 @@ int ssl_open(struct tty_struct *tty, struct file * filp)
 	if(tty == NULL) panic("NULL tty in ssl_open");
 	private[line].tty = tty;
 	tty->driver_data = &private[line];
-	if(private[line].master_fd == -1){
-		private[line].master_fd = getmaster(dev, 1);
-		printk("Serial line %d assigned device '%s'\n", line, dev);
-		if(private[line].master_fd == -1){
-			printk("serial line %d failed to allocate a pty\n", 
-			       line);
-			return(-ENODEV);
-		}
-		if((err = um_request_irq(SSL_IRQ, private[line].master_fd,
-					 ssl_interrupt, 
-					 SA_INTERRUPT | SA_SHIRQ,
-					 "ssl", &private[line])) != 0)
-			return(err);
+	err = open_chan(&private[line].chan, setup_ssl_irq, &private[line]);
+	up(&ssl_sem);	
+	if(err){
+		printk("Couldn't open serial line %d - errno = %d\n", line,
+		       -err);
+		up(&ssl_sem);	
+		return(err);
 	}
 	private[line].count++;
 	up(&ssl_sem);	
@@ -123,9 +97,7 @@ static int ssl_write(struct tty_struct * tty, int from_user,
 	line = MINOR(tty->device) - tty->driver.minor_start;
 	if ((line < 0) || (line >= NR_PORTS))
 		panic("Bad tty in ssl_put_char");
-	if(private[line].master_fd == -1)
-		return(-ENODEV);
-	return(write(private[line].master_fd, buf, count));
+	return(write_chan(&private[line].chan, buf, count));
 }
 
 static void ssl_put_char(struct tty_struct *tty, unsigned char ch)
@@ -135,9 +107,7 @@ static void ssl_put_char(struct tty_struct *tty, unsigned char ch)
 	line = MINOR(tty->device) - tty->driver.minor_start;
 	if ((line < 0) || (line >= NR_PORTS))
 		panic("Bad tty in ssl_put_char");
-	if(private[line].master_fd == -1)
-		return;
-	write(private[line].master_fd, &ch, sizeof(ch));
+	write_chan(&private[line].chan, &ch, sizeof(ch));
 }
 
 static void ssl_flush_chars(struct tty_struct *tty)
@@ -218,6 +188,16 @@ extern void tty_unregister_devfs (struct tty_driver *driver, unsigned minor);
 
 int ssl_init(void)
 {
+	int i;
+
+	for(i=0;i<sizeof(private)/sizeof(private[0]);i++){
+		if(private[i].chan.init_pri == INIT_STATIC)
+			private[i].chan = 
+				((struct io_chan) PTY_CHAN_INIT(ssl_announce, 
+								i, 
+								INIT_STATIC));
+	}
+
 	printk(KERN_INFO "Initializing software serial port version %d\n", 
 	       ssl_version);
   
@@ -261,6 +241,45 @@ int ssl_init(void)
 }
 
 __initcall(ssl_init);
+
+static struct chan_opts opts = {
+	announce: 	ssl_announce,
+	dev:		-1,
+	xterm_title:	"Serial Line #%d"
+};
+
+static int ssl_chan_setup(char *str)
+{
+	int i, n;
+	char *end;
+
+	if(*str == '=') n = -1;
+	else {
+		n = simple_strtoul(str, &end, 0);
+		if(*end != '='){
+			printk("ssl_chan_setup failed to parse \"%s\"\n", 
+			       str);
+			return(1);
+		}
+		str = end;
+	}
+	str++;
+	if(n == -1){
+		for(i=0;i<sizeof(private)/sizeof(private[0]);i++){
+			opts.dev = i;
+			if(parse_chan(str, i, &private[i].chan, INIT_ALL, 
+				      &opts)) 
+				return(1);
+		}
+	}
+	else {
+		opts.dev = n;
+		parse_chan(str, n, &private[n].chan, INIT_ONE, &opts);
+	}
+	return(1);
+}
+
+__setup("ssl", ssl_chan_setup);
 
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.

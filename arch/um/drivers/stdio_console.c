@@ -16,6 +16,7 @@
 #include "asm/current.h"
 #include "asm/softirq.h"
 #include "stdio_console.h"
+#include "chan.h"
 #include "user_util.h"
 #include "kern_util.h"
 
@@ -27,47 +28,45 @@ static struct termios *console_termios[MAX_TTYS];
 static struct termios *console_termios_locked[MAX_TTYS];
 static int console_refcount;
 
-static struct vt {
-	int in_fd;
-	int out_fd;
-	int count;
-	int xterm_pid;
-} vts[MAX_TTYS] = { { 0, 1, 0, -1 }, 
-		    [ 1 ... MAX_TTYS - 1 ] = { -1, -1, 0, -1 } };
+#define INIT_VT \
+        { XTERM_CHAN_INIT(-1, "Virtual Console #%d", INIT_STATIC), 0, NULL }
 
-void con_handler(int irq, void *dev, struct pt_regs *unused)
+static struct vt {
+	struct io_chan chan;
+	int count;
+	struct tty_struct *tty;
+} vts[MAX_TTYS] = { { STDIO_CHAN_INIT(INIT_STATIC), 0, NULL }, 
+		    [ 1 ... MAX_TTYS - 1 ] = INIT_VT };
+
+static void console_interrupt(int irq, void *dev, struct pt_regs *unused)
 {
 	struct vt *term = dev;
 
-	if(stdio_rcv_proc(term->in_fd))	reactivate_fd(term->in_fd);
+	tty_interrupt(&term->chan, term->tty, term->count);
 }
 
 DECLARE_MUTEX(stdio_sem);
 
-static int open_console(int line)
+static int setup_console_irq(int fd, void *data)
+{
+	return(um_request_irq(CONSOLE_IRQ, fd, console_interrupt, 
+			      SA_INTERRUPT | SA_SHIRQ, "console", data));
+}
+
+static int open_console(int line, struct tty_struct *tty)
 {
 	int err;
 
 	down(&stdio_sem);
-	if(vts[line].count == 0){
-		open_vt(line, &vts[line].xterm_pid, &vts[line].in_fd,
-			&vts[line].out_fd);
-		if(vts[line].in_fd < 0){
-			printk("Failed to open virtual console %d, "
-			       "errno = %d\n", line, -vts[line].in_fd);
-			up(&stdio_sem);
-			return(vts[line].in_fd);
-		}
-		if((err = um_request_irq(CONSOLE_IRQ, vts[line].in_fd, 
-					 con_handler, SA_SHIRQ | SA_INTERRUPT, 
-					 "console", &vts[line])) != 0){
-			printk("stdio_init : request_irq failed - "
-			       "errno = %d\n", -err);
-			up(&stdio_sem);
-			return(err);
-		}
+	err = open_chan(&vts[line].chan, setup_console_irq, &vts[line]);
+	if(err < 0){
+		printk("Failed to open virtual console %d, errno = %d\n",
+		       line, err);
+		up(&stdio_sem);
+		return(err);
 	}
 	vts[line].count++;
+	vts[line].tty = tty;
 	up(&stdio_sem);
 	return(0);
 }
@@ -77,8 +76,8 @@ static int con_open(struct tty_struct * tty, struct file * filp)
 	int line, ret;
 
 	line = MINOR(tty->device) - tty->driver.minor_start;
-	ret = open_console(line);
-	update_console_size(vts[line].in_fd, &tty->winsize.ws_row, 
+	ret = open_console(line, tty);
+	update_console_size(vts[line].chan.in_fd, &tty->winsize.ws_row, 
 			    &tty->winsize.ws_col);	
 	return(ret);
 }
@@ -89,16 +88,6 @@ static void con_close(struct tty_struct * tty, struct file * filp)
 
 	line = MINOR(tty->device) - tty->driver.minor_start;
 	vts[line].count--;
-	if(vts[line].count == 0){
-		free_irq(CONSOLE_IRQ, &vts[line]);
-		if(vts[line].xterm_pid != -1) kill_pid(vts[line].xterm_pid);
-		if(line != 0){
-			close(vts[line].in_fd);
-			close(vts[line].out_fd);
-		}
-		vts[line] = ((struct vt) { -1, -1, 0, -1 });
-		if(line == 0) printk("Closing the main console\n");
-	}
 }
 
 static int con_write(struct tty_struct * tty, int from_user, 
@@ -107,8 +96,7 @@ static int con_write(struct tty_struct * tty, int from_user,
 	int line;
 
 	line = MINOR(tty->device) - tty->driver.minor_start;
-	stdio_write(vts[line].out_fd, buf, count);
-	return(count);
+	return(write_chan(&vts[line].chan, buf, count));
 }
 
 static int write_room(struct tty_struct * tty)
@@ -125,15 +113,24 @@ static int chars_in_buffer(struct tty_struct *tty)
 	return(0);
 }
 
-extern void tty_register_devfs  (struct tty_driver *driver, unsigned int flags,
-				 unsigned int minor);
+extern void tty_register_devfs(struct tty_driver *driver, unsigned int flags,
+			       unsigned int minor);
 extern void tty_unregister_devfs (struct tty_driver *driver, unsigned minor);
 
 int stdio_init(void)
 {
 	int i;
 
-	printk("Initializing stdio console driver\n");
+	for(i=0;i<sizeof(vts)/sizeof(vts[0]);i++){
+		if((vts[i].chan.type == XTERM) && 
+		   (vts[i].chan.init_pri == INIT_STATIC))
+			vts[i].chan = ((struct io_chan) 
+				       XTERM_CHAN_INIT(i, 
+						       "Virtual Console #%d",
+						       INIT_STATIC));
+	}
+
+	printk(KERN_INFO "Initializing stdio console driver\n");
 	memset(&console_driver, 0, sizeof(struct tty_driver));
 	console_driver.magic = TTY_DRIVER_MAGIC;
 	console_driver.driver_name = "stdio console";
@@ -174,7 +171,7 @@ int stdio_init(void)
 	for(i=0;i<MAX_TTYS;i++){
 		tty_register_devfs(&console_driver, 0, i);
 	}
-	open_console(0);
+	open_console(0, NULL);
 	return(0);
 }
 
@@ -183,9 +180,9 @@ __initcall(stdio_init);
 static void console_write(struct console *console, const char *string, 
 			  unsigned len)
 {
-	cooked(vts[console->index].out_fd);
-	stdio_write(vts[console->index].out_fd, string, len);
-	raw(vts[console->index].out_fd, 0);
+	cooked(vts[console->index].chan.out_fd);
+	write_chan(&vts[console->index].chan, string, len);
+	raw(vts[console->index].chan.out_fd, 0);
 }
 
 static kdev_t console_device(struct console *c)
@@ -218,37 +215,48 @@ void stdio_console_init(void)
 	register_console(&stdiocons);
 }
 
-void stdio_receive_char(int fd, char ch)
+void stdio_announce(char *dev_name, int dev)
 {
-	struct tty_struct *tty;
-	int i;
-
-	for(i=0;i<MAX_TTYS;i++){
-		if(vts[i].in_fd == fd) break;
-	}
-	if(i == MAX_TTYS){
-		printk("Input received on unknown terminal - fd = %d\n", fd);
-		return;
-	}
-	tty = console_table[i];
-	if(tty == NULL) return;
-	if(tty->flip.count >= TTY_FLIPBUF_SIZE) return;
-	tty->flip.count++;
-	*tty->flip.flag_buf_ptr++ = 0;
-	*tty->flip.char_buf_ptr++ = ch;
-	tty_flip_buffer_push(tty);
+	printk("Virtual console %d assigned device '%s'\n", dev, dev_name);
 }
 
-int stdio_xterm = 1;
+static struct chan_opts opts = {
+	announce: 	stdio_announce,
+	dev:		-1,
+	xterm_title:	"Serial Line #%s"
+};
 
-static int no_xterm_setup(char *str)
+static int console_chan_setup(char *str)
 {
-	stdio_xterm = 0;
+	int i, n;
+	char *end;
+
+	if(*str == '=') n = -1;
+	else {
+		n = simple_strtoul(str, &end, 0);
+		if(*end != '='){
+			printk("console_chan_setup failed to parse \"%s\"\n", 
+			       str);
+			return(1);
+		}
+		str = end;
+	}
+	str++;
+	if(n == -1){
+		for(i=0;i<sizeof(vts)/sizeof(vts[0]);i++){
+			opts.dev = i;
+			if(parse_chan(str, i, &vts[i].chan, INIT_ALL, &opts)) 
+				return(1);
+		}
+	}
+	else {
+		opts.dev = n;
+		parse_chan(str, n, &vts[n].chan, INIT_ONE, &opts);
+	}
 	return(1);
 }
 
-__setup("no-xterm", no_xterm_setup);
-
+__setup("con", console_chan_setup);
 
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.
