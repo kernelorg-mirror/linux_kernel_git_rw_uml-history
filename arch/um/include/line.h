@@ -89,8 +89,8 @@ extern void lines_init(struct line *lines, int nlines);
 extern void close_lines(struct line *lines, int nlines);
 extern int line_config(struct line *lines, int num, char *str);
 extern int line_remove(struct line *lines, int num, char *str);
-extern void line_get_config(struct line *lines, int num, char *str, 
-			    struct mc_request *req);
+extern int line_get_config(char *dev, struct line *lines, int num, char *str, 
+			   int size, char **error_out);
 
 #endif
 

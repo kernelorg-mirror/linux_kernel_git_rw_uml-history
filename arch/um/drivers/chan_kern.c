@@ -260,50 +260,52 @@ void free_chan(struct list_head *chans)
 	}
 }
 
-static int one_chan_config_string(struct chan *chan, char *str)
+static int one_chan_config_string(struct chan *chan, char *str, int size,
+				  char **error_out)
 {
-	int n;
+	int n = 0;
 
-	n = strlen(chan->ops->type);
-	if(str != NULL){
-		sprintf(str, "%s", chan->ops->type);
-		str += strlen(str);
-	}
-	if(chan->dev == NULL)
+	CONFIG_CHUNK(str, size, n, chan->ops->type, 0);
+
+	if(chan->dev == NULL){
+		CONFIG_CHUNK(str, size, n, "", 1);
 		return(n);
+	}
 
-	n += strlen(":") + strlen(chan->dev);
-	if(str != NULL)
-		sprintf(str, ":%s", chan->dev);
+	CONFIG_CHUNK(str, size, n, ":", 0);
+	CONFIG_CHUNK(str, size, n, chan->dev, 0);
+
 	return(n);
 }
 
 static int chan_pair_config_string(struct chan *in, struct chan *out, 
-				   char *str)
+				   char *str, int size, char **error_out)
 {
 	int n;
 
-	n = one_chan_config_string(in, str);
+	n = one_chan_config_string(in, str, size, error_out);
+	str += n;
+	size -= n;
 
-	if(in == out)
+	if(in == out){
+		CONFIG_CHUNK(str, size, n, "", 1);
 		return(n);
-
-	if(str != NULL){
-		str += n;
-		*str++ = ',';
 	}
-	n++;
 
-	n += one_chan_config_string(out, str);
+	CONFIG_CHUNK(str, size, n, ",", 1);
+	n = one_chan_config_string(out, str, size, error_out);
+	str += n;
+	size -= n;
+	CONFIG_CHUNK(str, size, n, "", 1);
 
 	return(n);
 }
 
-int chan_config_string(struct list_head *chans, char *str)
+int chan_config_string(struct list_head *chans, char *str, int size, 
+		       char **error_out)
 {
 	struct list_head *ele;
 	struct chan *chan, *in = NULL, *out = NULL;
-	int n = 0;
 
 	list_for_each(ele, chans){
 		chan = list_entry(ele, struct chan, list);
@@ -315,14 +317,7 @@ int chan_config_string(struct list_head *chans, char *str)
 			out = chan;
 	}
 
-	n += chan_pair_config_string(in, out, str);
-	if(str != NULL)
-		str += n;
-
-	n++;
-	if(str != NULL)
-		str[n] = '\0';
-	return(n);
+	return(chan_pair_config_string(in, out, str, size, error_out));
 }
 
 struct chan_type {

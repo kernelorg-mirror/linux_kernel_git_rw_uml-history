@@ -363,46 +363,35 @@ int line_config(struct line *lines, int num, char *str)
 	return(line_setup(lines, num, new, 0));
 }
 
-void line_get_config(struct line *lines, int num, char *str, 
-		     struct mc_request *req)
+int line_get_config(char *name, struct line *lines, int num, char *str, 
+		    int size, char **error_out)
 {
 	struct line *line;
-	char *end, *string;
-	int n;
+	char *end;
+	int dev, n = 0;
 
-	n = simple_strtoul(str, &end, 0);
-	if(*end != '\0'){
-		mconsole_reply(req, "line_setup failed to parse device number",
-			       1, 0);
-		return;
+	dev = simple_strtoul(name, &end, 0);
+	if((*end != '\0') || (end == name)){
+		*error_out = "line_setup failed to parse device number";
+		return(0);
 	}
 
-	if((n < 0) || (n >= num)){
-		mconsole_reply(req, "device number of of range", 1, 0);
-		return;
+	if((dev < 0) || (dev >= num)){
+		*error_out = "device number of of range";
+		return(0);
 	}
 
-	line = &lines[n];
-	if(!line->valid){
-		mconsole_reply(req, "none", 0, 0);
-		return;
-	}
-	else if(line->count == 0){
-		mconsole_reply(req, line->init_str, 0, 0);
-		return;
-	}
+	line = &lines[dev];
+	down(&line->sem);
+	
+	if(!line->valid)
+		CONFIG_CHUNK(str, size, n, "none", 1);
+	else if(line->count == 0)
+		CONFIG_CHUNK(str, size, n, line->init_str, 1);
+	else n = chan_config_string(&line->chan_list, str, size, error_out);
 
-	n = chan_config_string(&line->chan_list, NULL);
-
-	string = kmalloc(n * sizeof(char), GFP_KERNEL);
-	if(string == NULL){
-		mconsole_reply(req, "Couldn't allocate reply buffer", 1, 0);
-		return;
-	}
-
-	chan_config_string(&line->chan_list, string);
-	mconsole_reply(req, string, 0, 0);
-	kfree(string);
+	up(&line->sem);
+	return(n);
 }
 
 int line_remove(struct line *lines, int num, char *str)

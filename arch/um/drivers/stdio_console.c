@@ -81,7 +81,7 @@ static struct chan_opts opts = {
 };
 
 static int con_config(char *str);
-static void con_get_config(struct mc_request *req, char *str);
+static int con_get_config(char *dev, char *str, int size, char **error_out);
 static int con_remove(char *str);
 
 static struct line_driver driver = {
@@ -119,9 +119,10 @@ static int con_config(char *str)
 	return(line_config(vts, sizeof(vts)/sizeof(vts[0]), str));
 }
 
-static void con_get_config(struct mc_request *req, char *str)
+static int con_get_config(char *dev, char *str, int size, char **error_out)
 {
-	line_get_config(vts, sizeof(vts)/sizeof(vts[0]), str, req);
+	return(line_get_config(dev, vts, sizeof(vts)/sizeof(vts[0]), str, 
+			       size, error_out));
 }
 
 static int con_remove(char *str)

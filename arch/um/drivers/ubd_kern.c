@@ -51,7 +51,7 @@ static int ubd_revalidate1(kdev_t rdev);
 #define MAX_DEV (8)
 #define MAX_MINOR (MAX_DEV << UBD_SHIFT)
 
-/* Not modified by this driver*/
+/* Not modified by this driver */
 static int blk_sizes[MAX_MINOR] = { [ 0 ... MAX_MINOR - 1 ] = BLOCK_SIZE };
 static int hardsect_sizes[MAX_MINOR] = { [ 0 ... MAX_MINOR - 1 ] = 512 };
 
@@ -252,7 +252,7 @@ static int ubd_setup_common(char *str, int *index_out)
 			return(0);
 		}
 		major = simple_strtoul(str, &end, 0);
-		if(*end != '\0'){
+		if((*end != '\0') || (end == str)){
 			printk(KERN_ERR 
 			       "ubd_setup : didn't parse major number\n");
 			return(1);
@@ -504,28 +504,43 @@ static int ubd_config(char *str)
 	return(err);
 }
 
-#ifdef notdef
-static int ubd_get_config(struct mc_request *req, char *str)
+static int ubd_get_config(char *dev, char *str, int size, char **error_out)
 {
+	struct ubd *ubd;
 	char *end;
-	int major;
+	int major, n = 0;
 
-	major = simple_strtoul(str, &end, 0);
-	if(*end != '\0'){
-		mconsole_reply(req, "ubd_get_config : didn't parse major "
-			       "number", 1, 0);
-		return;
+	major = simple_strtoul(dev, &end, 0);
+	if((*end != '\0') || (end == dev)){
+		*error_out = "ubd_get_config : didn't parse major number";
+		return(-1);
 	}
 
 	if((major >= MAX_DEV) || (major < 0)){
-		mconsole_reply(req, "ubd_get_config : major number out of "
-			       "range", 1, 0);
-		return;
+		*error_out = "ubd_get_config : major number out of range";
+		return(-1);
 	}
-	
-	
+
+	ubd = &ubd_dev[major];
+	spin_lock(&ubd_lock);
+
+	if(ubd->file == NULL){
+		CONFIG_CHUNK(str, size, n, "", 1);
+		goto out;
+	}
+
+	CONFIG_CHUNK(str, size, n, ubd->file, 0);
+
+	if(ubd->cow.file != NULL){
+		CONFIG_CHUNK(str, size, n, ",", 0);
+		CONFIG_CHUNK(str, size, n, ubd->cow.file, 1);
+	}
+	else CONFIG_CHUNK(str, size, n, "", 1);
+
+ out:
+	spin_unlock(&ubd_lock);
+	return(n);
 }
-#endif
 
 static int ubd_remove(char *str)
 {
@@ -560,7 +575,7 @@ static int ubd_remove(char *str)
 static struct mc_device ubd_mc = {
 	name:		"ubd",
 	config:		ubd_config,
-	get_config:	NULL,
+	get_config:	ubd_get_config,
 	remove:		ubd_remove,
 };
 

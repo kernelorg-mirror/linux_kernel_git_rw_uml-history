@@ -39,7 +39,8 @@ extern int chan_window_size(struct list_head *chans,
 			     unsigned short *rows_out, 
 			     unsigned short *cols_out);
 extern int chan_out_fd(struct list_head *chans);
-extern int chan_config_string(struct list_head *chans, char *str);
+extern int chan_config_string(struct list_head *chans, char *str, int size,
+			      char **error_out);
 
 #endif
 

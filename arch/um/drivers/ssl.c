@@ -49,7 +49,7 @@ static struct chan_opts opts = {
 };
 
 static int ssl_config(char *str);
-static void ssl_get_config(struct mc_request *req, char *str);
+static int ssl_get_config(char *dev, char *str, int size, char **error_out);
 static int ssl_remove(char *str);
 
 static struct line_driver driver = {
@@ -87,11 +87,11 @@ static int ssl_config(char *str)
 			   sizeof(serial_lines)/sizeof(serial_lines[0]), str));
 }
 
-static void ssl_get_config(struct mc_request *req, char *str)
+static int ssl_get_config(char *dev, char *str, int size, char **error_out)
 {
-	line_get_config(serial_lines, 
-			sizeof(serial_lines)/sizeof(serial_lines[0]), str, 
-			req);
+	return(line_get_config(dev, serial_lines, 
+			       sizeof(serial_lines)/sizeof(serial_lines[0]), 
+			       str, size, error_out));
 }
 
 static int ssl_remove(char *str)
