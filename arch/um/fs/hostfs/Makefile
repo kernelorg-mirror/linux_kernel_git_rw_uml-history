@@ -7,13 +7,8 @@
 # to __st_ino.  It stayed in the same place, so as long as the correct name
 # is used, hostfs compiled on 2.2 should work on 2.4 and vice versa.
 
-STAT64_INO_FIELD := __st_ino
-
-HOST_VER := $(shell uname -r | sed 's/^\(2\.[0-9]\)\..*/\1/')
-
-ifeq ($(HOST_VER), 2.2)
-  STAT64_INO_FIELD := st_ino
-endif
+STAT64_INO_FIELD := $(shell grep -q __st_ino /usr/include/bits/stat.h && \
+				echo __)st_ino
 
 USER_CFLAGS := $(USER_CFLAGS) -DSTAT64_INO_FIELD=$(STAT64_INO_FIELD)
 
@@ -28,7 +23,8 @@ ifneq ($(CONFIG_HOSTFS), n)
   O_TARGET := hostfs.o
 endif
 
-obj-$(CONFIG_HOSTFS) += hostfs_kern.o hostfs_user.o
+obj-y += hostfs_kern.o hostfs_user.o
+obj-m += $(O_TARGET)
 
 override CFLAGS =  
 

@@ -93,6 +93,13 @@ EXPORT_SYMBOL(closedir);
 EXPORT_SYMBOL(seekdir);
 EXPORT_SYMBOL(telldir);
 
+extern ssize_t pread64 (int __fd, void *__buf, size_t __nbytes,
+			__off64_t __offset);
+extern ssize_t pwrite64 (int __fd, __const void *__buf, size_t __n,
+			 __off64_t __offset);
+EXPORT_SYMBOL(pread64);
+EXPORT_SYMBOL(pwrite64);
+
 EXPORT_SYMBOL(statfs);
 EXPORT_SYMBOL(statfs64);
 
