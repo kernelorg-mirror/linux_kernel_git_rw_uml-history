@@ -29,11 +29,28 @@ void __init handler(int sig)
 	got_sigio = 1;
 }
 
+struct openpty_arg {
+	int master;
+	int slave;
+	int err;
+};
+
+int openpty_cb(void *arg)
+{
+	struct openpty_arg *info = arg;
+
+	info->err = 0;
+	if(openpty(&info->master, &info->slave, NULL, NULL, NULL))
+		info->err = errno;
+	return(0);
+}
+
 void __init check_sigio(void)
 {
 	struct sigaction old, new;
 	struct termios tt;
-	int master, slave, flags, n;
+	struct openpty_arg pty;
+	int master, slave, flags, n, err;
 	char buf[512];
 
 	if(access("/dev/ptmx", R_OK) && access("/dev/ptyp0", R_OK)){
@@ -42,8 +59,20 @@ void __init check_sigio(void)
 		return;
 	}
 	printk("Checking that host ptys support output SIGIO...");
-	if(openpty(&master, &slave, NULL, NULL, NULL))
-		panic("check_sigio: Couldn't open a host pty");
+	err = run_helper_thread(openpty_cb, &pty, CLONE_VM | CLONE_FILES, 
+				NULL);
+	if(err < 0){
+		printk("run_helper_thread failed, errno = %d\n", err);
+		return;
+	}
+
+	if(pty.err){
+		printk("openpty failed, errno = %d\n", err);
+		return;
+	}
+
+	master = pty.master;
+	slave = pty.slave;
 
 	if(tcgetattr(master, &tt) < 0)
 		panic("check_sigio : tcgetattr failed, errno = %d\n", errno);
