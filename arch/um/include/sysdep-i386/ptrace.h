@@ -3,8 +3,8 @@
  * Licensed under the GPL
  */
 
-#ifndef __SYS_PTRACE_I386_H
-#define __SYS_PTRACE_I386_H
+#ifndef __SYSDEP_I386_PTRACE_H
+#define __SYSDEP_I386_PTRACE_H
 
 struct sys_pt_regs {
   unsigned long regs[17];
