@@ -54,7 +54,7 @@ void kill_child_dead(int pid)
 {
 	kill(pid, SIGKILL);
 	kill(pid, SIGCONT);
-	while(waitpid(pid, NULL, 0) > 0) ;
+	while(waitpid(pid, NULL, 0) > 0) kill(pid, SIGCONT);
 }
 
 int debug = 0;
