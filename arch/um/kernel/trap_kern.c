@@ -161,7 +161,11 @@ static void exit_debugger_cb(void *unused)
 				       "errno = %d\n", errno);
 			gdb_pid = -1;
 		}
-		else ptrace(PTRACE_KILL, debugger_pid, 0, 0);
+		else {
+			kill(debugger_pid, SIGKILL);
+			kill(debugger_pid, SIGCONT);
+			while(waitpid(debugger_pid, NULL, WNOHANG) > 0) ;
+		}
 		debugger_pid = -1;
 	}
 	close_chan_pair(&gdb_chan);
