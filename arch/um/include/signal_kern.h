@@ -11,7 +11,6 @@
 extern void signal_deliverer(int sig);
 extern int probe_stack(unsigned long sp, int delta);
 extern int have_signals(void *t);
-extern void *signal_context(void *t, unsigned long *cr2_out, int *err_out);
 
 #endif
 

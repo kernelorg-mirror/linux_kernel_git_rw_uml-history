@@ -75,7 +75,8 @@ static int execve1(char *file, char **argv, char **env)
 {
         int error;
 
-        error = do_execve(file, argv, env, NULL);
+        error = do_execve(file, argv, env, 
+			  (struct pt_regs *) &current->thread.process_regs);
         if (error == 0){
                 current->ptrace &= ~PT_DTRACE;
                 set_cmdline(current_cmd());
@@ -85,7 +86,7 @@ static int execve1(char *file, char **argv, char **env)
 
 int um_execve(char *file, char **argv, char **env)
 {
-	if(execve1(file, argv, env) == 0) set_user_mode(current, 1);
+	if(execve1(file, argv, env) == 0) set_user_mode(current, 1, 1);
 	return(-1);
 }
 

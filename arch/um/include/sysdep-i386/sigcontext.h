@@ -6,11 +6,12 @@
 #ifndef __SYS_SIGCONTEXT_I386_H
 #define __SYS_SIGCONTEXT_I386_H
 
-#define UM_ALLOCATE_SC(name) struct sigcontext name
 #define SC_FAULT_ADDR(sc) ((sc)->cr2)
 #define SC_FAULT_WRITE(sc) (((sc)->err) & 2)
 #define SC_IP(sc) ((sc)->eip)
-#define SC_SP(sc) ((sc)->esp_at_signal)
+#define SC_SP(sc) ((sc)->esp)
+
+#define SC_STACK_SIZE (sizeof(struct sigcontext) + sizeof(struct _fpstate))
 
 /* These are General Protection and Page Fault */
 #define SEGV_IS_FIXABLE(sc) (((sc)->trapno == 13) || ((sc)->trapno == 14))

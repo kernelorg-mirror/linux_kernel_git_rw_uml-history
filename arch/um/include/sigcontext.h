@@ -6,9 +6,11 @@
 #ifndef __UML_SIGCONTEXT_H__
 #define __UML_SIGCONTEXT_H__
 
-extern void fill_in_sigcontext(void *sc, struct sys_pt_regs *regs,
-			       unsigned long cr2, int err);
+extern int copy_sigcontext_to_user(void *sc, struct sys_pt_regs *regs,
+				   unsigned long cr2, int err);
 extern void fill_in_regs(struct sys_pt_regs *regs, void *sc_ptr);
+extern int copy_sc_to_user(void *to_ptr, void *from_ptr);
+extern int copy_sc_from_user(void *to_ptr, void *from_ptr);
 
 #endif
 

@@ -25,6 +25,7 @@ struct sys_pt_regs {
 
 #define UM_SYSCALL_RET(r) UM_REG(r, EAX)
 #define UM_SYSCALL_NR(r) UM_REG(r, ORIG_EAX)
+#define UM_ORIG_SYSCALL(r) UM_REG(r, EAX)
 
 #define UM_SYSCALL_ARG1(r) UM_REG(r, EBX)
 #define UM_SYSCALL_ARG2(r) UM_REG(r, ECX)
@@ -50,6 +51,8 @@ struct sys_pt_regs {
 #define UM_SET_SYSCALL_RETURN(r, result) UM_REG(r, EAX) = (result)
 
 #define UM_FIX_EXEC_STACK(sp) do ; while(0)
+
+#define UM_RESTART_SYSCALL(regs) (UM_IP(regs) -= 2)
 
 #define UM_HAVE_GETREGS
 #define UM_HAVE_GETFPREGS

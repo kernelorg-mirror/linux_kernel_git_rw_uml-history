@@ -32,6 +32,7 @@
 #include "chan_user.h"
 #include "irq_user.h"
 #include "frame.h"
+#include "syscall_user.h"
 
 static void signal_segv(int sig)
 {
@@ -307,12 +308,8 @@ int signals(int (*init_proc)(void *), void *sp)
 					child_signal(pid, status);
 					continue;
 				}
-				else if(!do_syscall(task, pid))
-					tracing = 0;
-				else {
-					tracing = 0;
-					sig = 0;
-				}
+				tracing = 0;
+				if(do_syscall(task, pid)) sig = SIGUSR2;
 				break;
 			case SIGPROF:
 				if(tracing) sig = 0;
@@ -337,7 +334,8 @@ int signals(int (*init_proc)(void *), void *sp)
 
 			if(!tracing && (debugger_pid != -1) && (sig != 0) &&
 				(sig != SIGALRM) && (sig != SIGVTALRM) &&
-				(sig != SIGSEGV) && (sig != SIGTRAP)){
+				(sig != SIGSEGV) && (sig != SIGTRAP) &&
+				(sig != SIGUSR2)){
 				child_signal(pid, status);
 				continue;
 			}
@@ -434,27 +432,33 @@ static void (*handlers[])(int, void *, int) = {
 	[ SIGWINCH ] winch_handler,
 };
 
-void irq_handler(int sig, struct sigcontext sc)
+void irq_handler_common(int sig, struct sigcontext *sc)
 {
 	int user, save_errno = errno, save_timer = timer_on;
 
-	user = user_context(SC_SP(&sc));
+	user = user_context(SC_SP(sc));
 	unprotect_kernel_mem(0);
 	timer_on = 0;
 	if(user){
-		fill_in_regs(process_state(NULL), &sc);
+		set_thread_sc(sc);
+		fill_in_regs(process_state(NULL), sc);
 		timer_ready = 1;
 	}
 	change_sig(SIGUSR1, 1);
-	(*handlers[sig])(sig, &sc, user);
+	(*handlers[sig])(sig, sc, user);
 	if(user) interrupt_end();
 	block_signals();
 	change_sig(SIGUSR1, 0);
-	if(user) set_user_mode(NULL, 0);
+	if(user) set_user_mode(NULL, 1, 0);
 	errno = save_errno;
 	if(user) timer_ready = 0;
 	timer_on = save_timer;
 	if(user) protect_kernel_mem(0);
+}
+
+void irq_handler(int sig, struct sigcontext sc)
+{
+	irq_handler_common(sig, &sc);
 }
 
 void sig_handler(int sig, struct sigcontext sc)
@@ -465,6 +469,7 @@ void sig_handler(int sig, struct sigcontext sc)
 	unprotect_kernel_mem(0);
 	timer_on = 0;
 	if(user){
+		set_thread_sc(&sc);
 		fill_in_regs(process_state(NULL), &sc);
 		timer_ready = 1;
 	}
@@ -474,7 +479,7 @@ void sig_handler(int sig, struct sigcontext sc)
 	if(user) interrupt_end();
 	block_signals();
 	change_sig(SIGUSR1, 0);
-	if(user) set_user_mode(NULL, 0);
+	if(user) set_user_mode(NULL, 1, 0);
 	errno = save_errno;
 	if(user) timer_ready = 0;
 	timer_on = save_timer;
@@ -492,10 +497,8 @@ void alarm_handler(int sig, struct sigcontext sc)
 	user = user_context(SC_SP(&sc));
 	if(!user && !timer_ready) return;
 	if(!timer_on) return;
-	if(user) unprotect_kernel_mem(0);
-	irq_handler(sig, sc);
+	irq_handler_common(sig, &sc);
 	timer_ready = 1;
-	if(user) protect_kernel_mem(0);
 }
 
 void do_longjmp(void *p)

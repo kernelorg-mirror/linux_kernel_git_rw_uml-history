@@ -26,8 +26,10 @@
 #include "kern_util.h"
 #include "user.h"
 #include "signal_kern.h"
-#include "sysdep/ptrace.h"
+#include "signal_user.h"
 #include "frame.h"
+#include "sigcontext.h"
+#include "sysdep/ptrace.h"
 
 /* XXX Bogus */
 #define ERESTARTSYS	512
@@ -44,18 +46,16 @@ struct {
 
 int syscall_index = 0;
 
-extern int timer_ready;
-extern int signal_frame_size;
+extern int timer_ready, timer_on;
 
-void syscall_handler(int unused)
+void syscall_handler(int sig, struct sigcontext sc)
 {
 	struct sys_pt_regs *regs;
 	long result;
-	int index, syscall, again;
+	int index, syscall;
 
 	unprotect_kernel_mem(1);
 	timer_ready = 1;
-	syscall_trace();
 	lock_syscall();
 	if(syscall_index == 1024) syscall_index = 0;
 	index = syscall_index;
@@ -63,60 +63,41 @@ void syscall_handler(int unused)
 	unlock_syscall();
 	regs = process_state(NULL);
 	syscall = UM_SYSCALL_NR(regs);
-	syscall_record[index].syscall = UM_SYSCALL_NR(regs);
+	set_thread_sc(&sc);
+	fill_in_regs(regs, &sc);
+	UM_ORIG_SYSCALL(regs) = -ENOSYS;
+	syscall_record[index].syscall = syscall;
 	syscall_record[index].pid = current_pid();
 	syscall_record[index].result = 0xdeadbeef;
 	gettimeofday(&syscall_record[index].start, NULL);
+	syscall_trace();
 	result = execute_syscall(*regs);
-	again = 0;
+	save_res(result, syscall, index);
 	if((result == -ERESTARTNOHAND) || (result == -ERESTARTSYS) || 
 	   (result == -ERESTARTNOINTR))
-		do_signal(&result, &again);
+		do_signal(&result);
 	UM_SET_SYSCALL_RETURN(regs, result);
-	set_repeat_syscall(NULL, again);
 	syscall_trace();
 	syscall_record[index].result = result;
 	gettimeofday(&syscall_record[index].end, NULL);
 	ret_from_sys_call();
 
-	/* XXX 
-	 * This is a race, set_user_mode has to be called with signals off
-	 */
+	block_signals();
+	change_sig(SIGUSR1, 0);
+
 	timer_ready = 0;
-	set_user_mode(NULL, 1);
-}
-
-static void setup_syscall(void *task, int pid, struct sys_pt_regs *regs)
-{
-	void *sp;
-	unsigned long save_ip, save_sp;
-
-	sp = syscall_sp(task);
-	memcpy(sp, signal_frame_sc.data, signal_frame_sc.len);
-	save_sp = UM_SP(regs);
-	UM_SP(regs) = (unsigned long) sp;
-	save_ip = UM_IP(regs);
-	UM_IP(regs) = (unsigned long) syscall_handler;
-	if(ptrace_setregs(pid, regs) < 0)
-		tracer_panic("Couldn't set system call state");	
-	UM_SP(regs) = save_sp;
-	UM_IP(regs) = save_ip;
+	set_user_mode(NULL, 1, 1);
+	timer_on = 1;
 }
 
 int exit_kernel(int pid, void *task)
 {
 	struct sys_pt_regs *regs;
-	int again;
 
-	again = get_repeat_syscall(task);
-	set_repeat_syscall(task, 0);
+	if(!get_restore_state(task)) return(1);
 	regs = process_state(task);
 	if(ptrace_setregs(pid, regs) < 0)
 		tracer_panic("Couldn't restore registers");
-	if(again){
-		setup_syscall(task, pid, regs);
-		return(0);
-	}
 	return(1);
 }
 
@@ -131,25 +112,18 @@ int do_syscall(void *task, int pid)
 	syscall = UM_SYSCALL_NR(&proc_regs);
 	if(syscall < 1) return(0);
 
-	if(((unsigned long *) UM_IP(&proc_regs) >= &_stext) && 
+	regs = process_state(task);
+	UM_SYSCALL_NR(regs) = syscall;
+
+	if((syscall != __NR_sigreturn) &&
+	   ((unsigned long *) UM_IP(&proc_regs) >= &_stext) && 
 	   ((unsigned long *) UM_IP(&proc_regs) <= &_etext))
 		tracer_panic("I'm tracing myself and I can't get out");
 
-	regs = process_state(task);
-	*regs = proc_regs;
-	set_tracing(task, 0);
-
-	setup_syscall(task, pid, regs);
-
 	if(ptrace(PTRACE_POKEUSER, pid, UM_SYSCALL_NR_OFFSET, 
-		  __NR_getpid) < 0){
-		printk("Failed to change syscall number to __NR_getpid\n");
-		if(errno == EIO)
-			printk("You probably didn't apply the ptrace patch "
-			       "to your hosting kernel\n");
-		else printk("errno = %d\n", errno);
-		tracer_panic("do_syscall : Couldn't force getpid");
-	}
+		  __NR_getpid) < 0)
+		tracer_panic("do_syscall : Nullifying syscall failed, "
+			     "errno = %d", errno);
 	return(1);
 }
 

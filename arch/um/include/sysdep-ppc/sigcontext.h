@@ -6,11 +6,6 @@
 #ifndef __SYS_SIGCONTEXT_PPC_H
 #define __SYS_SIGCONTEXT_PPC_H
 
-#define UM_ALLOCATE_SC(name) \
-	struct sys_pt_regs name##_regs; \
-	struct sigcontext name; \
-	name.regs = &name##_regs
-
 #define DSISR_WRITE 0x02000000
 
 #define SC_FAULT_ADDR(sc) ({ \

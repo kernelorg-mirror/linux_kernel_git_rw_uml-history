@@ -13,10 +13,12 @@
 #include <errno.h>
 #include <sys/ptrace.h>
 #include <sys/mman.h>
+#include <asm/page.h>
 #include <asm/ptrace.h>
 #include <asm/sigcontext.h>
 #include "sysdep/ptrace.h"
 #include "sysdep/frame.h"
+#include "sysdep/sigcontext.h"
 #include "frame.h"
 #include "kern_util.h"
 
@@ -194,23 +196,21 @@ void capture_signal_stack(void)
 	struct si_frame_raw raw_si;
 	void *stack, *sigstack;
 	unsigned long top, sig_top, base;
-	int stack_size;
 
-	stack_size = page_size();
-	stack = mmap(NULL, stack_size, PROT_READ | PROT_WRITE | PROT_EXEC,
+	stack = mmap(NULL, PAGE_SIZE, PROT_READ | PROT_WRITE | PROT_EXEC,
 		     MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-	sigstack = mmap(NULL, stack_size, PROT_READ | PROT_WRITE | PROT_EXEC,
+	sigstack = mmap(NULL, PAGE_SIZE, PROT_READ | PROT_WRITE | PROT_EXEC,
 			MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
 	if((stack == MAP_FAILED) || (sigstack == MAP_FAILED)){
 		printf("setup_stack : mmap failed - errno = %d\n", errno);
 		exit(1);
 	}
 
-	top = (unsigned long) stack + stack_size - sizeof(void *);
-	sig_top = (unsigned long) sigstack + stack_size;
+	top = (unsigned long) stack + PAGE_SIZE - sizeof(void *);
+	sig_top = (unsigned long) sigstack + PAGE_SIZE;
 
 	raw_sc.stack = sigstack;
-	raw_sc.size = stack_size;
+	raw_sc.size = PAGE_SIZE;
 	signal_frame_sc.len = capture_stack(sc_child, &raw_sc, (void *) top,
 					    sig_top, &signal_frame_sc.data);
 
@@ -226,7 +226,7 @@ void capture_signal_stack(void)
 	/* Repeat for the siginfo variant */
 
 	raw_si.stack = sigstack;
-	raw_si.size = stack_size;
+	raw_si.size = PAGE_SIZE;
 	signal_frame_si.len = capture_stack(si_child, &raw_si, (void *) top,
 					    sig_top, &signal_frame_si.data);
 	base = sig_top - signal_frame_si.len;
@@ -236,11 +236,19 @@ void capture_signal_stack(void)
 	signal_frame_si.sr_index = raw_si.sr - base;
 	signal_frame_si.sp_index = raw_si.sp - base;
 
-	if((munmap(stack, stack_size) < 0) || 
-	   (munmap(sigstack, stack_size) < 0)){
+	if((munmap(stack, PAGE_SIZE) < 0) || 
+	   (munmap(sigstack, PAGE_SIZE) < 0)){
 		printf("setup_stack : munmap failed - errno = %d\n", errno);
 		exit(1);
 	}
+}
+
+void set_sc_ip_sp(void *sc_ptr, unsigned long ip, unsigned long sp)
+{
+	struct sigcontext *sc = sc_ptr;
+
+	SC_IP(sc) = ip;
+	SC_SP(sc) = sp;
 }
 
 /*

@@ -24,11 +24,11 @@ extern void syscall_segv(int sig);
 extern int current_pid(void);
 extern void set_init_pid(int pid);
 extern unsigned long alloc_stack(void);
-extern int do_signal(unsigned long *error, int *again_out);
+extern int do_signal(unsigned long *error);
 extern int is_stack_fault(unsigned long sp);
 extern unsigned long segv(unsigned long address, unsigned long ip, 
 			  int is_write, int is_user);
-extern int set_user_mode(void *task, int protect_mem);
+extern int set_user_mode(void *task, int restore_state, int protect_mem);
 extern void syscall_ready(void);
 extern void set_tracing(void *t, int tracing);
 extern int is_tracing(void *task);
@@ -84,8 +84,6 @@ extern void not_implemented(void);
 extern void finish_fork_handler(int sig);
 extern int user_context(unsigned long sp);
 extern void timer_irq(int user_mode);
-extern void set_repeat_syscall(void *task, int again);
-extern int get_repeat_syscall(void *t);
 extern void unprotect_stack(unsigned long stack);
 extern void kern_start_exec(int new_pid);
 extern void do_exitcalls(void);
@@ -109,6 +107,10 @@ extern void lock_signalled_task(void *t);
 extern void IPI_handler(int cpu);
 extern int jail_setup(char *line, int *add);
 extern void *get_init_task(void);
+extern int copy_to_user_proc(void *to, void *from, int size);
+extern int copy_from_user_proc(void *to, void *from, int size);
+extern void set_thread_sc(void *sc);
+extern int get_restore_state(void *t);
 
 #endif
 

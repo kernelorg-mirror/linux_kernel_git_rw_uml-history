@@ -60,7 +60,6 @@ extern void stop_pid(int pid);
 extern void kill_pid(int pid);
 extern void usr1_pid(int pid);
 extern int __personality(int);
-extern int do_syscall(void *task, int pid);
 extern int wait_for_stop(int pid, int sig, int cont_type);
 extern void *add_signal_handler(int sig, void (*handler)(int));
 extern void signal_init(void);
@@ -80,7 +79,6 @@ extern void remap_data(void *segment_start, void *segment_end, int w);
 extern void set_cmdline(char *cmd);
 extern void input_cb(void (*proc)(void *), void *arg, int arg_len);
 extern void setup_input(void);
-extern int exit_kernel(int pid, void *task);
 extern int get_pty(void);
 extern void save_signal_state(int *sig_ptr);
 extern void *um_kmalloc(int size);
@@ -110,6 +108,7 @@ extern int detach(int pid, int sig);
 extern int attach(int pid);
 extern void kill_child_dead(int pid);
 extern int cont(int pid);
+extern void check_ptrace(void);
 
 #endif
 

@@ -21,6 +21,8 @@
 #include "kern.h"
 #include "frame_kern.h"
 #include "frame.h"
+#include "sigcontext.h"
+#include "sysdep/sigcontext.h"
 
 EXPORT_SYMBOL(block_signals);
 EXPORT_SYMBOL(unblock_signals);
@@ -57,7 +59,7 @@ static void force_segv(int sig)
  */	
 static int handle_signal(unsigned long signr, struct k_sigaction *ka, 
 			 siginfo_t *info, sigset_t *oldset, 
-			 unsigned long *error, int *again_out)
+			 unsigned long *error)
 {
 	struct signal_context *context;
         __sighandler_t handler;
@@ -66,7 +68,6 @@ static int handle_signal(unsigned long signr, struct k_sigaction *ka,
 	sigset_t save;
 	int err;
 
-	if(again_out) *again_out = 0;
         if((error != NULL) && (*error != 0)){
 		switch (*error) {
 		case -ERESTARTNOHAND:
@@ -80,7 +81,7 @@ static int handle_signal(unsigned long signr, struct k_sigaction *ka,
 			}
 			/* fallthrough */
 		case -ERESTARTNOINTR:
-			if(again_out) *again_out = 1;
+			UM_RESTART_SYSCALL(&current->thread.process_regs);
 			break;
 		}
 	}
@@ -108,16 +109,26 @@ static int handle_signal(unsigned long signr, struct k_sigaction *ka,
 	context = (struct signal_context *) sp;
 	if(error != NULL) 
 		UM_SET_SYSCALL_RETURN(&current->thread.process_regs, *error);
+	if((error != NULL) && 
+	   ((*error == -ERESTARTSYS) || (*error == -ERESTARTNOINTR)))
+		UM_ORIG_SYSCALL(&current->thread.process_regs) = 
+			UM_SYSCALL_NR(&current->thread.process_regs);
 
-	copy_to_user(&context->regs, &current->thread.process_regs, 
-		     sizeof(current->thread.process_regs));
-	copy_to_user(&context->sigs, &save, sizeof(save));
-	copy_to_user(&context->repeat, &current->thread.repeat_syscall,
-		     sizeof(current->thread.repeat_syscall));
-	copy_to_user(&context->prev, &current->thread.signal_context,
-		     sizeof(current->thread.signal_context));
+	if(copy_to_user(&context->regs, &current->thread.process_regs, 
+			sizeof(current->thread.process_regs)) ||
+	   copy_to_user(&context->sigs, &save, sizeof(save)) ||
+	   copy_to_user(&context->prev, &current->thread.signal_context,
+			sizeof(current->thread.signal_context))){
+		force_segv(signr);
+		return(1);
+	}
+	if(ka->sa.sa_flags & SA_SIGINFO){
+		sp -= SC_STACK_SIZE;
+		if(copy_sc_to_user((void *) sp, current->thread.sc)) goto segv;
+		context->sc = (struct sigcontext *) sp;
+	}
+
 	current->thread.signal_context = context;
-
 	sp -= 4 * sizeof(void *);
 
 	if (ka->sa.sa_flags & SA_RESTORER) restorer = ka->sa.sa_restorer;
@@ -131,13 +142,14 @@ static int handle_signal(unsigned long signr, struct k_sigaction *ka,
 	else 
 		err = setup_signal_stack_sc(sp, signr, (unsigned long) handler,
 					    restorer,
-					    &current->thread.process_regs);
-	if(err){
-		force_segv(signr);
-		return(1);
-	}
+					    &current->thread.process_regs,
+					    current->thread.sc, &context->sc);
+	if(err) goto segv;
 
 	return(0);
+ segv:
+	force_segv(signr);
+	return(1);
 }
 
 /*
@@ -146,8 +158,7 @@ static int handle_signal(unsigned long signr, struct k_sigaction *ka,
  * mistake.
  */
 
-static int kern_do_signal(sigset_t *oldset, unsigned long *error, 
-			  int *again_out)
+static int kern_do_signal(sigset_t *oldset, unsigned long *error)
 {
 	siginfo_t info;
 	struct k_sigaction *ka;
@@ -156,7 +167,6 @@ static int kern_do_signal(sigset_t *oldset, unsigned long *error,
 	if (!oldset)
 		oldset = &current->blocked;
 
-	if(again_out) *again_out = 0;
 	for (;;) {
 		unsigned long signr;
 
@@ -254,16 +264,15 @@ static int kern_do_signal(sigset_t *oldset, unsigned long *error,
 		}
 
 		/* Whee!  Actually deliver the signal.  */
-		err = handle_signal(signr, ka, &info, oldset, error, 
-				    again_out);
+		err = handle_signal(signr, ka, &info, oldset, error);
 		if(!err) return(1);
 	}
 	return(0);
 }
 
-int do_signal(unsigned long *error, int *again_out)
+int do_signal(unsigned long *error)
 {
-	return(kern_do_signal(NULL, error, again_out));
+	return(kern_do_signal(NULL, error));
 }
 
 /*
@@ -290,7 +299,7 @@ int sys_sigsuspend(int history0, int history1, old_sigset_t mask)
 		 * called from ret_from_syscall
 		 */
 		UM_SYSCALL_RET(&current->thread.process_regs) = -EINTR;
-		if (kern_do_signal(&saveset, NULL, NULL))
+		if (kern_do_signal(&saveset, NULL))
 			return(-EINTR);
 	}
 }
@@ -317,7 +326,7 @@ int sys_rt_sigsuspend(sigset_t *unewset, size_t sigsetsize)
 		current->state = TASK_INTERRUPTIBLE;
 		schedule();
 		UM_SYSCALL_RET(&current->thread.process_regs) = -EINTR;
-		if (kern_do_signal(&saveset, NULL, NULL))
+		if (kern_do_signal(&saveset, NULL))
 			return(-EINTR);
 	}
 }
@@ -332,18 +341,10 @@ int sys_sigreturn(struct sys_pt_regs regs)
 	recalc_sigpending(current);
 	spin_unlock_irq(&current->sigmask_lock);
 	current->thread.process_regs = context->regs;
-	current->thread.repeat_syscall = context->repeat;
 	current->thread.signal_context = context->prev;
+	if(context->sc != NULL)
+		copy_sc_from_user(current->thread.sc, context->sc);
 	return(UM_SYSCALL_RET(&current->thread.process_regs));
-}
-
-void *signal_context(void *t, unsigned long *cr2_out, int *err_out)
-{
-	struct task_struct *task = t ? t : current;
-
-	if(cr2_out) *cr2_out = task->thread.cr2;
-	if(err_out) *err_out = task->thread.err;
-	return(&task->thread.signal_context->regs);
 }
 
 /*

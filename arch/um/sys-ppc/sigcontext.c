@@ -3,8 +3,8 @@
 #include "sysdep/ptrace.h"
 #include "user_util.h"
 
-void fill_in_sigcontext(void *scontext, struct sys_pt_regs *regs,
-                        unsigned long cr2, int err)
+void copy_sigcontext_to_user(void *scontext, struct sys_pt_regs *regs,
+			     unsigned long cr2, int err)
 {
         struct sigcontext_struct *sc = scontext;
 #if 0
@@ -29,6 +29,7 @@ void fill_in_sigcontext(void *scontext, struct sys_pt_regs *regs,
 	 * quite coming together quite right. */
 	memcpy(sc->regs, regs, sizeof(struct sys_pt_regs));
         /*(sc->regs) = *regs; */
+	return(0);
 }
 
 void fill_in_regs(struct sys_pt_regs *regs, void *sc_ptr)

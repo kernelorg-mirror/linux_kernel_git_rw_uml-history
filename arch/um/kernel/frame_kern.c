@@ -5,8 +5,10 @@
 
 #include "asm/ptrace.h"
 #include "asm/uaccess.h"
-#include "sysdep/ptrace.h"
 #include "frame.h"
+#include "frame_kern.h"
+#include "sigcontext.h"
+#include "sysdep/ptrace.h"
 
 int copy_siginfo_to_user(siginfo_t *to, siginfo_t *from)
 {
@@ -70,14 +72,17 @@ int setup_signal_stack_si(unsigned long stack_top, int sig,
 
 int setup_signal_stack_sc(unsigned long stack_top, int sig, 
 			  unsigned long handler, void (*restorer)(void), 
-			  struct sys_pt_regs *regs)
+			  struct sys_pt_regs *regs, void *sc, void *context_sc)
 {
 	unsigned long start = stack_top - signal_frame_sc.len;
-
+	void *user_sc = (void *) start + signal_frame_sc.sc_index;
+	
 	if(copy_to_user((void *) start, signal_frame_sc.data, 
 			signal_frame_sc.len) ||
-	   copy_to_user((void *) start + signal_frame_sc.sig_index, &sig, 
-				 sizeof(sig)))
+	   copy_to_user((void *) start + signal_frame_sc.sig_index, &sig,
+			sizeof(sig)) ||
+	   copy_sc_to_user(user_sc, sc) ||
+	   copy_to_user(context_sc, &user_sc, sizeof(user_sc)))
 		return(1);
 
 	if((restorer != 0) && 
@@ -87,6 +92,8 @@ int setup_signal_stack_sc(unsigned long stack_top, int sig,
 
 	UM_IP(regs) = handler;
 	UM_SP(regs) = start + signal_frame_sc.sp_index;
+
+	set_sc_ip_sp(sc, handler, start + signal_frame_sc.sp_index);
 	return(0);
 }
 

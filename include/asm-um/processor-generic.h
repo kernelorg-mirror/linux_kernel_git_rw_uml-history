@@ -32,17 +32,19 @@ struct thread_struct {
 	unsigned long kernel_stack;
 	struct signal_context *signal_context;
 	int nsyscalls;
+	void *sc;
 	struct sys_pt_regs process_regs;
 	unsigned long cr2;
 	int err;
-	int repeat_syscall;
 	void *fault_addr;
 	void *fault_catcher;
 	int vm_seq;
 	struct task_struct *prev_sched;
 	unsigned long temp_stack;
 	int switch_pipe[2];
-	unsigned long syscall_sp;
+	unsigned long saved_res;
+	int saved_syscall;
+	int saved_index;
 	struct {
 		int op;
 		union {
@@ -66,6 +68,9 @@ struct thread_struct {
 				void (*proc)(void *);
 				void *arg;
 			} cb;
+			struct {
+				int restore_state;
+			} trace_on;
 		} u;
 	} request;
 };
@@ -78,16 +83,15 @@ struct thread_struct {
 	kernel_stack:		0, \
 	signal_context:		NULL, \
 	nsyscalls:		0, \
+	sc:			NULL, \
         process_regs:   	EMPTY_REGS, \
 	cr2:			0, \
 	err:			0, \
-	repeat_syscall:		0, \
 	fault_addr:		NULL, \
 	vm_seq:			0, \
 	prev_sched:		NULL, \
 	temp_stack:		0, \
 	switch_pipe:		{ -1, -1 }, \
-	syscall_sp:		-1, \
 	request:		{ 0 } \
 }
 

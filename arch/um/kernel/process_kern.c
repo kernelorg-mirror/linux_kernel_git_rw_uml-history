@@ -85,13 +85,14 @@ void set_init_pid(int pid)
 		panic("Can't create switch pipe for init_task");
 }
 
-int set_user_mode(void *t, int protect_mem)
+int set_user_mode(void *t, int restore_state, int protect_mem)
 {
 	struct task_struct *task;
 
 	task = t ? t : current;
 	if(task->thread.tracing) return(1);
 	task->thread.request.op = OP_TRACE_ON;
+	task->thread.request.u.trace_on.restore_state = restore_state;
 	if(protect_mem) protect_kernel_mem(1);
 	usr1_pid(getpid());
 	return(0);
@@ -265,7 +266,7 @@ void *_switch_to(void *prev, void *next)
 void ret_from_sys_call(void)
 {
 	if(current->need_resched) schedule();
-	if(current->sigpending != 0) do_signal(NULL, NULL);
+	if(current->sigpending != 0) do_signal(NULL);
 }
 
 void release_thread(struct task_struct *task)
@@ -313,8 +314,6 @@ int copy_thread(int nr, unsigned long clone_flags, unsigned long sp,
 	p->thread = (struct thread_struct) INIT_THREAD;
 	p->thread.kernel_stack = (unsigned long) p + 2 * PAGE_SIZE;
 	p->thread.process_regs = current->thread.process_regs;
-	p->thread.syscall_sp = p->thread.kernel_stack + 2 * PAGE_SIZE - 
-		signal_frame_sc.len;
 	if(pipe(p->thread.switch_pipe) < 0)
 		panic("copy_thread : pipe failed");
 	if(current->thread.forking){
@@ -512,7 +511,7 @@ void finish_fork_handler(int sig)
 	free_page(current->thread.temp_stack);
 	change_sig(SIGUSR1, 1);
 	unblock_signals();
-	set_user_mode(current, 1);
+	set_user_mode(current, 1, 1);
 }
 
 void *process_state(void *t)
@@ -520,27 +519,6 @@ void *process_state(void *t)
 	struct task_struct *task = t ? t : current;
 
 	return(&task->thread.process_regs);
-}
-
-void *syscall_sp(void *t)
-{
-	struct task_struct *task = t;
-
-	return((void *) task->thread.syscall_sp);
-}
-
-int get_repeat_syscall(void *t)
-{
-	struct task_struct *task = t;
-
-	return(task->thread.repeat_syscall);
-}
-
-void set_repeat_syscall(void *t, int again)
-{
-	struct task_struct *task = t ? t : current;
-
-	task->thread.repeat_syscall = again;
 }
 
 void dump_thread(struct pt_regs *regs, struct user *u)
@@ -562,7 +540,7 @@ extern int signal_frame_size;
 void interrupt_end(void)
 {
 	if(current->need_resched) schedule();
-	do_signal(NULL, NULL);
+	do_signal(NULL);
 }
 
 void *um_kmalloc(int size)
@@ -736,6 +714,35 @@ void protect_kernel_mem(int delay_signals)
 void *get_init_task(void)
 {
 	return(&init_task_union.task);
+}
+
+int copy_to_user_proc(void *to, void *from, int size)
+{
+	return(copy_to_user(to, from, size));
+}
+
+int copy_from_user_proc(void *to, void *from, int size)
+{
+	return(copy_from_user(to, from, size));
+}
+
+void set_thread_sc(void *sc)
+{
+	current->thread.sc = sc;
+}
+
+int get_restore_state(void *t)
+{
+	struct task_struct *task = t;
+
+	return(task->thread.request.u.trace_on.restore_state);
+}
+
+void save_res(int res, int syscall, int index)
+{
+	current->thread.saved_res = res;
+	current->thread.saved_syscall = syscall;
+	current->thread.saved_index = index;
 }
 
 /*

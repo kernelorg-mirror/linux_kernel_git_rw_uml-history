@@ -60,27 +60,6 @@ int change_sig(int signal, int on)
 	return(sigismember(&old, signal));
 }
 
-void signal_handler(void *task, unsigned long h, int sig, void *pinfo)
-{
-	void (*handler)(int, struct sigcontext);
-	void (*info_handler)(int, void *);
-	void *regs;
-	unsigned long cr2;
-	int err;
-	UM_ALLOCATE_SC(sc);
-
-	regs = signal_context(task, &cr2, &err);
-	if(pinfo == NULL){
-		fill_in_sigcontext(&sc, regs, cr2, err);
-		handler = (void (*)(int, struct sigcontext)) h;
-		(*handler)(sig, sc);
-	}
-	else {
-		info_handler = (void (*)(int, void *)) h;
-		(*info_handler)(sig, pinfo);
-	}
-}
-
 static void change_signals(int type)
 {
 	sigset_t mask;

@@ -32,6 +32,7 @@ struct si_frame {
 extern struct si_frame signal_frame_si;
 
 extern void capture_signal_stack(void);
+extern void set_sc_ip_sp(void *sc_ptr, unsigned long ip, unsigned long sp);
 
 #endif
 
