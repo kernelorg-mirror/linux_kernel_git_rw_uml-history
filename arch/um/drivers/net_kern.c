@@ -13,7 +13,6 @@
 #include "linux/spinlock.h"
 #include "linux/module.h"
 #include "linux/init.h"
-#include "linux/autoconf.h"
 #include "linux/etherdevice.h"
 #include "linux/list.h"
 #include "linux/inetdevice.h"
@@ -58,22 +57,30 @@ static int eth_setup(char *str)
 	}
 	str++;
 #ifdef CONFIG_NET_ETHERTAP
-	if(!strncmp(str, "ethertap", strlen("ethertap")))
+	if(!strncmp(str, "ethertap", strlen("ethertap"))){
 		ethertap_setup(&str[strlen("ethertap")], &devices[n]);
+		return(1);
+	}
 #endif
 #ifdef CONFIG_NET_DAEMON
-	if(!strncmp(str, "daemon", strlen("daemon")))
+	if(!strncmp(str, "daemon", strlen("daemon"))){
 		daemon_setup(&str[strlen("daemon")], &devices[n]);
+		return(1);
+	}
 #endif
 #ifdef CONFIG_NET_SLIP
-	if(!strncmp(str, "slip", strlen("slip")))
+	if(!strncmp(str, "slip", strlen("slip"))){
 		slip_setup(&str[strlen("slip")], &devices[n]);
+		return(1);
+	}
 #endif
 #ifdef CONFIG_NET_MCAST
-	if(!strncmp(str, "mcast", strlen("mcast")))
+	if(!strncmp(str, "mcast", strlen("mcast"))){
 		mcast_setup(&str[strlen("mcast")], &devices[n]);
+		return(1);
+	}
 #endif
-
+	printk(KERN_ERR "Unknown transport in eth_setup : %s\n", str);
 	return(1);
 }
 
