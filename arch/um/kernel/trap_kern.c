@@ -64,6 +64,8 @@ unsigned long segv(unsigned long address, unsigned long ip, int is_write,
 		return(0);
 	}
 	page = address & PAGE_MASK;
+	if(page == (unsigned long) current + PAGE_SIZE)
+		panic("Kernel stack overflow");
 	pgd = pgd_offset(mm, page);
 	pmd = pmd_offset(pgd, page);
 	if(current->thread.starting_exec && pmd_present(*pmd) && 
