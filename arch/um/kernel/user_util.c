@@ -413,6 +413,29 @@ void close_fd(int fd)
 	close(fd);
 }
 
+#define UMID_LEN 64
+char umid[UMID_LEN] = { 0 };
+
+void create_pid_file(char *name)
+{
+	static int umid_inited = 0;
+
+	if(umid_inited){
+		printk("Unique machine name can't be set twice\n");
+		return;
+	}
+	if(strlen(name) > UMID_LEN - 1)
+		printk("Unique machine name is being truncated to %s "
+		       "characters\n", UMID_LEN);
+	strncpy(umid, name, UMID_LEN - 1);
+	umid[UMID_LEN - 1] = '\0';
+}
+
+char *get_umid(void)
+{
+	return(umid);
+}
+
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.
  * Emacs will notice this stuff at the end of the file and automatically

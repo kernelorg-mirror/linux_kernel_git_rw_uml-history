@@ -156,6 +156,9 @@ int linux_main(int argc, char **argv)
 		else if(!strncmp(argv[i], "gdb=", strlen("gdb=")))
 			gdb_init = &argv[i][strlen("gdb=")];
 #endif
+		else if(!strncmp(argv[i], "umid=", strlen("umid="))){
+			create_pid_file(&argv[i][strlen("umid=")]);
+		}
 		else if(!strcmp(argv[i], "--version")){
 			printf("%s\n", system_utsname.release);
 			exit(0);
