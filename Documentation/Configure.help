@@ -10423,6 +10423,12 @@ CONFIG_PROMPT_FS
   kernel: saying N will just cause this configure script to skip all
   the questions about filesystems except devfs. If unsure, say N.
 
+Enable ptrace proxy
+CONFIG_PT_PROXY
+  This option enables a debugging interface which allows gdb to debug
+  the kernel with needing to actually attach to kernel threads.
+  If you want to do kernel debugging, say Y here; otherwise say N.
+
 Microtek USB scanner support
 CONFIG_USB_MICROTEK
   Say Y here if you want support for the Microtek X6USB and possibly
