@@ -25,7 +25,7 @@ ifneq ($(MAKEFILE-y),)
   include $(addprefix $(ARCH_DIR)/,$(MAKEFILE-y))
 endif
 
-EXTRAVERSION := $(EXTRAVERSION)-2um
+EXTRAVERSION := $(EXTRAVERSION)-1um
 
 include/linux/version.h: arch/$(ARCH)/Makefile
 
@@ -95,9 +95,9 @@ $(LD_SCRIPT-y): $(LD_SCRIPT-y).in
 		-DELF_FORMAT=$(ELF_FORMAT) $(M4_MODE_TT) \
 		-DKERNEL_STACK_SIZE=$$(( 4096 * $$pages )) $< > $@
 
-SYMLINK_HEADERS = include/asm-um/archparam.h include/asm-um/system.h \
-	include/asm-um/sigcontext.h include/asm-um/processor.h \
-	include/asm-um/ptrace.h include/asm-um/arch-signal.h
+SYMLINK_HEADERS = archparam.h system.h sigcontext.h processor.h ptrace.h \
+	arch-signal.h
+SYMLINK_HEADERS := $(foreach header,$(SYMLINK_HEADERS),include/asm-um/$(header))
 
 ARCH_SYMLINKS = include/asm-um/arch arch/um/include/sysdep arch/um/os \
 	$(SYMLINK_HEADERS) $(ARCH_DIR)/include/uml-config.h
