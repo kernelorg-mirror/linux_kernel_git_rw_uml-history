@@ -70,7 +70,7 @@ static int uml_net_rx(struct net_device *dev)
 	pkt_len = (*lp->read)(lp->fd, skb->mac.raw, dev->mtu, &lp->user);
 
 	if(lp->adjust_input_skb){
-		skb = (*lp->adjust_input_skb)(skb);
+		skb = (*lp->adjust_input_skb)(skb, &pkt_len);
 		if(skb == NULL) return(0);
 	}
 	

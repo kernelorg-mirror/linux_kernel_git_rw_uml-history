@@ -16,7 +16,7 @@ struct uml_net_private {
 	void (*close)(int, void *);
 	int (*read)(int, void *, int, void *);
 	int (*write)(int, void *, int, void *);
-	struct sk_buff *(*adjust_input_skb)(struct sk_buff *);
+	struct sk_buff *(*adjust_input_skb)(struct sk_buff *, int *);
 	struct sk_buff *(*adjust_output_skb)(struct sk_buff *);
 	int (*set_mtu)(int mtu, void *);
 	int user[1];
@@ -26,7 +26,7 @@ struct net_kern_info {
 	struct net_device *(*init)(int);
 	unsigned short (*protocol)(struct sk_buff *);
 	int (*set_mac)(struct sockaddr *hwaddr, void *);
-	struct sk_buff *(*adjust_input_skb)(struct sk_buff *);
+	struct sk_buff *(*adjust_input_skb)(struct sk_buff *, int *);
 	struct sk_buff *(*adjust_output_skb)(struct sk_buff *);
 };
 

@@ -74,9 +74,10 @@ struct sk_buff *etap_adjust_skb_out(struct sk_buff *skb)
 	return(skb);
 }
 
-struct sk_buff *etap_adjust_skb_in(struct sk_buff *skb)
+struct sk_buff *etap_adjust_skb_in(struct sk_buff *skb, int *len)
 {
 	skb_pull(skb, 2);
+	*len -= 2;
 	return(skb);
 }
 
