@@ -25,7 +25,7 @@ int main(int argc, char **argv)
 	PRINT_REG("SS", SS);
 	PRINT_REG("DS", DS);
 	PRINT_REG("FS", FS);
-	PRINT_REG("ES", FS);
+	PRINT_REG("ES", ES);
 	PRINT_REG("GS", GS);
 	printf("\n");
 	printf("#endif\n");
