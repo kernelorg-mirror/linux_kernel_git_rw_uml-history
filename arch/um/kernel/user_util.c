@@ -414,66 +414,6 @@ void raw(int fd)
 		printk("tcsetattr failed, errno = %d\n", errno);
 }
 
-void __wrap___strtold_internal(void)
-{
-	panic("__wrap___strtold_internal");
-}
-
-void __wrap___mktime_internal(void)
-{
-	panic("__wrap___mktime_internal");
-}
-
-void __wrap__IO_vfprintf(void)
-{
-	panic("__wrap__IO_vfprintf");
-}
-
-void __wrap___printf_fp(void)
-{
-	panic("__wrap___printf_fp");
-}
-
-void __wrap___printf_fphex(void)
-{
-	panic("__wrap___printf_fphex");
-}
-#ifdef notdef
-void __wrap__IO_vfscanf(void)
-{
-	panic("__wrap__IO_vfscanf");
-}
-#endif
-void __wrap_isinfl(void)
-{
-	panic("__wrap_isinfl");
-}
-
-void __wrap___isnanl(void)
-{
-	panic("__wrap___isnanl");
-}
-
-void __wrap___strtof_internal(void)
-{
-	panic("__wrap___strtof_internal");
-}
-
-void __wrap___strtod_internal(void)
-{
-	panic("__wrap___strtod_internal");
-}
-
-void __wrap___mpn_extract_long_double(void)
-{
-	panic("__wrap___mpn_extract_long_double");
-}
-
-void __wrap___mpn_construct_double(void)
-{
-	panic("__wrap___mpn_construct_double");
-}
-
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.
  * Emacs will notice this stuff at the end of the file and automatically
