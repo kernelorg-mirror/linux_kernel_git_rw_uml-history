@@ -99,8 +99,7 @@ static int etap_write(int fd, struct sk_buff **skb, struct uml_net_private *lp)
 		*skb = skb2;
 	}
 	skb_push(*skb, 2);
-	return(etap_user_write(fd, (*skb)->data, (*skb)->len, 
-			       (struct ethertap_data *) &lp->user));
+	return(net_send(fd, (*skb)->data, (*skb)->len));
 }
 
 struct net_kern_info ethertap_kern_info = {

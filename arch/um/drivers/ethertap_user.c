@@ -43,15 +43,18 @@ struct etap_open_data {
 struct addr_change {
 	enum { ADD_ADDR, DEL_ADDR } what;
 	unsigned char addr[4];
+	unsigned char netmask[4];
 };
 
-static void etap_change(int op, unsigned char *addr, int fd)
+static void etap_change(int op, unsigned char *addr, unsigned char *netmask,
+			int fd)
 {
 	struct addr_change change;
 	char *output;
 
 	change.what = op;
 	memcpy(change.addr, addr, sizeof(change.addr));
+	memcpy(change.netmask, netmask, sizeof(change.netmask));
 	if(write(fd, &change, sizeof(change)) != sizeof(change))
 		printk("etap_change - request failed, errno = %d\n",
 		       errno);
@@ -61,13 +64,13 @@ static void etap_change(int op, unsigned char *addr, int fd)
 static void etap_open_addr(unsigned char *addr, unsigned char *netmask,
 			   void *arg)
 {
-	etap_change(ADD_ADDR, addr, *((int *) arg));
+	etap_change(ADD_ADDR, addr, netmask, *((int *) arg));
 }
 
 static void etap_close_addr(unsigned char *addr, unsigned char *netmask,
 			    void *arg)
 {
-	etap_change(DEL_ADDR, addr, *((int *) arg));
+	etap_change(DEL_ADDR, addr, netmask, *((int *) arg));
 }
 
 static void etap_tramp(void *arg)
@@ -176,35 +179,27 @@ static void etap_close(int fd, void *data)
 	pri->control_fd = -1;
 }
 
-int etap_user_write(int fd, void *buf, int len, struct ethertap_data *pri)
-{
-	int n;
-
-	while(((n = send(fd, buf, len, 0)) < 0) && (errno == EINTR)) ;
-	if(errno == EAGAIN) n = 0;
-	if(n < 0) return(-errno);
-	return(n);
-}
-
 static int etap_set_mtu(int mtu, void *data)
 {
 	return(mtu);
 }
 
-static void etap_add_addr(unsigned char *addr, void *data)
+static void etap_add_addr(unsigned char *addr, unsigned char *netmask,
+			  void *data)
 {
 	struct ethertap_data *pri = data;
 
 	if(pri->control_fd == -1) return;
-	etap_open_addr(addr, NULL, &pri->control_fd);
+	etap_open_addr(addr, netmask, &pri->control_fd);
 }
 
-static void etap_del_addr(unsigned char *addr, void *data)
+static void etap_del_addr(unsigned char *addr, unsigned char *netmask, 
+			  void *data)
 {
 	struct ethertap_data *pri = data;
 
 	if(pri->control_fd == -1) return;
-	etap_close_addr(addr, NULL, &pri->control_fd);
+	etap_close_addr(addr, netmask, &pri->control_fd);
 }
 
 struct net_user_info ethertap_user_info = {

@@ -53,6 +53,7 @@ static int set_up_tty(int fd)
 }
 
 struct slip_tramp_data {
+	int fd;
 	char **args;
 	int err;
 	char *output;
@@ -72,6 +73,7 @@ void slip_tramp(void *arg)
 		return;
 	}
 	if((pid = fork()) == 0){
+		if(data->fd != -1) dup2(data->fd, 0);
 		dup2(fds[1], 1);
 		close(fds[0]);
 		execvp(argv[0], argv);
@@ -94,10 +96,9 @@ static int slip_open(void *data)
 	struct slip_data *pri = data;
 	struct slip_tramp_data slip_data;
 	char version_buf[sizeof("nnnnn\0")];
-	char fd_buf[sizeof("nnnnnn\0")], addr_buf[sizeof("nnn.nnn.nnn.nnn\0")];
 	char gate_buf[sizeof("nnn.nnn.nnn.nnn\0")];
-	char *argv[] = { "uml_net", version_buf, "slip", "up", fd_buf, 
-			 gate_buf, addr_buf, NULL };
+	char *argv[] = { "uml_net", version_buf, "slip", "up", gate_buf, 
+			 NULL };
 	int sfd, mfd, disc, sencap;
 
 	if((mfd = get_pty()) < 0){
@@ -114,8 +115,7 @@ static int slip_open(void *data)
 	pri->esc = 0;
 	if(pri->gate_addr != NULL){
 		sprintf(version_buf, "%d", UML_NET_VERSION);
-		sprintf(fd_buf, "%d", sfd);
-		dev_ip_addr(pri->dev, addr_buf, NULL);
+		slip_data.fd = sfd;
 		strcpy(gate_buf, pri->gate_addr);
 		slip_data.args = argv;
 		tracing_cb(slip_tramp, &slip_data);
@@ -128,6 +128,11 @@ static int slip_open(void *data)
 			       slip_data.err);
 			return(-slip_data.err);
 		}
+		if(ioctl(pri->slave, SIOCGIFNAME, pri->name) < 0){
+			printk("SIOCGIFNAME failed, errno = %d\n", errno);
+			return(-errno);
+		}
+		iter_addresses(pri->dev, open_addr, pri->name);
 	}
 	else {
 		disc = N_SLIP;
@@ -143,21 +148,22 @@ static int slip_open(void *data)
 			return(-errno);
 		}
 	}
-	return(mfd);	
+	return(mfd);
 }
 
 static void slip_close(int fd, void *data)
 {
 	struct slip_data *pri = data;
 	struct slip_tramp_data slip_data;
-	char fd_buf[sizeof("nnnnnn\0")], addr_buf[sizeof("nnn.nnn.nnn.nnn\0")];
 	char version_buf[sizeof("nnnnn\0")];
-	char *argv[] = { "uml_net", version_buf, "slip", "down", fd_buf, 
-			 addr_buf, NULL };
+	char *argv[] = { "uml_net", version_buf, "slip", "down", pri->name, 
+			 NULL };
+
+	if(pri->gate_addr != NULL)
+		iter_addresses(pri->dev, close_addr, pri->name);
 
 	sprintf(version_buf, "%d", UML_NET_VERSION);
-	sprintf(fd_buf, "%d", pri->slave);
-	dev_ip_addr(pri->dev, addr_buf, NULL);
+	slip_data.fd = -1;
 	slip_data.args = argv;
 	tracing_cb(slip_tramp, &slip_data);
 	if(slip_data.output != NULL){
@@ -168,6 +174,7 @@ static void slip_close(int fd, void *data)
 		printk("slip_tramp failed - errno = %d\n", slip_data.err);
 	close(fd);
 	close(pri->slave);
+	pri->slave = -1;
 }
 
 /* SLIP protocol characters. */
@@ -266,10 +273,9 @@ int slip_user_write(int fd, void *buf, int len, struct slip_data *pri)
 	int actual, n;
 
 	actual = slip_esc(buf, pri->buf, len);
-	while(((n = write(fd, pri->buf, actual)) < 0) && (errno == EINTR)) ;
-	if(n < 0) return(-errno);
-	else if(n == actual) return(len);
-	else return(len - 1);
+	n = net_write(fd, pri->buf, actual);
+	if(n < 0) return(n);
+	else return(len);
 }
 
 static int slip_set_mtu(int mtu, void *data)
@@ -277,13 +283,31 @@ static int slip_set_mtu(int mtu, void *data)
 	return(mtu);
 }
 
+static void slip_add_addr(unsigned char *addr, unsigned char *netmask,
+			  void *data)
+{
+	struct slip_data *pri = data;
+
+	if(pri->slave == -1) return;
+	open_addr(addr, netmask, pri->name);
+}
+
+static void slip_del_addr(unsigned char *addr, unsigned char *netmask,
+			    void *data)
+{
+	struct slip_data *pri = data;
+
+	if(pri->slave == -1) return;
+	close_addr(addr, netmask, pri->name);
+}
+
 struct net_user_info slip_user_info = {
 	init:		slip_user_init,
 	open:		slip_open,
 	close:	 	slip_close,
 	set_mtu:	slip_set_mtu,
-	add_address:	NULL,
-	delete_address: NULL,
+	add_address:	slip_add_addr,
+	delete_address: slip_del_addr,
 	max_packet:	BUF_SIZE
 };
 

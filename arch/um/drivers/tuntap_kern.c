@@ -84,8 +84,7 @@ static int tuntap_read(int fd, struct sk_buff **skb,
 static int tuntap_write(int fd, struct sk_buff **skb, 
 			struct uml_net_private *lp)
 {
-	return(tuntap_user_write(fd, (*skb)->data, (*skb)->len, 
-				 (struct tuntap_data *) &lp->user));
+	return(net_write(fd, (*skb)->data, (*skb)->len));
 }
 
 struct net_kern_info tuntap_kern_info = {

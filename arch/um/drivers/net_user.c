@@ -7,9 +7,12 @@
 #include <unistd.h>
 #include <stdio.h>
 #include <errno.h>
+#include <stdlib.h>
 #include <sys/socket.h>
+#include <sys/wait.h>
 #include "user.h"
 #include "user_util.h"
+#include "kern_util.h"
 #include "net_user.h"
 
 int tap_open_common(void *dev, int hw_setup, char *gate_addr)
@@ -105,6 +108,111 @@ int net_recvfrom(int fd, void *buf, int len)
 	}
 	else if(n == 0) return(-ENOTCONN);
 	return(n);
+}
+
+int net_write(int fd, void *buf, int len)
+{
+	int n;
+
+	while(((n = write(fd, buf, len)) < 0) && (errno == EINTR)) ;
+	if(n < 0){
+		if(errno == EAGAIN) return(0);
+		return(-errno);
+	}
+	else if(n == 0) return(-ENOTCONN);
+	return(n);	
+}
+
+int net_send(int fd, void *buf, int len)
+{
+	int n;
+
+	while(((n = send(fd, buf, len, 0)) < 0) && (errno == EINTR)) ;
+	if(n < 0){
+		if(errno == EAGAIN) return(0);
+		return(-errno);
+	}
+	else if(n == 0) return(-ENOTCONN);
+	return(n);	
+}
+
+int net_sendto(int fd, void *buf, int len, void *to, int sock_len)
+{
+	int n;
+
+	while(((n = sendto(fd, buf, len, 0, (struct sockaddr *) to,
+			   sock_len)) < 0) && (errno == EINTR)) ;
+	if(n < 0){
+		if(errno == EAGAIN) return(0);
+		return(-errno);
+	}
+	else if(n == 0) return(-ENOTCONN);
+	return(n);	
+}
+
+struct change_data {
+	char *dev;
+	char *what;
+	char *address;
+	char *netmask;
+	char *output;
+};
+
+static void change_tramp(void *arg)
+{
+	int pid, fds[2];
+	struct change_data *data = arg;
+	char version[sizeof("nnnnn\0")];
+	char *argv[] = { "uml_net", version, data->what, data->dev, 
+			 data->address, data->netmask, NULL };
+
+	sprintf(version, "%d", UML_NET_VERSION);
+	if(pipe(fds) < 0){
+		printk("change_tramp - pipe failed, errno = %d\n",
+		       errno);
+		return;
+	}
+	if((pid = fork()) == 0){
+		dup2(fds[1], 1);
+		close(fds[0]);
+		execvp(argv[0], argv);
+		printk("Exec of '%s' failed - errno = %d\n", argv[0], errno);
+		exit(1);		
+	}
+	close(fds[1]);
+	if(read_output(fds[0], &data->output)) data->output = NULL;
+	waitpid(pid, NULL, 0);
+}
+
+static void change(char *dev, char *what, unsigned char *addr,
+		   unsigned char *netmask)
+{
+	char addr_buf[sizeof("255.255.255.255\0")];
+	char netmask_buf[sizeof("255.255.255.255\0")];
+	struct change_data data;
+
+	data.dev = dev;
+	data.what = what;
+	sprintf(addr_buf, "%d.%d.%d.%d", addr[0], addr[1], addr[2], addr[3]);
+	sprintf(netmask_buf, "%d.%d.%d.%d", netmask[0], netmask[1], 
+		netmask[2], netmask[3]);
+	data.address = addr_buf;
+	data.netmask = netmask_buf;
+	tracing_cb(change_tramp, &data);
+	if(data.output != NULL){
+		printk("%s", data.output);
+		kfree(data.output);
+	}
+}
+
+void open_addr(unsigned char *addr, unsigned char *netmask, void *arg)
+{
+	change(arg, "add", addr, netmask);
+}
+
+void close_addr(unsigned char *addr, unsigned char *netmask, void *arg)
+{
+	change(arg, "del", addr, netmask);
 }
 
 /*

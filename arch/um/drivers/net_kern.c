@@ -484,10 +484,11 @@ static int uml_inetaddr_event(struct notifier_block *this, unsigned long event,
 {
 	struct in_ifaddr *ifa = ptr;
 	u32 addr = ifa->ifa_address;
+	u32 netmask = ifa->ifa_mask;
 	struct net_device *dev = ifa->ifa_dev->dev;
 	struct uml_net_private *lp;
-	void (*proc)(unsigned char *addr, void *);
-	unsigned char addr_buf[4];
+	void (*proc)(unsigned char *, unsigned char *, void *);
+	unsigned char addr_buf[4], netmask_buf[4];
 
 	if(dev->open != uml_net_open) return NOTIFY_DONE;
 
@@ -506,7 +507,11 @@ static int uml_inetaddr_event(struct notifier_block *this, unsigned long event,
 		addr_buf[1] = (addr >> 8) & 0xff;
 		addr_buf[2] = (addr >> 16) & 0xff;
 		addr_buf[3] = addr >> 24;
-		(*proc)(addr_buf, &lp->user);
+		netmask_buf[0] = netmask & 0xff;
+		netmask_buf[1] = (netmask >> 8) & 0xff;
+		netmask_buf[2] = (netmask >> 16) & 0xff;
+		netmask_buf[3] = netmask >> 24;
+		(*proc)(addr_buf, netmask_buf, &lp->user);
 	}
 	return NOTIFY_DONE;
 }
@@ -626,7 +631,7 @@ void iter_addresses(void *d, void (*cb)(unsigned char *, unsigned char *,
 		netmask[1] = (in->ifa_mask >> 8) & 0xff;
 		netmask[2] = (in->ifa_mask >> 16) & 0xff;
 		netmask[3] = in->ifa_mask >> 24;
-		(*cb)(address, NULL, arg);
+		(*cb)(address, netmask, arg);
 		in = in->ifa_next;
 	}
 }

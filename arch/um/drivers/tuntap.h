@@ -19,9 +19,6 @@ struct tuntap_data {
 
 extern struct net_user_info tuntap_user_info;
 
-extern int tuntap_user_write(int fd, void *buf, int len, 
-			     struct tuntap_data *pri);
-
 #endif
 
 /*

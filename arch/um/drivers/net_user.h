@@ -6,15 +6,15 @@
 #define ETH_HEADER_OTHER (14)
 #define ETH_MAX_PACKET (1500)
 
-#define UML_NET_VERSION (3)
+#define UML_NET_VERSION (4)
 
 struct net_user_info {
 	void (*init)(void *, void *);
 	int (*open)(void *);
 	void (*close)(int, void *);
 	int (*set_mtu)(int mtu, void *);
-	void (*add_address)(unsigned char *, void *);
-	void (*delete_address)(unsigned char *, void *);
+	void (*add_address)(unsigned char *, unsigned char *, void *);
+	void (*delete_address)(unsigned char *, unsigned char *, void *);
 	int max_packet;
 };
 
@@ -34,6 +34,12 @@ extern int read_output(int fd, char **output_out);
 
 extern int net_read(int fd, void *buf, int len);
 extern int net_recvfrom(int fd, void *buf, int len);
+extern int net_write(int fd, void *buf, int len);
+extern int net_send(int fd, void *buf, int len);
+extern int net_sendto(int fd, void *buf, int len, void *to, int sock_len);
+
+extern void open_addr(unsigned char *addr, unsigned char *netmask, void *arg);
+extern void close_addr(unsigned char *addr, unsigned char *netmask, void *arg);
 
 #endif
 

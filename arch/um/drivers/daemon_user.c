@@ -150,16 +150,9 @@ static void daemon_close(int fd, void *data)
 
 int daemon_user_write(int fd, void *buf, int len, struct daemon_data *pri)
 {
-	int n;
 	struct sockaddr_un *data_addr = pri->data_addr;
 
-	n = sendto(fd, buf, len, 0, (struct sockaddr *) data_addr, 
-		   sizeof(*data_addr));
-	if(n < 0){
-		if(errno == EAGAIN) return(0);
-		return(-errno);
-	}
-	return(n);
+	return(net_sendto(fd, buf, len, data_addr, sizeof(*data_addr)));
 }
 
 static int daemon_set_mtu(int mtu, void *data)

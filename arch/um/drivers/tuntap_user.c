@@ -8,15 +8,15 @@
 #include <stdlib.h>
 #include <unistd.h>
 #include <errno.h>
+#include <sys/wait.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <sys/uio.h>
-#include <sys/wait.h>
 #include <net/if.h>
 #include "net_user.h"
 #include "tuntap.h"
-#include "user.h"
 #include "kern_util.h"
+#include "user.h"
 
 #define MAX_PACKET ETH_MAX_PACKET
 
@@ -43,8 +43,8 @@ static void tuntap_open_tramp(void *arg)
 {
 	struct tuntap_open_data *data = arg;
 	char version_buf[sizeof("nnnnn\0")];
-	char *args[] = { "uml_net", version_buf, "tuntap", "up", "",
-			 data->gate, NULL };
+	char *args[] = { "uml_net", version_buf, "tuntap", "up", data->gate,
+			 NULL };
 	char buf[CMSG_SPACE(sizeof(data->data_fd))];
 	struct msghdr msg;
 	struct cmsghdr *cmsg;
@@ -102,85 +102,22 @@ static void tuntap_open_tramp(void *arg)
 	data->data_fd = ((int *) CMSG_DATA(cmsg))[0];
 }
 
-struct tuntap_change_data {
-	char *dev;
-	char *what;
-	char *address;
-	char *output;
-};
-
-static void tuntap_change_tramp(void *arg)
-{
-	int pid, fds[2];
-	struct tuntap_change_data *data = arg;
-	char version[sizeof("nnnnn\0")];
-	char *argv[] = { "uml_net", version, "tuntap", data->what, data->dev, 
-			 data->address, NULL };
-
-	sprintf(version, "%d", UML_NET_VERSION);
-	if(pipe(fds) < 0){
-		printk("tuntap_change_tramp - pipe failed, errno = %d\n",
-		       errno);
-		return;
-	}
-	if((pid = fork()) == 0){
-		dup2(fds[1], 1);
-		close(fds[0]);
-		execvp(argv[0], argv);
-		printk("Exec of '%s' failed - errno = %d\n", argv[0], errno);
-		exit(1);		
-	}
-	close(fds[1]);
-	if(read_output(fds[0], &data->output)) data->output = NULL;
-	waitpid(pid, NULL, 0);
-}
-
-static void tuntap_change(char *dev, char *what, unsigned char *addr)
-{
-	char addr_buf[sizeof("255.255.255.255\0")];
-	struct tuntap_change_data data;
-
-	data.dev = dev;
-	data.what = what;
-	sprintf(addr_buf, "%d.%d.%d.%d", addr[0], addr[1], addr[2], addr[3]);
-	data.address = addr_buf;
-	tracing_cb(tuntap_change_tramp, &data);
-	if(data.output != NULL){
-		printk("%s", data.output);
-		kfree(data.output);
-	}
-}
-
-static void tuntap_open_addr(unsigned char *addr, unsigned char *netmask, 
-			     void *arg)
-{
-	char *dev = arg;
-
-	tuntap_change(dev, "add", addr);
-}
-
-static void tuntap_close_addr(unsigned char *addr, unsigned char *netmask,
-			      void *arg)
-{
-	char *dev = arg;
-
-	tuntap_change(dev, "del", addr);
-}
-
-static void tuntap_add_addr(unsigned char *addr, void *data)
+static void tuntap_add_addr(unsigned char *addr, unsigned char *netmask,
+			    void *data)
 {
 	struct tuntap_data *pri = data;
 
 	if(pri->fd == -1) return;
-	tuntap_open_addr(addr, NULL, pri->dev_name);
+	open_addr(addr, netmask, pri->dev_name);
 }
 
-static void tuntap_del_addr(unsigned char *addr, void *data)
+static void tuntap_del_addr(unsigned char *addr, unsigned char *netmask,
+			    void *data)
 {
 	struct tuntap_data *pri = data;
 
 	if(pri->fd == -1) return;
-	tuntap_close_addr(addr, NULL, pri->dev_name);
+	close_addr(addr, netmask, pri->dev_name);
 }
 
 static int tuntap_open(void *data)
@@ -220,7 +157,7 @@ static int tuntap_open(void *data)
 	close(fds[0]);
 
 	pri->fd = tap_data.data_fd;
-	iter_addresses(pri->dev, tuntap_open_addr, pri->dev_name);
+	iter_addresses(pri->dev, open_addr, pri->dev_name);
 	return(tap_data.data_fd);	
 }
 
@@ -228,18 +165,8 @@ static void tuntap_close(int fd, void *data)
 {
 	struct tuntap_data *pri = data;
 
-	iter_addresses(pri->dev, tuntap_close_addr, pri->dev_name);
+	iter_addresses(pri->dev, close_addr, pri->dev_name);
 	close(fd);
-}
-
-int tuntap_user_write(int fd, void *buf, int len, struct tuntap_data *pri)
-{
-	int n;
-
-	while(((n = write(fd, buf, len)) < 0) && (errno == EINTR)) ;
-	if(errno == EAGAIN) n = 0;
-	if(n < 0) return(-errno);
-	return(n);
 }
 
 static int tuntap_set_mtu(int mtu, void *data)

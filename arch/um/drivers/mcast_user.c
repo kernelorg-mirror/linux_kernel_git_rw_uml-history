@@ -151,16 +151,9 @@ static void mcast_close(int fd, void *data)
 
 int mcast_user_write(int fd, void *buf, int len, struct mcast_data *pri)
 {
-	int n;
 	struct sockaddr_in *data_addr = pri->mcast_addr;
 
-	n = sendto(fd, buf, len, 0, (struct sockaddr *) data_addr, 
-		   sizeof(*data_addr));
-
-	if (n < 0) 
-		return(-errno);
-
-	return(n);
+	return(net_sendto(fd, buf, len, data_addr, sizeof(*data_addr)));
 }
 
 static int mcast_set_mtu(int mtu, void *data)
