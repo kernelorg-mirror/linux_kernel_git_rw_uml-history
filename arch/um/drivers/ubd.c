@@ -140,9 +140,22 @@ int intr_count = 0;
 
 extern int errno;
 
+static void ubd_finish(void)
+{
+	int nsect;
+
+	nsect = CURRENT->current_nr_sectors;
+	CURRENT->sector += nsect;
+	CURRENT->buffer += nsect << 9;
+	CURRENT->errors = 0;
+	CURRENT->nr_sectors -= nsect;
+	CURRENT->current_nr_sectors = 0;
+	end_request(1);
+}
+
 static void ubd_handler(void)
 {
-	char c, nsect;
+	char c;
 
 	DEVICE_INTR = NULL;
 	intr_count++;
@@ -151,13 +164,7 @@ static void ubd_handler(void)
 		       "errno = %d\n", getpid(), errno);
 		return;
 	}
-	nsect = CURRENT->current_nr_sectors;
-	CURRENT->sector += nsect;
-	CURRENT->buffer += nsect << 9;
-	CURRENT->errors = 0;
-	CURRENT->nr_sectors -= nsect;
-	CURRENT->current_nr_sectors = 0;
-	end_request(1);
+	ubd_finish();
 	reactivate_fd(thread_fds[0]);	
 	if (!QUEUE_EMPTY) do_ubd_request(NULL);
 }
@@ -215,8 +222,11 @@ int ubd_init(void)
 	}
 	stack = alloc_stack();
 	if(start_io_thread(stack + PAGE_SIZE - sizeof(void *), 
-			   thread_fds) != 0)
-		return(-1);
+			   thread_fds) != 0){
+		printk("ubd : Failed to start I/O thread - falling back to "
+		       "synchronous I/O\n");
+		return(0);
+	}
 	err = um_request_irq(UBD_IRQ, thread_fds[0], ubd_intr, SA_INTERRUPT, 
 			     "ubd", ubd_dev);
 	if(err != 0) printk("um_request_irq failed - errno = %d\n", -err);
@@ -262,7 +272,7 @@ static int ubd_release(struct inode * inode, struct file * file)
 	return(0);
 }
 
-static void do_ubd_request(request_queue_t * q)
+static void do_one_request(void)
 {
 	struct io_thread_req req;
 	int block, nsect, dev;
@@ -278,8 +288,26 @@ static void do_ubd_request(request_queue_t * q)
 	req.offset = block << 9;
 	req.length = nsect << 9;
 	req.buffer = CURRENT->buffer;
-	SET_INTR(ubd_handler);
-	write_ubd_fs(thread_fds[1], (char *) &req, sizeof(req));
+	if(thread_fds[0] == -1){
+		do_io(&req);
+		ubd_finish();
+	}
+	else {
+		SET_INTR(ubd_handler);
+		write_ubd_fs(thread_fds[1], (char *) &req, sizeof(req));
+	}
+}
+
+static void do_ubd_request(request_queue_t * q)
+{
+	if(thread_fds[0] == -1){
+		while(!QUEUE_EMPTY){
+			do_one_request();
+		}
+	}
+	else {
+		do_one_request();
+	}
 }
 
 static int ubd_ioctl(struct inode * inode, struct file * file,

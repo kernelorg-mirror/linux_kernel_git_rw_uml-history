@@ -12,6 +12,7 @@
 #include <sys/fcntl.h>
 #include "user_util.h"
 #include "user.h"
+#include "ubd_user.h"
 
 extern void panic(char *fmt, ...);
 
@@ -43,6 +44,30 @@ int write_ubd_fs(int fd, char *buffer, int len)
 	return(write(fd, buffer, len));
 }
 
+int do_io(struct io_thread_req *req)
+{
+	if(lseek(req->fd, req->offset, SEEK_SET) < 0){
+		printk("io_thread - lseek failed : errno = %d\n",
+		       errno);
+		return(-1);
+	}
+	if(req->read){
+		if(read(req->fd, req->buffer, req->length) != req->length){
+			printk("io_thread - read failed : "
+			       "errno = %d\n", errno);
+			return(-1);
+		}
+	}
+	else {
+		if(write(req->fd, req->buffer, req->length) != req->length){
+			printk("io_thread - write failed : "
+			       "errno = %d\n", errno);
+			return(-1);
+		}
+	}
+	return(0);
+}
+
 int kernel_fds[2] = { -1, -1 };
 
 int io_thread(void *arg)
@@ -59,21 +84,7 @@ int io_thread(void *arg)
 			printk("io_thread - short read : length = %d\n", n);
 			continue;
 		}
-		if(lseek(req.fd, req.offset, SEEK_SET) < 0){
-			printk("io_thread - lseek failed : errno = %d\n",
-			       errno);
-			continue;
-		}
-		if(req.read){
-			if(read(req.fd, req.buffer, req.length) != req.length)
-				printk("io_thread - read failed : "
-				       "errno = %d\n", errno);
-		}
-		else {
-			if(write(req.fd, req.buffer, req.length) != req.length)
-				printk("io_thread - write failed : "
-				       "errno = %d\n", errno);
-		}
+		do_io(&req);
 		if(write(kernel_fds[1], &c, sizeof(c)) != sizeof(c))
 			printk("io_thread - write failed, errno = %d\n",
 			       errno);

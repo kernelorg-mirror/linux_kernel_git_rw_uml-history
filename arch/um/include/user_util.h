@@ -44,14 +44,6 @@ struct cpu_task {
 	void *task;
 };
 
-struct io_thread_req {
-	int read;
-	int fd;
-	unsigned long offset;
-	unsigned long length;
-	char *buffer;
-};
-
 extern struct cpu_task cpu_tasks[];
 
 extern int physmem_fd;
