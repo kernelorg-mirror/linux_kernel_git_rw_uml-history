@@ -50,13 +50,14 @@ pte_t * __bad_pagetable(void)
 
 extern void start_kernel(void);
 
+extern int debug;
+
 static int start_kernel_proc(void *unused)
 {
 	int pid;
 
 	block_signals();
 	pid = getpid();
-	set_extern_pid(0, pid);
 	block_signals();
 #ifdef __SMP__
 	cpu_tasks[0].pid = pid;
@@ -65,6 +66,9 @@ static int start_kernel_proc(void *unused)
 #else
 	current_task = &init_task_union.task;
 #endif
+	if(debug){
+		kill(getpid(), SIGSTOP);
+	}
 	start_kernel();
 	return(0);
 }
@@ -156,6 +160,8 @@ int linux_main(int argc, char **argv)
 #endif
 		else if(!strncmp(argv[i], "debugtrace", strlen("debugtrace")))
 			debug_trace = 1;
+		else if(!strncmp(argv[i], "debug", strlen("debug")))
+			debug = 1;
 	}
 	if(have_root == 0) add_arg(saved_command_line, DEFAULT_COMMAND_LINE);
 
