@@ -39,9 +39,9 @@ void setup_signal_stack(void)
 	int size;
 
 	sigstack1 = mmap(NULL, page_size(), PROT_READ | PROT_WRITE | PROT_EXEC,
-			 MAP_SHARED | MAP_ANONYMOUS, -1, 0);
+			 MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
 	sigstack2 = mmap(NULL, page_size(), PROT_READ | PROT_WRITE | PROT_EXEC,
-			 MAP_SHARED | MAP_ANONYMOUS, -1, 0);
+			 MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
 	if((sigstack1 == MAP_FAILED) || (sigstack2 == MAP_FAILED)){
 		perror("setup_signal_stack : couldn't mmap stacks");
 		exit(1);		
