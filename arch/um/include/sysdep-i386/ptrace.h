@@ -20,7 +20,12 @@ struct uml_pt_regs {
 		void *tt;
 #endif
 #ifdef CONFIG_MODE_SKAS
-		unsigned long skas[HOST_FRAME_SIZE];
+		struct {
+			unsigned long regs[HOST_FRAME_SIZE];
+			unsigned long fault_addr;
+			unsigned long fault_type;
+			unsigned long trap_type;
+		} skas;
 #endif
 	} mode;
 };
@@ -32,40 +37,40 @@ struct uml_pt_regs {
 
 extern int mode_tt;
 
-#define UPT_IP(regs) \
-	CHOOSE_MODE(SC_IP((regs)->mode.tt), REGS_IP((regs)->mode.skas))
-#define UPT_SP(regs) \
-	CHOOSE_MODE(SC_SP((regs)->mode.tt), REGS_SP((regs)->mode.skas))
-#define UPT_EFLAGS(regs) \
-	CHOOSE_MODE(SC_EFLAGS((regs)->mode.tt), REGS_EFLAGS((regs)->mode.skas))
-#define UPT_EAX(regs) \
-	CHOOSE_MODE(SC_EAX((regs)->mode.tt), REGS_EAX((regs)->mode.skas))
-#define UPT_EBX(regs) \
-	CHOOSE_MODE(SC_EBX((regs)->mode.tt), REGS_EBX((regs)->mode.skas))
-#define UPT_ECX(regs) \
-	CHOOSE_MODE(SC_ECX((regs)->mode.tt), REGS_ECX((regs)->mode.skas))
-#define UPT_EDX(regs) \
-	CHOOSE_MODE(SC_EDX((regs)->mode.tt), REGS_EDX((regs)->mode.skas))
-#define UPT_ESI(regs) \
-	CHOOSE_MODE(SC_ESI((regs)->mode.tt), REGS_ESI((regs)->mode.skas))
-#define UPT_EDI(regs) \
-	CHOOSE_MODE(SC_EDI((regs)->mode.tt), REGS_EDI((regs)->mode.skas))
-#define UPT_EBP(regs) \
-	CHOOSE_MODE(SC_EBP((regs)->mode.tt), REGS_EBP((regs)->mode.skas))
-#define UPT_ORIG_EAX(regs) ((regs)->syscall)
-#define UPT_CS(regs) \
-	CHOOSE_MODE(SC_CS((regs)->mode.tt), REGS_CS((regs)->mode.skas))
-#define UPT_SS(regs) \
-	CHOOSE_MODE(SC_SS((regs)->mode.tt), REGS_SS((regs)->mode.skas))
-#define UPT_DS(regs) \
-	CHOOSE_MODE(SC_DS((regs)->mode.tt), REGS_DS((regs)->mode.skas))
-#define UPT_ES(regs) \
-	CHOOSE_MODE(SC_ES((regs)->mode.tt), REGS_ES((regs)->mode.skas))
-#define UPT_FS(regs) \
-	CHOOSE_MODE(SC_FS((regs)->mode.tt), REGS_FS((regs)->mode.skas))
-#define UPT_GS(regs) \
-	CHOOSE_MODE(SC_GS((regs)->mode.tt), REGS_GS((regs)->mode.skas))
-#define UPT_SC(regs) ((regs)->mode.tt)
+#define UPT_IP(r) \
+	CHOOSE_MODE(SC_IP((r)->mode.tt), REGS_IP((r)->mode.skas.regs))
+#define UPT_SP(r) \
+	CHOOSE_MODE(SC_SP((r)->mode.tt), REGS_SP((r)->mode.skas.regs))
+#define UPT_EFLAGS(r) \
+	CHOOSE_MODE(SC_EFLAGS((r)->mode.tt), REGS_EFLAGS((r)->mode.skas.regs))
+#define UPT_EAX(r) \
+	CHOOSE_MODE(SC_EAX((r)->mode.tt), REGS_EAX((r)->mode.skas.regs))
+#define UPT_EBX(r) \
+	CHOOSE_MODE(SC_EBX((r)->mode.tt), REGS_EBX((r)->mode.skas.regs))
+#define UPT_ECX(r) \
+	CHOOSE_MODE(SC_ECX((r)->mode.tt), REGS_ECX((r)->mode.skas.regs))
+#define UPT_EDX(r) \
+	CHOOSE_MODE(SC_EDX((r)->mode.tt), REGS_EDX((r)->mode.skas.regs))
+#define UPT_ESI(r) \
+	CHOOSE_MODE(SC_ESI((r)->mode.tt), REGS_ESI((r)->mode.skas.regs))
+#define UPT_EDI(r) \
+	CHOOSE_MODE(SC_EDI((r)->mode.tt), REGS_EDI((r)->mode.skas.regs))
+#define UPT_EBP(r) \
+	CHOOSE_MODE(SC_EBP((r)->mode.tt), REGS_EBP((r)->mode.skas.regs))
+#define UPT_ORIG_EAX(r) ((r)->syscall)
+#define UPT_CS(r) \
+	CHOOSE_MODE(SC_CS((r)->mode.tt), REGS_CS((r)->mode.skas.regs))
+#define UPT_SS(r) \
+	CHOOSE_MODE(SC_SS((r)->mode.tt), REGS_SS((r)->mode.skas.regs))
+#define UPT_DS(r) \
+	CHOOSE_MODE(SC_DS((r)->mode.tt), REGS_DS((r)->mode.skas.regs))
+#define UPT_ES(r) \
+	CHOOSE_MODE(SC_ES((r)->mode.tt), REGS_ES((r)->mode.skas.regs))
+#define UPT_FS(r) \
+	CHOOSE_MODE(SC_FS((r)->mode.tt), REGS_FS((r)->mode.skas.regs))
+#define UPT_GS(r) \
+	CHOOSE_MODE(SC_GS((r)->mode.tt), REGS_GS((r)->mode.skas.regs))
+#define UPT_SC(r) ((r)->mode.tt)
 
 #define UPT_REG(regs, reg) \
 	({	unsigned long val; \
@@ -121,14 +126,29 @@ extern int mode_tt;
 		} \
 	} while (0)
 
-#define UPT_SET_SYSCALL_RETURN(regs, res) \
-	CHOOSE_MODE(SC_SET_SYSCALL_RETURN((regs)->mode.tt, (res)), \
-                    REGS_SET_SYSCALL_RETURN((regs)->mode.skas, (res)))
+#define UPT_SET_SYSCALL_RETURN(r, res) \
+	CHOOSE_MODE(SC_SET_SYSCALL_RETURN((r)->mode.tt, (res)), \
+                    REGS_SET_SYSCALL_RETURN((r)->mode.skas.regs, (res)))
 
-#define UPT_RESTART_SYSCALL(regs) SC_RESTART_SYSCALL((regs)->mode.tt)
-#define UPT_ORIG_SYSCALL(regs) UPT_EAX(regs)
-#define UPT_SYSCALL_NR(regs) ((regs)->syscall)
-#define UPT_SYSCALL_RET(regs) UPT_EAX(regs)
+#define UPT_RESTART_SYSCALL(r) \
+	CHOOSE_MODE(SC_RESTART_SYSCALL((r)->mode.tt), \
+		    REGS_RESTART_SYSCALL((r)->mode.skas.regs))
+
+#define UPT_ORIG_SYSCALL(r) UPT_EAX(r)
+#define UPT_SYSCALL_NR(r) ((r)->syscall)
+#define UPT_SYSCALL_RET(r) UPT_EAX(r)
+
+#define UPT_SEGV_IS_FIXABLE(r) \
+	CHOOSE_MODE(SC_SEGV_IS_FIXABLE(r->mode.tt), \
+		    REGS_SEGV_IS_FIXABLE(&r->mode.skas))
+
+#define UPT_FAULT_ADDR(r) \
+	CHOOSE_MODE(SC_FAULT_ADDR(r->mode.tt), \
+		    REGS_FAULT_ADDR(&r->mode.skas))
+
+#define UPT_FAULT_WRITE(r) \
+	CHOOSE_MODE(SC_FAULT_WRITE(r->mode.tt), \
+		    REGS_FAULT_WRITE(&r->mode.skas))
 
 #endif
 
