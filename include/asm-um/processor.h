@@ -83,8 +83,7 @@ struct thread_struct {
 
 #define EMPTY_MM \
 { NULL, NULL, NULL, NULL, { 0 }, { 0 }, 0, { { 0 }, 0, { { } } }, { }, 0, \
- 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, \
-   NULL }
+ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, NULL }
 
 #define INIT_MMAP \
 { &init_mm, 0, 0, NULL, PAGE_SHARED, VM_READ | VM_WRITE | VM_EXEC, 1, NULL, \
