@@ -39,7 +39,11 @@ int generic_read(int fd, void *unused)
 
 int generic_write(int fd, const char *buf, int n, void *unused)
 {
-	return(write(fd, buf, n));
+	int count;
+
+	count = write(fd, buf, n);
+	if(count < 0) return(-errno);
+	return(count);
 }
 
 int generic_console_write(int fd, const char *buf, int n, void *state)
@@ -170,7 +174,8 @@ static void tracer_winch_handler(int sig)
 void setup_tracer_winch(void)
 {
 	if(socketpair(AF_UNIX, SOCK_STREAM, 0, tracer_winch) < 0){
-		printk("winch_tramp : socketpair failed, errno = %d\n", errno);
+		printk("setup_tracer_winch : socketpair failed, errno = %d\n", 
+		       errno);
 		return;
 	}
 	signal(SIGWINCH, tracer_winch_handler);
@@ -220,6 +225,7 @@ void register_winch(int fd, void *device_data)
 	int pid;
 	char c = 1;
 
+	if(!isatty(fd)) return;
 	data = ((struct winch_data) { fd :		fd,
 				      device_data : 	device_data,
 				      fd_out :		-1,
@@ -227,11 +233,11 @@ void register_winch(int fd, void *device_data)
 
 	pid = tcgetpgrp(fd);
 	if(pid == tracing_pid)
-		register_winch_irq(tracer_winch[0], -1, device_data);
+		register_winch_irq(tracer_winch[0], fd, -1, device_data);
 	else if(pid == -1){
 		tracing_cb(winch_tramp, &data);
 		if(data.fd_out != -1){
-			register_winch_irq(data.fd_out, data.pid_out, 
+			register_winch_irq(data.fd_out, fd, data.pid_out, 
 					   data.device_data);
 
 			if(write(data.fd_out, &c, sizeof(c)) != sizeof(c))
