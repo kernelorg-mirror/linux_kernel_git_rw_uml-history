@@ -10,6 +10,7 @@
 #include <fcntl.h>
 #include <sched.h>
 #include <sys/signal.h>
+#include <sys/wait.h>
 #include "user.h"
 #include "kern_util.h"
 
@@ -83,7 +84,7 @@ int run_helper_thread(int (*proc)(void *), void *arg, unsigned int flags,
 		      unsigned long *stack_out)
 {
 	unsigned long stack, sp;
-	int pid;
+	int pid, status;
 
 	stack = alloc_stack();
 	if(stack == 0) return(-ENOMEM);
@@ -95,7 +96,16 @@ int run_helper_thread(int (*proc)(void *), void *arg, unsigned int flags,
 		       errno);
 		return(-errno);
 	}
-	if(stack_out == NULL) free_stack(stack);
+	if(stack_out == NULL){
+		pid = waitpid(pid, &status, 0);
+		if(pid < 0)
+			printk("run_helper_thread - wait failed, errno = %d\n",
+			       pid);
+		if(!WIFEXITED(status) || (WEXITSTATUS(status) != 0))
+			printk("run_helper_thread - thread returned status "
+			       "0x%x\n", status);
+		free_stack(stack);
+	}
         else *stack_out = stack;
 	return(pid);
 }
