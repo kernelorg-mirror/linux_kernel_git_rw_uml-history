@@ -188,7 +188,7 @@ int do_syscall(void *task, int pid)
 		if(ptrace(PTRACE_SYSCALL, pid, 0, 0) < 0)
 			panic("do_syscall : Couldn't continue past "
 			      "sigreturn return");
-		return(0);
+		return(1);
 	}
 	store_syscall(task, syscall, UM_SYSCALL_ARG1(regs), 
 		      UM_SYSCALL_ARG2(regs), UM_SYSCALL_ARG3(regs), 
