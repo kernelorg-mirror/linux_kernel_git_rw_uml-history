@@ -27,13 +27,13 @@ extable.c:
 
 clean:
 	$(MAKE) -C util clean
+	rm -f $(SYMLINKS)
 
 fastdep:
 
 dep:
 
 archmrproper:
-	rm -f $(SYMLINKS)
 
 archclean:
 

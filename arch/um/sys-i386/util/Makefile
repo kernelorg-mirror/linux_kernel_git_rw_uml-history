@@ -15,3 +15,5 @@ clean :
 	$(RM) mk_sc mk_thread
 
 archmrproper : clean
+
+fastdep :
