@@ -442,7 +442,7 @@ static void do_idle(void)
 			schedule();
 			check_pgt_cache();
 		}
-		sleep(10);
+		idle_sleep(10);
 	}
 }
 

@@ -5,6 +5,7 @@
 
 #include <stdio.h>
 #include <unistd.h>
+#include <time.h>
 #include <sys/time.h>
 #include <signal.h>
 #include <errno.h>
@@ -110,6 +111,15 @@ void do_settimeofday(struct timeval *tv)
 
 	gettimeofday(&now, NULL);
 	timersub(tv, &now, &local_offset);
+}
+
+void idle_sleep(int secs)
+{
+	struct timespec ts;
+
+	ts.tv_sec = secs;
+	ts.tv_nsec = 0;
+	nanosleep(&ts, &ts);
 }
 
 /*
