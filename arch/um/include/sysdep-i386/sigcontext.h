@@ -1,5 +1,5 @@
 /* 
- * Copyright (C) 2000 Jeff Dike (jdike@karaya.com)
+ * Copyright (C) 2000, 2001, 2002 Jeff Dike (jdike@karaya.com)
  * Licensed under the GPL
  */
 
@@ -12,7 +12,7 @@
 #define SC_IP(sc) ((sc)->eip)
 #define SC_SP(sc) ((sc)->esp_at_signal)
 
-/* These are General Protection, and Page Fault */
+/* These are General Protection and Page Fault */
 #define SEGV_IS_FIXABLE(sc) (((sc)->trapno == 13) || ((sc)->trapno == 14))
 #endif
 
