@@ -188,6 +188,7 @@ int init_ptrace_proxy(int idle_pid, int *xterm_pid_out, int startup)
 	int pid, status;
 
 	pid = start_debugger(xterm_pid_out, startup);
+ 	if(pid < 0) return(-1);
 	status = wait_for_stop(idle_pid, SIGSTOP, PTRACE_CONT);
 	init_proxy(pid, 1, status);
 	return(pid);

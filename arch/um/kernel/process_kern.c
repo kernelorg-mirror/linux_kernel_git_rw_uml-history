@@ -175,7 +175,7 @@ int kernel_thread1(int (*fn)(void *), void * arg, unsigned long flags,
 		   int cpu, int *extern_pid_out)
 {
 	struct task_struct *new_task;
-	int pid;
+	int pid, extern_pid;
 
 	pid = do_fork(CLONE_VM | flags, 0, NULL, 0);
 	if(pid < 0) panic("do_fork failed in kernel_thread");
@@ -187,8 +187,12 @@ int kernel_thread1(int (*fn)(void *), void * arg, unsigned long flags,
 	current->thread.request.u.thread.new_task = new_task;
 	current->thread.request.u.thread.cpu = cpu;
 	usr1_pid(getpid());
-	if(extern_pid_out != NULL) 
-		*extern_pid_out = current->thread.request.u.thread.new_pid;
+	extern_pid = current->thread.request.u.thread.new_pid;
+	if(extern_pid < 0){
+		printk("Kernel thread failed : errno = %d", -extern_pid);
+		return(extern_pid);
+	}
+	if(extern_pid_out != NULL) *extern_pid_out = extern_pid;
 	current->thread.request.u.cswitch.from = NULL;
 	return(pid);
 }
@@ -285,6 +289,11 @@ int copy_thread(int nr, unsigned long clone_flags, unsigned long sp,
 		current->thread.request.u.fork.sp = sp;
 		current->thread.request.u.fork.tramp_stack = alloc_stack();
 		usr1_pid(getpid());
+		if(current->thread.request.u.fork.new_pid < 0){
+			printk("copy_thread : clone failed with errno = %d",
+			       -current->thread.request.u.fork.new_pid);
+			return(current->thread.request.u.fork.new_pid);
+		}
 	}
 	current->need_resched = 1;
 	return(0);
@@ -374,6 +383,8 @@ int do_proc_op(void *t, int proc_id)
 		new_pid = start_fork_tramp(&thread->process_regs,
 					   new->thread.kernel_stack,
 					   thread->request.u.fork.tramp_stack);
+		thread->request.u.fork.new_pid = new_pid;
+		if(new_pid < 0) break;
 		new->thread.extern_pid = new_pid;
 		new->thread.request.op = OP_FORK_FINISH;
 		new->thread.request.u.fork_finish.stack = 

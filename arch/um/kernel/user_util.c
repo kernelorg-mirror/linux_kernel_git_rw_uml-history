@@ -285,6 +285,7 @@ int clone_and_wait(int (*fn)(void *), void *arg, void *sp, int flags)
 	int pid;
 
 	pid = clone(fn, sp, flags, arg);
+ 	if(pid < 0) return(-1);
 	wait_for_stop(pid, SIGSTOP, PTRACE_CONT);
 	return(pid);
 }

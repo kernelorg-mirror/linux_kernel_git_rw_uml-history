@@ -129,6 +129,7 @@ int start_fork_tramp(struct sys_pt_regs *saved_regs, unsigned long sig_stack,
 	/* Start the process and wait for it to stop itself */
 	new_pid = clone(trampoline, (void *) sp, CLONE_FILES | SIGCHLD, 
 			(void *) sig_stack);
+	if(new_pid < 0) return(-errno);
 	wait_for_stop(new_pid, SIGSTOP, PTRACE_CONT);
 
 	/* Set the child return value to 0 */
@@ -187,7 +188,7 @@ void continue_fork(void *task, int pid, struct sys_pt_regs *regs)
 		panic("Couldn't restore registers");
 }
 
-void setup_altstack(unsigned long stack, int stack_size)
+int setup_altstack(unsigned long stack, int stack_size)
 {
 	struct sys_pt_regs *regs;
 	unsigned long sp;
@@ -196,6 +197,7 @@ void setup_altstack(unsigned long stack, int stack_size)
 	sp = stack + stack_size - sizeof(void *);
 	pid = clone(alt_stack_handler, (void *) sp, 
 		    CLONE_VM | CLONE_FILES | SIGCHLD, NULL);
+	if(pid < 0) return(-errno);
 	wait_for_stop(pid, SIGSTOP, PTRACE_CONT);
 	regs = altstack_state(NULL, NULL, NULL);
 	if(ptrace(PTRACE_GETREGS, pid, 0, regs) < 0)
@@ -204,6 +206,7 @@ void setup_altstack(unsigned long stack, int stack_size)
 	kill(pid, SIGKILL);
 	if(waitpid(pid, NULL, WNOHANG) < 0) 
 		printk("setup_altstack : waitpid failed, errno = %d\n", errno);
+	return(0);
 }
 
 void change_sig(int signal, int on)

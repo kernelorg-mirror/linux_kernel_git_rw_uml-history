@@ -115,7 +115,7 @@ extern void setup_input(void);
 extern int exit_kernel(int pid, void *task, int *signal_out);
 extern void start_syscall(void *task, int pid);
 extern int alt_stack_handler(void *arg);
-extern void setup_altstack(unsigned long stack, int stack_size);
+extern int setup_altstack(unsigned long stack, int stack_size);
 extern void process_stack_handler(int sig);
 extern int get_pty(void);
 extern void save_signal_state(int *sig_ptr);

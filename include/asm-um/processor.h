@@ -65,6 +65,7 @@ struct thread_struct {
 				struct task_struct *task;
 				unsigned long tramp_stack;
 				unsigned long sp;
+				int new_pid;
 			} fork;
 			struct {
 				struct task_struct *to;
