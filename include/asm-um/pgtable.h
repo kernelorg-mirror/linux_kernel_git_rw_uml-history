@@ -31,6 +31,9 @@ extern void pgd_free(pgd_t *pgd);
 
 extern int do_check_pgt_cache(int, int);
 
+extern void *um_virt_to_phys(struct task_struct *task, unsigned long virt,
+			     pte_t *pte_out);
+
 /* zero page used for uninitialized stuff */
 extern unsigned long *empty_zero_page;
 
