@@ -316,7 +316,6 @@ static struct inode *get_inode(struct super_block *sb, struct dentry *dentry,
 	if(error) *error = 0;
 	insert_inode_hash(inode);
 	if(dentry){
-		d_instantiate(dentry, inode);
 		name = dentry_name(dentry, 0);
 		if(name == NULL){
 			err = -ENOMEM;
@@ -368,36 +367,43 @@ int hostfs_create(struct inode *dir, struct dentry *dentry, int mode)
 		iput(inode);
 		return(error);
 	}
+	d_instantiate(dentry, inode);
 	return(0);
 }
  
 struct dentry *hostfs_lookup(struct inode *ino, struct dentry *dentry)
 {
 	struct inode *inode;
+	char *name;
 	int error;
 
 	inode = get_inode(ino->i_sb, dentry, &error);
 	if(error != 0) return(ERR_PTR(error));
-	error = read_inode(inode);
+	name = dentry_name(dentry, 0);
+	if(name == NULL) return(ERR_PTR(-ENOMEM));
+	error = read_name(inode, name);
+	kfree(name);
 	if(error){
 		iput(inode);
 		if(error == -ENOENT) inode = NULL;
 		else return(ERR_PTR(error));
 	}
-	dentry->d_op = &hostfs_dentry_ops;
 	d_add(dentry, inode);
+	dentry->d_op = &hostfs_dentry_ops;
 	return(NULL);
 }
 
 static char *inode_dentry_name(struct inode *ino, struct dentry *dentry)
 {
         char *file;
+	int len;
 
 	file = inode_name(ino, dentry->d_name.len + 2);
 	if(file == NULL) return(NULL);
         strcat(file, "/");
+	len = strlen(file);
         strncat(file, dentry->d_name.name, dentry->d_name.len);
-	strcat(file, "");
+	file[len + dentry->d_name.len] = '\0';
         return(file);
 }
 
@@ -624,7 +630,6 @@ static struct super_block *hostfs_read_super_common(struct super_block *sb,
 	}
 	root_inode->u.generic_ip = name;
 	sb->s_root = d_alloc_root(root_inode);
-	d_instantiate(sb->s_root, root_inode);
 	if(read_inode(root_inode)){
 		kfree(name);
 		iput(root_inode);
@@ -668,6 +673,7 @@ static int __init init_hostfs(void)
 static void __exit exit_hostfs(void)
 {
 	unregister_filesystem(&hostfs_type);
+	unregister_filesystem(&hostfs_root_type);
 }
 
 module_init(init_hostfs)
