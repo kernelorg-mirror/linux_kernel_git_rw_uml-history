@@ -56,25 +56,25 @@ static int eth_setup(char *str)
 		return(1);
 	}
 	str++;
-#ifdef CONFIG_NET_ETHERTAP
+#ifdef CONFIG_UML_NET_ETHERTAP
 	if(!strncmp(str, "ethertap", strlen("ethertap"))){
 		ethertap_setup(&str[strlen("ethertap")], &devices[n]);
 		return(1);
 	}
 #endif
-#ifdef CONFIG_NET_DAEMON
+#ifdef CONFIG_UML_NET_DAEMON
 	if(!strncmp(str, "daemon", strlen("daemon"))){
 		daemon_setup(&str[strlen("daemon")], &devices[n]);
 		return(1);
 	}
 #endif
-#ifdef CONFIG_NET_SLIP
+#ifdef CONFIG_UML_NET_SLIP
 	if(!strncmp(str, "slip", strlen("slip"))){
 		slip_setup(&str[strlen("slip")], &devices[n]);
 		return(1);
 	}
 #endif
-#ifdef CONFIG_NET_MCAST
+#ifdef CONFIG_UML_NET_MCAST
 	if(!strncmp(str, "mcast", strlen("mcast"))){
 		mcast_setup(&str[strlen("mcast")], &devices[n]);
 		return(1);

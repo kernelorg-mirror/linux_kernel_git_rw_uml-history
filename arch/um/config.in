@@ -17,9 +17,7 @@ endmenu
 
 mainmenu_option next_comment
 comment 'General Setup'
-bool 'Symmetric multi-processing support' CONFIG_SMP
 define_bool CONFIG_STDIO_CONSOLE y
-bool 'Enable loadable module support' CONFIG_MODULES
 bool 'Networking support' CONFIG_NET
 bool 'System V IPC' CONFIG_SYSVIPC
 bool 'BSD Process Accounting' CONFIG_BSD_PROCESS_ACCT
@@ -30,14 +28,30 @@ tristate 'Kernel support for MISC binaries' CONFIG_BINFMT_MISC
 bool 'Unix98 PTY support' CONFIG_UNIX98_PTYS
 if [ "$CONFIG_UNIX98_PTYS" = "y" ]; then
    int 'Maximum number of Unix98 PTYs in use (0-2048)' CONFIG_UNIX98_PTY_COUNT 256
+fi
 bool 'Virtual serial line' CONFIG_SSL
 tristate 'Host filesystem' CONFIG_HOSTFS
 bool 'Management console' CONFIG_MCONSOLE
-fi
 endmenu
 
 mainmenu_option next_comment
-comment 'Block devices'
+comment 'Loadable module support'
+bool 'Enable loadable module support' CONFIG_MODULES
+if [ "$CONFIG_MODULES" = "y" ]; then
+# MODVERSIONS does not yet work in this architecture
+#   bool '  Set version information on all module symbols' CONFIG_MODVERSIONS
+    bool '  Kernel module loader' CONFIG_KMOD
+fi
+endmenu
+
+# SMP doesn't work in UML yet
+#mainmenu_option next_comment
+#comment 'Processor features'
+# bool 'Symmetric multi-processing support' CONFIG_SMP
+#endmenu
+
+mainmenu_option next_comment
+comment 'Devices'
 define_bool CONFIG_BLK_DEV_UBD y
 bool 'Always do synchronous disk IO for UBD' CONFIG_BLK_DEV_UBD_SYNC
 tristate 'Loopback device support' CONFIG_BLK_DEV_LOOP
@@ -47,6 +61,7 @@ if [ "$CONFIG_BLK_DEV_RAM" = "y" -o "$CONFIG_BLK_DEV_RAM" = "m" ]; then
 	int '   Default RAM disk size' CONFIG_BLK_DEV_RAM_SIZE 4096
 fi
 dep_bool '  Initial RAM disk (initrd) support' CONFIG_BLK_DEV_INITRD $CONFIG_BLK_DEV_RAM
+tristate 'IO memory driver' CONFIG_IOMEM
 endmenu
 
 if [ "$CONFIG_NET" = "y" ]; then
@@ -57,12 +72,18 @@ if [ "$CONFIG_NET" = "y" ]; then
    mainmenu_option next_comment
    comment 'Network device support'
 
-   bool 'Network device support' CONFIG_UML_NET
-   if [ "$CONFIG_UML_NET" = "y" ]; then
-      bool 'Ethertap transport' CONFIG_NET_ETHERTAP
-      bool 'Daemon transport' CONFIG_NET_DAEMON
-      bool 'Slip transport' CONFIG_NET_SLIP
-      bool 'Multicast transport' CONFIG_NET_MCAST
+   bool 'Network device support' CONFIG_NETDEVICES
+   if [ "$CONFIG_NETDEVICES" = "y" ]; then
+      bool '  Virtual network device' CONFIG_UML_NET
+      if [ "$CONFIG_UML_NET" != "n" ]; then
+	 bool '    Ethertap transport' CONFIG_UML_NET_ETHERTAP
+	 bool '    SLIP transport' CONFIG_UML_NET_SLIP
+         bool '    Daemon transport' CONFIG_UML_NET_DAEMON
+         bool '    Multicast transport' CONFIG_UML_NET_MCAST
+      fi
+      
+      dep_tristate '  Ethertap network tap (EXPERIMENTAL)' CONFIG_ETHERTAP $CONFIG_NETLINK
+      tristate '  Universal TUN/TAP device driver support' CONFIG_TUN
    fi
    endmenu
 fi
