@@ -322,8 +322,6 @@ void irq_handler(int sig)
 
 	sc = (struct sigcontext_struct *) (&sig + 1);
 	user_mode = user_context(sc->esp_at_signal);
-	sigpending(&sigs1);
-	if(sigismember(&sigs1, SIGUSR1)) panic("Pending SIGUSR1");
 	change_sig(SIGUSR1, 1);
 	if(user_mode){
 		fill_in_regs(process_state(NULL, NULL, NULL), sc);
