@@ -563,13 +563,15 @@ int ubd_init(void)
 		printk(KERN_ERR "ubd: unable to get major %d\n", MAJOR_NR);
 		return -1;
 	}
-	ubd_queue = BLK_DEFAULT_QUEUE(MAJOR_NR);
-	blk_init_queue(ubd_queue, DEVICE_REQUEST);
-	INIT_ELV(ubd_queue, &ubd_queue->elevator);
 	read_ahead[MAJOR_NR] = 8;		/* 8 sector (4kB) read-ahead */
 	blksize_size[MAJOR_NR] = blk_sizes;
 	blk_size[MAJOR_NR] = sizes;
 	INIT_HARDSECT(hardsect_size, MAJOR_NR, hardsect_sizes);
+
+	ubd_queue = BLK_DEFAULT_QUEUE(MAJOR_NR);
+	blk_init_queue(ubd_queue, DEVICE_REQUEST);
+	INIT_ELV(ubd_queue, &ubd_queue->elevator);
+
         add_gendisk(&ubd_gendisk);
 	if (fake_major != 0){
 		char name[sizeof("ubd_nnn\0")];
@@ -588,7 +590,10 @@ int ubd_init(void)
 		INIT_HARDSECT(hardsect_size, fake_major, hardsect_sizes);
                 add_gendisk(&fake_gendisk);
 	}
-	for(i=0;i<MAX_DEV;i++) ubd_add(i);
+
+	for(i=0;i<MAX_DEV;i++) 
+		ubd_add(i);
+
 	if(global_openflags.s){
 		printk(KERN_INFO "ubd : Synchronous mode\n");
 		return(0);
