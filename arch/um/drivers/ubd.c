@@ -42,7 +42,7 @@ static int ubd_ioctl(struct inode * inode, struct file * file,
 
 static int blk_sizes[MAX_DEV] = { [ 0 ... MAX_DEV - 1 ] = BLOCK_SIZE };
 
-static int hardsect_sizes[MAX_DEV] = { [ 0 ... MAX_DEV - 1 ] = BLOCK_SIZE };
+static int hardsect_sizes[MAX_DEV] = { [ 0 ... MAX_DEV - 1 ] = 512 };
 
 static int sizes[MAX_DEV] = { [ 0 ... MAX_DEV - 1 ] = 0 };
 
@@ -299,8 +299,6 @@ int thread_fd = -1;
 
 int intr_count = 0;
 
-extern int errno;
-
 static spinlock_t ubd_lock = SPIN_LOCK_UNLOCKED;
 
 static void ubd_finish(int error)
@@ -323,12 +321,14 @@ static void ubd_finish(int error)
 static void ubd_handler(void)
 {
 	struct io_thread_req req;
+	int n;
 
 	DEVICE_INTR = NULL;
 	intr_count++;
-	if(read_ubd_fs(thread_fd, &req, sizeof(req)) != sizeof(req)){
+	n = read_ubd_fs(thread_fd, &req, sizeof(req));
+	if(n != sizeof(req)){
 		printk(KERN_ERR "Pid %d - spurious interrupt in ubd_handler, "
-		       "errno = %d\n", getpid(), errno);
+		       "errno = %d\n", getpid(), -n);
 		spin_lock(&REQUEST_LOCK);
 		end_request(0);
 		spin_unlock(&REQUEST_LOCK);
@@ -719,8 +719,8 @@ static void do_ubd_request(request_queue_t *q)
 			n = write_ubd_fs(thread_fd, (char *) &io_req, 
 					 sizeof(io_req));
 			if(n != sizeof(io_req))
-				printk("write to io thread failed - returned "
-				       "%d, errno %d\n", n, errno);
+				printk("write to io thread failed, "
+				       "errno = %d\n", -n);
 		}
 	}
 }
