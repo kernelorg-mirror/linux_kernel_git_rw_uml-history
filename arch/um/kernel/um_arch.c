@@ -307,7 +307,8 @@ int linux_main(int argc, char **argv)
 	 * of physical memory or the remaining space left in the kernel
 	 * area of the address space, whichever is smaller.
 	 */
-	start_vm = uml_physmem + physmem_size + VMALLOC_OFFSET;
+	high_physmem = uml_physmem + physmem_size;
+	start_vm = VMALLOC_START;
 	if(start_vm >= get_kmem_end())
 		panic("Physical memory too large to allow any kernel "
 		      "virtual memory");
@@ -324,7 +325,6 @@ int linux_main(int argc, char **argv)
 	setup_range(-1, NULL, uml_physmem, physmem_size, 
 		    physmem_size + VMALLOC_OFFSET + virtmem_size);
 	setup_memory();
-	high_physmem = uml_physmem + physmem_size;
 
 	start_pfn = PFN_UP(__pa(uml_physmem));
 	end_pfn = PFN_DOWN(__pa(high_physmem));

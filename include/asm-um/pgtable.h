@@ -4,7 +4,6 @@
 #include "linux/sched.h"
 #include "asm/processor.h"
 #include "asm/page.h"
-#include "asm/fixmap.h"
 
 extern pgd_t swapper_pg_dir[1024];
 
@@ -70,12 +69,14 @@ extern unsigned long *empty_zero_page;
  * The vmalloc() routines leaves a hole of 4kB between each vmalloced
  * area for the same reason. ;)
  */
+
 extern unsigned long high_physmem;
+extern unsigned long end_vm;
 
 #define VMALLOC_OFFSET	(__va_space)
 #define VMALLOC_START	(((unsigned long) high_physmem + VMALLOC_OFFSET) & ~(VMALLOC_OFFSET-1))
 #define VMALLOC_VMADDR(x) ((unsigned long)(x))
-#define VMALLOC_END	(FIXADDR_START)
+#define VMALLOC_END	(end_vm)
 
 /*
  * The 4MB page is guessing..  Detailed in the infamous "Chapter H"
@@ -324,7 +325,7 @@ static inline pte_t pte_mkuptodate(pte_t pte)
 
 /* This takes a physical page address that is used by the remapping functions */
 #define mk_pte_phys(physpage, pgprot) \
-({ pte_t __pte; pte_val(__pte) = physpage + pgprot_val(pgprot); BUG(); __pte; })
+({ pte_t __pte; pte_val(__pte) = physpage + pgprot_val(pgprot); __pte; })
 
 static inline pte_t pte_modify(pte_t pte, pgprot_t newprot)
 {
