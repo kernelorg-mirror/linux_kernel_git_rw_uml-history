@@ -179,12 +179,22 @@ struct chan_type {
 };
 
 struct chan_type chan_table[] = {
+#ifdef CONFIG_PTY_CHAN
 	{ "pty", &pty_ops },
 	{ "pts", &pts_ops },
+#endif
+#ifdef CONFIG_TTY_CHAN
 	{ "tty", &tty_ops },
+#endif
+#ifdef CONFIG_XTERM_CHAN
 	{ "xterm", &xterm_ops },
+#endif
+#ifdef CONFIG_FD_CHAN
 	{ "fd", &fd_ops },
+#endif
+#ifdef CONFIG_PORT_CHAN
 	{ "port", &port_ops },
+#endif
 };
 
 static struct chan *parse_chan(char *str, int pri, int device, 
