@@ -277,15 +277,22 @@ void wait_for_stop(int pid, int sig)
 {
   int status, ret;
 
-  if(((ret = linux_wait(pid, &status, WUNTRACED)) < 0) ||
-     !WIFSTOPPED(status) || (WSTOPSIG(status) != sig)){
-    if(ret < 0) printk("wait failed, errno = %d\n", errno);
-    else if(WIFEXITED(status)) 
-      printk("process exited with status %d\n", WEXITSTATUS(status));
-    else if(WIFSIGNALED(status))
-      printk("process exited with signal %d\n", WTERMSIG(status));
-    else printk("process stopped with signal %d\n", WSTOPSIG(status));
-    panic("wait_for_stop failed to wait for %d to stop with %d\n", pid, sig);
+  while(1){
+    if(((ret = linux_wait(pid, &status, WUNTRACED)) < 0) ||
+       !WIFSTOPPED(status) || (WSTOPSIG(status) != sig)){
+      if(ret < 0) printk("wait failed, errno = %d\n", errno);
+      else if(WIFEXITED(status)) 
+	printk("process exited with status %d\n", WEXITSTATUS(status));
+      else if(WIFSIGNALED(status))
+	printk("process exited with signal %d\n", WTERMSIG(status));
+      else if(WSTOPSIG(status) == SIGVTALRM){
+	ptrace(PTRACE_CONT, pid, 0, 0);
+	continue;
+      }
+      else printk("process stopped with signal %d\n", WSTOPSIG(status));
+      panic("wait_for_stop failed to wait for %d to stop with %d\n", pid, sig);
+    }
+    return;
   }
 }
 
