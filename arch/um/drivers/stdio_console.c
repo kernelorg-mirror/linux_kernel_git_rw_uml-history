@@ -29,13 +29,14 @@ static struct termios *console_termios_locked[MAX_TTYS];
 static int console_refcount;
 
 #define INIT_VT \
-        { XTERM_CHAN_INIT(-1, "Virtual Console #%d", INIT_STATIC), 0, NULL }
+        { XTERM_IO_CHAN_INIT(-1, "Virtual Console #%d", INIT_STATIC), 0, \
+          NULL }
 
 static struct vt {
 	struct io_chan chan;
 	int count;
 	struct tty_struct *tty;
-} vts[MAX_TTYS] = { { STDIO_CHAN_INIT(INIT_STATIC), 0, NULL }, 
+} vts[MAX_TTYS] = { { STDIO_IO_CHAN_INIT(INIT_STATIC), 0, NULL }, 
 		    [ 1 ... MAX_TTYS - 1 ] = INIT_VT };
 
 static void console_interrupt(int irq, void *dev, struct pt_regs *unused)
@@ -58,7 +59,7 @@ static int open_console(int line, struct tty_struct *tty)
 	int err;
 
 	down(&stdio_sem);
-	err = open_chan(&vts[line].chan, setup_console_irq, &vts[line]);
+	err = open_chan_pair(&vts[line].chan, setup_console_irq, &vts[line]);
 	if(err < 0){
 		printk("Failed to open virtual console %d, errno = %d\n",
 		       line, err);
@@ -77,7 +78,7 @@ static int con_open(struct tty_struct * tty, struct file * filp)
 
 	line = MINOR(tty->device) - tty->driver.minor_start;
 	ret = open_console(line, tty);
-	update_console_size(vts[line].chan.in_fd, &tty->winsize.ws_row, 
+	update_console_size(CHAN_IN_FD(vts[line].chan), &tty->winsize.ws_row, 
 			    &tty->winsize.ws_col);	
 	return(ret);
 }
@@ -122,12 +123,12 @@ int stdio_init(void)
 	int i;
 
 	for(i=0;i<sizeof(vts)/sizeof(vts[0]);i++){
-		if((vts[i].chan.type == XTERM) && 
-		   (vts[i].chan.init_pri == INIT_STATIC))
-			vts[i].chan = ((struct io_chan) 
-				       XTERM_CHAN_INIT(i, 
-						       "Virtual Console #%d",
-						       INIT_STATIC));
+		if((vts[i].chan.in.type == XTERM) && 
+		   (vts[i].chan.in.init_pri == INIT_STATIC))
+			vts[i].chan = 
+				((struct io_chan) 
+				 XTERM_IO_CHAN_INIT(i, "Virtual Console #%d",
+						    INIT_STATIC));
 	}
 
 	printk(KERN_INFO "Initializing stdio console driver\n");
@@ -180,9 +181,9 @@ __initcall(stdio_init);
 static void console_write(struct console *console, const char *string, 
 			  unsigned len)
 {
-	cooked(vts[console->index].chan.out_fd);
+	cooked(CHAN_OUT_FD(vts[console->index].chan));
 	write_chan(&vts[console->index].chan, string, len);
-	raw(vts[console->index].chan.out_fd, 0);
+	raw(CHAN_OUT_FD(vts[console->index].chan), 0);
 }
 
 static kdev_t console_device(struct console *c)
@@ -223,7 +224,7 @@ void stdio_announce(char *dev_name, int dev)
 static struct chan_opts opts = {
 	announce: 	stdio_announce,
 	dev:		-1,
-	xterm_title:	"Serial Line #%s"
+	xterm_title:	"Virtual Console #%d"
 };
 
 static int console_chan_setup(char *str)
@@ -245,13 +246,14 @@ static int console_chan_setup(char *str)
 	if(n == -1){
 		for(i=0;i<sizeof(vts)/sizeof(vts[0]);i++){
 			opts.dev = i;
-			if(parse_chan(str, i, &vts[i].chan, INIT_ALL, &opts)) 
+			if(parse_chan_pair(str, i, &vts[i].chan, INIT_ALL,
+					   &opts)) 
 				return(1);
 		}
 	}
 	else {
 		opts.dev = n;
-		parse_chan(str, n, &vts[n].chan, INIT_ONE, &opts);
+		parse_chan_pair(str, n, &vts[n].chan, INIT_ONE, &opts);
 	}
 	return(1);
 }

@@ -4,11 +4,14 @@
  */
 
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <sys/types.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <netinet/in.h>
 #include "ssl.h"
 #include "chan.h"
@@ -16,12 +19,12 @@
 #include "user_util.h"
 #include "kern_util.h"
 
-int tty_read(struct io_chan *chan, void *tty)
+int tty_read(struct chan *chan, void *tty)
 {
 	int n, count = 0;
 	char ch;
 
-	while((n = read(chan->in_fd, &ch, sizeof(ch))) == sizeof(ch)){
+	while((n = read(chan->fd, &ch, sizeof(ch))) == sizeof(ch)){
 		tty_receive_char(tty, ch);
 		count++;
 	}
@@ -38,12 +41,11 @@ int tty_read(struct io_chan *chan, void *tty)
 	return(1);
 }
 
-int open_fd(struct io_chan *chan)
+int open_fd(struct chan *chan)
 {
 	int err;
 
-	if((err = raw(chan->in_fd, 1))) return(err);
-	if((err = raw(chan->out_fd, 1))) return(err);
+	if((err = raw(chan->fd, 1))) return(err);
 	return(0);
 }
 
@@ -67,12 +69,12 @@ static void xterm_tramp(void *arg)
 	if((pid = fork()) != 0) *info->pid_out = pid;
 	else {
 		execlp("xterm", "xterm", flag, "-T", title, NULL);
-		printk("execlp of xterm failed - errno = %d\n");
+		printk("execlp of xterm failed - errno = %d\n", errno);
 		exit(1);
 	}
 }
 
-int open_xterm(struct io_chan *chan)
+int open_xterm(struct chan *chan)
 {
 	struct xterm_info info;
 	int master, slave;
@@ -93,37 +95,49 @@ int open_xterm(struct io_chan *chan)
 	while((read(slave, &c, sizeof(c)) == sizeof(c)) && 
 	      (c != '\n')) ;
 	raw(slave, 1);
-	chan->in_fd = slave;
-	chan->out_fd = slave;
+	chan->fd = slave;
 	register_pid(chan->data.xterm.pid);
 	return(0);
 }
 
-int open_pty(struct io_chan *chan)
+int open_pty(struct chan *chan)
 {
 	char dev[sizeof("/dev/ptyxx\0")] = "/dev/ptyxx";
 
-	chan->in_fd = getmaster(dev, 1);
-	if(chan->in_fd < 0) return(-errno);
-	chan->out_fd = chan->in_fd;
+	chan->fd = getmaster(dev, 1);
+	if(chan->fd < 0) return(-errno);
 	if(chan->data.pty.announce) 
 		(*chan->data.pty.announce)(dev, chan->data.pty.dev);
 	return(0);
 }
 
-int open_tty(struct io_chan *chan)
+int open_tty(struct chan *chan)
 {
 	int fd;
 
 	fd = open(chan->data.tty, O_RDWR);
 	if(fd < 0) return(-errno);
-	chan->in_fd = fd;
-	chan->out_fd = fd;
+	chan->fd = fd;
 	raw(fd, 1);
 	return(0);
 }
 
-int open_socket(struct io_chan *chan)
+int open_pts(struct chan *chan)
+{
+	int fd;
+
+	if((fd = get_pty()) < 0){
+		printk("open_pts : Failed to open pts\n");
+		return(-errno);
+	}
+	chan->fd = fd;
+	raw(fd, 1);
+	if(chan->data.pts.announce)
+		(*chan->data.pts.announce)(ptsname(fd), chan->data.pts.dev);
+	return(0);
+}
+
+int open_socket(struct chan *chan)
 {
 	struct sockaddr_in addr;
 	int sock;
@@ -135,33 +149,52 @@ int open_socket(struct io_chan *chan)
 	addr.sin_addr.s_addr = htonl(INADDR_ANY);
 	if(bind(sock, &addr, sizeof(addr)) < 0)	return(-errno);
 	if(listen(sock, 1) < 0)	return(-errno);
-	chan->data.sock.listen_sock = -1;
 	chan->data.sock.connected = 0;
-	chan->in_fd = sock;
-	chan->out_fd = sock;	
+	chan->fd = sock;
 	return(0);
 }
 
-void accept_connection(struct io_chan *chan)
-{
-	int fd, err;
+struct telnetd_args {
+	int fd;
+	char helper[sizeof("/tmp/uml_dev/nnnn\0")];
+};
 
-	if((fd = accept(chan->in_fd, NULL, 0)) < 0){
+static void telnetd_tramp(void *arg)
+{
+	struct telnetd_args info = *((struct telnetd_args *) arg);
+
+	if(fork() == 0){
+		dup2(info.fd, 0);
+		dup2(info.fd, 1);
+		dup2(info.fd, 2);
+		close(info.fd);
+		execlp("in.telnetd", "in.telnetd", "-L", info.helper, NULL);
+		printk("execlp of telnetd failed - errno = %d\n", errno);
+		exit(1);
+	}
+}
+
+void accept_connection(struct chan *chan)
+{
+	struct telnetd_args info;
+	char *name;
+
+	if((info.fd = accept(chan->fd, NULL, 0)) < 0){
 		printk("tty_read: accept failed - errno = %d\n", 
 		       errno);
+		return;
 	}
-	chan->data.sock.listen_sock = chan->in_fd;
+	mkdir("/tmp/uml_dev", 0777);
+	name = ptsname(chan->data.sock.pty);
+	name = rindex(name, '/');
+	sprintf(info.helper, "/tmp/uml_dev%s", name);
+	if(symlink("/home/jdike/bin/telnet_helper", info.helper)){
+		printk("symlink from '%s' failed, errno = %d\n", info.helper,
+		       errno);
+		return;
+	}
+	tracing_cb(telnetd_tramp, &info);
 	chan->data.sock.connected = 1;
-	chan->in_fd = fd;
-	chan->out_fd = fd;
-	if(chan->data.sock.irq_setup){
-		void *data = chan->data.sock.irq_data;
-		err = (*chan->data.sock.irq_setup)(chan->in_fd, data);
-		if(err){
-			printk("accept_interrupt : setting up socket irq "
-			       "failed : errno = %d\n", -err);	
-		}
-	}
 }
 
 /*

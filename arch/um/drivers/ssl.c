@@ -34,7 +34,7 @@ static struct ssl {
 	int count;
 	struct tty_struct *tty;
 } private[NR_PORTS] = { [0 ... NR_PORTS - 1] = 
-			{ PTY_CHAN_INIT(NULL, 0, INIT_STATIC), 0, NULL } };
+			{ PTY_IO_CHAN_INIT(NULL, 0, INIT_STATIC), 0, NULL } };
 
 static void ssl_interrupt(int irq, void *dev, struct pt_regs *unused)
 {
@@ -67,7 +67,8 @@ int ssl_open(struct tty_struct *tty, struct file *filp)
 	if(tty == NULL) panic("NULL tty in ssl_open");
 	private[line].tty = tty;
 	tty->driver_data = &private[line];
-	err = open_chan(&private[line].chan, setup_ssl_irq, &private[line]);
+	err = open_chan_pair(&private[line].chan, setup_ssl_irq, 
+			     &private[line]);
 	up(&ssl_sem);	
 	if(err){
 		printk("Couldn't open serial line %d - errno = %d\n", line,
@@ -191,11 +192,11 @@ int ssl_init(void)
 	int i;
 
 	for(i=0;i<sizeof(private)/sizeof(private[0]);i++){
-		if(private[i].chan.init_pri == INIT_STATIC)
-			private[i].chan = 
-				((struct io_chan) PTY_CHAN_INIT(ssl_announce, 
-								i, 
-								INIT_STATIC));
+		if(private[i].chan.in.init_pri == INIT_STATIC)
+			private[i].chan = ((struct io_chan) 
+					   PTY_IO_CHAN_INIT(ssl_announce, 
+							    i, 
+							    INIT_STATIC));
 	}
 
 	printk(KERN_INFO "Initializing software serial port version %d\n", 
@@ -267,14 +268,14 @@ static int ssl_chan_setup(char *str)
 	if(n == -1){
 		for(i=0;i<sizeof(private)/sizeof(private[0]);i++){
 			opts.dev = i;
-			if(parse_chan(str, i, &private[i].chan, INIT_ALL, 
+			if(parse_chan_pair(str, i, &private[i].chan, INIT_ALL,
 				      &opts)) 
 				return(1);
 		}
 	}
 	else {
 		opts.dev = n;
-		parse_chan(str, n, &private[n].chan, INIT_ONE, &opts);
+		parse_chan_pair(str, n, &private[n].chan, INIT_ONE, &opts);
 	}
 	return(1);
 }
