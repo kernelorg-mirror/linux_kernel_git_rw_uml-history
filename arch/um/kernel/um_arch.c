@@ -69,11 +69,14 @@ static int start_kernel_proc(void *unused)
 	return(0);
 }
 
+#define XSTRING(s) #s
+#define STRING(s) XSTRING(s)
+
 static int fake_arch(char *str)
 {
-	printk("fake_arch : Changing system_utsname.machine to \"" SUBARCH
-	       "\".\n");
-	strcpy(system_utsname.machine, SUBARCH);
+	printk("fake_arch : Changing system_utsname.machine to \"" 
+	       STRING(SUBARCH) "\".\n");
+	strcpy(system_utsname.machine, STRING(SUBARCH));
 	return(1);
 }
 
