@@ -28,10 +28,8 @@ int hz(void)
 void timer_handler(int sig)
 {
 	int user_mode;
-
 	user_mode = set_user_thread(NULL, 0, 0);
 	if(user_mode) change_sig(SIGUSR1, 1);
-	unblock_signals();
 	do_IRQ(TIMER_IRQ, user_mode);
 	if(user_mode){
 		interrupt_end();
@@ -60,7 +58,8 @@ int __init timer_init(void)
 {
 	int err;
 
-	if((err = request_irq(TIMER_IRQ, timer, 0, "timer", NULL)) != 0)
+	if((err = request_irq(TIMER_IRQ, timer, SA_INTERRUPT, "timer", 
+			      NULL)) != 0)
 		printk("timer_init : request_irq failed - errno = %d\n", -err);
 	return(0);
 }
