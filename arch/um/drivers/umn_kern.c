@@ -120,8 +120,10 @@ static int umn_open(struct net_device *dev)
 	umn.esc = 0;
 	umn.buffsize = sizeof(umn.rbuff)/sizeof(umn.rbuff[0]);
 	if((err = um_request_irq(UMN_IRQ, umn.tty_fd, umn_handler, 
-				 SA_INTERRUPT, "umn", &umn)) != 0)
+				 SA_INTERRUPT, "umn", &umn)) != 0){
 		printk("umn_init : request_irq failed - errno = %d\n", -err);
+		return(err);
+	}
 	if(umn.tty_fd == -1) return(-1);
 	else return(0);
 }
@@ -145,7 +147,6 @@ static int umn_ioctl (struct net_device *dev, struct ifreq *ifr, int cmd)
 	printk("umn ioctl = %d\n", cmd);
 	if((cmd >= SIOCDEVPRIVATE) && (cmd <= SIOCDEVPRIVATE + 15))
 		return(-EOPNOTSUPP);
-	KERN_UNTESTED();
 	return(-EOPNOTSUPP);
 }
 
