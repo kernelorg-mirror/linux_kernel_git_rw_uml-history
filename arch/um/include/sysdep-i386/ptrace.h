@@ -20,5 +20,6 @@ struct sys_pt_regs {
 #define UM_SYSCALL_NR_OFFSET (ORIG_EAX * sizeof(long))
 #define UM_SP_OFFSET (UESP * sizeof(long))
 #define UM_IP_OFFSET (EIP * sizeof(long))
+#define UM_ELF_ZERO_OFFSET (EDX * sizeof(long))
 
 #endif
