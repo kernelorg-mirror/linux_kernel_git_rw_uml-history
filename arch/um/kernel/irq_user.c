@@ -55,17 +55,9 @@ void sigio_handler(int sig, void *sc, int usermode)
 			 */
 			next = irq_fd->next;
 			fd = irq_fd->fd;
-			if(FD_ISSET(irq_fd->fd, &fds)){
+			if(FD_ISSET(irq_fd->fd, &fds))
 				do_IRQ(irq_fd->irq, usermode);
-				block_signals();
-			}
 		}
-	}
-	if(usermode && (io_count > intr_count)){
-		sigset_t sigs;
-		sigprocmask(SIG_BLOCK, NULL, &sigs);
-		if(!sigismember(&sigs, SIGIO))
-			panic("sigio_handler missed an interrupt");
 	}
 }
 
