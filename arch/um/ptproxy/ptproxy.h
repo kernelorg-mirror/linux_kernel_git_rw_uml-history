@@ -30,13 +30,14 @@ struct debugee
 {
 	pid_t pid;
 	int wait_status;
-	unsigned died : 1;
-	unsigned event : 1;
-	unsigned stopped : 1;
-	unsigned trace_singlestep : 1;
-	unsigned trace_syscall : 1;
-	unsigned traced : 1;
-	unsigned zombie : 1;
+	unsigned int died : 1;
+	unsigned int event : 1;
+	unsigned int stopped : 1;
+	unsigned int trace_singlestep : 1;
+	unsigned int trace_syscall : 1;
+	unsigned int traced : 1;
+	unsigned int zombie : 1;
+	unsigned int in_context : 1;
 };
 
 extern int debugger_syscall(debugger_state *debugger, pid_t pid);

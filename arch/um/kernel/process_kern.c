@@ -58,6 +58,21 @@ struct task_struct *get_task(int pid, int require)
         return(ret);
 }
 
+int is_valid_pid(int pid)
+{
+	struct task_struct *task;
+
+        read_lock(&tasklist_lock);
+        for_each_task(task){
+                if(task->thread.extern_pid == pid){
+			read_unlock(&tasklist_lock);
+			return(1);
+                }
+        }
+	read_unlock(&tasklist_lock);
+	return(0);
+}
+
 int external_pid(void *t)
 {
 	struct task_struct *task = t ? t : current;

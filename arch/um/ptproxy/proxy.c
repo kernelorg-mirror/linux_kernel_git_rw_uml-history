@@ -84,7 +84,11 @@ int debugger_syscall(debugger_state *debugger, pid_t child)
 		break;
 
 	case __NR_ptrace:
+#ifdef notdef
 		if(debugger->debugee->pid != 0) arg2 = debugger->debugee->pid;
+#endif
+		if(!debugger->debugee->in_context) 
+			child = debugger->debugee->pid;
 		result = proxy_ptrace(debugger, arg1, arg2, arg3, arg4, child,
 				      &ret);
 		syscall_cancel(debugger->pid, result);
@@ -100,6 +104,8 @@ int debugger_syscall(debugger_state *debugger, pid_t child)
 		break;
 
 	case __NR_kill:
+		if(!debugger->debugee->in_context) 
+			child = debugger->debugee->pid;
 		if(arg1 == debugger->debugee->pid){
 			result = kill(child, arg2);
 			syscall_cancel(debugger->pid, result);
@@ -192,6 +198,7 @@ void init_proxy (pid_t debugger_pid, int stopped, int status)
 	debugee.zombie = 0;
 	debugee.died = 0;
 	debugee.wait_status = status;
+	debugee.in_context = 0;
 }
 
 int debugger_proxy(int status, int pid)
@@ -202,6 +209,7 @@ int debugger_proxy(int status, int pid)
 		sig = WSTOPSIG(status);
 		if (sig == SIGTRAP)
 			ret = (*debugger.handle_trace)(&debugger, pid);
+						       
 		else if(sig == SIGCHLD){
 			if(debugger.expecting_child){
 				ptrace(PTRACE_SYSCALL, debugger.pid, 0, sig);

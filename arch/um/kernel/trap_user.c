@@ -131,6 +131,8 @@ static void sleeping_process_signal(int pid, int sig)
 				     "PTRACE_SYSCALL pid %d, errno = %d\n",
 				     pid, sig);
 		break;
+	case SIGSTOP:
+		break;
 	default:
 		tracer_panic("sleeping process %d got unexpected "
 			     "signal : %d\n", pid, sig);

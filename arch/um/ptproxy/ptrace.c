@@ -19,6 +19,7 @@ Jeff Dike (jdike@karaya.com) : Modified for integration into uml
 #include "ptproxy.h"
 #include "debug.h"
 #include "user_util.h"
+#include "kern_util.h"
 #include "ptrace_user.h"
 
 long proxy_ptrace(struct debugger *debugger, int arg1, pid_t arg2,
@@ -37,21 +38,35 @@ long proxy_ptrace(struct debugger *debugger, int arg1, pid_t arg2,
 
 		debugger->debugee->pid = arg2;
 		debugger->debugee->traced = 1;
-		if(debugger->debugee->stopped) 
-			child_proxy(child, W_STOPCODE(SIGSTOP));
-		else kill(child, SIGSTOP);
-		return(0);
 
-	case PTRACE_CONT:
-		*ret = PTRACE_CONT;
-		return(ptrace(PTRACE_CONT, child, arg3, arg4));
+		if(is_valid_pid(arg2) && (arg2 != child)){
+			debugger->debugee->in_context = 0;
+			kill(arg2, SIGSTOP);
+			debugger->debugee->event = 1;
+			debugger->debugee->wait_status = W_STOPCODE(SIGSTOP);
+		}
+		else {
+			debugger->debugee->in_context = 1;
+			if(debugger->debugee->stopped) 
+				child_proxy(child, W_STOPCODE(SIGSTOP));
+			else kill(child, SIGSTOP);
+		}
+
+		return(0);
 
 	case PTRACE_DETACH:
 		if(!debugger->debugee->traced) return(-EPERM);
 		
 		debugger->debugee->traced = 0;
-		kill(child, SIGCONT);
+		if(!debugger->debugee->in_context)
+			kill(child, SIGCONT);
+
 		return(0);
+
+	case PTRACE_CONT:
+		if(!debugger->debugee->in_context) return(-EPERM);
+		*ret = PTRACE_CONT;
+		return(ptrace(PTRACE_CONT, child, arg3, arg4));
 
 #ifdef UM_HAVE_GETFPREGS
 	case PTRACE_GETFPREGS:
@@ -183,6 +198,7 @@ long proxy_ptrace(struct debugger *debugger, int arg1, pid_t arg2,
 #endif
 
 	case PTRACE_SINGLESTEP:
+		if(!debugger->debugee->in_context) return(-EPERM);
 		sigemptyset(&relay);
 		sigaddset(&relay, SIGSEGV);
 		sigaddset(&relay, SIGILL);
@@ -196,6 +212,7 @@ long proxy_ptrace(struct debugger *debugger, int arg1, pid_t arg2,
 		return(result);
 
 	case PTRACE_SYSCALL:
+		if(!debugger->debugee->in_context) return(-EPERM);
 		result = ptrace(PTRACE_SYSCALL, child, arg3, arg4);
 		if(result == -1) return(-errno);
 
