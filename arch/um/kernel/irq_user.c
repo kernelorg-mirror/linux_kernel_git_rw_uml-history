@@ -159,8 +159,10 @@ int activate_fd(int irq, int fd, int type, void *dev_id)
 						      events :	events,
 						      revents :	0 });
 
-	if((type == IRQ_WRITE) && isatty(fd) && (pty_sigio_works = 0))
+	if((type == IRQ_WRITE) && isatty(fd) && (pty_sigio_works == 0)){
 		write_sigio_workaround(fd);
+		add_sigio_fd(fd);
+	}
 
 	return(0);
 
@@ -251,8 +253,10 @@ void reactivate_fd(int fd, int irqnum)
 	irq = find_irq_by_fd(fd, irqnum, &i);
 	if(irq == NULL) return;
 	pollfds[i].events = irq->events;
-	if((irq->type == IRQ_WRITE) && isatty(fd) && (pty_sigio_works = 0))
+	if((irq->type == IRQ_WRITE) && isatty(fd) && (pty_sigio_works == 0)){
+		write_sigio_workaround(fd);
 		add_sigio_fd(fd);
+	}
 }
 
 void deactivate_fd(int fd, int irqnum)
@@ -299,12 +303,15 @@ void forward_interrupts(int pid)
 
 void init_irq_signals(int on_sigstack)
 {
+	__sighandler_t h;
 	int flags;
 
 	flags = on_sigstack ? SA_ONSTACK : 0;
-	set_handler(SIGVTALRM, (__sighandler_t) alarm_handler, 
-		    flags | SA_NODEFER | SA_RESTART, SIGUSR1, SIGIO, 
-		    SIGWINCH, -1);
+	if(timer_irq_inited) h = (__sighandler_t) alarm_handler;
+	else h = boot_timer_handler;
+
+	set_handler(SIGVTALRM, h, flags | SA_NODEFER | SA_RESTART, 
+		    SIGUSR1, SIGIO, SIGWINCH, -1);
 	set_handler(SIGIO, (__sighandler_t) irq_handler, flags | SA_RESTART,
 		    SIGUSR1, SIGIO, SIGWINCH, -1);
 	signal(SIGWINCH, SIG_IGN);
