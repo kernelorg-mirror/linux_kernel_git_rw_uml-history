@@ -109,8 +109,6 @@ void tuntap_setup(char *str, struct uml_net *dev)
 
 	dev->user = &tuntap_user_info;
 	dev->kern = &tuntap_kern_info;
-	dev->user = &tuntap_user_info;
-	dev->kern = &tuntap_kern_info;
 	dev->private_size = sizeof(struct tuntap_data);
 	pri = &tuntap_priv[tuntap_count];
 	dev->transport_index = tuntap_count++;
