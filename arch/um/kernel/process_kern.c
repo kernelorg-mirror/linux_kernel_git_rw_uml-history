@@ -212,8 +212,10 @@ void *_switch_to(void *prev, void *next)
 	current->thread.request.op = OP_SWITCH;
 	current->thread.request.u.cswitch.to = next;
 	forward_interrupts(to->thread.extern_pid);
+	block_signals();
 	usr1_pid(getpid());
 	flush_tlb_kernel_vm();
+	unblock_signals();
 	return(current->thread.request.u.cswitch.from);
 }
 
