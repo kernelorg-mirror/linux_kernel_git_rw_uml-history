@@ -82,6 +82,9 @@ int syscall_handler(void *unused)
 	gettimeofday(&syscall_record[index].end, NULL);
 	ret_from_sys_call(NULL);
 	if(have_signals(NULL, 0)) probe_stack(UM_SP(regs));
+	/* XXX 
+	 * This is a race, set_user_thread has to be called with signals off
+	 */
 	set_user_thread(NULL, 1);
 	return(0);
 }
