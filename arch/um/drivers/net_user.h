@@ -6,7 +6,7 @@
 #define ETH_HEADER_OTHER (14)
 #define ETH_MAX_PACKET (1500)
 
-#define UML_NET_VERSION (2)
+#define UML_NET_VERSION (3)
 
 struct net_user_info {
 	void (*init)(void *, void *);
@@ -28,6 +28,8 @@ extern void *get_output_buffer(int *len_out);
 extern void free_output_buffer(void *buffer);
 
 extern int tap_open_common(void *dev, int hw_setup, char *gate_addr);
+
+extern int read_output(int fd, char **output_out);
 
 #endif
 

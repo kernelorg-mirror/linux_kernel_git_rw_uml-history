@@ -4,9 +4,11 @@
  */
 
 #include <stddef.h>
+#include <unistd.h>
 #include <stdio.h>
 #include <errno.h>
 #include "user.h"
+#include "user_util.h"
 #include "net_user.h"
 
 int tap_open_common(void *dev, int hw_setup, char *gate_addr)
@@ -49,6 +51,28 @@ int tap_open_common(void *dev, int hw_setup, char *gate_addr)
 		ether[0] = 0xfe;
 		ether[1] = 0xfd;
 		set_ether_mac(dev, ether);
+	}
+	return(0);
+}
+
+int read_output(int fd, char **output_out)
+{
+	int n;
+	
+	if(read(fd, &n, sizeof(n)) != sizeof(n)){
+		printk("read_output - read of length failed, errno = %d\n",
+		       errno);
+		return(-1);
+	}
+	if((*output_out = um_kmalloc(n)) == NULL){
+		printk("read_output - kmalloc failed\n");
+		return(-1);
+	}
+	if(read(fd, *output_out, n) != n){
+		printk("read_output - read of data failed, errno = %d\n",
+		       errno);
+		kfree(*output_out);
+		return(-1);
 	}
 	return(0);
 }

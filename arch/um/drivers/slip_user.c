@@ -55,21 +55,32 @@ static int set_up_tty(int fd)
 struct slip_tramp_data {
 	char **args;
 	int err;
+	char *output;
 };
 
 void slip_tramp(void *arg)
 {
 	struct slip_tramp_data *data = arg;
 	char **argv = data->args;
-	int status, pid;
+	int status, pid, fds[2];
 
 	data->err = 0;
+	data->output = NULL;
+	if(pipe(fds) != 0){
+		perror("slip_tramp : pipe failed");
+		data->err = EINVAL;
+		return;
+	}
 	if((pid = fork()) == 0){
+		dup2(fds[1], 1);
+		close(fds[0]);
 		execvp(argv[0], argv);
 		exit(errno);
 	}
 	else if(pid < 0) data->err = errno;
 	else {
+		close(fds[1]);
+		read_output(fds[0], &data->output);
 		if(waitpid(pid, &status, 0) < 0) data->err = errno;
 		else if(!WIFEXITED(status) || (WEXITSTATUS(status) != 0)){
 			printk("'%s' didn't exit with status 0\n", argv[0]);
@@ -108,6 +119,10 @@ static int slip_open(void *data)
 		strcpy(gate_buf, pri->gate_addr);
 		slip_data.args = argv;
 		tracing_cb(slip_tramp, &slip_data);
+		if(slip_data.output != NULL){
+			printk("%s", slip_data.output);
+			kfree(slip_data.output);
+		}
 		if(slip_data.err != 0){
 			printk("slip_tramp failed - errno = %d\n", 
 			       slip_data.err);
@@ -137,7 +152,7 @@ static void slip_close(int fd, void *data)
 	struct slip_tramp_data slip_data;
 	char fd_buf[sizeof("nnnnnn\0")], addr_buf[sizeof("nnn.nnn.nnn.nnn\0")];
 	char version_buf[sizeof("nnnnn\0")];
-	char *argv[] = { "uml_net", "slip", version_buf, "down", fd_buf, 
+	char *argv[] = { "uml_net", version_buf, "slip", "down", fd_buf, 
 			 addr_buf, NULL };
 
 	sprintf(version_buf, "%d", UML_NET_VERSION);
@@ -145,6 +160,10 @@ static void slip_close(int fd, void *data)
 	dev_ip_addr(pri->dev, addr_buf, NULL);
 	slip_data.args = argv;
 	tracing_cb(slip_tramp, &slip_data);
+	if(slip_data.output != NULL){
+		printk("%s", slip_data.output);
+		kfree(slip_data.output);
+	}
 	if(slip_data.err != 0)
 		printk("slip_tramp failed - errno = %d\n", slip_data.err);
 	close(fd);

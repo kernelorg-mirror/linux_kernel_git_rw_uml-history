@@ -43,8 +43,7 @@ static void tuntap_open_tramp(void *arg)
 {
 	struct tuntap_open_data *data = arg;
 	char version_buf[sizeof("nnnnn\0")];
-	char fd_buf[sizeof("nnnnnn\0")];
-	char *args[] = { "uml_net", version_buf, "tuntap", "up", "", fd_buf,
+	char *args[] = { "uml_net", version_buf, "tuntap", "up", "",
 			 data->gate, NULL };
 	char buf[CMSG_SPACE(sizeof(data->data_fd))];
 	struct msghdr msg;
@@ -53,9 +52,9 @@ static void tuntap_open_tramp(void *arg)
 	int pid, n;
 
 	sprintf(version_buf, "%d", UML_NET_VERSION);
-	sprintf(fd_buf, "%d", data->remote);
 	data->err = 0;
 	if((pid = fork()) == 0){
+		dup2(data->remote, 1);
 		close(data->me);
 		execvp(args[0], args);
 		printk("Exec of '%s' failed - errno = %d\n", args[0], errno);
@@ -107,22 +106,32 @@ struct tuntap_change_data {
 	char *dev;
 	char *what;
 	char *address;
+	char *output;
 };
 
 static void tuntap_change_tramp(void *arg)
 {
-	int pid;
+	int pid, fds[2];
 	struct tuntap_change_data *data = arg;
 	char version[sizeof("nnnnn\0")];
 	char *argv[] = { "uml_net", version, "tuntap", data->what, data->dev, 
 			 data->address, NULL };
 
 	sprintf(version, "%d", UML_NET_VERSION);
+	if(pipe(fds) < 0){
+		printk("tuntap_change_tramp - pipe failed, errno = %d\n",
+		       errno);
+		return;
+	}
 	if((pid = fork()) == 0){
+		dup2(fds[1], 1);
+		close(fds[0]);
 		execvp(argv[0], argv);
 		printk("Exec of '%s' failed - errno = %d\n", argv[0], errno);
 		exit(1);		
-	}	
+	}
+	close(fds[1]);
+	if(read_output(fds[0], &data->output)) data->output = NULL;
 	waitpid(pid, NULL, 0);
 }
 
@@ -135,7 +144,11 @@ static void tuntap_change(char *dev, char *what, unsigned char *addr)
 	data.what = what;
 	sprintf(addr_buf, "%d.%d.%d.%d", addr[0], addr[1], addr[2], addr[3]);
 	data.address = addr_buf;
-	tracing_cb(tuntap_change_tramp, &data);	
+	tracing_cb(tuntap_change_tramp, &data);
+	if(data.output != NULL){
+		printk("%s", data.output);
+		kfree(data.output);
+	}
 }
 
 static void tuntap_open_addr(unsigned char *addr, void *arg)

@@ -37,6 +37,7 @@ struct etap_open_data {
 	int control_remote;
 	int control_me;
 	int err;
+	char *output;
 };
 
 struct addr_change {
@@ -44,47 +45,43 @@ struct addr_change {
 	unsigned char addr[4];
 };
 
-static void etap_open_addr(unsigned char *addr, void *arg)
+static void etap_change(int op, unsigned char *addr, int fd)
 {
-	int fd = *((int *) arg);
 	struct addr_change change;
+	char *output;
 
-	change.what = ADD_ADDR;
+	change.what = op;
 	memcpy(change.addr, addr, sizeof(change.addr));
 	if(write(fd, &change, sizeof(change)) != sizeof(change))
-		printk("etap_add_addr - request failed, errno = %d\n",
+		printk("etap_change - request failed, errno = %d\n",
 		       errno);
+	if(!read_output(fd, &output)) printk("%s", output);
+}
+
+static void etap_open_addr(unsigned char *addr, void *arg)
+{
+	etap_change(ADD_ADDR, addr, *((int *) arg));
 }
 
 static void etap_close_addr(unsigned char *addr, void *arg)
 {
-	int fd = *((int *) arg);
-	struct addr_change change;
-
-	change.what = DEL_ADDR;
-	memcpy(change.addr, addr, sizeof(change.addr));
-	if(write(fd, &change, sizeof(change)) != sizeof(change))
-		printk("etap_close_addr - request failed, errno = %d\n",
-		       errno);
+	etap_change(DEL_ADDR, addr, *((int *) arg));
 }
 
 static void etap_tramp(void *arg)
 {
 	struct etap_open_data *data = arg;
-	int pid, status, n;
+	int pid, status;
 	char version_buf[sizeof("nnnnn\0")];
 	char data_fd_buf[sizeof("nnnnnn\0")];
-	char control_fd_buf[sizeof("nnnnnn\0")];
-	char gate_buf[sizeof("nnn.nnn.nnn.nnn\0")], c;
+	char gate_buf[sizeof("nnn.nnn.nnn.nnn\0")];
 	char *setup_args[] = { "uml_net", version_buf, "ethertap", data->name,
-			       data_fd_buf, control_fd_buf, gate_buf, NULL };
+			       data_fd_buf, gate_buf, NULL };
 	char *nosetup_args[] = { "uml_net", version_buf, "ethertap", 
-				 data->name, data_fd_buf, control_fd_buf, 
-				 NULL };
-	char **args;
+				 data->name, data_fd_buf, NULL };
+	char **args, c;
 
 	sprintf(data_fd_buf, "%d", data->data_remote);
-	sprintf(control_fd_buf, "%d", data->control_remote);
 	sprintf(version_buf, "%d", UML_NET_VERSION);
 	if(data->gate != NULL){
 		strcpy(gate_buf, data->gate);
@@ -93,30 +90,34 @@ static void etap_tramp(void *arg)
 	else args = nosetup_args;
 	data->err = 0;
 	if((pid = fork()) == 0){
-		char zero = 0; /* XXX Not necessary */
-
+		dup2(data->control_remote, 1);
 		close(data->data_me);
 		close(data->control_me);
 		execvp(args[0], args);
 		printk("Exec of '%s' failed - errno = %d\n", args[0], errno);
-		write(data->control_remote, &zero, sizeof(zero));
-		exit(errno);
+		exit(1);
 	}
 	else if(pid < 0) data->err = errno;
 	close(data->data_remote);
 	close(data->control_remote);
-	n = read(data->control_me, &c, sizeof(c));
-	if(n != sizeof(c)){
-		printk("etap_open - failed to read response from helper : "
-		       "return = %d, errno = %d\n", n, errno);
+	if(read(data->control_me, &c, sizeof(c)) != sizeof(c)){
+		printk("etap_tramp : read of status failed, errno = %d\n",
+		       errno);
+		data->err = EINVAL;
+		return;
+	}
+	if(c != 1){
+		printk("etap_tramp : uml_net failed\n");
+		data->err = EINVAL;
 		if(waitpid(pid, &status, 0) < 0) data->err = errno;
 		else if(!WIFEXITED(status) || (WEXITSTATUS(status) != 1)){
 			printk("uml_net didn't exit with status 1\n");
-			data->err = EINVAL;
 		}
-		else data->err = EINVAL;
+		return;
 	}
-	else if(c != 1) data->err = EINVAL;
+	data->output = NULL;
+	if(read_output(data->control_me, &data->output))
+		data->err = EINVAL;
 }
 
 static int etap_open(void *data)
@@ -146,6 +147,10 @@ static int etap_open(void *data)
 	
 	tap_data.gate = pri->gate_addr;
 	tracing_cb(etap_tramp, &tap_data);
+	if(tap_data.output){
+		printk("%s", tap_data.output);
+		kfree(tap_data.output);
+	}
 	if(tap_data.err != 0){
 		printk("etap_tramp failed - errno = %d\n", tap_data.err);
 		return(-tap_data.err);
@@ -164,7 +169,9 @@ static void etap_close(int fd, void *data)
 	close(fd);
 	shutdown(pri->data_fd, SHUT_RDWR);
 	close(pri->data_fd);
+	pri->data_fd = -1;
 	close(pri->control_fd);
+	pri->control_fd = -1;
 }
 
 int etap_user_read(int fd, void *buf, int len, struct ethertap_data *pri)
