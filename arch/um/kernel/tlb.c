@@ -6,6 +6,7 @@
 #include "linux/malloc.h"
 #include "user_util.h"
 #include "kern_util.h"
+#include "kern.h"
 
 struct mm_struct kernel_maps = EMPTY_MM;
 
@@ -140,9 +141,9 @@ static unsigned short vm_flags(char r, char w, char x, char p)
   return(flags);
 }
 
-/* text, data, bss, physical memory in three chunks, virtual memory area, 
-   stack */
-static struct vm_area_struct process_vmas[8];
+/* text, init_task, data, bss, physical memory in three chunks, 
+   virtual memory area, stack */
+static struct vm_area_struct process_vmas[9];
 static int num_process_vmas = 0;
 
 void add_perm_vma(unsigned long start, unsigned long end, char rperm, 
