@@ -126,7 +126,6 @@ struct cow {
 
 struct ubd {
 	char *file;
-	int is_dir;
 	int count;
 	int fd;
 	__u64 size;
@@ -146,7 +145,6 @@ struct ubd {
 
 #define DEFAULT_UBD { \
 	.file 			= NULL, \
-	.is_dir			= 0, \
 	.count			= 0, \
 	.fd			= -1, \
 	.size			= -1, \
@@ -344,8 +342,6 @@ static int ubd_setup_common(char *str, int *index_out)
 		backing_file++;
 	}
 	dev->file = str;
-	if(ubd_is_dir(dev->file))
-		dev->is_dir = 1;
 	dev->cow.file = backing_file;
 	dev->boot_openflags = flags;
  out2:
@@ -763,8 +759,6 @@ static int ubd_open(struct inode *inode, struct file *filp)
 
 	spin_lock(&ubd_lock);
 	offset = n << UBD_SHIFT;
-	if(dev->is_dir == 1)
-		goto out;
 
 	if(dev->count == 0){
 		err = ubd_open_dev(dev);
@@ -799,12 +793,10 @@ static int ubd_release(struct inode * inode, struct file * file)
 		return -ENODEV;
 
 	spin_lock(&ubd_lock);
-	if(--ubd_dev[n].count == 0){
+	if(--ubd_dev[n].count == 0)
 		ubd_close(&ubd_dev[n]);
-		sizes[offset] = 0;
-		ubd_part[offset].nr_sects = 0;
-	}
 	spin_unlock(&ubd_lock);
+
 	return(0);
 }
 
@@ -857,12 +849,6 @@ static int prepare_request(struct request *req, struct io_thread_req *io_req)
 	minor = MINOR(req->rq_dev);
 	n = minor >> UBD_SHIFT;
 	dev = &ubd_dev[n];
-	if(dev->is_dir){
-		strcpy(req->buffer, "HOSTFS:");
-		strcat(req->buffer, dev->file);
-		end_request(1);
-		return(1);
-	}
 	if(IS_WRITE(req) && !dev->openflags.w){
 		printk("Write attempted on readonly ubd device %d\n", n);
 		end_request(0);
@@ -1016,9 +1002,6 @@ static int ubd_revalidate1(kdev_t rdev)
 	offset = n << UBD_SHIFT;
 	dev = &ubd_dev[n];
 
-	if(dev->is_dir) 
-		goto out;
-	
 	part = &ubd_part[offset];
 
 	/* clear all old partition counts */

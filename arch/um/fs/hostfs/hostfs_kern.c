@@ -842,37 +842,16 @@ struct super_block *hostfs_read_super(struct super_block *sb, void *data,
 	return(hostfs_read_super_common(sb, data));
 }
 
-struct super_block *hostfs_root_read_super(struct super_block *sb, void *data, 
-					   int silent)
-{
-	struct buffer_head * bh;
-	struct super_block *ret = NULL;
-	kdev_t dev = sb->s_dev;
-	int blocksize = get_hardsect_size(dev);
-
-	if(blocksize == 0) blocksize = BLOCK_SIZE;
-	set_blocksize (dev, blocksize);
-	if(!(bh = bread (dev, 0, blocksize))) return NULL;
-	if(strncmp(bh->b_data, "HOSTFS:", strlen("HOSTFS:"))) goto out;
-	ret = hostfs_read_super_common(sb, bh->b_data + strlen("HOSTFS:"));
- out:
-	brelse (bh);
-	return(ret);
-}
-
 DECLARE_FSTYPE(hostfs_type, "hostfs", hostfs_read_super, 0);
-DECLARE_FSTYPE_DEV(hostfs_root_type, "root-hostfs", hostfs_root_read_super);
 
 static int __init init_hostfs(void)
 {
-	return(register_filesystem(&hostfs_type) ||
-	       register_filesystem(&hostfs_root_type));
+	return(register_filesystem(&hostfs_type));
 }
 
 static void __exit exit_hostfs(void)
 {
 	unregister_filesystem(&hostfs_type);
-	unregister_filesystem(&hostfs_root_type);
 }
 
 module_init(init_hostfs)
