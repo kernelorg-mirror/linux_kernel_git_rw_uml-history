@@ -24,7 +24,6 @@ struct thread_struct {
 	int forking;
 	unsigned long kernel_stack;
 	struct mm_struct *real_mm;
-	int block_sigs;
 	int starting_exec;
 	struct {
 		int signal;
@@ -34,7 +33,6 @@ struct thread_struct {
 	int npending;
 	sigset_t saved_sigs;
 	int nsyscalls;
-	int finishing_trap;
 	struct sys_pt_regs process_regs;
 	struct sys_pt_regs syscall_regs;
 	void *syscall_stack;
@@ -95,8 +93,8 @@ struct thread_struct {
 { &init_mm, 0, 0, NULL, PAGE_SHARED, VM_READ | VM_WRITE | VM_EXEC, 1, NULL, \
     NULL }
 
-#define INIT_THREAD { -1, 0, 0, 0, NULL, 0, 0, \
-                      { 0, 0, 0 }, 0, { { 0 } }, 0, 0, \
+#define INIT_THREAD { -1, 0, 0, 0, NULL, 0, \
+                      { 0, 0, 0 }, 0, { { 0 } }, 0, \
                       EMPTY_REGS, EMPTY_REGS, NULL, 0, \
                       EMPTY_REGS, NULL, 0, 0, 0, 0, 0, 0, \
                       { -1, { [ 0 ... 5 ] = -1 }, 0, -1, 0 }, { 0 } }
