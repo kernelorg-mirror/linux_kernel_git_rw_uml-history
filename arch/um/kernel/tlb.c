@@ -49,12 +49,12 @@ static void fix_range(struct mm_struct *proc_mm, unsigned long start_addr,
 	w = pte_write(*npte);
 	x = pte_exec(*npte);
 	if(mm == &init_mm){
-	  if(pte_val(*npte) == pgprot_val(PAGE_KERNEL)){
+	  if((pte_val(*npte) & ~PAGE_MASK) == pgprot_val(PAGE_KERNEL)){
 	    r = 1;
 	    w = 1;
 	    x = 1;
 	  }
-	  else if(pte_val(*npte) == pgprot_val(PAGE_KERNEL_RO)){
+	  else if((pte_val(*npte) & ~PAGE_MASK) == pgprot_val(PAGE_KERNEL_RO)){
 	    r = 1;
 	    w = 0;
 	    x = 1;
