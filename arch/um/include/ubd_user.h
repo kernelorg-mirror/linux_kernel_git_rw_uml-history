@@ -20,6 +20,7 @@ struct io_thread_req {
 	unsigned long *bitmap;
 	unsigned long bitmap_start;
 	unsigned long bitmap_end;
+	int error;
 };
 
 extern int open_ubd_file(char *file, int *openflags, char **backing_file_out, 

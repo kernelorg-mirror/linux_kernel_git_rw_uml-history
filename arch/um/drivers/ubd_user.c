@@ -110,6 +110,52 @@ int read_cow_bitmap(int fd, void *buf, int len)
 	return(0);
 }
 
+static int absolutize(char *to, int size, char *from)
+{
+	char save_cwd[256], *slash;
+	int remaining;
+
+	if(getcwd(save_cwd, sizeof(save_cwd)) == NULL) {
+		printk("absolutize : unable to get cwd - errno = %d\n", errno);
+		return(-1);
+	}
+	slash = strrchr(from, '/');
+	if(slash != NULL){
+		*slash = '\0';
+		if(chdir(from)){
+			*slash = '/';
+			printk("absolutize : Can't cd to '%s' - errno = %d\n",
+			       from, errno);
+			return(-1);
+		}
+		*slash = '/';
+		if(getcwd(to, size) == NULL){
+			printk("absolutize : unable to get cwd of '%s' - "
+			       "errno = %d\n", from, errno);
+			return(-1);
+		}
+		remaining = size - strlen(to);
+		if(strlen(slash) + 1 > remaining){
+			printk("absolutize : unable to fit '%s' into %d "
+			       "chars\n", from, size);
+			return(-1);
+		}
+		strcat(to, slash);
+	}
+	else {
+		if(strlen(save_cwd) + 1 + strlen(from) + 1 > size){
+			printk("absolutize : unable to fit '%s' into %d "
+			       "chars\n", from, size);
+			return(-1);
+		}
+		strcpy(to, save_cwd);
+		strcat(to, "/");
+		strcat(to, from);
+	}
+	chdir(save_cwd);
+	return(0);
+}
+
 int create_cow_file(char *cow_file, char *backing_file, int sectorsize, 
 		    int *bitmap_len_out, int *data_offset_out)
 {
@@ -133,7 +179,10 @@ int create_cow_file(char *cow_file, char *backing_file, int sectorsize,
 		       sizeof(header.backing_file) - 1);
 		goto error;
 	}
-	strcpy(header.backing_file, backing_file);
+
+	if(absolutize(header.backing_file, sizeof(header.backing_file), 
+		      backing_file))
+		goto error;
 
 	err = stat64(header.backing_file, &buf);
 	if(err < 0) goto error;
@@ -270,7 +319,7 @@ int io_thread(void *arg)
 			continue;
 		}
 		io_count++;
-		do_io(&req);
+		if(do_io(&req)) req.error = 1;
 		if(write(kernel_fds[1], &req, sizeof(req)) != sizeof(req))
 			printk("io_thread - write failed, errno = %d\n",
 			       errno);

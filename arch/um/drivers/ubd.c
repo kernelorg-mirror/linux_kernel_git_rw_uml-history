@@ -289,10 +289,14 @@ extern int errno;
 #error end_request needs some locking
 #endif
 
-static void ubd_finish(void)
+static void ubd_finish(int error)
 {
 	int nsect;
 
+	if(error){
+		end_request(0);
+		return;
+	}
 	nsect = CURRENT->current_nr_sectors;
 	CURRENT->sector += nsect;
 	CURRENT->buffer += nsect << 9;
@@ -311,6 +315,7 @@ static void ubd_handler(void)
 	if(read_ubd_fs(thread_fds[0], &req, sizeof(req)) != sizeof(req)){
 		printk(KERN_ERR "Pid %d - spurious interrupt in ubd_handler, "
 		       "errno = %d\n", getpid(), errno);
+		end_request(0);
 		return;
 	}
         
@@ -318,7 +323,7 @@ static void ubd_handler(void)
 	   (req.length != (CURRENT->current_nr_sectors) << 9))
 		panic("I/O op mismatch");
 	
-	ubd_finish();
+	ubd_finish(req.error);
 	reactivate_fd(thread_fds[0]);	
 	if (!QUEUE_EMPTY) do_ubd_request(NULL);
 }
@@ -620,7 +625,7 @@ void cowify_req(struct io_thread_req *req, struct ubd *dev)
 static void do_one_request(void)
 {
 	struct io_thread_req req;
-	int block, nsect, dev, n;
+	int block, nsect, dev, n, err;
 
 	if(CURRENT->rq_status == RQ_INACTIVE) return;
 	if (DEVICE_INTR) return;
@@ -656,12 +661,13 @@ static void do_one_request(void)
 	req.bitmap = ubd_dev[dev].cow.bitmap;
 	req.bitmap_start = -1;
 	req.bitmap_end = -1;
+	req.error = 0;
 
         if(ubd_dev[dev].cow.file != NULL) cowify_req(&req, &ubd_dev[dev]);
 
 	if(thread_fds[0] == -1){
-		do_io(&req);
-		ubd_finish();
+		err = do_io(&req);
+		ubd_finish(err);
 	}
 	else {
 		SET_INTR(ubd_handler);
