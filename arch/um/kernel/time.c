@@ -54,8 +54,8 @@ void idle_timer(void)
 {
 	if(signal(SIGVTALRM, SIG_IGN) == SIG_ERR)
 		panic("Couldn't unset SIGVTALRM handler");
-	if(signal(SIGALRM, sig_handler) == SIG_ERR)
-		panic("Couldn't set SIGALRM handler");
+	set_handler(SIGALRM, irq_handler, 0, SIGUSR1, SIGVTALRM, 
+		    SIGALRM, SIGIO, SIGUSR2, -1);
 	set_interval(ITIMER_REAL);
 }
 
@@ -72,7 +72,7 @@ void set_timers(int set_signal)
 	struct sigaction action;
 
 	if(set_signal){
-		if(signal(SIGVTALRM, sig_handler) == SIG_ERR)
+		if(signal(SIGVTALRM, irq_handler) == SIG_ERR)
 			panic("Couldn't set SIGVTALRM handler");
 		set_interval(ITIMER_VIRTUAL);
 	}

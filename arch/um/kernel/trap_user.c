@@ -25,7 +25,7 @@
 static void signal_segv(int sig)
 {
 	write(2, "Seg fault in signals\n", strlen("Seg fault in signals\n"));
-	stop();
+	for(;;) ;
 }
 
 int detach(int pid)
@@ -245,6 +245,9 @@ int signals(int (*init_proc)(void *), void *sp)
 			case SIGPROF:
 				if(tracing) sig = 0;
 				break;
+			case SIGCHLD:
+				sig = 0;
+				break;
 			default:
 				if(debugger_pid != -1){
 					child_signal(pid, status);
@@ -312,13 +315,37 @@ static void (*handlers[])(int, void *, int) = {
 	[ SIGALRM ] timer_handler
 };
 
-void sig_handler(int sig)
+void irq_handler(int sig)
 {
 	struct sigcontext_struct *sc;
 	int user_mode, save_errno = errno;
 
 	sc = (struct sigcontext_struct *) (&sig + 1);
 	user_mode = user_context(sc->esp_at_signal);
+	sigpending(&sigs1);
+	if(sigismember(&sigs1, SIGUSR1)) panic("Pending SIGUSR1");
+	change_sig(SIGUSR1, 1);
+	if(user_mode){
+		fill_in_regs(process_state(NULL, NULL, NULL), sc);
+	}
+	(*handlers[sig])(sig, sc, user_mode);
+	if(user_mode) interrupt_end();
+	block_signals();
+	change_sig(SIGUSR1, 0);
+	set_user_thread(NULL, user_mode);
+	errno = save_errno;
+}
+
+void sig_handler(int sig)
+{
+	struct sigcontext_struct *sc;
+	sigset_t sigs;
+	int user_mode, save_errno = errno;
+
+	sc = (struct sigcontext_struct *) (&sig + 1);
+	user_mode = user_context(sc->esp_at_signal);
+	sigpending(&sigs);
+	if(sigismember(&sigs, SIGUSR1))	panic("Pending SIGUSR1");
 	change_sig(SIGUSR1, 1);
 	unblock_signals();
 	if(user_mode){

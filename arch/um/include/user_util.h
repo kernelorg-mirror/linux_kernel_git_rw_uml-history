@@ -131,6 +131,7 @@ extern void check_brk(void *process_brk);
 extern void idle_sleep(int secs);
 extern int get_one_stack(char **stack_out, struct sys_pt_regs *regs_out);
 extern void sig_handler(int sig);
+extern void irq_handler(int sig);
 extern void setup_machinename(char *machine_out);
 extern void setup_hostinfo(void);
 extern void add_arg(char *cmd_line, char *arg);
@@ -144,6 +145,8 @@ extern int fork_tramp(void *sig_stack);
 extern void do_exec(int old_pid, int new_pid);
 extern void tracer_panic(char *msg, ...);
 extern void close_fd(int);
+extern char *get_umid(void);
+extern void ptrace_usr1_pid(int pid);
 #endif
 
 /*

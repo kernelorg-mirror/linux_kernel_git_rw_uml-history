@@ -21,12 +21,13 @@ struct irq_fd {
 	int fd;
 	int irq;
 	int pid;
-	int active;
 };
 
 static struct irq_fd *active_fds = NULL;
 static fd_set active_fd_mask;
 static int max_fd = -1;
+
+extern int io_count, intr_count;
 
 void sigio_handler(int sig, void *sc, int usermode)
 {
@@ -35,10 +36,10 @@ void sigio_handler(int sig, void *sc, int usermode)
 	fd_set fds;
 	int i, n, fd;
 
-	fds = active_fd_mask;
 	while(1){
 		tv.tv_sec = 0;
 		tv.tv_usec = 0;
+		fds = active_fd_mask;
 		if((n = select(max_fd + 1, &fds, NULL, NULL, &tv)) < 0){
 			printk("sigio_handler : select returned %d, "
 			       "errno = %d\n", n, errno);
@@ -54,12 +55,15 @@ void sigio_handler(int sig, void *sc, int usermode)
 			 */
 			next = irq_fd->next;
 			fd = irq_fd->fd;
-			if(FD_ISSET(irq_fd->fd, &fds)){
+			if(FD_ISSET(irq_fd->fd, &fds))
 				do_IRQ(irq_fd->irq, usermode);
-				if(!FD_ISSET(fd, &active_fd_mask)) 
-					FD_CLR(fd, &fds);
-			}
 		}
+	}
+	if(usermode && (io_count > intr_count)){
+		sigset_t sigs;
+		sigprocmask(SIG_BLOCK, NULL, &sigs);
+		if(!sigismember(&sigs, SIGIO))
+			panic("sigio_handler missed an interrupt");
 	}
 }
 
@@ -94,7 +98,6 @@ int activate_fd(int irq, int fd, void *dev_id)
 	new_fd->irq = irq;
 	new_fd->fd = fd;
 	new_fd->pid = current_external_pid();
-	new_fd->active = 0;
 	active_fds = new_fd;
 	if(fd > max_fd) max_fd = fd;
 	FD_SET(fd, &active_fd_mask);
@@ -145,10 +148,10 @@ void init_irq_signals(int on_sigstack)
 	int flags;
 
 	flags = on_sigstack ? SA_ONSTACK : 0;
-	set_handler(SIGVTALRM, sig_handler, flags, SIGUSR1, SIGVTALRM, 
+	set_handler(SIGVTALRM, irq_handler, flags, SIGUSR1, SIGVTALRM, 
 		    SIGALRM, SIGIO, SIGUSR2, -1);
-	set_handler(SIGIO, sig_handler, flags, SIGUSR1, SIGVTALRM, SIGIO,
-		    SIGALRM, SIGUSR2, -1);
+	set_handler(SIGIO, irq_handler, flags, SIGUSR1, SIGVTALRM,
+		    SIGALRM, SIGIO, SIGUSR2, -1);
 }
 
 /*
