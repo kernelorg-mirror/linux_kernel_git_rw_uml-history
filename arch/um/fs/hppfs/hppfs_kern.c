@@ -225,7 +225,7 @@ static ssize_t hppfs_read(struct file *file, char *buf, size_t count,
 		data = hppfs->contents;
 		off = *ppos;
 		while(off >= sizeof(data->contents)){
-			data = list_entry(&data->list.next, struct hppfs_data,
+			data = list_entry(data->list.next, struct hppfs_data,
 					  list);
 			off -= sizeof(data->contents);
 		}
