@@ -28,7 +28,8 @@ struct mconsole_reply {
 struct mconsole_notify {
 	unsigned long magic;
 	int version;	
-	enum { MCONSOLE_SOCKET, MCONSOLE_PANIC, MCONSOLE_CONSOLE } type;
+	enum { MCONSOLE_SOCKET, MCONSOLE_PANIC, MCONSOLE_HANG,
+	       MCONSOLE_USER_NOTIFY } type;
 	int len;
 	char data[MCONSOLE_MAX_DATA];
 };
@@ -75,7 +76,6 @@ extern void mconsole_go(struct mc_request *req);
 extern int mconsole_get_request(int fd, struct mc_request *req);
 extern int mconsole_notify(char *sock_name, int type, const void *data, 
 			   int len);
-extern int mconsole_console_notify(const char *str, int n);
 extern char *mconsole_notify_socket(void);
 
 #endif

@@ -13,7 +13,10 @@
 #include "linux/ctype.h"
 #include "linux/interrupt.h"
 #include "linux/sysrq.h"
+#include "linux/module.h"
+#include "linux/proc_fs.h"
 #include "asm/irq.h"
+#include "asm/uaccess.h"
 #include "user_util.h"
 #include "kern_util.h"
 #include "kern.h"
@@ -246,7 +249,7 @@ int mconsole_init(void)
 			     "mconsole", (void *)sock);
 	if (err){
 		printk("Failed to get IRQ for management console\n");
-		return 1;
+		return(1);
 	}
 
 	if(notify_socket != NULL){
@@ -261,10 +264,46 @@ int mconsole_init(void)
 
 	printk("mconsole (version %d) initialized on %s\n", 
 	       MCONSOLE_VERSION, mconsole_socket_name);
-	return 0;
+	return(0);
 }
 
 __initcall(mconsole_init);
+
+static int write_proc_mconsole(struct file *file, const char *buffer,
+			       unsigned long count, void *data)
+{
+	char *buf;
+
+	buf = kmalloc(count + 1, GFP_KERNEL);
+	if(buf == NULL) 
+		return(-ENOMEM);
+
+	if(copy_from_user(buf, buffer, count))
+		return(-EFAULT);
+	buf[count] = '\0';
+
+	mconsole_notify(notify_socket, MCONSOLE_USER_NOTIFY, buf, count);
+	return(count);
+}
+
+static int create_proc_mconsole(void)
+{
+	struct proc_dir_entry *ent;
+
+	if(notify_socket == NULL) return(0);
+
+	ent = create_proc_entry("mconsole", S_IFREG | 0200, NULL);
+	if(ent == NULL){
+		printk("create_proc_mconsole : create_proc_entry failed\n");
+		return(0);
+	}
+
+	ent->read_proc = NULL;
+	ent->write_proc = write_proc_mconsole;
+	return(0);
+}
+
+__initcall(create_proc_mconsole);
 
 #define NOTIFY "=notify:"
 
@@ -314,17 +353,12 @@ static int add_notifier(void)
 
 __initcall(add_notifier);
 
-int mconsole_console_notify(const char *str, int n)
-{
-	if(notify_socket == NULL) return(-ENODEV);
-
-	return(mconsole_notify(notify_socket, MCONSOLE_CONSOLE, str, n));
-}
-
 char *mconsole_notify_socket(void)
 {
 	return(notify_socket);
 }
+
+EXPORT_SYMBOL(mconsole_notify_socket);
 
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.
