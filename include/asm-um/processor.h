@@ -65,8 +65,8 @@ struct thread_struct {
       } thread;
       struct {
 	int op;
-	int fd;
 	void (*proc)(int);
+	void *arg;
 	int pid;
       } input_request;
       struct {
