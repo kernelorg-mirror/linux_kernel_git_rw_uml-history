@@ -232,7 +232,7 @@ int run_kernel_thread(int (*fn)(void *), void *arg, void **jmp_ptr)
 	int n;
 
 	*jmp_ptr = &buf;
-	n = setjmp(buf);
+	n = sigsetjmp(buf, 1);
 	if(n != 0)
 		return(n);
 	(*fn)(arg);
