@@ -105,7 +105,7 @@ static int new_thread_proc(void *t)
   task = t;
   trace_myself();
   set_sigstack(NULL, SIGUSR1, syscall_handler, 1, SIGVTALRM);
-  set_sigstack(NULL, SIGUSR2, signal_deliverer, 1, -1);
+  set_sigstack(NULL, SIGUSR2, process_stack_handler, 1, -1);
   set_sigstack(NULL, SIGSEGV, kern_segv_handler, 0, SIGVTALRM);
   set_sigstack(NULL, SIGVTALRM, timer_handler, 0, -1);
   set_timers();
@@ -228,7 +228,7 @@ void ret_from_sys_call(void *t)
   task = t;
   if(task == NULL) task = current;
   do_bh();
-  if(task->sigpending != 0) do_signal(task, NULL, NULL);
+  if(task->sigpending != 0) do_signal(task, NULL, NULL, NULL);
   if(task->need_resched) schedule();
 }
 
@@ -252,7 +252,7 @@ void exit_thread(void)
   kfree(current->thread.syscall_stack);
 }
 
-int copy_thread(int nr, unsigned long clone_flags, unsigned long esp,
+int copy_thread(int nr, unsigned long clone_flags, unsigned long sp,
 		 struct task_struct * p, struct pt_regs * regs)
 {
   p->thread = (struct thread_struct) INIT_THREAD;
@@ -265,6 +265,7 @@ int copy_thread(int nr, unsigned long clone_flags, unsigned long esp,
     p->thread.want_tracing = 0;
     current->thread.request.op = OP_FORK;
     current->thread.request.u.fork.task = p;
+    current->thread.request.u.fork.sp = sp;
     current->thread.request.u.fork.tramp_stack = alloc_stack();
     usr1_pid(getpid());
   }
@@ -339,6 +340,9 @@ int do_proc_op(void *t, int proc_id)
       task->thread.request.u.fork.tramp_stack;
     memcpy(new->thread.request.u.fork_finish.regs,
 	   task->thread.process_regs, sizeof(task->thread.process_regs));
+    if(task->thread.request.u.fork.sp != 0)
+      new->thread.request.u.fork_finish.regs[UESP] = 
+	task->thread.request.u.fork.sp;
     break;
   default:
     panic("Bad op in do_proc_op");
@@ -538,19 +542,76 @@ unsigned long *syscall_state(void *t, void **stack_out, int *size_out)
   return(task->thread.syscall_regs);
 }
 
+static void *save_stack(struct task_struct *task, unsigned long sp, 
+			int *size_out)
+{
+  void *stack;
+  int n;
+
+  n = PAGE_SIZE - (sp & ~PAGE_MASK);
+  stack = kmalloc(n, GFP_KERNEL);
+  memcpy(stack, (void *) sp, n);
+  *size_out = n;
+  return(stack);
+}
+
 void save_syscall_stack(void *t, unsigned long sp)
 {
   struct task_struct *task;
+  void *stack;
   int n;
 
   task = t;
-  n = PAGE_SIZE - (sp & ~PAGE_MASK);
-  task->thread.syscall_stack = kmalloc(n, GFP_KERNEL);
+  stack = save_stack(task, sp, &n);
+  task->thread.syscall_stack = stack;
   task->thread.syscall_stack_size = n;
-  memcpy(task->thread.syscall_stack, (void *) sp, n);
+}
+
+void save_altstack(void *t, unsigned long sp)
+{
+  struct task_struct *task;
+  void *stack;
+  int n;
+
+  if(t == NULL) task = current;
+  else task = t;
+  if(task->thread.altstack != NULL) kfree(task->thread.altstack);
+  stack = save_stack(task, sp, &n);
+  task->thread.altstack = stack;
+  task->thread.altstack_size = n;
+}
+
+unsigned long *altstack_state(void *t, void **stack_out, int *size_out)
+{
+  struct task_struct *task;
+
+  if(t == NULL) task = current;
+  else task = t;
+  if(stack_out != NULL) *stack_out = task->thread.altstack;
+  if(size_out != NULL) *size_out = task->thread.altstack_size;
+  return(task->thread.altstack_regs);
 }
 
 void zero_address(unsigned long sp)
 {
   *((int *) sp) = 0;
+}
+
+void dump_thread(struct pt_regs *regs, struct user *u)
+{
+}
+
+int have_signals(void *t, int altstack)
+{
+  struct task_struct *task;
+  int i;
+
+  task = t;
+  for(i=0;i<task->thread.npending;i++){
+    if((task->thread.signals[i].signal != 0) && 
+       ((altstack && (task->thread.signals[i].sp != 0)) ||
+	(!altstack && (task->thread.signals[i].sp == 0))))
+      return(1);
+  }
+  return(0);
 }
