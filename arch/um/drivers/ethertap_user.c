@@ -140,7 +140,6 @@ static void etap_close(int fd, void *data)
 {
 	struct ethertap_data *pri = data;
 
-	printk("Closing down ethertap\n");
 	close(fd);
 	shutdown(pri->helper_fd, SHUT_RDWR);
 }
