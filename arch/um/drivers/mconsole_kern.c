@@ -112,8 +112,7 @@ void mconsole_log(struct mc_request *req)
 	int len;
 	char *ptr = req->request.data;
 	
-	ptr += strlen("log");
-	while(isspace(*ptr)) ptr++;
+	ptr += strlen("log ");
 
 	len = req->len - (ptr - req->request.data);
 	printk("%.*s", len, ptr);
@@ -385,8 +384,8 @@ void mconsole_sysrq(struct mc_request *req)
 	ptr += strlen("sysrq");
 	while(isspace(*ptr)) ptr++;
 
-	handle_sysrq(*ptr, &current->thread.regs, NULL, NULL);
 	mconsole_reply(req, "", 0, 0);
+	handle_sysrq(*ptr, &current->thread.regs, NULL, NULL);
 }
 #else
 void mconsole_sysrq(struct mc_request *req)
