@@ -438,7 +438,7 @@ void segv_handler(int sig, struct uml_pt_regs *regs)
 	     regs->is_user, context);
 }
 
-extern int timer_ready, timer_on;
+extern int kern_timer_on;
 
 static void (*handlers[])(int, struct uml_pt_regs *) = {
 	[ SIGTRAP ] relay_signal,
@@ -454,31 +454,28 @@ static void (*handlers[])(int, struct uml_pt_regs *) = {
 void irq_handler_common(int sig, struct sigcontext *sc)
 {
 	struct uml_pt_regs save_regs, *r;
-	int save_errno = errno, save_timer = timer_on, save_user;
+	int save_errno = errno, save_timer = kern_timer_on, save_user;
 
 	save_user = user_context(SC_SP(sc));
-	unprotect_kernel_mem(0);
-	timer_on = 0;
+	unprotect_kernel_mem();
 	r = (struct uml_pt_regs *) TASK_REGS(get_current());
 	save_regs = *r;
 	r->is_user = save_user;
 	r->syscall = -1;
 	r->sc = sc;
-	save_user = r->is_user;
-	if(save_user) timer_ready = 1;
+	if(save_user) kern_timer_on = 1;
 	change_sig(SIGUSR1, 1);
 	(*handlers[sig])(sig, r);
 	if(save_user){
 		interrupt_end();
 		block_signals();
 		change_sig(SIGUSR1, 0);
-		set_user_mode(NULL, 0);
+		set_user_mode(NULL);
 	}
-	if(save_user) timer_ready = 0;
 	*r = save_regs;
 	errno = save_errno;
-	timer_on = save_timer;
-	if(save_user) protect_kernel_mem(0);
+	kern_timer_on = save_timer;
+	if(save_user) protect_kernel_mem();
 }
 
 void irq_handler(int sig, struct sigcontext sc)
@@ -489,18 +486,16 @@ void irq_handler(int sig, struct sigcontext sc)
 void sig_handler(int sig, struct sigcontext sc)
 {
 	struct uml_pt_regs save_regs, *r;
-	int save_errno = errno, save_timer = timer_on, save_user;
+	int save_errno = errno, save_timer = kern_timer_on, save_user;
 
 	save_user = user_context(SC_SP(&sc));
-	unprotect_kernel_mem(0);
-	timer_on = 0;
+	unprotect_kernel_mem();
 	r = (struct uml_pt_regs *) TASK_REGS(get_current());
 	save_regs = *r;
 	r->is_user = save_user;
 	r->syscall = -1;
 	r->sc = &sc;
-	save_user = r->is_user;
-	if(save_user) timer_ready = 1;
+	if(save_user) kern_timer_on = 1;
 	change_sig(SIGUSR1, 1);
 	unblock_signals();
 	(*handlers[sig])(sig, r);
@@ -508,28 +503,31 @@ void sig_handler(int sig, struct sigcontext sc)
 		interrupt_end();
 		block_signals();
 		change_sig(SIGUSR1, 0);
-		set_user_mode(NULL, 0);
+		set_user_mode(NULL);
 	}
-	if(save_user) timer_ready = 0;
 	*r = save_regs;
 	errno = save_errno;
-	timer_on = save_timer;
-	if(save_user) protect_kernel_mem(0);
+	kern_timer_on = save_timer;
+	if(save_user) protect_kernel_mem();
 }
 
 extern int timer_irq_inited, missed_ticks;
+
+extern int jail_timer_off;
+
+int alarm_count;
 
 void alarm_handler(int sig, struct sigcontext sc)
 {
 	int user;
 
 	if(!timer_irq_inited) return;
+	alarm_count++;
 	missed_ticks++;
 	user = user_context(SC_SP(&sc));
-	if(!user && !timer_ready) return;
-	if(!timer_on) return;
+	if(!user && !kern_timer_on) return;
+	if(!user && jail_timer_off) return;
 	irq_handler_common(sig, &sc);
-	timer_ready = 1;
 }
 
 void do_longjmp(void *p)

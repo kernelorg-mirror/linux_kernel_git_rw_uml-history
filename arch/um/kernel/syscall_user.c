@@ -49,7 +49,7 @@ struct {
 
 int syscall_index = 0;
 
-extern int timer_ready, timer_on;
+extern int kern_timer_on;
 
 void syscall_handler(int sig, struct sigcontext sc)
 {
@@ -57,8 +57,8 @@ void syscall_handler(int sig, struct sigcontext sc)
 	long result;
 	int index, syscall;
 
-	unprotect_kernel_mem(1);
-	timer_ready = 1;
+	unprotect_kernel_mem();
+	kern_timer_on = 1;
 
 	change_sig(SIGUSR1, 1);
 	unblock_signals();
@@ -98,9 +98,8 @@ void syscall_handler(int sig, struct sigcontext sc)
 	block_signals();
 	change_sig(SIGUSR1, 0);
 
-	timer_ready = 0;
-	set_user_mode(NULL, 1);
-	timer_on = 1;
+	kern_timer_on = 0;
+	set_user_mode(NULL);
 }
 
 

@@ -26,13 +26,12 @@ int hz(void)
 
 int timer_irq_inited = 0;
 
-/* timer_on and missed_ticks are modified after kernel memory has been 
+/* kern_timer_on and missed_ticks are modified after kernel memory has been 
  * write-protected, so this puts it in a section which will be left 
  * write-enabled.
  */
-int __attribute__ ((__section__ (".unprotected"))) timer_on = 0;
+int __attribute__ ((__section__ (".unprotected"))) kern_timer_on = 0;
 int __attribute__ ((__section__ (".unprotected"))) missed_ticks = 0;
-int __attribute__ ((__section__ (".unprotected"))) timer_ready = 1;
 
 void timer_irq(struct uml_pt_regs *regs)
 {
