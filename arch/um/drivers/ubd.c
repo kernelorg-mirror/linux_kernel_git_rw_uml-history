@@ -795,17 +795,6 @@ static int ubd_ioctl(struct inode * inode, struct file * file,
 		g.cylinders = dev->size / (128 * 32 * hardsect_sizes[minor]);
 		g.start = 2;
 		return(copy_to_user(loc, &g, sizeof(g)) ? -EFAULT : 0);
-	case BLKRASET:
-		if(!capable(CAP_SYS_ADMIN)) return(-EACCES);
-		if(arg > 0xff) return(-EINVAL);
-		read_ahead[MAJOR(inode->i_rdev)] = arg;
-		return(0);
-	case BLKRAGET:
-		if(!arg) return(-EINVAL);
-		err = verify_area(VERIFY_WRITE, (long *) arg, sizeof(long));
-		if(err)
-			return(err);
-		return(0);
 	case BLKGETSIZE:   /* Return device size */
 		if(!arg) return(-EINVAL);
 		err = verify_area(VERIFY_WRITE, (long *) arg, sizeof(long));
@@ -813,10 +802,6 @@ static int ubd_ioctl(struct inode * inode, struct file * file,
 			return(err);
 		put_user(ubd_part[minor].nr_sects, (long *) arg);
 		return(0);
-	case BLKFLSBUF:
-		if(!capable(CAP_SYS_ADMIN)) return(-EACCES);
-		return(0);
-
 	case BLKRRPART: /* Re-read partition tables */
 		return(ubd_revalidate(inode->i_rdev));
 
