@@ -115,15 +115,23 @@ void syscall_handler(int sig)
 
 #define SIGFRAME_SLOP 512
 
+extern int doing_syscall(void *task, unsigned long ip);
+
 void do_syscall(void *task, int pid)
 {
   unsigned long args[5], sp;
   int syscall, result;
 
+  if(!doing_syscall(task, ptrace(PTRACE_PEEKUSER, pid, EIP * 4, NULL))){
+    ptrace(PTRACE_SYSCALL, pid, 0, 0);
+    return;
+  }
   syscall = ptrace(PTRACE_PEEKUSER, pid, ORIG_EAX * 4, NULL);
-  if(syscall == -1){
-    printk("ptrace PTRACE_PEEKUSER failed, errno = %d\n", errno);
-    PROC_UNTESTED();
+  if(syscall == 0){
+    panic("ptrace PTRACE_PEEKUSER returned 0, errno = %d\n", errno);
+  }
+  else if(syscall == -1){
+    panic("ptrace PTRACE_PEEKUSER failed, errno = %d\n", errno);
   }
   if(syscall == __NR_sigreturn){
     if(ptrace(PTRACE_SYSCALL, pid, 0, 0) < 0)
