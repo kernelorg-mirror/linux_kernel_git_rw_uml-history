@@ -28,6 +28,10 @@ ifeq ($(CONFIG_NET_UMN), y)
   OBJS += umn_user.o umn_kern.o
 endif
 
+ifeq ($(CONFIG_NET_UM_ETH), y)
+  OBJS += eth_kern.o eth_user.o
+endif
+
 all: $(OBJ)
 
 $(OBJ): $(OBJS)

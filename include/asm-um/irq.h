@@ -6,12 +6,14 @@
 
 #undef NR_IRQS
 
+
 #define TIMER_IRQ 0
 #define UMN_IRQ 1
 #define CONSOLE_IRQ 2
 #define UBD_IRQ 3
+#define UM_ETH_IRQ    4
 
-#define LAST_IRQ UBD_IRQ
+#define LAST_IRQ UM_ETH_IRQ
 #define NR_IRQS (LAST_IRQ + 1)
 
 extern int um_request_irq(unsigned int irq, int fd,

@@ -1,3 +1,16 @@
+define_bool CONFIG_NET_MPLS y
+define_bool CONFIG_MPLS_INGRESS_POLICING y
+define_bool CONFIG_MPLS_TUNNEL y
+define_bool CONFIG_SKB_LARGE=y
+define_bool CONFIG_ATM y
+define_bool CONFIG_ATM_CLIP y
+define_bool CONFIG_ATM_TCP y
+define_bool CONFIG_PACKET y
+define_bool CONFIG_NETLINK y
+define_bool CONFIG_RTNETLINK y
+define_bool CONFIG_IP_MULTICAST y
+define_bool CONFIG_NET_UM_ETH y
+
 define_bool CONFIG_NET y
 define_bool CONFIG_SYSVIPC y
 define_bool CONFIG_BSD_PROCESS_ACCT y
