@@ -122,7 +122,7 @@ int setup_region(struct mem_region *region, void *entry)
 
 static int __init parse_iomem(char *str, int *add)
 {
-	struct stat buf;
+	struct stat64 buf;
 	char *file, *driver;
 	int fd;
 
@@ -140,7 +140,7 @@ static int __init parse_iomem(char *str, int *add)
 		       errno);
 		return(1);
 	}
-	if(fstat(fd, &buf) < 0) {
+	if(fstat64(fd, &buf) < 0) {
 		printf("parse_iomem - cannot fstat file, errno = %d\n", errno);
 		return(1);
 	}
