@@ -36,10 +36,15 @@ unsigned long segv(unsigned long address, unsigned long ip, int is_write,
 	if(mm == NULL) panic("Segfault with no mm");
 	if((address != ip) && (address == last_address) && 
 	   (last_is_write == is_write) && (last_task == current) &&
-	   (last_nsyscalls == nsyscalls)){
+	   (last_nsyscalls == nsyscalls) &&
+	   (current->thread.fault_addr == NULL)){
 		panic("Double fault on 0x%lx - panicing because it wasn't "
 		      "fixed the first time\n", address);
 	}
+	last_address = address;
+	last_is_write = is_write;
+	last_task = current;
+	last_nsyscalls = nsyscalls;
 	down(&mm->mmap_sem);
 	vma = find_vma(mm, address);
 	ok = 1;
@@ -72,10 +77,6 @@ unsigned long segv(unsigned long address, unsigned long ip, int is_write,
 		up(&mm->mmap_sem);
 		return(0);
 	}
-	last_address = address;
-	last_is_write = is_write;
-	last_task = current;
-	last_nsyscalls = nsyscalls;
 	page = address & PAGE_MASK;
 	pgd = pgd_offset(mm, page);
 	pmd = pmd_offset(pgd, page);
@@ -118,7 +119,6 @@ void trap_handler(int sig)
 {
 	int user_mode, restore = 0;
 
-	check_stack_overflow(&sig);
 	user_mode = set_user_thread(NULL, 0, 0);
 	if(user_mode){
 		restore = 1;
