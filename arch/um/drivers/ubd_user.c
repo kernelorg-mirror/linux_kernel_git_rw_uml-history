@@ -372,14 +372,19 @@ int do_io(struct io_thread_req *req)
 			return(-1);
 		}
 		if(req->op == UBD_READ){
-			n = read(req->fds[bit], buf, len);
-			if(n <= 0){
-				printk("do_io - read returned %d : "
-				       "errno = %d fd = %d\n", n, 
-				       errno, req->fds[bit]);
-				return(-1);
-			}
-			else if(n != len) memset(&buf[n], 0, len - n);
+			n = 0;
+			do {
+				buf = &buf[n];
+				len -= n;
+				n = read(req->fds[bit], buf, len);
+				if (n < 0) {
+					printk("do_io - read returned %d : "
+					       "errno = %d fd = %d\n", n,
+					       errno, req->fds[bit]);
+					return(-1);
+				}
+			} while((n < len) && (n != 0));
+			if (n < len) memset(&buf[n], 0, len - n);
 		}
 		else {
 			n = write(req->fds[bit], buf, len);
