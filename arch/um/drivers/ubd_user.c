@@ -398,7 +398,8 @@ int create_cow_file(char *cow_file, char *backing_file, struct openflags flags,
 	fd = open_ubd_file(cow_file, &flags, NULL, NULL, NULL, NULL, NULL);
 	if(fd < 0){
 		err = fd;
-		printk("Open of COW file '%s' failed, errno = %d\n", -err);
+		printk("Open of COW file '%s' failed, errno = %d\n", cow_file,
+		       -err);
 		goto out;
 	}
 
@@ -565,7 +566,7 @@ int start_io_thread(unsigned long sp, int *fd_out)
 {
 	int pid, fds[2], err;
 
-	err = os_pipe(fds, 1);
+	err = os_pipe(fds, 1, 1);
 	if(err){
 		printk("start_io_thread - os_pipe failed, errno = %d\n", -err);
 		return(-1);
