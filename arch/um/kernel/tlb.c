@@ -90,6 +90,41 @@ static void fix_range(struct mm_struct *proc_mm, unsigned long start_addr,
   }
 }
 
+void init_flush_vm(void)
+{
+  pgd_t *npgd;
+  pmd_t *npmd;
+  pte_t *npte;
+  unsigned long addr;
+  int r, w, x;
+  
+  for(addr=start_vm;addr<end_vm;){
+    npgd = pgd_offset(&init_mm, addr);
+    npmd = pmd_offset(npgd, addr);
+    if(pmd_present(*npmd)){
+      npte = pte_offset(npmd, addr);
+      if(pte_present(*npte)){
+	r = pte_read(*npte);
+	w = pte_write(*npte);
+	x = pte_exec(*npte);
+	if((pte_val(*npte) & ~PAGE_MASK) == pgprot_val(PAGE_KERNEL)){
+	  r = 1;
+	  w = 1;
+	  x = 1;
+	}
+	else if((pte_val(*npte) & ~PAGE_MASK) == pgprot_val(PAGE_KERNEL_RO)){
+	  r = 1;
+	  w = 0;
+	  x = 1;
+	}
+	map(addr, page_address(pte_page(*npte)), PAGE_SIZE, r, w, x);
+      }
+      addr += PAGE_SIZE;
+    }
+    else addr += PTRS_PER_PMD * PTRS_PER_PTE * PAGE_SIZE;
+  }
+}
+
 void flush_tlb_range(struct mm_struct *mm, unsigned long start, 
 		     unsigned long end)
 {
