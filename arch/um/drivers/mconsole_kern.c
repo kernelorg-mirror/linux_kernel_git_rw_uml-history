@@ -84,7 +84,7 @@ void mconsole_interrupt(int irq, void *dev_id, struct pt_regs *regs)
 		if(req.cmd->context == MCONSOLE_INTR) 
 			(*req.cmd->handler)(&req);
 		else {
-			new = kmalloc(sizeof(req), GFP_ATOMIC);
+			new = kmalloc(sizeof(*new), GFP_ATOMIC);
 			if(new == NULL)
 				mconsole_reply(&req, "Out of memory", 1, 0);
 			else {
