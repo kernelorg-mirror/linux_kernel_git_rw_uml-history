@@ -170,6 +170,7 @@ static void finish_fork_handler(int sig)
 	current->thread.prev_sched = NULL;
 
 	free_page(current->thread.temp_stack);
+	cli();
 	change_sig(SIGUSR1, 0);
 	set_user_mode(current);
 }
