@@ -24,8 +24,11 @@ int hz(void)
 	return(HZ);
 }
 
+int timer_irq_inited = 0;
+
 void timer_irq(int user_mode)
 {
+	if(!timer_irq_inited) return;
 	do_IRQ(TIMER_IRQ, user_mode);
 }
 
@@ -75,6 +78,8 @@ int __init timer_init(void)
 	if((err = request_irq(TIMER_IRQ, timer, SA_INTERRUPT, "timer", 
 			      NULL)) != 0)
 		printk("timer_init : request_irq failed - errno = %d\n", -err);
+	timer_irq_inited = 1;
+	idle_timer();
 	return(0);
 }
 
