@@ -5,6 +5,8 @@
 
 OBJ = um_drivers.o
 
+M_OBJS = 
+
 OBJS = 
 
 EXTRA_CFLAGS += -I../include
@@ -54,7 +56,7 @@ eth_user.o : eth_user.c
 	gcc -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
 
 clean:
-	rm -f $(OBJS)
+	rm -f $(OBJS) $(OX_OBJS)
 
 fastdep:
 
