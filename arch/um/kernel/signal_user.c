@@ -38,7 +38,7 @@ static int enable_mask(sigset_t *mask)
 	int sigs;
 
 	sigs = sigismember(mask, SIGIO) ? 0 : 1 << SIGIO_BIT;
-	sigs |= sigismember(mask, SIGVTALRM)? 0 : 1 << SIGVTALRM_BIT;
+	sigs |= sigismember(mask, SIGVTALRM) ? 0 : 1 << SIGVTALRM_BIT;
 	sigs |= sigismember(mask, SIGALRM) ? 0 : 1 << SIGVTALRM_BIT;
 	return(sigs);
 }
@@ -47,6 +47,7 @@ int set_signals(int enable)
 {
 	sigset_t mask, unmask, old;
 
+	check_stack_overflow(&enable);
 	sigemptyset(&mask);
 	sigemptyset(&unmask);
 	if(enable & (1 << SIGIO_BIT)) sigaddset(&unmask, SIGIO);
