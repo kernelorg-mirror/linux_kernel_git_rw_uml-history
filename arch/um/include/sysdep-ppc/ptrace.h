@@ -41,7 +41,7 @@ struct sys_pt_regs {
 #define UM_MAX_REG (PT_FPR0)
 #define UM_MAX_REG_OFFSET (UM_MAX_REG * sizeof(PPC_REG))
 
-#define EMPTY_REGS { { [ 0 ... NUM_REGS ] = 0 } }
+#define EMPTY_REGS { { [ 0 ... NUM_REGS - 1] = 0 } }
 
 #define UM_REG(r, n) ((r)->regs[n])
 
