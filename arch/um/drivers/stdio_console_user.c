@@ -6,6 +6,7 @@
 #include <termios.h>
 #include <fcntl.h>
 #include <sys/select.h>
+#include <sys/time.h>
 #include "stdio_console.h"
 #include "user_util.h"
 #include "kern_util.h"
@@ -31,12 +32,12 @@ void stdio_rcv_proc(int fd)
   int n;
   char ch;
 
-  if((n = read(fd, &ch, sizeof(ch))) < 0){
-    if(errno != EAGAIN)
-      printk("stdio_rcv_proc read failed, errno = %d\n", errno);
-    return;
+  while((n = read(fd, &ch, sizeof(ch))) == sizeof(ch)){
+    stdio_receive_char(fd, ch);
   }
-  stdio_receive_char(fd, ch);
+  if((n < 0) && (errno != EAGAIN))
+    printk("stdio_rcv_proc read failed, errno = %d\n", errno);
+  enable_fd(fd);
 }
 
 void setup_fd(int fd)
@@ -44,17 +45,13 @@ void setup_fd(int fd)
   struct termios tt;
   unsigned long flags;
 
-  if(fcntl(fd, F_GETFL, &flags) < 0){
-    perror("fcntl getting flags");
-    return;
-  }
-  printk("fd %d has flags 0x%x\n", flags);
+  flags = fcntl(fd, F_GETFL);
   flags |= O_NONBLOCK;
+  flags &= ~O_ASYNC;
   if(fcntl(fd, F_SETFL, &flags) < 0){
     perror("fcntl setting flags");
     return;
   }  
-  printk("fd %d now has flags 0x%x\n", flags);
   tcgetattr(fd, &tt);
   cfmakeraw(&tt);
   if(tcsetattr(fd, TCSADRAIN, &tt) < 0){
@@ -63,41 +60,41 @@ void setup_fd(int fd)
   }
 }
 
-static int about_to_exec = 0;
-
-static int xterm_tramp(void *arg)
+static void xterm_tramp(void *arg)
 {
-  char **args;
+  unsigned long args;
+  int n, tty, pid;
+  char title[sizeof("Virtual Console nn\0")], flag[sizeof("Sxxnn\0")], c1, c2;
 
-  args = arg;
-  about_to_exec = 1;
-  execlp("xterm", "xterm", args[0], "-T", args[1], NULL);
-  return(-1);
+  args = (unsigned long) arg;
+  c1 = args >> 24;
+  c2 = (args >> 16) & 0xff;
+  tty = (args >> 8) & 0xff;
+  n = (args & 0xff);
+  sprintf(flag, "-S%c%c%d", c1, c2, tty);
+  sprintf(title, "Virtual Console %d", n);
+  if((pid = fork()) != 0){
+    register_pid(pid, 0);    
+  }
+  else {
+    execlp("xterm", "xterm", flag, "-T", title, NULL);
+  }
 }
 
 int open_vt(int n)
 {
-  unsigned long stack;
-  int master, slave, pid;
-  char title[sizeof("Virtual Console nn\0")], dev[] = "/dev/ptyXX";
-  char flag[sizeof("Sxxnn\0")], *args[2], c;
+  int master, slave;
+  char dev[] = "/dev/ptyXX", c;
 
   master = getmaster(dev);
   dev[strlen("/dev/")] = 't';
   slave = open(dev, O_RDWR);
   if(slave != -1){
-    sprintf(title, "Virtual Console %d", n);
-    sprintf(flag, "-S%c%c%d", dev[strlen("/dev/pty")], 
-	    dev[strlen("/dev/ptyX")], master);
-    stack = alloc_stack();
-    args[0] = &flag[0];
-    args[1] = &title[0];
-    pid = clone(xterm_tramp, (void *) stack_sp(stack), SIGCHLD, args);
-    register_pid(pid, 0);
+    add_input_request(INPUT_CB, (void (*)(int)) xterm_tramp, 
+		      (void *) ((dev[strlen("/dev/pty")] << 24) | 
+				(dev[strlen("/dev/ptyX")] << 16) |
+				(master << 8) | n));
     while((read(slave, &c, sizeof(c)) == sizeof(c)) && (c != '\n')) ;
-    if(!about_to_exec) panic("Freeing stack too soon in open_vt");
-    about_to_exec = 0;
-    free_stack(stack);
   }
   setup_fd(slave);
   return(slave);
