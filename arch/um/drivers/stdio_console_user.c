@@ -61,11 +61,14 @@ void setup_fd(int fd)
   }
 }
 
+static int about_to_exec = 0;
+
 static int xterm_tramp(void *arg)
 {
   char **args;
 
   args = arg;
+  about_to_exec = 1;
   execlp("xterm", "xterm", args[0], "-T", args[1], NULL);
   return(-1);
 }
@@ -90,6 +93,8 @@ int open_vt(int n)
     pid = clone(xterm_tramp, (void *) stack_sp(stack), SIGCHLD, args);
     register_pid(pid, 0);
     while((read(slave, &c, sizeof(c)) == sizeof(c)) && (c != '\n')) ;
+    if(!about_to_exec) panic("Freeing stack too soon in open_vt");
+    about_to_exec = 0;
     free_stack(stack);
   }
   setup_fd(slave);
