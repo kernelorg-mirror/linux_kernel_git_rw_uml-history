@@ -154,8 +154,7 @@ static char *usage_string =
 "    filesystem can have its contents read in the virtual \n"
 "    machine by running dd on the device. n must be in the range\n"
 "    0 to 7. Appending an 'r' to the number will cause that device\n"
-"    to be mounted read-only. For example ubd1r=./ext_fs\n\n"
-"ubd=<number>\n";
+"    to be mounted read-only. For example ubd1r=./ext_fs\n\n";
 
 static void Usage(void)
 {
@@ -211,6 +210,9 @@ int linux_main(int argc, char **argv)
 #ifdef CONFIG_PT_PROXY
 		else if(!strncmp(argv[i], "gdb=", strlen("gdb=")))
 			gdb_init = &argv[i][strlen("gdb=")];
+		else if(!strncmp(argv[i], "gdb-pid=", strlen("gdb-pid=")))
+			gdb_pid = simple_strtoul(&argv[i][strlen("gdb-pid=")],
+						 NULL, 0);
 #endif
 		else if(!strncmp(argv[i], "umid=", strlen("umid="))){
 			create_pid_file(&argv[i][strlen("umid=")]);

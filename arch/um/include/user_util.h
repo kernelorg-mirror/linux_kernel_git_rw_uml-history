@@ -51,6 +51,8 @@ extern char host_info[];
 extern char saved_command_line[];
 extern char command_line[];
 
+extern int gdb_pid;
+
 extern void *open_maps(void);
 extern int read_map(void *fd, unsigned long *start_out, 
 		    unsigned long *end_out, char *r_out, char *w_out, 

@@ -57,6 +57,7 @@ static int signal_tramp(void *arg)
 
 int debugger_pid = -1;
 int debugger_fd = -1;
+int gdb_pid = -1;
 
 struct {
 	unsigned long address;
@@ -103,7 +104,11 @@ int signals(int (*init_proc)(void *), void *sp)
 	tracing_pid = getpid();
 	printk("tracing thread pid = %d\n", tracing_pid);
 	pid = clone(signal_tramp, sp, CLONE_FILES | SIGCHLD, init_proc);
-	if(debug) debugger_pid = init_ptrace_proxy(pid, 1, debug_stop);
+	if(debug){
+		if(gdb_pid != -1) 
+			debugger_pid = attach_debugger(pid, gdb_pid);
+		else debugger_pid = init_ptrace_proxy(pid, 1, debug_stop);
+	}
 	set_cmdline("(tracing thread)");
 	if(debug_trace){
 		printk("Tracing thread pausing to be attached\n");
@@ -176,7 +181,8 @@ int signals(int (*init_proc)(void *), void *sp)
 				case OP_SWITCH:
 					continue;
 				case OP_TRACE_ON:
-					tracing = exit_kernel(pid, task, &sig);
+					tracing = exit_kernel(pid, task, 
+							      &sig);
 					break;
 				case OP_TRACE_OFF:
 					tracing = 0;
@@ -210,15 +216,12 @@ int signals(int (*init_proc)(void *), void *sp)
 				sig = 0;
 				if(switching_modes(task)) tracing = 0;
 				else {
-					if(!do_syscall(task, pid)){
-						if(!tracing)
-							child_signal(pid, 
-								     status);
-						else {
-							tracing = 0;
-							sig = SIGTRAP;
-							break;
-						}
+					if(!tracing && (debugger_pid != -1))
+						child_signal(pid, status);
+					else if(!do_syscall(task, pid)){
+						tracing = 0;
+						sig = SIGTRAP;
+						break;
 					}
 					continue;
 				}
@@ -230,6 +233,10 @@ int signals(int (*init_proc)(void *), void *sp)
 			case SIGALRM:
 			case SIGVTALRM:
 			case SIGFPE:
+				if(!tracing && debugger_pid != -1){
+					child_signal(pid, status);
+					continue;
+				}
 				tracing = 0;
 				break;
 			case SIGPROF:

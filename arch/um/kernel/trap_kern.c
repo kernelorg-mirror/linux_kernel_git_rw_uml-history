@@ -184,6 +184,19 @@ int init_ptrace_proxy(int idle_pid, int startup, int stop)
 	return(pid);
 }
 
+int attach_debugger(int idle_pid, int pid)
+{
+	int status;
+
+	if(ptrace(PTRACE_ATTACH, pid, 0, 0) < 0){
+		printf("Failed to attach pid %d, errno = %d\n", pid, errno);
+		return(-1);
+	}
+	status = wait_for_stop(idle_pid, SIGSTOP, PTRACE_CONT);
+	init_proxy(pid, 1, status);
+	return(pid);
+}
+
 void exit_debugger(void)
 {
 	close_chan_pair(&gdb_chan);

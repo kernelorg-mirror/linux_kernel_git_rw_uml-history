@@ -114,6 +114,7 @@ extern void unprotect_stack(unsigned long stack);
 extern void kern_start_exec(int new_pid);
 extern void do_exitcalls(void);
 extern int get_restore_regs(void *t);
+extern int attach_debugger(int idle_pid, int pid);
 #endif
 
 /*

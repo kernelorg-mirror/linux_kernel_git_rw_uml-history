@@ -182,7 +182,10 @@ proxy_ptrace (struct debugger *debugger, int arg1, pid_t arg2,
 		break;
 
 	case PTRACE_SYSCALL:
-		debugger->result = -EINVAL; 
+		debugger->result = ptrace (PTRACE_SYSCALL, child, arg3, arg4);
+		if (debugger->result == -1)
+			debugger->result = -errno;
+
 		break;
 
 	case PTRACE_TRACEME:
