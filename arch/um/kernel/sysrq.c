@@ -1,3 +1,9 @@
+/* 
+ * Copyright (C) 2001 Jeff Dike (jdike@karaya.com)
+ * Licensed under the GPL
+ */
+
+#include "linux/sched.h"
 #include "linux/kernel.h"
 #include "linux/module.h"
 #include "asm/page.h"
@@ -70,3 +76,24 @@ void show_trace(unsigned long * stack)
         }
         printk("\n");
 }
+
+void show_trace_task(struct task_struct *tsk)
+{
+	unsigned long esp = UM_SP(&tsk->thread.process_regs);
+
+	/* User space on another CPU? */
+	if ((esp ^ (unsigned long)tsk) & (PAGE_MASK<<1))
+		return;
+	show_trace((unsigned long *)esp);
+}
+
+/*
+ * Overrides for Emacs so that we follow Linus's tabbing style.
+ * Emacs will notice this stuff at the end of the file and automatically
+ * adjust the settings for this buffer only.  This must remain at the end
+ * of the file.
+ * ---------------------------------------------------------------------------
+ * Local variables:
+ * c-file-style: "linux"
+ * End:
+ */

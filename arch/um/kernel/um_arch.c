@@ -12,6 +12,7 @@
 #include "linux/bootmem.h"
 #include "linux/spinlock.h"
 #include "linux/utsname.h"
+#include <linux/seq_file.h>
 #include "asm/page.h"
 #include "asm/pgtable.h"
 #include "asm/ptrace.h"
@@ -64,18 +65,38 @@ unsigned long thread_saved_pc(struct thread_struct *thread)
 	}
 */
 
-int get_cpuinfo(char *buffer)
+static int show_cpuinfo(struct seq_file *m, void *v)
 {
-	char *p = buffer;
+	seq_printf(m, "processor\t: user-mode\n");
+	seq_printf(m, "bogomips\t: %lu.%02lu\n",
+		   loops_per_jiffy/(500000/HZ),
+		   (loops_per_jiffy/(5000/HZ)) % 100);
+	seq_printf(m, "host\t\t: %s\n", host_info);
 
-	p += sprintf(p, "processor\t: user-mode\n");
-	p += sprintf(p, "bogomips\t: %lu.%02lu\n",
-			loops_per_jiffy/(500000/HZ),
-			(loops_per_jiffy/(5000/HZ)) % 100);
-	p += sprintf(p, "host\t\t: %s\n", host_info);
-
-	return(strlen(buffer));
+	return(0);
 }
+
+static void *c_start(struct seq_file *m, loff_t *pos)
+{
+	return *pos < NR_CPUS ? cpu_data + *pos : NULL;
+}
+
+static void *c_next(struct seq_file *m, void *v, loff_t *pos)
+{
+	++*pos;
+	return c_start(m, pos);
+}
+
+static void c_stop(struct seq_file *m, void *v)
+{
+}
+
+struct seq_operations cpuinfo_op = {
+	start:	c_start,
+	next:	c_next,
+	stop:	c_stop,
+	show:	show_cpuinfo,
+};
 
 pte_t * __bad_pagetable(void)
 {

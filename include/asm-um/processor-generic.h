@@ -154,15 +154,13 @@ extern unsigned long task_size;
 extern void start_thread(struct pt_regs *regs, unsigned long entry, 
 			 unsigned long stack);
 
-#ifndef ARCH_CPUINFO
 struct cpuinfo_um {
-	unsigned long loops_per_sec;
+	unsigned long loops_per_jiffy;
 	unsigned long *pgd_quick;
 	unsigned long *pmd_quick;
 	unsigned long *pte_quick;
 	unsigned long pgtable_cache_sz;  
 };
-#endif
 
 extern struct cpuinfo_um boot_cpu_data;
 
