@@ -37,7 +37,7 @@ int do_unlink_socket(struct notifier_block *notifier, unsigned long what,
 
 LIST_HEAD(mc_requests);
 
-void mc_tasklet(unsigned long unused)
+void mc_task_proc(void *unused)
 {
 	struct mconsole_entry *req;
 	unsigned long flags;
@@ -55,7 +55,10 @@ void mc_tasklet(unsigned long unused)
 	} while(!done);
 }
 
-DECLARE_TASKLET(mconsole_tasklet, mc_tasklet, 0);
+struct tq_struct mconsole_task = {
+	routine:	mc_task_proc,
+	data: 		NULL
+};
 
 void mconsole_interrupt(int irq, void *dev_id, struct pt_regs *regs)
 {
@@ -73,7 +76,7 @@ void mconsole_interrupt(int irq, void *dev_id, struct pt_regs *regs)
 			list_add(&new->list, &mc_requests);
 		}
 	}
-	tasklet_schedule(&mconsole_tasklet);
+	schedule_task(&mconsole_task);
 	reactivate_fd(fd);
 }
 
