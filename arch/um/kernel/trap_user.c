@@ -95,9 +95,12 @@ static int start_debugger(int *xterm_pid)
 			printk("start_debugger : TIOCSCTTY failed, errno = %d",
 			       errno);
 		while((read(0, &c, sizeof(c)) == sizeof(c)) && (c != '\n')) ;
-		write(master, "att 1\n", strlen("att 1\n"));
-		write(master, "b start_kernel\n", strlen("b start_kernel\n"));
-		write(master, "c\n", strlen("c\n"));
+		if(debug){
+			write(master, "att 1\n", strlen("att 1\n"));
+			write(master, "b start_kernel\n",
+			      strlen("b start_kernel\n"));
+			write(master, "c\n", strlen("c\n"));
+		}
 		if(tcsetpgrp (0, getpid()) < 0)
 			printk("start_debugger : tcsetpgrp failed, errno = %d",
 			       errno);
