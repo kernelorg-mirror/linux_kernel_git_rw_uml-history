@@ -148,7 +148,7 @@ int lseek_file(int fd, long long offset, int whence)
 
 void close_file(void *stream)
 {
-	close((int) stream);
+	close(*((int *) stream));
 }
 
 void close_dir(void *stream)
@@ -301,8 +301,9 @@ int rename_file(char *from, char *to)
 	return(0);	
 }
 
-int do_statfs(char *root, long *bsize_out, long long *blocks_out, long long *bfree_out,
-	      long long *bavail_out, long long *files_out, long long *ffree_out,
+int do_statfs(char *root, long *bsize_out, long long *blocks_out, 
+	      long long *bfree_out, long long *bavail_out, 
+	      long long *files_out, long long *ffree_out,
 	      void *fsid_out, int fsid_size, long *namelen_out, 
 	      long *spare_out)
 {
