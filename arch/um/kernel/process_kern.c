@@ -221,7 +221,7 @@ void do_bh(void)
 #endif
 }
 
-int ret_from_sys_call(void *t)
+void ret_from_sys_call(void *t)
 {
   struct task_struct *task;
 
@@ -229,7 +229,7 @@ int ret_from_sys_call(void *t)
   if(task == NULL) task = current;
   do_bh();
   if(task->sigpending != 0) do_signal(task, NULL, NULL);
-  return(task->need_resched);
+  if(task->need_resched) schedule();
 }
 
 void release_thread(struct task_struct *task)
@@ -249,6 +249,7 @@ void exit_thread(void)
   }
   free_page((unsigned long) current->thread.real_mm->pgd);
   kfree(current->thread.real_mm);
+  kfree(current->thread.syscall_stack);
 }
 
 int copy_thread(int nr, unsigned long clone_flags, unsigned long esp,
@@ -522,7 +523,8 @@ unsigned long *process_state(void *t)
 {
   struct task_struct *task;
 
-  task = t;
+  if(t == NULL) task = current;
+  else task = t;
   return(task->thread.process_regs);
 }
 
@@ -546,4 +548,9 @@ void save_syscall_stack(void *t, unsigned long sp)
   task->thread.syscall_stack = kmalloc(n, GFP_KERNEL);
   task->thread.syscall_stack_size = n;
   memcpy(task->thread.syscall_stack, (void *) sp, n);
+}
+
+void zero_address(unsigned long sp)
+{
+  *((int *) sp) = 0;
 }
