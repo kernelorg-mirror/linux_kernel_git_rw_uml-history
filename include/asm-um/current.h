@@ -3,10 +3,20 @@
 
 struct task_struct;
 
-extern struct task_struct *current_task;
+#ifdef __SMP__
+extern struct task_struct *current_task[];
 
+#define CURRENT_TASK(dummy) (((unsigned long) &dummy) & (PAGE_MASK << 1))
+
+#define current ({ int dummy; (struct task_struct *) CURRENT_TASK(dummy); })
+
+#else
+
+extern struct task_struct *current_task;
 #define current current_task
 
-#define user_mode(regs) ((current) ? (current)->thread.tracing : 0)
+#endif
+
+#define user_mode(regs) ((current)->thread.tracing)
 
 #endif
