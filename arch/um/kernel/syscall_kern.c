@@ -777,7 +777,7 @@ void unlock_syscall(void)
 
 int doing_syscall(struct task_struct *task, unsigned long ip)
 {
-  if((ip > high_physmem) || (ip < physmem)) ip = virt_to_phys(task, ip);
+  if((ip > high_physmem) || (ip < physmem)) ip = um_virt_to_phys(task, ip);
   if(ip == 0xffffffff) panic("virt_to_phys failed in doing_syscall");
   if(*((unsigned short *)(ip - 2)) != 0x80cd){
     printk("Process %d (%s) got a SIGTRAP while not executing a system "
