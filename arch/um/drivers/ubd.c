@@ -652,6 +652,7 @@ void cowify_req(struct io_thread_req *req, struct ubd *dev)
 				dev->cow.bitmap[req->cow_offset];
 			req->bitmap_words[1] = 
 				dev->cow.bitmap[req->cow_offset + 1];
+			req->cow_offset *= sizeof(unsigned long);
 			req->cow_offset += dev->cow.bitmap_offset;
 		}
 	}
