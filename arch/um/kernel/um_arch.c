@@ -101,6 +101,7 @@ static char *argv1_end = NULL;
 
 void set_cmdline(char *cmd)
 {
+	if(honeypot) return;
 	strcpy(argv1_begin, "[");
 	strncat(argv1_begin, cmd, argv1_end - argv1_begin - strlen("[]"));
 	strcat(argv1_begin, "]");

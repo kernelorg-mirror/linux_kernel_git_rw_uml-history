@@ -42,6 +42,7 @@ extern void *last_brk;
 extern void *brk_start;
 
 extern int tracing_pid;
+extern int honeypot;
 
 extern char host_info[];
 
