@@ -1,11 +1,11 @@
 # 
-# Copyright (C) 2000 Jeff Dike (jdike@karaya.com)
+# Copyright (C) 2000, 2002 Jeff Dike (jdike@karaya.com)
 # Licensed under the GPL
 #
 
-O_TARGET = drivers.o 
+O_TARGET := drivers.o 
 
-CHAN_OBJS = chan_kern.o chan_user.o line.o 
+CHAN_OBJS := chan_kern.o chan_user.o line.o 
 
 list-multi := slip.o daemon.o mcast.o mconsole.o net.o ubd.o hostaudio.o \
 	port.o harddog.o
@@ -19,6 +19,8 @@ hostaudio-objs := hostaudio_kern.o hostaudio_user.o
 ubd-objs := ubd_kern.o ubd_user.o
 port-objs := port_kern.o port_user.o
 harddog-objs := harddog_kern.o harddog_user.o
+
+export-objs := mconsole_kern.o
 
 obj-y = 
 obj-$(CONFIG_SSL) += ssl.o 
@@ -41,6 +43,7 @@ obj-$(CONFIG_UML_WATCHDOG) += harddog.o
 obj-y += stdio_console.o $(CHAN_OBJS)
 
 USER_SINGLE_OBJS = $(foreach f,$(patsubst %.o,%,$(obj-y)),$($(f)-objs))
+
 USER_OBJS = $(filter %_user.o,$(obj-y) $(USER_SINGLE_OBJS)) fd.o null.o pty.o \
 	tty.o xterm.o
 

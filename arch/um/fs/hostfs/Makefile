@@ -12,19 +12,12 @@ STAT64_INO_FIELD := $(shell grep -q __st_ino /usr/include/bits/stat.h && \
 
 USER_CFLAGS := $(USER_CFLAGS) -DSTAT64_INO_FIELD=$(STAT64_INO_FIELD)
 
-O_TARGET :=
-obj-y = 
-obj-m =
+O_TARGET := hostfs.o
+obj-y = hostfs_kern.o hostfs_user.o
+obj-m = $(O_TARGET)
 
 CFLAGS_hostfs_kern.o := $(CFLAGS)
 CFLAGS_hostfs_user.o := $(USER_CFLAGS)
-
-ifneq ($(CONFIG_HOSTFS), n)
-  O_TARGET := hostfs.o
-endif
-
-obj-y += hostfs_kern.o hostfs_user.o
-obj-m += $(O_TARGET)
 
 override CFLAGS =  
 

@@ -7,6 +7,8 @@ O_TARGET := fs.o
 
 subdir-$(CONFIG_HOSTFS) = hostfs
 
+obj-y += $(join $(subdir-y),$(subdir-y:%=/%.o))
+
 include $(TOPDIR)/Rules.make
 
 dep:
