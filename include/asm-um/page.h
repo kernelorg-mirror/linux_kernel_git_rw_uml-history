@@ -22,8 +22,7 @@ struct page;
 extern void stop(void);
 
 #define BUG() do { \
-	printk("kernel BUG at %s:%d!\n", __FILE__, __LINE__); \
-	stop(); \
+	panic("kernel BUG at %s:%d!\n", __FILE__, __LINE__); \
 } while (0)
 
 #define PAGE_BUG(page) do { \
