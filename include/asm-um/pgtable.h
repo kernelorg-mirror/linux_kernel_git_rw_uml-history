@@ -310,7 +310,7 @@ extern inline pte_t pte_mkuptodate(pte_t pte)
 	pte_t __pte;                    \
                                         \
 	pte_val(__pte) = ((unsigned long) __va((page-mem_map)*(unsigned long)PAGE_SIZE + pgprot_val(pgprot)));         \
-	pte_mknewprot(pte_mknewpage(__pte)); \
+	if(pte_present(__pte)) pte_mknewprot(pte_mknewpage(__pte)); \
 	__pte;                          \
 })
 
