@@ -291,6 +291,8 @@ static int ubd_setup_common(char *str, int *index_out)
 		backing_file++;
 	}
 	ubd_dev[n].file = str;
+	if(ubd_is_dir(ubd_dev[n].file))
+		ubd_dev[n].is_dir = 1;
 	ubd_dev[n].cow.file = backing_file;
 	ubd_dev[n].boot_openflags = flags;
 	return(0);
@@ -638,10 +640,9 @@ static int ubd_open(struct inode *inode, struct file *filp)
 	if(n > MAX_DEV)
 		return -ENODEV;
 	offset = n << UBD_SHIFT;
-	if(ubd_is_dir(dev->file)){
-		dev->is_dir = 1;
+	if(dev->is_dir == 1)
 		return(0);
-	}
+
 	if(dev->count == 0){
 		dev->openflags = dev->boot_openflags;
 
@@ -887,6 +888,9 @@ static int ubd_revalidate(kdev_t rdev)
 	n = DEVICE_NR(rdev);
 	offset = n << UBD_SHIFT;
 	dev = &ubd_dev[n];
+	if(dev->is_dir) 
+		return(0);
+	
 	part = &ubd_part[offset];
 
 	/* clear all old partition counts */
