@@ -11,40 +11,50 @@
 
 extern int nsyscalls;
 
-void segv(unsigned long address, unsigned long ip, int is_write)
+void segv(unsigned long address, unsigned long ip, int is_write, int is_user)
 {
   struct mm_struct *mm = current->mm;
   struct vm_area_struct *vma;
+  struct siginfo si;
   pgd_t *pgd;
   pmd_t *pmd;
   pte_t *pte;
   unsigned long page;
-  int n;
+  int n, ok;
   static unsigned long last_address = 0;
   static int last_is_write = 0, last_nsyscalls;
   static struct task_struct *last_task = NULL;
 
+  if(is_user) current->thread.finishing_trap = 1;
+  down(&mm->mmap_sem);
+  vma = find_vma(mm, address);
+  ok = 1;
+  if(!vma) ok = 0;
+  else if(vma->vm_start > address){
+    if(((vma->vm_flags & VM_STACK_FLAGS) != VM_STACK_FLAGS) ||
+       expand_stack(vma, address))
+      ok = 0;
+  }
+  if(!ok){
+    si.si_signo = SIGSEGV;
+    si.si_code = SEGV_ACCERR;
+    si.si_addr = (void *) address;
+    current->thread.cr2 = address;
+    current->thread.err = is_write;
+    force_sig_info(SIGSEGV, &si, current);
+    up(&mm->mmap_sem);
+    return;
+  }
   if((address != ip) && (address == last_address) && 
      (last_is_write == is_write) && (last_task == current) &&
      (last_nsyscalls == nsyscalls)){
-    KERN_UNTESTED();
+    panic("Double fault on 0x%lx - panicing because it wasn't fixed the first "
+	  "time\n", address);
   }
-#ifdef notdef
-  if(!strcmp(current->comm, "K15httpd") && (current->thread.nsyscalls > 300) &&
-     (address == 0x40103cc0)){
-    printk("K15httpd segfaulting at 0x%p\n", address);
-    KERN_UNTESTED();
-  }
-#endif
   last_address = address;
   last_is_write = is_write;
   last_task = current;
   last_nsyscalls = nsyscalls;
-  down(&mm->mmap_sem);
-  vma = find_vma(mm, address);
-  if(!vma) panic("No vma in segv");
-  if((vma->vm_start > address) && (vma->vm_flags != VM_STACK_FLAGS))
-    panic("Bogus address in segv");
   page = address & PAGE_MASK;
   pgd = pgd_offset(mm, page);
   pmd = pmd_offset(pgd, page);
@@ -54,11 +64,8 @@ void segv(unsigned long address, unsigned long ip, int is_write)
     flush_tlb_range(mm, page, page + PAGE_SIZE);
     return;
   }
-  if(((vma->vm_flags & VM_GROWSDOWN) != 0) && (vma->vm_start > page)){
-    if(expand_stack(vma, address)) panic("expand_stack failed");
-  }
   do {
-    if((n = handle_mm_fault(current, vma, address, is_write)) <= 0){
+    if((n = handle_mm_fault(mm, vma, address, is_write)) <= 0){
       printk("handle_mm_fault returned %d\n", n);
       force_sigbus();
     }
