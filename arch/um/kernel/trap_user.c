@@ -191,7 +191,7 @@ static void segv_handler(struct sigcontext_struct *sc)
   segfault_record[index].address = sc->cr2;
   segfault_record[index].pid = getpid();
   segfault_record[index].is_write = sc->err & 2;
-  segv(sc->cr2, sc->eip, sc->err & 2);
+  segv(sc->cr2, sc->err & 2);
 }
 
 void kern_segv_handler(int sig)
