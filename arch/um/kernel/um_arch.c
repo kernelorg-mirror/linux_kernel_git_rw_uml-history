@@ -417,7 +417,6 @@ void __init check_bugs(void)
 	arch_check_bugs();
 	check_ptrace();
 	check_sigio();
-	check_devanon();
 }
 
 /*

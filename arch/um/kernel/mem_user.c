@@ -83,9 +83,7 @@ static int create_tmp_file(unsigned long len)
 	return(fd);
 }
 
-static int have_devanon = 0;
-
-void check_devanon(void)
+static int have_devanon(void)
 {
 	int fd;
 
@@ -93,11 +91,11 @@ void check_devanon(void)
 	fd = open("/dev/anon", O_RDWR);
 	if(fd < 0){
 		printk("Not available (open failed with errno %d)\n", errno);
-		return;
+		return(0);
 	}
 
 	printk("OK\n");
-	have_devanon = 1;
+	return(1);
 }
 
 static int create_anon_file(unsigned long len)
@@ -125,7 +123,7 @@ int create_mem_file(unsigned long len)
 {
 	int err, fd;
 
-	if(have_devanon)
+	if(have_devanon())
 		fd = create_anon_file(len);
 	else fd = create_tmp_file(len);
 
@@ -158,6 +156,7 @@ static int __init parse_iomem(char *str, int *add)
 		os_print_error(fd, "parse_iomem - Couldn't open io file");
 		goto out;
 	}
+
 	err = os_stat_fd(fd, &buf);
 	if(err < 0){
 		os_print_error(err, "parse_iomem - cannot stat_fd file");
