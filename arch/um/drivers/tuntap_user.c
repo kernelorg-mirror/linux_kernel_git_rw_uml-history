@@ -110,8 +110,7 @@ static void tuntap_add_addr(unsigned char *addr, unsigned char *netmask,
 {
 	struct tuntap_data *pri = data;
 
-	tap_check_mac(&pri->hw_setup, pri->hw_addr, pri->gate_addr, addr, 
-		      pri->dev);
+	tap_check_ips(pri->gate_addr, addr);
 	if((pri->fd == -1) || pri->fixed_config) return;
 	open_addr(addr, netmask, pri->dev_name);
 }
@@ -133,7 +132,7 @@ static int tuntap_open(void *data)
 	char *output;
 	int err, fds[2];
 
-	err = tap_open_common(pri->dev, pri->hw_setup, pri->gate_addr);
+	err = tap_open_common(pri->dev, pri->gate_addr);
 	if(err) return(err);
 
 	if(pri->fixed_config){
