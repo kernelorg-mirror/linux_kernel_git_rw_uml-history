@@ -221,6 +221,11 @@ void signal_usr1(int sig)
 	printk("debug requested when CONFIG_PT_PROXY is off\n");
 }
 
+int attach_debugger(int idle_pid, int pid)
+{
+	printk("attach_debugger called when CONFIG_PT_PROXY is off\n");
+	return(-1);
+}
 #endif
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.
