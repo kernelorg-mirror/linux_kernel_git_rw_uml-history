@@ -25,6 +25,8 @@ extern int do_check_pgt_cache(int, int);
 /* zero page used for uninitialized stuff */
 extern unsigned long *empty_zero_page;
 
+#define pgtable_cache_init() do ; while (0)
+
 /* PMD_SHIFT determines the size of the area a second-level page table can map */
 #define PMD_SHIFT	22
 #define PMD_SIZE	(1UL << PMD_SHIFT)
