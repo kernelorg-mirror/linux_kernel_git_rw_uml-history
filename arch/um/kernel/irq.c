@@ -413,7 +413,7 @@ int request_irq(unsigned int irq,
 	return retval;
 }
 
-int um_request_irq(unsigned int irq, int fd,
+int um_request_irq(unsigned int irq, int fd, int type,
 		   void (*handler)(int, void *, struct pt_regs *),
 		   unsigned long irqflags, const char * devname,
 		   void *dev_id)
@@ -422,7 +422,7 @@ int um_request_irq(unsigned int irq, int fd,
 
 	retval = request_irq(irq, handler, irqflags, devname, dev_id);
 	if(retval) return(retval);
-	return(activate_fd(irq, fd, dev_id));
+	return(activate_fd(irq, fd, type, dev_id));
 }
 
 /* this was setup_x86_irq but it seems pretty generic */

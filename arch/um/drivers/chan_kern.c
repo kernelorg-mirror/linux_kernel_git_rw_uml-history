@@ -14,6 +14,7 @@
 #include "user_util.h"
 #include "kern.h"
 #include "irq_user.h"
+#include "sigio.h"
 
 static void tty_receive_char(struct tty_struct *tty, char ch)
 {
@@ -93,7 +94,7 @@ void enable_chan(struct list_head *chans,
 	}
 }
 
-void disable_chan(struct list_head *chans)
+void disable_chan(struct list_head *chans, int irq, void *dev)
 {
 	struct list_head *ele;
 	struct chan *chan;
@@ -102,7 +103,7 @@ void disable_chan(struct list_head *chans)
 		chan = list_entry(ele, struct chan, list);
 		if(!chan->opened) continue;
 
-		free_irq_by_fd(chan->fd);
+		free_irq(irq, dev);
 	}
 }
 
@@ -125,7 +126,8 @@ void close_chan(struct list_head *chans)
 	}
 }
 
-int write_chan(struct list_head *chans, const char *buf, int len)
+int write_chan(struct list_head *chans, const char *buf, int len, 
+	       int write_irq)
 {
 	struct list_head *ele;
 	struct chan *chan;
@@ -135,7 +137,13 @@ int write_chan(struct list_head *chans, const char *buf, int len)
 		chan = list_entry(ele, struct chan, list);
 		if(!chan->output) continue;
 		n = chan->ops->write(chan->fd, buf, len, chan->data);
-		if(chan->primary) ret = n;
+		if(chan->primary){
+			ret = n;
+			if((ret == -EAGAIN) || ((ret >= 0) && (ret < len))){
+				reactivate_fd(chan->fd, write_irq);
+				if(ret == -EAGAIN) ret = 0;
+			}
+		}
 	}
 	return(ret);
 }
@@ -177,6 +185,7 @@ void free_one_chan(struct chan *chan)
 	list_del(&chan->list);
 	(*chan->ops->free)(chan->data);
 	free_irq_by_fd(chan->fd);
+	if(chan->primary && chan->output) ignore_sigio_fd(chan->fd);
 	kfree(chan);
 }
 
@@ -309,7 +318,7 @@ int chan_out_fd(struct list_head *chans)
 	return(-1);
 }
 
-void chan_interrupt(struct list_head *chans, struct tty_struct *tty)
+void chan_interrupt(struct list_head *chans, struct tty_struct *tty, int irq)
 {
 	struct list_head *ele, *next;
 	struct chan *chan;
@@ -322,7 +331,7 @@ void chan_interrupt(struct list_head *chans, struct tty_struct *tty)
 			c = chan->ops->read(chan->fd, chan->data);
 			if(c > 0) tty_receive_char(tty, c);
 		} while(c > 0);
-		if(c == 0) reactivate_fd(chan->fd);
+		if(c == 0) reactivate_fd(chan->fd, irq);
 		if(c == -EIO){
 			if(chan->primary){
 				if(tty != NULL) tty_hangup(tty);

@@ -78,7 +78,7 @@ void mconsole_interrupt(int irq, void *dev_id, struct pt_regs *regs)
 		}
 	}
 	if(!list_empty(&mc_requests)) schedule_task(&mconsole_task);
-	reactivate_fd(fd);
+	reactivate_fd(fd, MCONSOLE_IRQ);
 }
 
 void mconsole_version(struct mc_request *req)
@@ -216,7 +216,7 @@ int mconsole_init(void)
 
 	register_reboot_notifier(&reboot_notifier);
 
-	err = um_request_irq(MCONSOLE_IRQ, sock, mconsole_interrupt,
+	err = um_request_irq(MCONSOLE_IRQ, sock, IRQ_READ, mconsole_interrupt,
 			     SA_INTERRUPT | SA_SHIRQ, "mconsole",
 			     (void *)sock);
 	if (err) {

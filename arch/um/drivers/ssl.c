@@ -20,6 +20,7 @@
 #include "kern_util.h"
 #include "kern.h"
 #include "init.h"
+#include "irq_user.h"
 #include "2_5compat.h"
 
 static int ssl_version = 1;
@@ -47,12 +48,19 @@ static struct chan_opts opts = {
 };
 
 static struct line serial_lines[NR_PORTS] = 
-	{ [0 ... NR_PORTS - 1] = LINE_INIT(CONFIG_SSL_CHAN) };
+	{ [0 ... NR_PORTS - 1] = LINE_INIT(CONFIG_SSL_CHAN, SSL_WRITE_IRQ) };
 
 static int setup_ssl_irq(int fd, int input, int output, void *data)
 {
-	return(um_request_irq(SSL_IRQ, fd, line_interrupt, 
-			      SA_INTERRUPT | SA_SHIRQ, "ssl", data));
+	int err = 0, flags = SA_INTERRUPT | SA_SHIRQ;
+
+	if(input) err = um_request_irq(SSL_IRQ, fd, IRQ_READ, line_interrupt, 
+				       flags, "ssl", data);
+	if(err) return(err);
+	if(output) err = um_request_irq(SSL_WRITE_IRQ, fd, IRQ_WRITE, 
+					line_write_interrupt, flags, "ssl", 
+					data);
+	return(err);
 }
 
 int ssl_open(struct tty_struct *tty, struct file *filp)
@@ -67,18 +75,20 @@ int ssl_open(struct tty_struct *tty, struct file *filp)
 
 static void ssl_close(struct tty_struct *tty, struct file * filp)
 {
-	line_close(serial_lines, minor(tty->device) - tty->driver.minor_start);
+	line_close(serial_lines, minor(tty->device) - tty->driver.minor_start,
+		   SSL_IRQ);
 }
 
 static int ssl_write(struct tty_struct * tty, int from_user,
 		     const unsigned char *buf, int count)
 {
-	int line;
+	int line, ret;
 
 	line = minor(tty->device) - tty->driver.minor_start;
 	if ((line < 0) || (line >= NR_PORTS))
-		panic("Bad tty in ssl_put_char");
-	return(write_chan(&serial_lines[line].chan_list, buf, count));
+		panic("Bad tty in ssl_write");
+	ret = line_write(&serial_lines[line], buf, count);
+	return(ret);
 }
 
 static void ssl_put_char(struct tty_struct *tty, unsigned char ch)
@@ -88,17 +98,12 @@ static void ssl_put_char(struct tty_struct *tty, unsigned char ch)
 	line = minor(tty->device) - tty->driver.minor_start;
 	if ((line < 0) || (line >= NR_PORTS))
 		panic("Bad tty in ssl_put_char");
-	write_chan(&serial_lines[line].chan_list, &ch, sizeof(ch));
+	line_write(&serial_lines[line], &ch, sizeof(ch));
 }
 
 static void ssl_flush_chars(struct tty_struct *tty)
 {
 	return;
-}
-
-static int ssl_write_room(struct tty_struct *tty)
-{
-	return(16384);
 }
 
 static int ssl_chars_in_buffer(struct tty_struct *tty)
@@ -196,7 +201,7 @@ int ssl_init(void)
 	ssl_driver.write = ssl_write;
 	ssl_driver.put_char = ssl_put_char;
 	ssl_driver.flush_chars = ssl_flush_chars;
-	ssl_driver.write_room = ssl_write_room;
+	ssl_driver.write_room = line_write_room;
 	ssl_driver.chars_in_buffer = ssl_chars_in_buffer;
 	ssl_driver.flush_buffer = ssl_flush_buffer;
 	ssl_driver.ioctl = ssl_ioctl;

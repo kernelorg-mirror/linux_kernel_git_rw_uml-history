@@ -341,7 +341,7 @@ static void ubd_handler(void)
 	
 	spin_lock(&REQUEST_LOCK);
 	ubd_finish(req.error);
-	reactivate_fd(thread_fd);	
+	reactivate_fd(thread_fd, UBD_IRQ);	
 	do_ubd_request(ubd_queue);
 	spin_unlock(&REQUEST_LOCK);
 }
@@ -491,8 +491,8 @@ int ubd_init(void)
 		       "falling back to synchronous I/O\n", -io_pid);
 		return(0);
 	}
-	err = um_request_irq(UBD_IRQ, thread_fd, ubd_intr, SA_INTERRUPT, 
-			     "ubd", ubd_dev);
+	err = um_request_irq(UBD_IRQ, thread_fd, IRQ_READ, ubd_intr, 
+			     SA_INTERRUPT, "ubd", ubd_dev);
 	if(err != 0) printk(KERN_ERR 
 			    "um_request_irq failed - errno = %d\n", -err);
 	return(err);

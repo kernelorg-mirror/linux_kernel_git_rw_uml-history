@@ -5,6 +5,7 @@
 
 #include "linux/sched.h"
 #include "linux/slab.h"
+#include "linux/list.h"
 #include "asm/irq.h"
 #include "chan_kern.h"
 #include "irq_user.h"
@@ -12,14 +13,130 @@
 #include "kern.h"
 #include "user_util.h"
 
+#define LINE_BUFSIZE 4096
+
 void line_interrupt(int irq, void *data, struct pt_regs *unused)
 {
 	struct line *dev = data;
 
-	if(dev->count > 0) chan_interrupt(&dev->chan_list, dev->tty);
+	if(dev->count > 0) chan_interrupt(&dev->chan_list, dev->tty, irq);
 }
 
-int line_open(struct line *lines, int n, struct tty_struct *tty, 
+void buffer_data(struct line *line, const char *buf, int len)
+{
+	int end;
+
+	if(line->buffer == NULL){
+		line->buffer = kmalloc(LINE_BUFSIZE, GFP_ATOMIC);
+		if(line->buffer == NULL){
+			printk("buffer_data - atomic allocation failed\n");
+			return;
+		}
+		line->head = line->buffer;
+		line->tail = line->buffer;
+	}
+	end = line->buffer + LINE_BUFSIZE - line->tail;
+	if(len < end){
+		memcpy(line->tail, buf, len);
+		line->tail += len;
+	}
+	else {
+		memcpy(line->tail, buf, end);
+		buf += end;
+		len -= end;
+		memcpy(line->buffer, buf, len);
+		line->tail = line->buffer + len;
+	}
+}
+
+static int flush_buffer(struct line *line)
+{
+	int n, count;
+
+	if((line->buffer == NULL) || (line->head == line->tail)) return(1);
+
+	if(line->tail < line->head){
+		count = line->buffer + LINE_BUFSIZE - line->head;
+		n = write_chan(&line->chan_list, line->head, count,
+			       line->write_irq);
+		if(n < 0) return(n);
+		if(n == count) line->head = line->buffer;
+		else {
+			line->head += n;
+			return(0);
+		}
+	}
+
+	count = line->tail - line->head;
+	n = write_chan(&line->chan_list, line->head, count, line->write_irq);
+	if(n < 0) return(n);
+
+	line->head += n;
+	return(line->head == line->tail);
+}
+
+int line_write(struct line *line, const char *buf, int len)
+{
+	int n, err;
+
+	if(line->head != line->tail){
+		block_signals();
+		buffer_data(line, buf, len);
+		err = flush_buffer(line);
+		unblock_signals();
+		if(err <= 0) return(len);
+	}
+	else {
+		n = write_chan(&line->chan_list, buf, len, line->write_irq);
+		if(n < 0) return(n);
+		if(n < len) buffer_data(line, buf + n, len - n);
+	}
+	return(len);
+}
+
+void line_write_interrupt(int irq, void *data, struct pt_regs *unused)
+{
+	struct line *dev = data;
+	struct tty_struct *tty = dev->tty;
+	int err;
+
+	err = flush_buffer(dev);
+	if(err == 0) return;
+	else if(err < 0){
+		dev->head = dev->buffer;
+		dev->tail = dev->buffer;
+	}
+
+	if(tty == NULL) return;
+
+	if(test_bit(TTY_DO_WRITE_WAKEUP, &tty->flags) &&
+	   (tty->ldisc.write_wakeup != NULL))
+		(tty->ldisc.write_wakeup)(tty);
+	
+	/* BLOCKING mode
+	 * In blocking mode, everything sleeps on tty->write_wait.
+	 * Sleeping in the console driver would break non-blocking
+	 * writes.
+	 */
+
+	if (waitqueue_active(&tty->write_wait))
+		wake_up_interruptible(&tty->write_wait);
+
+}
+
+int line_write_room(struct tty_struct *tty)
+{
+	struct line *dev = tty->driver_data;
+	int n;
+
+	if(dev->buffer == NULL) return(LINE_BUFSIZE - 1);
+
+	n = dev->head - dev->tail;
+	if(n <= 0) n = LINE_BUFSIZE + n;
+	return(n - 1);
+}
+
+int line_open(struct line *lines, int n, struct tty_struct *tty,
 	      int (*setup_irq)(int fd, int input, int output, void *data),
 	      struct chan_opts *opts)
 {
@@ -42,8 +159,10 @@ int line_open(struct line *lines, int n, struct tty_struct *tty,
 		enable_chan(&line->chan_list, setup_irq, line);
 	}
 
-	if((tty != NULL) && (line->tty == NULL))
+	if(!line->sigio){
 		chan_enable_winch(&line->chan_list, line);
+		line->sigio = 1;
+	}
 
 	/* This is outside the if because the initial console is opened
 	 * with tty == NULL
@@ -58,13 +177,13 @@ int line_open(struct line *lines, int n, struct tty_struct *tty,
 	return(err);
 }
 
-void line_close(struct line *lines, int n)
+void line_close(struct line *lines, int n, int irq)
 {
 	struct line *line = &lines[n];
 
 	line->count--;
 	if(line->count == 0){
-		disable_chan(&line->chan_list);
+		disable_chan(&line->chan_list, irq, line);
 		line->tty = NULL;
 	}
 }
@@ -104,6 +223,7 @@ void line_setup(struct line *lines, int num, char *init)
 struct winch {
 	struct list_head list;
 	int fd;
+	int tty_fd;
 	int pid;
 	struct line *line;
 };
@@ -120,37 +240,41 @@ void winch_interrupt(int irq, void *data, struct pt_regs *unused)
 			printk("winch_interrupt : read failed, errno = %d\n", 
 			       -c);
 			printk("fd %d is losing SIGWINCH support\n", 
-			       winch->fd);
-			free_irq_by_fd(winch->fd);
+			       winch->tty_fd);
+			free_irq(irq, data);
 			return;
 		}
 		goto out;
 	}
 	tty = winch->line->tty;
-	chan_window_size(&winch->line->chan_list, &tty->winsize.ws_row, 
-			 &tty->winsize.ws_col);
-	kill_pg(tty->pgrp, SIGWINCH, 1);
+	if(tty != NULL){
+		chan_window_size(&winch->line->chan_list, 
+				 &tty->winsize.ws_row, 
+				 &tty->winsize.ws_col);
+		kill_pg(tty->pgrp, SIGWINCH, 1);
+	}
  out:
-	reactivate_fd(winch->fd);
+	reactivate_fd(winch->fd, WINCH_IRQ);
 }
 
 struct list_head winch_handlers = LIST_HEAD_INIT(winch_handlers);
 
-void register_winch_irq(int fd, int pid, void *line)
+void register_winch_irq(int fd, int tty_fd, int pid, void *line)
 {
 	struct winch *winch;
 
-	winch = kmalloc(GFP_KERNEL, sizeof(*winch));
+	winch = kmalloc(sizeof(*winch), GFP_KERNEL);
 	if(winch == NULL){
 		printk("register_winch_irq - kmalloc failed\n");
 		return;
 	}
 	*winch = ((struct winch) { list : 	LIST_HEAD_INIT(winch->list),
 				   fd : 	fd,
+				   tty_fd :	tty_fd,
 				   pid : 	pid,
 				   line :	line });
 	list_add(&winch->list, &winch_handlers);
-	if(um_request_irq(WINCH_IRQ, fd, winch_interrupt, 
+	if(um_request_irq(WINCH_IRQ, fd, IRQ_READ, winch_interrupt, 
 			  SA_INTERRUPT | SA_SHIRQ, "winch", winch) < 0)
 		printk("register_winch_irq - failed to register IRQ\n");
 }

@@ -172,7 +172,7 @@ static int uml_net_rx(struct net_device *dev)
 	/* If we can't allocate memory, try again next round. */
 	if ((skb = dev_alloc_skb(dev->mtu)) == NULL) {
 		lp->stats.rx_dropped++;
-		reactivate_fd(lp->fd);
+		reactivate_fd(lp->fd, UM_ETH_IRQ);
 		return 0;
 	}
 
@@ -181,7 +181,7 @@ static int uml_net_rx(struct net_device *dev)
 	skb->mac.raw = skb->data;
 	pkt_len = (*lp->read)(lp->fd, &skb, lp);
 
-	reactivate_fd(lp->fd);
+	reactivate_fd(lp->fd, UM_ETH_IRQ);
 	if (pkt_len > 0) {
 		skb_trim(skb, pkt_len);
 		skb->protocol = (*lp->protocol)(skb);
@@ -234,7 +234,7 @@ static int uml_net_open(struct net_device *dev)
 		goto out;
 	}
 
-	err = um_request_irq(dev->irq, lp->fd, uml_net_interrupt,
+	err = um_request_irq(dev->irq, lp->fd, IRQ_READ, uml_net_interrupt,
 			     SA_INTERRUPT | SA_SHIRQ, dev->name, dev);
 	if(err != 0){
 		printk(KERN_ERR "uml_net_open: failed to get irq(%d)\n", err);

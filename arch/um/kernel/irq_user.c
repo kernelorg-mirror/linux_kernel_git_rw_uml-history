@@ -17,11 +17,14 @@
 #include "user.h"
 #include "process.h"
 #include "signal_user.h"
+#include "sigio.h"
+#include "irq_user.h"
 
 struct irq_fd {
 	struct irq_fd *next;
 	void *id;
 	int fd;
+	int type;
 	int irq;
 	int pid;
 	int events;
@@ -99,13 +102,13 @@ int activate_ipi(int fd, int pid)
 	return prepare_fd_async(fd, pid);
 }
 
-int activate_fd(int irq, int fd, void *dev_id)
+int activate_fd(int irq, int fd, int type, void *dev_id)
 {
 	struct irq_fd *new_fd;
-	int pid, retval, events = POLLIN | POLLPRI;
+	int pid, retval, events, err;
 
 	for(new_fd = active_fds;new_fd;new_fd = new_fd->next){
-		if(new_fd->fd == fd){
+		if((new_fd->fd == fd) && (new_fd->type == type)){
 			printk("Registering fd %d twice\n", fd);
 			printk("Irqs : %d, %d\n", new_fd->irq, irq);
 			printk("Ids : 0x%x, 0x%x\n", new_fd->id, dev_id);
@@ -116,7 +119,8 @@ int activate_fd(int irq, int fd, void *dev_id)
 	if ((retval = prepare_fd_async(fd, pid)) != 0)
 		return(retval);
 	new_fd = um_kmalloc(sizeof(*new_fd));
-	if(new_fd == NULL) return(-ENOMEM);
+	err = -ENOMEM;
+	if(new_fd == NULL) return(err);
 	pollfds_num++;
 	if(pollfds_num > pollfds_size){
 		struct pollfd *tmp_pfd;
@@ -124,7 +128,7 @@ int activate_fd(int irq, int fd, void *dev_id)
 		tmp_pfd = um_kmalloc(pollfds_num * sizeof(pollfds[0]));
 		if(tmp_pfd == NULL){
 			pollfds_num--;
-			return(-ENOMEM);
+			goto out_irq;
 		}
 		if(pollfds != NULL){
 			memcpy(tmp_pfd, pollfds,
@@ -134,9 +138,13 @@ int activate_fd(int irq, int fd, void *dev_id)
 		pollfds = tmp_pfd;
 		pollfds_size = pollfds_num;
 	}
+
+	if(type == IRQ_READ) events = POLLIN | POLLPRI;
+	else events = POLLOUT;
 	*new_fd = ((struct irq_fd) { next : 		NULL,
 				     id :		dev_id,
 				     fd :		fd,
+				     type :		type,
 				     irq :		irq,
 				     pid : 		pid,
 				     events :		events,
@@ -145,10 +153,19 @@ int activate_fd(int irq, int fd, void *dev_id)
 	*last_irq_ptr = new_fd;
 	last_irq_ptr = &new_fd->next;
 
-	pollfds[pollfds_num - 1].fd = fd;
-	pollfds[pollfds_num - 1].events  = events;
-	pollfds[pollfds_num - 1].revents = 0;
+	if(type == IRQ_WRITE) events = 0;
+
+	pollfds[pollfds_num - 1] = ((struct pollfd) { fd :	fd,
+						      events :	events,
+						      revents :	0 });
+
+	if(type == IRQ_WRITE) write_sigio_workaround(fd);
+
 	return(0);
+
+ out_irq:
+	kfree(new_fd);
+	return(err);
 }
 
 static void free_irq_by_cb(int (*test)(struct irq_fd *, void *), void *arg)
@@ -161,7 +178,7 @@ static void free_irq_by_cb(int (*test)(struct irq_fd *, void *), void *arg)
 		if((*test)(*prev, arg)){
 			struct irq_fd *old_fd = *prev;
 			if(pollfds[i].fd != (*prev)->fd){
-				printk("free_irq_fd - mismatch between "
+				printk("free_irq_by_cb - mismatch between "
 				       "active_fds and pollfds, fd %d vs %d\n",
 				       (*prev)->fd, pollfds[i].fd);
 				return;
@@ -172,6 +189,8 @@ static void free_irq_by_cb(int (*test)(struct irq_fd *, void *), void *arg)
 			if(last_irq_ptr == &old_fd->next) 
 				last_irq_ptr = prev;
 			*prev = (*prev)->next;
+			if(old_fd->type == IRQ_WRITE) 
+				ignore_sigio_fd(old_fd->fd);
 			kfree(old_fd);
 			continue;
 		}
@@ -200,13 +219,13 @@ void free_irq_by_fd(int fd)
 	free_irq_by_cb(same_fd, &fd);
 }
 
-static struct irq_fd *find_irq_by_fd(int fd, int *index_out)
+static struct irq_fd *find_irq_by_fd(int fd, int irqnum, int *index_out)
 {
 	struct irq_fd *irq;
 	int i = 0;
 	
 	for(irq=active_fds; irq != NULL; irq = irq->next){
-		if(irq->fd == fd) break;
+		if((irq->fd == fd) && (irq->irq == irqnum)) break;
 		i++;
 	}
 	if(irq == NULL){
@@ -223,14 +242,26 @@ static struct irq_fd *find_irq_by_fd(int fd, int *index_out)
 	return(irq);
 }
 
-void reactivate_fd(int fd)
+void reactivate_fd(int fd, int irqnum)
 {
 	struct irq_fd *irq;
 	int i;
 
-	irq = find_irq_by_fd(fd, &i);
+	irq = find_irq_by_fd(fd, irqnum, &i);
 	if(irq == NULL) return;
 	pollfds[i].events = irq->events;
+	if(irq->type == IRQ_WRITE)
+		add_sigio_fd(fd);
+}
+
+void deactivate_fd(int fd, int irqnum)
+{
+	struct irq_fd *irq;
+	int i;
+
+	irq = find_irq_by_fd(fd, irqnum, &i);
+	if(irq == NULL) return;
+	pollfds[i].events = 0;
 }
 
 void forward_ipi(int fd, int pid)

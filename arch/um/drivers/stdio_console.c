@@ -25,6 +25,7 @@
 #include "chan_kern.h"
 #include "user_util.h"
 #include "kern_util.h"
+#include "irq_user.h"
 #include "init.h"
 #include "2_5compat.h"
 
@@ -72,14 +73,22 @@ static struct chan_opts opts = {
 	raw:		1,
 };
 
-struct line vts[MAX_TTYS] = { LINE_INIT(CONFIG_CON_ZERO_CHAN),
+struct line vts[MAX_TTYS] = { LINE_INIT(CONFIG_CON_ZERO_CHAN, 
+					CONSOLE_WRITE_IRQ),
 			      [ 1 ... MAX_TTYS - 1 ] = 
-			      LINE_INIT(CONFIG_CON_CHAN) };
+			      LINE_INIT(CONFIG_CON_CHAN, CONSOLE_WRITE_IRQ) };
 
 static int setup_console_irq(int fd, int input, int output, void *data)
 {
-	return(um_request_irq(CONSOLE_IRQ, fd, line_interrupt, 
-			      SA_INTERRUPT | SA_SHIRQ, "console", data));
+	int err = 0, flags = SA_INTERRUPT | SA_SHIRQ;
+
+	if(input) err = um_request_irq(CONSOLE_IRQ, fd, IRQ_READ, 
+				       line_interrupt, flags, "console", data);
+	if(err) return(err);
+	if(output) err = um_request_irq(CONSOLE_WRITE_IRQ, fd, IRQ_WRITE, 
+					line_write_interrupt, flags, 
+					"console-write", data);
+	return(err);
 }
 
 static int open_console(int line, struct tty_struct *tty)
@@ -100,24 +109,21 @@ static int con_open(struct tty_struct * tty, struct file * filp)
 
 static void con_close(struct tty_struct * tty, struct file * filp)
 {
-	line_close(vts, minor(tty->device) - tty->driver.minor_start);
+	line_close(vts, minor(tty->device) - tty->driver.minor_start, 
+		   CONSOLE_IRQ);
 }
 
 static int con_write(struct tty_struct * tty, int from_user, 
 		     const unsigned char *buf, int count)
 {
-	int line;
+	int line, ret;
 
 	if(in_interrupt() && tty->stopped) return 0;
 	while(tty->stopped) schedule();
 
 	line = minor(tty->device) - tty->driver.minor_start;
-	return(write_chan(&vts[line].chan_list, buf, count));
-}
-
-static int write_room(struct tty_struct *tty)
-{
-	return(1024);
+	ret = line_write(&vts[line], buf, count);
+	return(ret);
 }
 
 static void set_termios(struct tty_struct *tty, struct termios * old)
@@ -155,7 +161,7 @@ int stdio_init(void)
 	console_driver.write = con_write;
 	console_driver.put_char = NULL;
 	console_driver.flush_chars = NULL;
-	console_driver.write_room = write_room;
+	console_driver.write_room = line_write_room;
 	console_driver.chars_in_buffer = chars_in_buffer;
 	console_driver.flush_buffer = NULL;
 	console_driver.ioctl = NULL;
@@ -233,7 +239,7 @@ static void console_exit(void)
 {
 	int i;
 
-	line_close(vts, 0);
+	line_close(vts, 0, CONSOLE_IRQ);
 	for(i=0;i<sizeof(vts)/sizeof(vts[0]);i++){
 		close_chan(&vts[i].chan_list);
 	}

@@ -43,7 +43,7 @@ static void port_interrupt(int irq, void *data, struct pt_regs *regs)
 	struct connection *conn;
 	int fd, socket[2];
 
-	reactivate_fd(port->fd);
+	reactivate_fd(port->fd, ACCEPT_IRQ);
 	fd = port_connection(port->fd, socket);
 	if(fd < 0){
 		printk("port_connection returned %d\n", -fd);
@@ -86,7 +86,7 @@ void *port_data(int port_num)
 		       port_num, -fd);
 		return(NULL);
 	}
-	if(um_request_irq(ACCEPT_IRQ, fd, port_interrupt, 
+	if(um_request_irq(ACCEPT_IRQ, fd, IRQ_READ, port_interrupt, 
 			  SA_INTERRUPT | SA_SHIRQ, "port", port)){
 		printk(KERN_ERR "Failed to get IRQ for port %d\n", port_num);
 		return(NULL);
