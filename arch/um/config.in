@@ -56,8 +56,8 @@ if [ "$CONFIG_NET" = "y" ]; then
    mainmenu_option next_comment
    comment 'Network device support'
 
-   bool 'Network device support' CONFIG_NETDEVICES
-   if [ "$CONFIG_NETDEVICES" = "y" ]; then
+   bool 'Network device support' CONFIG_UML_NET
+   if [ "$CONFIG_UML_NET" = "y" ]; then
       bool 'Ethertap transport' CONFIG_NET_ETHERTAP
       bool 'Daemon transport' CONFIG_NET_DAEMON
       bool 'Slip transport' CONFIG_NET_SLIP
