@@ -206,6 +206,7 @@ static inline void pgd_clear(pgd_t * pgdp)	{ }
 #define pte_page(pte) virt_to_page(__va(pte_val(pte)))
 #define pmd_page(pmd) ((unsigned long) __va(pmd_val(pmd) & PAGE_MASK))
 
+extern struct page *phys_to_page(const unsigned long phys);
 extern struct page *__virt_to_page(const unsigned long virt);
 #define virt_to_page(addr) __virt_to_page((const unsigned long) addr)
 

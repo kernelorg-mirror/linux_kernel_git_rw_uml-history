@@ -133,24 +133,36 @@ unsigned long to_phys(void *virt)
 	return(((unsigned long) virt) - uml_physmem);
 }
 
-int init_maps(unsigned long len)
+int init_maps(unsigned long physmem, unsigned long iomem, unsigned long highmem)
 {
 	struct page *p, *map;
-	int i, n;
+	unsigned long phys_len, phys_pages, highmem_len, highmem_pages;
+	unsigned long iomem_len, iomem_pages, total_len, total_pages;
+	int i;
 
-	n = len >> PAGE_SHIFT;
-	len = n * sizeof(struct page);
+	phys_pages = physmem >> PAGE_SHIFT;
+	phys_len = phys_pages * sizeof(struct page);
+
+	iomem_pages = iomem >> PAGE_SHIFT;
+	iomem_len = iomem_pages * sizeof(struct page);
+
+	highmem_pages = highmem >> PAGE_SHIFT;
+	highmem_len = highmem_pages * sizeof(struct page);
+
+	total_pages = phys_pages + iomem_pages + highmem_pages;
+	total_len = phys_len + iomem_pages + highmem_len;
 
 	if(kmalloc_ok){
-		map = kmalloc(len, GFP_KERNEL);
-		if(map == NULL) map = vmalloc(len);
+		map = kmalloc(total_len, GFP_KERNEL);
+		if(map == NULL) 
+			map = vmalloc(total_len);
 	}
-	else map = alloc_bootmem_low_pages(len);
+	else map = alloc_bootmem_low_pages(total_len);
 
 	if(map == NULL)
 		return(-ENOMEM);
 
-	for(i = 0; i < n; i++){
+	for(i = 0; i < total_pages; i++){
 		p = &map[i];
 		set_page_count(p, 0);
 		SetPageReserved(p);
@@ -158,22 +170,23 @@ int init_maps(unsigned long len)
 	}
 
 	mem_map = map;
-	max_mapnr = n;
+	max_mapnr = total_pages;
 	return(0);
+}
+
+struct page *phys_to_page(const unsigned long phys)
+{
+	return(&mem_map[phys >> PAGE_SHIFT]);
 }
 
 struct page *__virt_to_page(const unsigned long virt)
 {
-	int index = (virt - uml_physmem) >> PAGE_SHIFT;
-
-	return(&mem_map[index]);
+	return(&mem_map[__pa(virt) >> PAGE_SHIFT]);
 }
 
 unsigned long page_to_phys(struct page *page)
 {
-	int index = page - mem_map;
-
-	return(virt_to_phys((void *) (uml_physmem + (index << PAGE_SHIFT))));
+	return((page - mem_map) << PAGE_SHIFT);
 }
 
 pte_t mk_pte(struct page *page, pgprot_t pgprot)
@@ -195,27 +208,30 @@ unsigned long get_kmem_end(void)
 	return(kmem_top);
 }
 
-int map_memory(unsigned long virt, unsigned long phys, unsigned long len, 
-	       int r, int w, int x)
+void map_memory(unsigned long virt, unsigned long phys, unsigned long len, 
+		int r, int w, int x)
 {
 	__u64 offset;
-	int fd;
+	int fd, err;
 
 	fd = phys_mapping(phys, &offset);
-	return(os_map_memory((void *) virt, fd, offset, len, r, w, x));
+	err = os_map_memory((void *) virt, fd, offset, len, r, w, x);
+	if(err)
+		panic("map_memory(0x%lx, %d, 0x%llx, %ld, %d, %d, %d) failed, "
+		      "err = %d\n", virt, fd, offset, len, r, w, x, err);
 }
 
 #define PFN_UP(x) (((x) + PAGE_SIZE-1) >> PAGE_SHIFT)
 
 void setup_physmem(unsigned long start, unsigned long reserve_end,
-		   unsigned long len)
+		   unsigned long len, unsigned long highmem)
 {
 	unsigned long reserve = reserve_end - start;
 	int pfn = PFN_UP(__pa(reserve_end));
 	int delta = (len - reserve) >> PAGE_SHIFT;
 	int err, offset, bootmap_size;
 
-	physmem_fd = create_mem_file(len);
+	physmem_fd = create_mem_file(len + highmem);
 
 	offset = uml_reserved - uml_physmem;
 	err = os_map_memory((void *) uml_reserved, physmem_fd, offset, 
@@ -240,11 +256,11 @@ int phys_mapping(unsigned long phys, __u64 *offset_out)
 		fd = desc->fd;
 		*offset_out = desc->offset;
 	}
-	else if((phys >= 0) && (phys < physmem_size)){
+	else if(phys < physmem_size){
 		fd = physmem_fd;
 		*offset_out = phys;
 	}
-	else {
+	else if(phys < __pa(end_iomem)){
 		struct iomem_region *region = iomem_regions;
 	
 		while(region != NULL){
@@ -257,6 +273,11 @@ int phys_mapping(unsigned long phys, __u64 *offset_out)
 			region = region->next;
 		}
 	}
+	else if(phys < __pa(end_iomem) + highmem){
+		fd = physmem_fd;
+		*offset_out = phys - iomem_size;
+	}
+
 	return(fd);
 }
 
