@@ -26,7 +26,20 @@
 #define PT_SP(regs) ((regs)[UESP])
 
 #ifndef FRAME_SIZE
-#define FRAME_SIZE 17
+#define FRAME_SIZE (17)
 #endif
+#define FRAME_SIZE_OFFSET (FRAME_SIZE * sizeof(unsigned long))
+
+#define FP_FRAME_SIZE (27)
+#define FPX_FRAME_SIZE (128)
+
+#define UM_HAVE_GETREGS
+#define UM_HAVE_SETREGS
+
+#define UM_HAVE_GETFPREGS
+#define UM_HAVE_SETFPREGS
+
+#define UM_HAVE_GETFPXREGS
+#define UM_HAVE_SETFPXREGS
 
 #endif

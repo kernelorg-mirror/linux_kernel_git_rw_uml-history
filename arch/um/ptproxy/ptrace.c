@@ -19,6 +19,7 @@ Jeff Dike (jdike@karaya.com) : Modified for integration into uml
 #include "ptproxy.h"
 #include "debug.h"
 #include "user_util.h"
+#include "ptrace_user.h"
 
 long proxy_ptrace(struct debugger *debugger, int arg1, pid_t arg2,
 		  long arg3, long arg4, pid_t child, int *ret)
@@ -54,7 +55,7 @@ long proxy_ptrace(struct debugger *debugger, int arg1, pid_t arg2,
 #ifdef UM_HAVE_GETFPREGS
 	case PTRACE_GETFPREGS:
 	{
-		long regs[UM_MAX_FP_REG];
+		long regs[FP_FRAME_SIZE];
 		int i, result;
 
 		result = ptrace(PTRACE_GETFPREGS, child, 0, regs);
@@ -70,7 +71,7 @@ long proxy_ptrace(struct debugger *debugger, int arg1, pid_t arg2,
 #ifdef UM_HAVE_GETFPXREGS
 	case PTRACE_GETFPXREGS:
 	{
-		long regs[UM_MAX_FPX_REG];
+		long regs[FPX_FRAME_SIZE];
 		int i, result;
 
 		result = ptrace(PTRACE_GETFPXREGS, child, 0, regs);
@@ -86,7 +87,7 @@ long proxy_ptrace(struct debugger *debugger, int arg1, pid_t arg2,
 #ifdef UM_HAVE_GETREGS
 	case PTRACE_GETREGS:
 	{
-		long regs[UM_MAX_REG];
+		long regs[FRAME_SIZE];
 		int i, result;
 
 		result = ptrace(PTRACE_GETREGS, child, 0, regs);
@@ -134,7 +135,7 @@ long proxy_ptrace(struct debugger *debugger, int arg1, pid_t arg2,
 #ifdef UM_HAVE_SETFPREGS
 	case PTRACE_SETFPREGS:
 	{
-		long regs[UM_MAX_FP_REG];
+		long regs[FP_FRAME_SIZE];
 		int i;
 
 		for (i = 0; i < sizeof(regs)/sizeof(regs[0]); i++)
@@ -150,7 +151,7 @@ long proxy_ptrace(struct debugger *debugger, int arg1, pid_t arg2,
 #ifdef UM_HAVE_SETFPXREGS
 	case PTRACE_SETFPXREGS:
 	{
-		long regs[UM_MAX_FPX_REG];
+		long regs[FPX_FRAME_SIZE];
 		int i;
 
 		for (i = 0; i < sizeof(regs)/sizeof(regs[0]); i++)
@@ -166,7 +167,7 @@ long proxy_ptrace(struct debugger *debugger, int arg1, pid_t arg2,
 #ifdef UM_HAVE_SETREGS
 	case PTRACE_SETREGS:
 	{
-		long regs[UM_MAX_REG];
+		long regs[FRAME_SIZE];
 		int i;
 
 		for (i = 0; i < sizeof(regs)/sizeof(regs[0]); i++)

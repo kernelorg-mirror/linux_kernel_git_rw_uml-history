@@ -100,19 +100,6 @@ struct uml_pt_regs {
 #define UPT_SYSCALL_NR(regs) ((regs)->syscall)
 #define UPT_SYSCALL_RET(regs) UPT_EAX(regs)
 
-#define UM_MAX_REG (17)
-#define UM_MAX_FP_REG (27)
-#define UM_MAX_FPX_REG (128)
-
-#define UM_MAX_REG_OFFSET (UM_MAX_REG * sizeof(long))
-
-#define UM_HAVE_GETREGS
-#define UM_HAVE_GETFPREGS
-#define UM_HAVE_GETFPXREGS
-#define UM_HAVE_SETREGS
-#define UM_HAVE_SETFPREGS
-#define UM_HAVE_SETFPXREGS
-
 #endif
 
 /*

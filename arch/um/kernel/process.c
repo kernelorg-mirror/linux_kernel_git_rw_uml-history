@@ -106,26 +106,25 @@ int outer_tramp(void *arg)
 	exit(0);
 }
 
-int start_fork_tramp(void *thread_arg, unsigned long temp_stack, int clone_vm,
-		     int (*tramp)(void *))
+int start_fork_tramp(void *thread_arg, unsigned long temp_stack, 
+		     int clone_flags, int (*tramp)(void *))
 {
 	struct tramp arg;
 	unsigned long sp;
-	int new_pid, flags, status, err;
+	int new_pid, status, err;
 
 	/* The trampoline will run on the temporary stack */
 	sp = stack_sp(temp_stack);
 
-	flags = CLONE_FILES | SIGCHLD;
-	if(clone_vm) flags |= CLONE_VM;
+	clone_flags |= CLONE_FILES | SIGCHLD;
 
 	arg.tramp = tramp;
 	arg.tramp_data = thread_arg;
 	arg.temp_stack = temp_stack;
-	arg.flags = flags;
+	arg.flags = clone_flags;
 
 	/* Start the process and wait for it to kill itself */
-	new_pid = clone(outer_tramp, (void *) sp, flags, &arg);
+	new_pid = clone(outer_tramp, (void *) sp, clone_flags, &arg);
 	if(new_pid < 0) return(-errno);
 	while((err = waitpid(new_pid, &status, 0) < 0) && (errno == EINTR)) ;
 	if(err < 0) panic("Waiting for outer trampoline failed - errno = %d", 

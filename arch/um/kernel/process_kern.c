@@ -178,7 +178,8 @@ int kernel_thread1(int (*fn)(void *), void * arg, unsigned long flags,
 	new_task->thread.request.u.thread.proc = fn;
 	new_task->thread.request.u.thread.arg = arg;
 	new_task->thread.extern_pid = -1;
-	extern_pid = start_fork_tramp(new_task, stack, 1, new_thread_proc);
+	extern_pid = start_fork_tramp(new_task, stack, CLONE_VM, 
+				      new_thread_proc);
 	if(extern_pid < 0){
 		printk(KERN_ERR "kernel_thread1 : clone failed - "
 		       "errno = %d\n", -extern_pid);
@@ -332,7 +333,7 @@ int copy_thread(int nr, unsigned long clone_flags, unsigned long sp,
 		unsigned long stack_top, struct task_struct * p, 
 		struct pt_regs *regs)
 {
-	int new_pid, clone_vm;
+	int new_pid;
 	unsigned long stack;
 
 	p->thread = (struct thread_struct) INIT_THREAD;
@@ -346,10 +347,10 @@ int copy_thread(int nr, unsigned long clone_flags, unsigned long sp,
 			       "temporary stack\n");
 			return(-ENOMEM);
 		}
-		clone_vm = (p->mm == current->mm);
+		clone_flags = (p->mm == current->mm) ? CLONE_VM : 0;
 		p->thread.temp_stack = stack;
 		new_pid = start_fork_tramp((void *) p->thread.kernel_stack,
-					   stack, clone_vm, fork_tramp);
+					   stack, clone_flags, fork_tramp);
 		if(new_pid < 0){
 			printk(KERN_ERR "copy_thread : clone failed - "
 			       "errno = %d\n", -new_pid);

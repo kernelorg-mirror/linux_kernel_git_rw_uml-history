@@ -6,7 +6,7 @@
 #ifndef __PTRACE_USER_H__
 #define __PTRACE_USER_H__
 
-#include <sys/ptrace.h>
+#include <linux/ptrace.h>
 #include "sysdep/ptrace_user.h"
 
 extern int ptrace_getregs(long pid, unsigned long *regs_out);
