@@ -193,8 +193,8 @@ int line_open(struct line *lines, int n, struct tty_struct *tty,
 			if(err) goto out;
 			err = open_chan(&line->chan_list);
 			if(err) goto out;
-			enable_chan(&line->chan_list, line);
 		}
+		enable_chan(&line->chan_list, line);
 		INIT_TQUEUE(&line->task, line_timer_cb, line);
 	}
 
@@ -228,6 +228,8 @@ void line_close(struct line *line)
 	 */
 	if((line->tty != NULL) && (line->tty->count == 1))
 		line->tty = NULL;
+	if(line->count == 0)
+		line_close_chan(line);
 }
 
 void line_setup(struct line *lines, int num, char *init)
@@ -306,7 +308,7 @@ void winch_interrupt(int irq, void *data, struct pt_regs *unused)
 	reactivate_fd(winch->fd, WINCH_IRQ);
 }
 
-struct list_head winch_handlers = LIST_HEAD_INIT(winch_handlers);
+LIST_HEAD(winch_handlers);
 
 void register_winch_irq(int fd, int tty_fd, int pid, void *line)
 {
