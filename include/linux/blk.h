@@ -53,6 +53,7 @@ extern int nbd_init(void);
 extern int ez_init(void);
 extern int bpcd_init(void);
 extern int ps2esdi_init(void);
+extern int jsfd_init(void);
 
 #if defined(CONFIG_ARCH_S390)
 extern int mdisk_init(void);
@@ -396,6 +397,14 @@ static void floppy_off(unsigned int nr);
 
 #define DEVICE_NAME "Fake disk in a Linux file"
 #define DEVICE_REQUEST do_fhd_request
+#define DEVICE_NR(device) (MINOR(device))
+#define DEVICE_ON(device)
+#define DEVICE_OFF(device)
+
+#elif (MAJOR_NR == UBD_MAJOR)
+
+#define DEVICE_NAME "User-mode block device"
+#define DEVICE_REQUEST do_ubd_request
 #define DEVICE_NR(device) (MINOR(device))
 #define DEVICE_ON(device)
 #define DEVICE_OFF(device)
