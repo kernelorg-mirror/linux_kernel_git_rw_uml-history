@@ -66,8 +66,9 @@ static void fix_range(struct mm_struct *mm, unsigned long start_addr,
 					map(addr, pte_val(*npte) & PAGE_MASK,
 					    PAGE_SIZE, r, w, x);
 			}
-			else if(pte_newprot(*npte))
+			else if(pte_newprot(*npte)){
 				protect(addr, PAGE_SIZE, r, w, x, 1);
+			}
 			*npte = pte_mkuptodate(*npte);
 			addr += PAGE_SIZE;
 		}
@@ -77,6 +78,7 @@ static void fix_range(struct mm_struct *mm, unsigned long start_addr,
 				if(err < 0)
 					panic("munmap failed, errno = %d\n",
 					      -err);
+				pmd_mkuptodate(*npmd);
 			}
 			addr += PMD_SIZE;
 		}
