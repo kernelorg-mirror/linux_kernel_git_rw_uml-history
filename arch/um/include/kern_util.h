@@ -72,14 +72,12 @@ extern int sys_execve(char *file, char **argv, char **env);
 extern void *current_sigstack(void *t);
 extern char *current_cmd(void);
 extern void timer_handler(int signal);
-extern int set_signals(int on);
+extern int set_signals(int enable);
 extern void force_sigbus(void);
 extern int pid_to_processor_id(int pid);
 extern void block_signals(void);
 extern void unblock_signals(void);
 extern int deliver_signals(void *t, int altstack);
-extern void input_handler(unsigned long ignore);
-extern void input_notify(int index);
 extern void lock_syscall(void);
 extern void unlock_syscall(void);
 extern void lock_trap(void);
@@ -116,6 +114,9 @@ extern unsigned int do_IRQ(int irq, int user_mode);
 extern int external_pid(void *t);
 extern void boot_timer_handler(int sig);
 extern void interrupt_end(void);
+extern void tracing_reboot(void);
+extern void tracing_halt(void);
+extern void tracing_cb(void (*proc)(void *), void *arg);
 #endif
 
 /*

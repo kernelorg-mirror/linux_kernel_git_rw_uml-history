@@ -81,6 +81,10 @@ struct thread_struct {
 				struct sys_pt_regs regs;
 				struct task_struct *from;
 			} fork_finish;
+			struct {
+				void (*proc)(void *);
+				void *arg;
+			} cb;
 		} u;
 	} request;
 };

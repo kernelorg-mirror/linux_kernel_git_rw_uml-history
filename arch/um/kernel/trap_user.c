@@ -65,22 +65,23 @@ struct {
 
 int signal_index = 0;
 int nsignals = 0;
+int debug_trace = 0;
 
-int signals(void *arg)
+int signals(int (*init_proc)(void *), void *sp)
 {
-	struct init_thread init_info;
 	void *task;
 	int status, pid, sig, cont_type, tracing, op;
 	int last_index, proc_id;
 
-	init_info = *((struct init_thread *) arg);
 	signal(SIGSEGV, signal_segv);
 	signal(SIGUSR1, signal_usr1);
-	register_pid(getpid(), 0);
 	printk("signal thread pid = %d\n", getpid());
-	clone(signal_tramp, init_info.sp, CLONE_FILES | SIGCHLD, 
-	      init_info.proc);
+	clone(signal_tramp, sp, CLONE_FILES | SIGCHLD, init_proc);
 	set_cmdline("(tracing thread)");
+	if(debug_trace){
+		printk("Tracing thread pausing to be attached\n");
+		stop();
+	}
 	while(1){
 		if((pid = linux_wait(-1, &status, WUNTRACED)) <= 0){
 			if(errno != ECHILD){
@@ -130,24 +131,37 @@ int signals(void *arg)
 			switch(sig){
 			case SIGUSR1:
 				sig = 0;
-				if((op = do_proc_op(task, proc_id)) != OP_NONE){
-					if((op == OP_EXEC) || (op == OP_SWITCH)) continue;
-					else if(op == OP_TRACE_ON){
-						tracing = exit_kernel(pid, task, &sig);
-					}
-					else if(op == OP_TRACE_OFF) tracing = 0;
-				}
-				else {
+				op = do_proc_op(task, proc_id);
+				switch(op){
+				case OP_EXEC:
+				case OP_SWITCH:
+					continue;
+				case OP_TRACE_ON:
+					tracing = exit_kernel(pid, task, &sig);
+					break;
+				case OP_TRACE_OFF:
+					tracing = 0;
+					break;
+				case OP_REBOOT:
+					ptrace(PTRACE_KILL, pid, 0, 0);
+					return(1);
+				case OP_HALT:
+					ptrace(PTRACE_KILL, pid, 0, 0);
+					return(0);
+				case OP_NONE:
 					printk("Detaching pid %d\n", pid);
 					detach(pid);
 					continue;
+				default:
+					break;
 				}
 				break;
 			case SIGSTOP:
 				continue;
 			case SIGBUS:
 			case SIGILL:
-				panic("Unexpectedly got signal %d in signals", sig);
+				panic("Unexpectedly got signal %d in signals",
+				      sig);
 				break;
 			case SIGTRAP:
 				sig = 0;

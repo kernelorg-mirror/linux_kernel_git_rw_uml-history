@@ -138,18 +138,18 @@ void set_cmdline(char *cmd)
 }
 
 extern unsigned long _sdata, _edata, __bss_start, _end;
+extern int debug_trace;
 
 int linux_main(int argc, char **argv)
 {
-	unsigned long start_pfn, end_pfn, bootmap_size, signal_stack;
+	unsigned long start_pfn, end_pfn, bootmap_size;
 	unsigned long physmem_size, virtmem_size;
-	struct init_thread init_info;
 	unsigned int i, have_root;
+	void *sp;
 
 	remap_data(ROUND_DOWN(&_sdata), ROUND_UP(&_edata));
 	remap_data(ROUND_DOWN(&__bss_start), ROUND_UP(&_end));
 	block_shlib_mem();
-	register_pid(getpid(), 1);
 
 	/* Create fake command line from argv[]. */
 	have_root = 0;
@@ -165,6 +165,8 @@ int linux_main(int argc, char **argv)
 		else if(!strncmp(argv[i], "ncpus=", strlen("ncpus=")))
 			ncpus = strtoul(argv[i] + strlen("ncpus="), NULL, 10);
 #endif
+		else if(!strncmp(argv[i], "debugtrace", strlen("debugtrace")))
+			debug_trace = 1;
 	}
 	if(have_root == 0) add_arg(saved_command_line, DEFAULT_COMMAND_LINE);
 
@@ -190,16 +192,9 @@ int linux_main(int argc, char **argv)
 	current = &init_task;
 #endif
 	stack_protections(init_task.thread.kernel_stack, 2 * PAGE_SIZE);
-	signal_stack = (unsigned long) alloc_bootmem_low_pages(PAGE_SIZE);
-	stack_protections(signal_stack, PAGE_SIZE);
-	init_info.proc = start_kernel_proc;
-	init_info.sp = (void *) init_task.thread.kernel_stack + 
-		2 * PAGE_SIZE -	sizeof(unsigned long);
-	setup_input();
-	clone(signals, (void *) signal_stack + PAGE_SIZE - 
-	      sizeof(unsigned long), CLONE_FILES | SIGCHLD, &init_info);
-	set_cmdline("(input thread)");
-	return(input_loop());
+	sp = (void *) init_task.thread.kernel_stack + 2 * PAGE_SIZE - 
+		sizeof(unsigned long);
+	return(signals(start_kernel_proc, sp));
 }
 
 static struct mm_struct init_real_mm = EMPTY_MM;

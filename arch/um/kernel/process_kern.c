@@ -284,6 +284,26 @@ int copy_thread(int nr, unsigned long clone_flags, unsigned long sp,
 	return(0);
 }
 
+void tracing_reboot(void)
+{
+	current->thread.request.op = OP_REBOOT;
+	usr1_pid(getpid());
+}
+
+void tracing_halt(void)
+{
+	current->thread.request.op = OP_HALT;
+	usr1_pid(getpid());
+}
+
+void tracing_cb(void (*proc)(void *), void *arg)
+{
+	current->thread.request.op = OP_CB;
+	current->thread.request.u.cb.proc = proc;
+	current->thread.request.u.cb.arg = arg;
+	usr1_pid(getpid());
+}
+
 struct {
 	struct task_struct *from;
 	struct task_struct *to;
@@ -295,23 +315,25 @@ int switch_index = 0;
 int do_proc_op(void *t, int proc_id)
 {
 	struct task_struct *task, *to, *new;
+	struct thread_struct *thread;
 	int op, new_pid;
 
 	task = t;
-	op = task->thread.request.op;
+	thread = &task->thread;
+	op = thread->request.op;
 	switch(op){
 	case OP_NONE:
 		break;
 	case OP_EXEC:
-		kern_finish_exec(task, task->thread.request.u.exec.ip,
-				 task->thread.request.u.exec.sp, 
-				 task->thread.extern_pid);
+		kern_finish_exec(task, thread->request.u.exec.ip,
+				 thread->request.u.exec.sp, 
+				 thread->extern_pid);
 		break;
 	case OP_SWITCH:
 		if((task->state == TASK_ZOMBIE) && 
-		   (task->thread.extern_pid != -1))
-			kill_pid(task->thread.extern_pid);
-		to = task->thread.request.u.cswitch.to;
+		   (thread->extern_pid != -1))
+			kill_pid(thread->extern_pid);
+		to = thread->request.u.cswitch.to;
 		switch_record[switch_index].from = task;
 		switch_record[switch_index].to = to;
 		switch_record[switch_index++].processor = to->processor;
@@ -336,36 +358,40 @@ int do_proc_op(void *t, int proc_id)
 		cont_pid(to->thread.extern_pid);
 		break;
 	case OP_THREAD:
-		new_pid = start_kernel_thread(task->thread.request.u.thread.new_task,
-					      task->thread.request.u.thread.proc,
-					      task->thread.request.u.thread.arg,
-					      task->thread.request.u.thread.cpu);
-		task->thread.request.u.thread.new_pid = new_pid;
+		new_pid = start_kernel_thread(thread->request.u.thread.new_task,
+					      thread->request.u.thread.proc,
+					      thread->request.u.thread.arg,
+					      thread->request.u.thread.cpu);
+		thread->request.u.thread.new_pid = new_pid;
 		break;
 	case OP_FORK:
-		new = task->thread.request.u.fork.task;
-		new_pid = start_fork_tramp(&task->thread.process_regs,
+		new = thread->request.u.fork.task;
+		new_pid = start_fork_tramp(&thread->process_regs,
 					   new->thread.kernel_stack,
-					   task->thread.request.u.fork.tramp_stack);
+					   thread->request.u.fork.tramp_stack);
 		new->thread.extern_pid = new_pid;
 		new->thread.request.op = OP_FORK_FINISH;
 		new->thread.request.u.fork_finish.stack = 
-			task->thread.request.u.fork.tramp_stack;
+			thread->request.u.fork.tramp_stack;
 		memcpy(&new->thread.request.u.fork_finish.regs,
-		       &task->thread.process_regs, 
-		       sizeof(task->thread.process_regs));
-		if(task->thread.request.u.fork.sp != 0)
+		       &thread->process_regs, sizeof(thread->process_regs));
+		if(thread->request.u.fork.sp != 0)
 			UM_SP(&new->thread.request.u.fork_finish.regs) = 
-				task->thread.request.u.fork.sp;
+				thread->request.u.fork.sp;
+		break;
+	case OP_CB:
+		(*thread->request.u.cb.proc)(thread->request.u.cb.arg);
 		break;
 	case OP_TRACE_ON:
 	case OP_TRACE_OFF:
-	  break;
+	case OP_REBOOT:
+	case OP_HALT:
+		break;
 	default:
 		panic("Bad op in do_proc_op");
 		break;
 	}
-	task->thread.request.op = OP_NONE;
+	thread->request.op = OP_NONE;
 	return(op);
 }
 
@@ -433,40 +459,6 @@ int cpu_idle(void)
 int page_size(void)
 {
 	return(PAGE_SIZE);
-}
-
-static unsigned long input_mask = 0;
-static spinlock_t input_mask_lock = SPIN_LOCK_UNLOCKED;
-
-extern struct tasklet_struct input_tasklet;
-
-int ios = 0;
-
-void input_notify(int index)
-{
-	ios++;
-#ifdef notdef
-	tasklet_schedule(&input_tasklet);
-#endif
-	spin_lock(&input_mask_lock);
-	input_mask |= (1 << index);
-	spin_unlock(&input_mask_lock);
-}
-
-void input_handler(unsigned long ignored)
-{
-	int i;
-	unsigned long mask;
-
-	spin_lock(&input_mask_lock);
-	mask = input_mask;
-	input_mask = 0;
-	spin_unlock(&input_mask_lock);
-	for(i=0;i<sizeof(mask) * 8;i++){
-		if(mask & (1 << i)){
-			(*reg_fd[i].proc)(reg_fd[i].fd);
-		}
-	}
 }
 
 char *current_comm(void)

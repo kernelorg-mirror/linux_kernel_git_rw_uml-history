@@ -36,42 +36,13 @@ extern int write(int, const char *, int);
       } \
   } while(0)
 
-struct input_info {
-	enum { INPUT_REBOOT, INPUT_HALT, INPUT_NEW_FD, INPUT_FORGET_FD, INPUT_CB, 
-	       INPUT_ENABLE_FD } op;
-	union {
-		struct {
-			int fd;
-			void (*proc)(int);
-		} new_fd;
-		struct {
-			void (*proc)(void *);
-			int size;
-			char data[128];
-		} cb;
-		int fd;
-	} u;
-};
-
 enum { OP_NONE, OP_EXEC, OP_SWITCH, OP_THREAD, OP_FORK, OP_FORK_FINISH,
-       OP_TRACE_ON, OP_TRACE_OFF };
-
-struct init_thread {
-	int (*proc)(void *);
-	void *sp;
-};
+       OP_TRACE_ON, OP_TRACE_OFF, OP_REBOOT, OP_HALT, OP_CB };
 
 struct cpu_task {
 	int pid;
 	void *task;
 };
-
-struct reg_fd {
-	int fd;
-	void (*proc)(int);
-};
-
-extern struct reg_fd reg_fd[];
 
 extern struct cpu_task cpu_tasks[];
 
@@ -99,7 +70,7 @@ extern void child_handler(int sig);
 extern int linux_wait(int pid, int *status, int flags);
 extern void stack_protections(unsigned long address, int len);
 extern void abandon_proc_space(int (*proc)(void *), unsigned long sp);
-extern int signals(void *unused);
+extern int signals(int (*init_proc)(void *), void *sp);
 extern unsigned long setup_memory(unsigned long total_size,
 				  unsigned long physmem_size, int *fd_out,
 				  int *inode_out);
@@ -125,7 +96,7 @@ extern void start_syscall_thread(void);
 extern void finish_exec(int pid, unsigned long ip, unsigned long sp);
 extern int start_fork_tramp(struct sys_pt_regs *saved_regs, 
 			    unsigned long sig_stack, unsigned long temp_stack);
-extern void register_pid(int pid, int is_main);
+extern void register_pid(int pid);
 extern void kill_aux_pids(void);
 extern void trace_myself(void);
 extern void block_shlib_mem(void);
@@ -133,7 +104,6 @@ extern void unblock_shlib_mem(void);
 extern void get_profile_timer(void);
 extern void set_timers(void);
 extern int clone_and_wait(int (*fn)(void *), void *arg, void *sp, int flags);
-extern int get_main_pid(void);
 extern int input_loop(void);
 extern void usr1_and_wait(int pid);
 extern void set_handler(int sig, void (*handler)(int), int flags, ...);
@@ -145,11 +115,7 @@ extern void remap_data(void *segment_start, void *segment_end);
 extern int getmaster(char *line);
 extern void set_cmdline(char *cmd);
 extern void continue_fork(void *task, int pid, struct sys_pt_regs *regs);
-extern void enable_fd(int fd);
-extern void input_op(int op);
-extern void input_new_fd(void (*proc)(int), int fd);
 extern void input_cb(void (*proc)(void *), void *arg, int arg_len);
-extern void input_forget_fd(int fd);
 extern void setup_input(void);
 extern int exit_kernel(int pid, void *task, int *signal_out);
 extern void start_syscall(void *task, int pid);

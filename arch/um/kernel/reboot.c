@@ -24,14 +24,14 @@ static void kill_off_processes(void)
 void machine_restart(char * __unused)
 {
 	kill_off_processes();
-	input_op(INPUT_REBOOT);
+	tracing_reboot();
 	kill_pid(getpid());
 }
 
 void machine_power_off(void)
 {
 	kill_off_processes();
-	input_op(INPUT_HALT);
+	tracing_halt();
 	kill_pid(getpid());
 }
 

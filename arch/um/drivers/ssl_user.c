@@ -69,7 +69,7 @@ int ssl_thread(unsigned long sp)
 
 	pid = clone(ssl_rcv_proc, (void *) sp, 
 		    CLONE_VM | CLONE_FILES | CLONE_SIGHAND | SIGCHLD, NULL);
-	register_pid(pid, 0);
+	register_pid(pid);
 	return(pid);
 }
 

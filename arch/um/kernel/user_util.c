@@ -287,16 +287,20 @@ void wait_for_stop(int pid, int sig, int tracing)
 		   !WIFSTOPPED(status) || (WSTOPSIG(status) != sig)){
 			if(ret < 0) printk("wait failed, errno = %d\n", errno);
 			else if(WIFEXITED(status)) 
-				printk("process exited with status %d\n", WEXITSTATUS(status));
+				printk("process exited with status %d\n", 
+				       WEXITSTATUS(status));
 			else if(WIFSIGNALED(status))
-				printk("process exited with signal %d\n", WTERMSIG(status));
+				printk("process exited with signal %d\n", 
+				       WTERMSIG(status));
 			else if(WSTOPSIG(status) == SIGVTALRM){
 				if(tracing) ptrace(PTRACE_SYSCALL, pid, 0, 0);
 				else ptrace(PTRACE_CONT, pid, 0, 0);
 				continue;
 			}
-			else printk("process stopped with signal %d\n", WSTOPSIG(status));
-			panic("wait_for_stop failed to wait for %d to stop with %d\n", pid, sig);
+			else printk("process stopped with signal %d\n", 
+				    WSTOPSIG(status));
+			panic("wait_for_stop failed to wait for %d to stop "
+			      "with %d\n", pid, sig);
 		}
 		return;
 	}
@@ -304,23 +308,14 @@ void wait_for_stop(int pid, int sig, int tracing)
 
 static int aux_pids[16];
 static int aux_pid_index = 0;
-static int main_pid;
 
-void register_pid(int pid, int is_main)
+void register_pid(int pid)
 {
-	if(is_main) main_pid = pid;
-	else {
-		if(aux_pid_index == sizeof(aux_pids)/sizeof(aux_pids[0]))
-			panic("Too many auxiliary pids");
-		lock_pid();
-		aux_pids[aux_pid_index++] = pid;
-		unlock_pid();
-	}
-}
-
-int get_main_pid(void)
-{
-	return(main_pid);
+	if(aux_pid_index == sizeof(aux_pids)/sizeof(aux_pids[0]))
+		panic("Too many auxiliary pids");
+	lock_pid();
+	aux_pids[aux_pid_index++] = pid;
+	unlock_pid();
 }
 
 void kill_aux_pids(void)
