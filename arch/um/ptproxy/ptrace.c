@@ -66,6 +66,22 @@ long proxy_ptrace(struct debugger *debugger, int arg1, pid_t arg2,
 	}
 #endif
 
+#ifdef UM_HAVE_GETFPXREGS
+	case PTRACE_GETFPXREGS:
+	{
+		long regs[UM_MAX_FPX_REG];
+		int i, result;
+
+		result = ptrace(PTRACE_GETFPXREGS, child, 0, regs);
+		if(result == -1) return(-errno);
+		
+		for (i = 0; i < sizeof(regs)/sizeof(regs[0]); i++)
+			ptrace(PTRACE_POKEDATA, debugger->pid, arg4 + 4 * i,
+			       regs[i]);
+		return(result);
+	}
+#endif
+
 #ifdef UM_HAVE_GETREGS
 	case PTRACE_GETREGS:
 	{
@@ -124,6 +140,22 @@ long proxy_ptrace(struct debugger *debugger, int arg1, pid_t arg2,
 			regs[i] = ptrace (PTRACE_PEEKDATA, debugger->pid,
 					  arg4 + 4 * i, 0);
 		result = ptrace(PTRACE_SETFPREGS, child, 0, regs);
+		if(result == -1) return(-errno);
+
+		return(result);
+	}
+#endif
+
+#ifdef UM_HAVE_SETFPXREGS
+	case PTRACE_SETFPXREGS:
+	{
+		long regs[UM_MAX_FPX_REG];
+		int i;
+
+		for (i = 0; i < sizeof(regs)/sizeof(regs[0]); i++)
+			regs[i] = ptrace (PTRACE_PEEKDATA, debugger->pid,
+					  arg4 + 4 * i, 0);
+		result = ptrace(PTRACE_SETFPXREGS, child, 0, regs);
 		if(result == -1) return(-errno);
 
 		return(result);
