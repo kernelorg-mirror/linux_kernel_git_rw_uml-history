@@ -112,7 +112,7 @@ void mconsole_log(struct mc_request *req)
 	ptr += strlen("log");
 	while(isspace(*ptr)) ptr++;
 
-	len = ptr - req->request.data;
+	len = req->len - (ptr - req->request.data);
 	printk("%.*s", len, ptr);
 	mconsole_reply(req, "", 0, 0);
 }
