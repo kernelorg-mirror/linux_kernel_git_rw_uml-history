@@ -3,63 +3,46 @@
 # Licensed under the GPL
 #
 
-OBJ = um_drivers.o
+O_TARGET := um_drivers.o
 
 M_OBJS = 
+O_OBJS =
 
-OBJS = 
-
-EXTRA_CFLAGS += -I../include
+EXTRA_CFLAGS = -I../include
 
 USER_CFLAGS = $(patsubst -I%,,$(CFLAGS))
-USER_CFLAGS += -I../include
+USER_CFLAGS += $(EXTRA_CFLAGS)
 
 ifeq ($(CONFIG_STDIO_CONSOLE), y)
-  OBJS += stdio_console.o stdio_console_user.o
+  O_OBJS += stdio_console.o stdio_console_user.o
+  CFLAGS_stdio_console.o := $(CFLAGS)
+  CFLAGS_stdio_console_user.o := $(USER_CFLAGS)
 endif
 
 ifeq ($(CONFIG_SSL), y)
-  OBJS += ssl.o ssl_user.o
+  O_OBJS += ssl.o ssl_user.o
+  CFLAGS_ssl.o := $(CFLAGS)
+  CFLAGS_ssl_user.o := $(USER_CFLAGS)
 endif
 
 ifeq ($(CONFIG_BLK_DEV_UBD),y)
-  OBJS += ubd.o ubd_user.o
+  O_OBJS += ubd.o ubd_user.o
+  CFLAGS_ubd.o := $(CFLAGS)
+  CFLAGS_ubd_user.o := $(USER_CFLAGS)
 endif
 
 ifeq ($(CONFIG_NET_UMN), y)
-  OBJS += umn_user.o umn_kern.o
+  O_OBJS += umn_user.o umn_kern.o
+  CFLAGS_umn_kern.o := $(CFLAGS)
+  CFLAGS_umn_user.o := $(USER_CFLAGS)
 endif
 
 ifeq ($(CONFIG_NET_UM_ETH), y)
-  OBJS += eth_kern.o eth_user.o
+  O_OBJS += eth_kern.o eth_user.o
+  CFLAGS_eth_kern.o := $(CFLAGS)
+  CFLAGS_eth_user.o := $(USER_CFLAGS)
 endif
 
-all: $(OBJ)
-
-$(OBJ): $(OBJS)
-	rm -f $@
-	$(LD) $(LINKFLAGS) --start-group $^ --end-group -o $@
-
-ubd_user.o : ubd_user.c
-	gcc -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
-
-ssl_user.o : ssl_user.c
-	gcc -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
-
-stdio_console_user.o : stdio_console_user.c
-	gcc -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
-
-umn_user.o : umn_user.c
-	gcc -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
-
-eth_user.o : eth_user.c
-	gcc -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
-
-clean:
-	rm -f $(OBJS) $(OX_OBJS)
-
-fastdep:
-
-modules:
+override CFLAGS =
 
 include $(TOPDIR)/Rules.make
