@@ -8,14 +8,13 @@ OS := $(shell uname -s)
 ARCH_DIR = arch/um
 
 subdir-y := fs drivers kernel sys-$(SUBARCH) os-$(OS)
-subdir-$(CONFIG_PT_PROXY) += ptproxy
 SUBDIRS += $(foreach dir,$(subdir-y),$(ARCH_DIR)/$(dir))
 LIBS += $(foreach dir,$(subdir-y),$(ARCH_DIR)/$(dir)/built-in.o)
 
 include $(ARCH_DIR)/Makefile-$(SUBARCH)
 include $(ARCH_DIR)/Makefile-os-$(OS)
 
-EXTRAVERSION := $(EXTRAVERSION)-17um
+EXTRAVERSION := $(EXTRAVERSION)-18um
 
 include/linux/version.h: arch/$(ARCH)/Makefile
 
@@ -73,7 +72,7 @@ GEN_HEADERS = $(ARCH_DIR)/kernel/skas/include/skas_ptregs.h
 $(SYS_HEADERS) : $(ARCH_DIR)/kernel/skas/include/skas_ptregs.h
 endif
 
-GEN_HEADERS += $(ARCH_DIR)/include/task.h 
+GEN_HEADERS += $(ARCH_DIR)/include/task.h $(ARCH_DIR)/include/kern_constants.h 
 
 linux: $(ARCH_SYMLINKS) $(SYS_HEADERS) $(GEN_HEADERS) $(ARCH_DIR)/main.o \
 	vmlinux $(ARCH_DIR)/link.ld
@@ -123,12 +122,19 @@ arch/um/os:
 $(ARCH_DIR)/include/task.h : $(ARCH_DIR)/util/mk_task
 	$< > $@
 
+$(ARCH_DIR)/include/kern_constants.h : $(ARCH_DIR)/util/mk_constants
+	$< > $@
+
 $(ARCH_DIR)/include/uml-config.h :
 	ln -sf $(TOPDIR)/include/linux/autoconf.h $@
 
 $(ARCH_DIR)/util/mk_task : $(ARCH_DIR)/util/mk_task_user.c \
 	$(ARCH_DIR)/util/mk_task_kern.c 
-	$(MAKE) $(MFLAGS) -C $(ARCH_DIR)/util all
+	$(MAKE) $(MFLAGS) -C $(ARCH_DIR)/util mk_task
+
+$(ARCH_DIR)/util/mk_constants : $(ARCH_DIR)/util/mk_constants_user.c \
+	$(ARCH_DIR)/util/mk_constants_kern.c 
+	$(MAKE) $(MFLAGS) -C $(ARCH_DIR)/util mk_constants
 
 $(ARCH_DIR)/kernel/skas/include/skas_ptregs.h :
 	$(MAKE) -C $(ARCH_DIR)/kernel/skas include/skas_ptregs.h
