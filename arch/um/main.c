@@ -9,9 +9,7 @@
 #include <termios.h>
 #include <string.h>
 #include <sys/resource.h>
-#include <linux/personality.h>
 #include "include/user_util.h"
-
 
 unsigned long stacksizelim;
 

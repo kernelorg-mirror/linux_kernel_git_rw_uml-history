@@ -184,7 +184,8 @@ int open_socket(struct chan *chan)
 	addr.sin_family = AF_INET;
 	addr.sin_port = htons(chan->data.sock.port);
 	addr.sin_addr.s_addr = htonl(INADDR_ANY);
-	if(bind(sock, &addr, sizeof(addr)) < 0)	return(-errno);
+	if(bind(sock, (struct sockaddr *) &addr, sizeof(addr)) < 0)
+		return(-errno);
 	if(listen(sock, 1) < 0)	return(-errno);
 	chan->data.sock.connected = 0;
 	chan->fd = sock;

@@ -3,28 +3,18 @@
  * Licensed under the GPL
  */
 
+#define _GNU_SOURCE /* to get timeradd and timersub */
+
 #include <stdio.h>
 #include <unistd.h>
-
-/* This mess is because timeradd and timersub are protected by __USE_GNU
- * on Debian systems
- */
-#ifndef __USE_GNU
-#define __REM_GNU
-#define __USE_GNU
-#include <sys/time.h>
-#endif
-#ifdef __REM_GNU
-#undef __USE_GNU
-#undef __REM_GNU
-#endif
-
+#include <time.h>
 #include <sys/time.h>
 #include <signal.h>
 #include <errno.h>
 #include "user_util.h"
 #include "kern_util.h"
 #include "user.h"
+#include "process.h"
 
 void timer_handler(int sig, void *sc, int usermode)
 {
@@ -54,8 +44,8 @@ void idle_timer(void)
 {
 	if(signal(SIGVTALRM, SIG_IGN) == SIG_ERR)
 		panic("Couldn't unset SIGVTALRM handler");
-	set_handler(SIGALRM, irq_handler, 0, SIGUSR1, SIGVTALRM, 
-		    SIGALRM, SIGIO, SIGUSR2, -1);
+	set_handler(SIGALRM, (sighandler_t) irq_handler, 0, SIGUSR1, 
+		    SIGVTALRM, SIGALRM, SIGIO, SIGUSR2, -1);
 	set_interval(ITIMER_REAL);
 }
 
@@ -69,7 +59,7 @@ void time_init(void)
 void set_timers(int set_signal)
 {
 	if(set_signal){
-		if(signal(SIGVTALRM, irq_handler) == SIG_ERR)
+		if(signal(SIGVTALRM, (sighandler_t) irq_handler) == SIG_ERR)
 			panic("Couldn't set SIGVTALRM handler");
 		set_interval(ITIMER_VIRTUAL);
 	}

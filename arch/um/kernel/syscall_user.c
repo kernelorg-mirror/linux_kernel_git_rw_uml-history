@@ -28,6 +28,11 @@
 #include "user.h"
 #include "sysdep/ptrace.h"
 
+/* XXX Bogus */
+#define ERESTARTSYS	512
+#define ERESTARTNOINTR	513
+#define ERESTARTNOHAND	514
+
 struct {
 	int syscall;
 	int pid;
