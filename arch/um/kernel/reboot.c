@@ -29,16 +29,16 @@ void uml_cleanup(void)
 
 void machine_restart(char * __unused)
 {
-	kill_off_processes();
 	do_exitcalls();
+	kill_off_processes();
 	tracing_reboot();
 	kill_pid(getpid());
 }
 
 void machine_power_off(void)
 {
-	kill_off_processes();
 	do_exitcalls();
+	kill_off_processes();
 	tracing_halt();
 	kill_pid(getpid());
 }
