@@ -1,7 +1,7 @@
 OBJ = sys.o
 
 OBJS = bugs.o checksum.o ldt.o old-checksum.o ptrace.o ptrace_user.o \
-	semaphore.o sigcontext.o sigcontext_kern.o syscalls.o sysrq.o
+	semaphore.o sigcontext.o syscalls.o sysrq.o
 export-objs = ksyms.o
 
 USER_OBJS = bugs.o ldt.o ptrace_user.o sigcontext.o 
