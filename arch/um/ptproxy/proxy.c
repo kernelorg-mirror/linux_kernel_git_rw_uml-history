@@ -12,15 +12,19 @@ Jeff Dike (jdike@karaya.com) : Modified for integration into uml
 #include <unistd.h>
 #include <signal.h>
 #include <string.h>
+#include <fcntl.h>
+#include <termios.h>
 #include <sys/wait.h>
 #include <sys/types.h>
 #include <sys/ptrace.h>
+#include <sys/ioctl.h>
 #include <asm/unistd.h>
 
 #include "ptproxy.h"
 #include "sysdep.h"
 #include "wait.h"
 
+#include "user_util.h"
 #include "user.h"
 
 static void debugger_normal_return (debugger_state *, pid_t);
@@ -193,6 +197,72 @@ void child_proxy(pid_t pid, int status)
 		if (debugger.stopped)
 			proxy_wait_return (&debugger, -1);
 	}
+}
+
+int start_debugger(int *xterm_pid, int startup)
+{
+	int master, slave, child;
+	char dev[] = "/dev/ptyXX";
+	char title[sizeof("Kernel debugger\0")], flag[sizeof("Sxxnn\0")], c;
+
+	master = getmaster(dev, 0);
+	sprintf(flag, "-S%c%c%d", dev[strlen("/dev/pty")], 
+		dev[strlen("/dev/ptyX")], master);
+	strcpy(title, "UML kernel debugger");
+	if((child = fork()) == 0){
+		execlp("xterm", "xterm", flag, "-T", title, NULL);
+		printk("start_debugger : exec of xterm failed, errno = %d\n", 
+		       errno);
+		exit(1);
+	}
+	if(child < 0){
+		printk("start_debugger : fork for xterm failed, errno = %d\n", 
+		       errno);
+		return(-1);
+	}
+	*xterm_pid = child;
+	dev[strlen("/dev/")] = 't';
+	slave = open(dev, O_RDWR);
+	if(slave == -1){
+	  printk("start_debugger : open of slave failed, errno = %d\n", errno);
+	  return(-1);
+	}
+	if((child = fork()) == 0){
+	        if(setsid() < 0) perror("setsid");
+		if(ptrace(PTRACE_TRACEME, 0, 0, 0) < 0){
+			printk("start_debugger :  PTRACE_TRACEME failed, "
+			       "errno = %d\n", errno);
+			exit(1);
+		}
+		if((dup2(slave, 0) < 0) || (dup2(slave, 1) < 0) || 
+		   (dup2(slave, 2) < 0)){
+			printk("start_debugger : dup2 failed, errno = %d\n",
+			       errno);
+			exit(1);
+		}
+		if(ioctl(0, TIOCSCTTY, 0) < 0)
+			printk("start_debugger : TIOCSCTTY failed, errno = %d",
+			       errno);
+		while((read(0, &c, sizeof(c)) == sizeof(c)) && (c != '\n')) ;
+		if(startup){
+			write(master, "att 1\n", strlen("att 1\n"));
+			write(master, "b start_kernel\n",
+			      strlen("b start_kernel\n"));
+			write(master, "c\n", strlen("c\n"));
+		}
+		if(tcsetpgrp (0, getpid()) < 0)
+			printk("start_debugger : tcsetpgrp failed, errno = %d",
+			       errno);
+		execlp("gdb", "gdb", "linux", NULL);
+		printk("start_debugger : exec of gdb failed, errno = %d\n", 
+		       errno);
+	}
+	if(child < 0){
+		printk("start_debugger : fork for gdb failed, errno = %d\n", 
+		       errno);
+		return(-1);
+	}
+	return(child);
 }
 
 /*
