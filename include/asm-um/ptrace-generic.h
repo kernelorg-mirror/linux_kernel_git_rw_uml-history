@@ -8,6 +8,16 @@
 
 #ifndef __ASSEMBLY__
 
+struct faultinfo {
+	int is_write;
+	unsigned long addr;
+};
+
+#define PTRACE_FAULTINFO 10
+#define PTRACE_SIGPENDING 11
+#define PTRACE_MMAP 20
+#define PTRACE_MUNMAP 21
+
 #include "asm/current.h"
 
 #define pt_regs pt_regs_subarch

@@ -28,6 +28,7 @@
 #include "chan_user.h"
 #include "ptrace_user.h"
 #include "mode.h"
+#include "tt.h"
 
 static void tracer_segv(int sig, struct sigcontext sc)
 {

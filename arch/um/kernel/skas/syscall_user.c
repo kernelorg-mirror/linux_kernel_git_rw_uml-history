@@ -15,7 +15,7 @@
 #define ERESTARTNOINTR	513
 #define ERESTARTNOHAND	514
 
-void syscall(struct uml_pt_regs *regs)
+void handle_syscall(struct uml_pt_regs *regs)
 {
 	long result;
 	int index;

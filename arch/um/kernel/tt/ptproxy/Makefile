@@ -1,4 +1,4 @@
-O_TARGET = built-in.o
+O_TARGET = ptproxy.o
 
 obj-y = proxy.o ptrace.o sysdep.o wait.o
 

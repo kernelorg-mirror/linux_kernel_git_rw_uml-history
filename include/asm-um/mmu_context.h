@@ -2,8 +2,8 @@
 #define __UM_MMU_CONTEXT_H
 
 #include "linux/sched.h"
+#include "um_mmu_context.h"
 
-#define init_new_context(task, mm) (0)
 #define get_mmu_context(task) do ; while(0)
 #define activate_context(tsk) do ; while(0)
 #define destroy_context(mm) do ; while(0)

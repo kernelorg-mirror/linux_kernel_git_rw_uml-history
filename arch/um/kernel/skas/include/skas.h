@@ -19,7 +19,12 @@ extern void remove_sigstack(void);
 extern void new_thread_handler(int sig);
 extern void new_thread(void *stack, void **switch_buf_ptr, void **fork_buf_ptr,
 		       void (*handler)(int));
-extern void syscall(struct uml_pt_regs *regs);
+extern void handle_syscall(struct uml_pt_regs *regs);
+extern void map(int pid, unsigned long virt, unsigned long phys, 
+		unsigned long len, int r, int w, int x);
+extern int unmap(int pid, void *addr, int len);
+extern int protect(int pid, unsigned long addr, unsigned long len, 
+		   int r, int w, int x, int must_succeed);
 
 #endif
 

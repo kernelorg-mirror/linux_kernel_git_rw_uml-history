@@ -55,7 +55,7 @@ void __init check_one_sigio(void (*proc)(int, int))
 	struct openpty_arg pty = { master : -1, slave : -1 };
 	int master, slave, flags;
 
-	tracing_cb(openpty_cb, &pty);
+	initial_thread_cb(openpty_cb, &pty);
 	if(pty.err){
 		printk("openpty failed, errno = %d\n", pty.err);
 		return;

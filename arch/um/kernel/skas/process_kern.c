@@ -11,6 +11,7 @@
 #include "os.h"
 #include "user_util.h"
 #include "tlb.h"
+#include "frame.h"
 
 void *_switch_to_skas(void *prev, void *next)
 {
@@ -124,6 +125,26 @@ int copy_thread_skas(int nr, unsigned long clone_flags, unsigned long sp,
 	new_thread((void *) p->thread.kernel_stack, 
 		   &p->thread.mode.skas.switch_buf, 
 		   &p->thread.mode.skas.fork_buf, handler);
+	return(0);
+}
+
+void initial_thread_cb_skas(void (*proc)(void *), void *arg)
+{
+	panic("initial_thread_cb_skas");
+}
+
+void init_idle_skas(void)
+{
+	cpu_tasks[current->processor].pid = os_getpid();
+}
+
+int start_uml_skas(void)
+{
+	capture_signal_stack();
+
+	start_idle_thread((void *) init_task.thread.kernel_stack,
+			  &init_task.thread.mode.skas.switch_buf,
+			  &init_task.thread.mode.skas.fork_buf);
 	return(0);
 }
 

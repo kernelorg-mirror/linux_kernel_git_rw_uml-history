@@ -21,6 +21,13 @@ struct cpu_task {
 
 extern struct cpu_task cpu_tasks[];
 
+struct signal_info {
+	void (*handler)(int, struct uml_pt_regs *);
+	int is_irq;
+};
+
+extern struct signal_info sig_info[];
+
 extern unsigned long low_physmem;
 extern unsigned long high_physmem;
 extern unsigned long uml_physmem;
@@ -36,8 +43,6 @@ extern char host_info[];
 
 extern char saved_command_line[];
 extern char command_line[];
-
-extern int gdb_pid;
 
 extern char *tempdir;
 
@@ -70,7 +75,6 @@ extern void setup_hostinfo(void);
 extern void add_arg(char *cmd_line, char *arg);
 extern void init_new_thread(void *sig_stack, void (*usr1_handler)(int));
 extern void attach_process(int pid);
-extern int fork_tramp(void *sig_stack);
 extern void do_exec(int old_pid, int new_pid);
 extern void tracer_panic(char *msg, ...);
 extern char *get_umid(int only_if_set);

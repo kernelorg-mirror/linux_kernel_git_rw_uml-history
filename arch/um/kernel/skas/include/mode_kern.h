@@ -6,15 +6,34 @@
 #ifndef __SKAS_MODE_KERN_H__
 #define __SKAS_MODE_KERN_H__
 
+#include "linux/sched.h"
+#include "asm/page.h"
+#include "asm/ptrace.h"
+
 extern void flush_thread_skas(void);
 extern void *_switch_to_skas(void *prev, void *next);
-extern void start_thread_tt(struct pt_regs *regs, unsigned long eip, 
-			    unsigned long esp);
+extern void start_thread_skas(struct pt_regs *regs, unsigned long eip, 
+			      unsigned long esp);
 extern int copy_thread_skas(int nr, unsigned long clone_flags, 
 			    unsigned long sp, unsigned long stack_top, 
 			    struct task_struct *p, struct pt_regs *regs);
 extern void release_thread_skas(struct task_struct *task);
 extern void exit_thread_skas(void);
+extern void initial_thread_cb_skas(void (*proc)(void *), void *arg);
+extern void init_idle_skas(void);
+extern void flush_tlb_kernel_vm_skas(void);
+extern void flush_tlb_range_skas(struct mm_struct *mm, unsigned long start, 
+				 unsigned long end);
+extern void flush_tlb_mm_skas(struct mm_struct *mm);
+extern void force_flush_all_skas(void);
+extern long execute_syscall_skas(void *r);
+extern void before_mem_skas(void);
+extern unsigned long set_task_sizes_skas(int arg, unsigned long *host_size_out,
+					 unsigned long *task_size_out);
+extern int start_uml_skas(void);
+extern struct page *arch_validate_skas(struct page *page, int mask, int order);
+
+#define kmem_end_skas (host_task_size)
 
 #endif
 

@@ -19,6 +19,25 @@ void ptrace_disable(struct task_struct *child)
 { 
 }
 
+struct ptrace_mmap {
+	unsigned long addr;
+	unsigned long len;
+	unsigned long prot;
+	unsigned long flags;
+	unsigned long fd;
+	unsigned long offset;
+};
+
+struct ptrace_munmap {
+	unsigned long addr;
+	unsigned long len;	
+};
+
+extern long do_mmap2(struct task_struct *task, unsigned long addr, 
+		     unsigned long len, unsigned long prot, 
+		     unsigned long flags, unsigned long fd,
+		     unsigned long pgoff);
+
 int sys_ptrace(long request, long pid, long addr, long data)
 {
 	struct task_struct *child;
@@ -171,15 +190,59 @@ int sys_ptrace(long request, long pid, long addr, long data)
 		ret = ptrace_detach(child, data);
  		break;
 
+	case PTRACE_FAULTINFO:
+		ret = put_user(child->thread.cr2, (unsigned long *) data);
+		if(ret)
+			break;
+		ret = put_user(child->thread.err, 
+			       ((unsigned long *) data) + 1);
+		break;
+
+	case PTRACE_SIGPENDING:
+		ret = copy_to_user((unsigned long *) data, 
+				   &child->pending.signal,
+				   sizeof(child->pending.signal));
+		break;
+
+	case PTRACE_MMAP: {
+		struct ptrace_mmap map;
+
+		if(copy_from_user(&map, (unsigned long *) data, sizeof(map))){
+			ret = -EIO;
+			break;
+		}
+
+		ret = do_mmap2(child, map.addr, map.len, map.prot, 
+			       map.flags, map.fd, map.offset >> PAGE_SHIFT);
+		if((ret & ~PAGE_MASK) == 0)
+			ret = 0;
+		break;
+	}		
+
+	case PTRACE_MUNMAP: {
+		struct ptrace_munmap unmap;
+
+		if(copy_from_user(&unmap, (unsigned long *) data, 
+				  sizeof(unmap))){
+			ret = -EIO;
+			break;
+		}
+
+		down_write(&child->mm->mmap_sem);
+		ret = do_munmap(child->mm, unmap.addr, unmap.len);
+		up_write(&child->mm->mmap_sem);
+		break;
+	}		
+
 #ifdef PTRACE_GETREGS
 	case PTRACE_GETREGS: { /* Get all gp regs from the child. */
-	  	if (!access_ok(VERIFY_WRITE, (unsigned *)data, 
+	  	if (!access_ok(VERIFY_WRITE, (unsigned long *)data, 
 			       FRAME_SIZE_OFFSET)) {
 			ret = -EIO;
 			break;
 		}
 		for ( i = 0; i < FRAME_SIZE_OFFSET; i += sizeof(long) ) {
-			__put_user(getreg(child, i),(unsigned long *) data);
+			__put_user(getreg(child, i), (unsigned long *) data);
 			data += sizeof(long);
 		}
 		ret = 0;

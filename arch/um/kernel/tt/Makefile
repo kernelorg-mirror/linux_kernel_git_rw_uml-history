@@ -5,9 +5,17 @@
 
 O_TARGET = tt.o
 
-obj-y = exec_kern.o process_kern.o syscall_user.o tracer.o
+obj-y = exec_kern.o gdb.o ksyms.o mem.o process_kern.o syscall_kern.o \
+	syscall_user.o time.o tlb.o tracer.o trap_user.o uaccess_user.o
 
-USER_OBJS = $(filter %_user.o,$(obj-y)) tracer.o
+subdir-y = sys-$(SUBARCH)
+subdir-$(CONFIG_PT_PROXY) += ptproxy
+
+obj-y += $(join $(subdir-y),$(subdir-y:%=/%.o))
+
+export-objs = ksyms.o
+
+USER_OBJS = $(filter %_user.o,$(obj-y)) gdb.o time.o tracer.o
 
 include $(TOPDIR)/Rules.make
 

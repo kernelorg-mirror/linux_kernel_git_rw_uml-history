@@ -201,15 +201,6 @@ int protect_memory(unsigned long addr, unsigned long len, int r, int w, int x,
 	return(0);
 }
 
-int unmap(void *addr, int len)
-{
-	int err;
-
-	err = munmap(addr, len);
-	if(err < 0) return(-errno);
-	else return(err);
-}
-
 unsigned long find_iomem(char *driver, unsigned long *len_out)
 {
 	struct mem_region *region;

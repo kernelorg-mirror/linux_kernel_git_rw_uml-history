@@ -25,27 +25,10 @@
 #include "time_user.h"
 #include "task.h"
 #include "mode.h"
+#include "choose-mode.h"
 #include "kern_util.h"
+#include "user_util.h"
 #include "os.h"
-
-int detach(int pid, int sig)
-{
-	return(ptrace(PTRACE_DETACH, pid, 0, sig));
-}
-
-int attach(int pid)
-{
-	int err;
-
-	err = ptrace(PTRACE_ATTACH, pid, 0, 0);
-	if(err < 0) return(-errno);
-	else return(err);
-}
-
-int cont(int pid)
-{
-	return(ptrace(PTRACE_CONT, pid, 0, 0));
-}
 
 void kill_child_dead(int pid)
 {
@@ -88,12 +71,12 @@ void segv_handler(int sig, struct uml_pt_regs *regs)
 	     regs->is_user, context);
 }
 
-struct signal_info {
-	void (*handler)(int, struct uml_pt_regs *);
-	int is_irq;
-};
+void usr2_handler(int sig, struct uml_pt_regs *regs)
+{
+	syscall_handler_tt(sig, regs);
+}
 
-static struct signal_info sig_info[] = {
+struct signal_info sig_info[] = {
 	[ SIGTRAP ] { handler :		relay_signal,
 		      is_irq :		0 },
 	[ SIGFPE ] { handler :		relay_signal,
@@ -110,44 +93,14 @@ static struct signal_info sig_info[] = {
 			is_irq :	1 },
         [ SIGALRM ] { handler :         timer_handler,
                       is_irq :          1 },
-	MODE_TT_HANDLERS
+	[ SIGUSR2 ] { handler :		usr2_handler,
+		      is_irq :		0 },
 };
-
-void sig_handler_common(int sig, struct sigcontext *sc)
-{
-	struct uml_pt_regs save_regs, *r;
-	struct signal_info *info;
-	int save_errno = errno, is_user;
-
-	unprotect_kernel_mem();
-
-	r = (struct uml_pt_regs *) TASK_REGS(get_current());
-	save_regs = *r;
-	is_user = user_context(SC_SP(sc));
-	r->is_user = is_user;
-	r->mode.tt = sc;
-	if(sig != SIGUSR2) r->syscall = -1;
-
-	change_sig(SIGUSR1, 1);
-	info = &sig_info[sig];
-	if(!info->is_irq) unblock_signals();
-
-	(*info->handler)(sig, r);
-
-	if(is_user){
-		interrupt_end();
-		block_signals();
-		change_sig(SIGUSR1, 0);
-		set_user_mode(NULL);
-	}
-	*r = save_regs;
-	errno = save_errno;
-	if(is_user) protect_kernel_mem();
-}
 
 void sig_handler(int sig, struct sigcontext sc)
 {
-	sig_handler_common(sig, &sc);
+	CHOOSE_MODE_PROC(sig_handler_common_tt, sig_handler_common_skas,
+			 sig, &sc);
 }
 
 extern int timer_irq_inited, missed_ticks[];
@@ -163,7 +116,8 @@ void alarm_handler(int sig, struct sigcontext sc)
 	if(sig == SIGALRM)
 		switch_timers(0);
 
-	sig_handler_common(sig, &sc);
+	CHOOSE_MODE_PROC(sig_handler_common_tt, sig_handler_common_skas,
+			 sig, &sc);
 
 	if(sig == SIGALRM)
 		switch_timers(1);

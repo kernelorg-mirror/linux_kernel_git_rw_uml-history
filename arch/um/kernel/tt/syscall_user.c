@@ -21,7 +21,7 @@
 #define ERESTARTNOINTR	513
 #define ERESTARTNOHAND	514
 
-void syscall_handler(int sig, struct uml_pt_regs *regs)
+void syscall_handler_tt(int sig, struct uml_pt_regs *regs)
 {
 	void *sc;
 	long result;

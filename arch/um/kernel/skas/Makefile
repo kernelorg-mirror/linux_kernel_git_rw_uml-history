@@ -5,9 +5,14 @@
 
 O_TARGET = skas.o
 
-obj-y = exec_kern.o exec_user.o process.o process_kern.o syscall_user.o
+obj-y = exec_kern.o exec_user.o mem.o mem_user.o process.o process_kern.o \
+	syscall_kern.o syscall_user.o time.o tlb.o trap_user.o
 
-USER_OBJS = $(filter %_user.o,$(obj-y)) process.o
+subdir-y = sys-$(SUBARCH)
+
+obj-y += $(join $(subdir-y),$(subdir-y:%=/%.o))
+
+USER_OBJS = $(filter %_user.o,$(obj-y)) process.o time.o
 
 include $(TOPDIR)/Rules.make
 

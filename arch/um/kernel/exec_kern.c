@@ -18,6 +18,8 @@
 #include "2_5compat.h"
 #include "os.h"
 #include "time_user.h"
+#include "choose-mode.h"
+#include "mode_kern.h"
 
 void flush_thread(void)
 {

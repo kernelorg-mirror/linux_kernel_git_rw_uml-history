@@ -108,7 +108,7 @@ int main(int argc, char **argv, char **envp)
 	linux_prog = argv[0];
 
 	set_stklim();
-	set_task_sizes(0);
+	set_task_sizes();
 
 	if((new_argv = malloc((argc + 1) * sizeof(char *))) == NULL){
 		perror("Mallocing argv");
@@ -173,7 +173,7 @@ void *__wrap_malloc(int size)
 		 * and host_task_size figures in STACK_TOP, which figures
 		 * in kmem_end.
 		 */
-		set_task_sizes(0);
+		set_task_sizes();
 
 		/* Same with stacksizelim */
 		set_stklim();

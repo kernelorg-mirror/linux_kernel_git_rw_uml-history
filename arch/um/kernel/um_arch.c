@@ -34,6 +34,8 @@
 #include "initrd.h"
 #include "init.h"
 #include "os.h"
+#include "choose-mode.h"
+#include "mode_kern.h"
 #include "mode.h"
 
 #define DEFAULT_COMMAND_LINE "root=/dev/ubd0"
@@ -98,46 +100,15 @@ pte_t * __bad_pagetable(void)
 	return(NULL);
 }
 
-extern void start_kernel(void);
-
-extern int debug;
-extern int debug_stop;
-
-static int start_kernel_proc(void *unused)
-{
-	int pid;
-
-	block_signals();
-	pid = os_getpid();
-
-	cpu_tasks[0].pid = pid;
-	cpu_tasks[0].task = current;
-#ifdef CONFIG_SMP
- 	cpu_online_map = 1;
-#endif
-	if(debug) os_stop_process(pid);
-	start_kernel();
-	return(0);
-}
-
-#ifdef CONFIG_HOST_2G_2G
-#define TOP 0x80000000
-#else
-#define TOP 0xc0000000
-#endif
-
-#define SIZE ((CONFIG_NEST_LEVEL + CONFIG_KERNEL_HALF_GIGS) * 0x20000000)
-#define START (TOP - SIZE)
-
 /* Set in main */
 unsigned long host_task_size;
 unsigned long task_size;
+unsigned long uml_start;
 
-void set_task_sizes(int arg)
+void set_task_sizes(void)
 {
-	/* Round up to the nearest 4M */
-	host_task_size = ROUND_4M((unsigned long) &arg);
-	task_size = START;
+	uml_start = CHOOSE_MODE_PROC(set_task_sizes_tt, set_task_sizes_skas, 0,
+				     &host_task_size, &task_size);
 }
 
 /* Set in early boot */
@@ -276,8 +247,6 @@ unsigned long dummy_reg = 0;
 
 int mode_tt = 1;
 
-extern int debug_trace;
-
 /* Set during early boot */
 unsigned long brk_start;
 static struct vm_reserved kernel_vm_reserved;
@@ -289,7 +258,6 @@ int linux_main(int argc, char **argv)
 	unsigned long avail;
 	unsigned long virtmem_size, max_physmem;
 	unsigned int i, add, err;
-	void *sp;
 
 	for (i = 1; i < argc; i++){
 		if((i == 1) && (argv[i][0] == ' ')) continue;
@@ -299,13 +267,9 @@ int linux_main(int argc, char **argv)
 	}
 	if(have_root == 0) add_arg(saved_command_line, DEFAULT_COMMAND_LINE);
 
-	if(!jail || debug)
-		remap_data(ROUND_DOWN(&_stext), ROUND_UP(&_etext), 1);
-	remap_data(ROUND_DOWN(&_sdata), ROUND_UP(&_edata), 1);
-	brk_start = (unsigned long) sbrk(0);
-	remap_data(ROUND_DOWN(&__bss_start), ROUND_UP(brk_start), 1);
+	CHOOSE_MODE(before_mem_tt(), before_mem_skas());
 
-	uml_physmem = START;
+	uml_physmem = uml_start;
 
 	/* Reserve up to 4M after the current brk */
 	uml_reserved = ROUND_4M(brk_start) + (1 << 22);
@@ -349,9 +313,8 @@ int linux_main(int argc, char **argv)
 		2 * PAGE_SIZE;
 
 	task_protections((unsigned long) &init_task);
-	sp = (void *) init_task.thread.kernel_stack + 2 * PAGE_SIZE - 
-		sizeof(unsigned long);
-	return(tracer(start_kernel_proc, sp));
+
+	return(CHOOSE_MODE(start_uml_tt(), start_uml_skas()));
 }
 
 static int panic_exit(struct notifier_block *self, unsigned long unused1,

@@ -12,6 +12,7 @@
 #include <asm/unistd.h>
 #include "ptrace_user.h"
 #include "sysdep/ptrace.h"
+#include "kern_util.h"
 #include "user.h"
 #include "skas.h"
 
@@ -70,7 +71,7 @@ static void handle_trap(int pid, struct uml_pt_regs *regs)
 		      "errno = %d, status = %d\n", errno, status);
 
 	regs->is_user = 1;
-	syscall(regs);
+	handle_syscall(regs);
 	
 	err = ptrace_setregs(pid, regs->mode.skas);
 	if(err)

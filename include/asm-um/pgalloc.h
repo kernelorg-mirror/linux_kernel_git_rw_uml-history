@@ -7,8 +7,10 @@
 #ifndef __UM_PGALLOC_H
 #define __UM_PGALLOC_H
 
+#include "linux/config.h"
 #include "linux/mm.h"
 #include "asm/fixmap.h"
+#include "choose-mode.h"
 
 #define pgd_quicklist (current_cpu_data.pgd_quick)
 #define pmd_quicklist (current_cpu_data.pmd_quick)
@@ -21,15 +23,31 @@
  * Allocate and free page tables.
  */
 
-static inline pgd_t *get_pgd_slow(void)
+static inline pgd_t *get_pgd_slow_tt(void)
 {
 	pgd_t *pgd = (pgd_t *)__get_free_page(GFP_KERNEL);
 
 	if (pgd) {
 		memset(pgd, 0, USER_PTRS_PER_PGD * sizeof(pgd_t));
-		memcpy(pgd + USER_PTRS_PER_PGD, swapper_pg_dir + USER_PTRS_PER_PGD, (PTRS_PER_PGD - USER_PTRS_PER_PGD) * sizeof(pgd_t));
+		memcpy(pgd + USER_PTRS_PER_PGD, 
+		       swapper_pg_dir + USER_PTRS_PER_PGD, 
+		       (PTRS_PER_PGD - USER_PTRS_PER_PGD) * sizeof(pgd_t));
 	}
 	return pgd;
+}
+
+static inline pgd_t *get_pgd_slow_skas(void)
+{
+	pgd_t *pgd = (pgd_t *)__get_free_page(GFP_KERNEL);
+
+	if (pgd)
+		memset(pgd, 0, USER_PTRS_PER_PGD * sizeof(pgd_t));
+	return pgd;
+}
+
+static inline pgd_t *get_pgd_slow(void)
+{
+	return(CHOOSE_MODE(get_pgd_slow_tt(), get_pgd_slow_skas()));
 }
 
 static inline pgd_t *get_pgd_fast(void)

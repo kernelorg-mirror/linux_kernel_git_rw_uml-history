@@ -196,65 +196,9 @@ void exit_thread(void)
 	unprotect_stack((unsigned long) current);
 }
 
-/* Signal masking - signals are blocked at the start of fork_tramp.  They
- * are re-enabled when finish_fork_handler is entered by fork_tramp hitting
- * itself with a SIGUSR1.  set_user_mode has to be run with SIGUSR1 off,
- * so it is blocked before it's called.  They are re-enabled on sigreturn
- * despite the fact that they were blocked when the SIGUSR1 was issued because
- * copy_thread copies the parent's signcontext, including the signal mask
- * onto the signal frame.
- */
-
-extern void schedule_tail(struct task_struct *prev);
-
-void finish_fork_handler(int sig)
-{
-	current->thread.regs.regs.mode.tt = (void *) (&sig + 1);
-	suspend_new_thread(current->thread.switch_pipe[0]);
-	
-	enable_timer();
-	force_flush_all();
-	if(current->mm != current->p_pptr->mm)
-		protect_memory(uml_reserved, high_physmem - uml_reserved, 1, 
-			       1, 0, 1);
-	task_protections((unsigned long) current);
-	if(current->thread.prev_sched != NULL)
-		schedule_tail(current->thread.prev_sched);
-	current->thread.prev_sched = NULL;
-
-	free_page(current->thread.temp_stack);
-	change_sig(SIGUSR1, 0);
-	set_user_mode(current);
-}
-
 void *get_current(void)
 {
 	return(current);
-}
-
-/* This sigusr1 business works around a bug in gcc's -pg support.  
- * Normally a procedure's mcount call comes after esp has been copied to 
- * ebp and the new frame is constructed.  With procedures with no locals,
- * the mcount comes before, as the first thing that the procedure does.
- * When that procedure is main for a thread, ebp comes in as NULL.  So,
- * when mcount dereferences it, it segfaults.  So, UML works around this
- * by adding a non-optimizable local to the various trampolines, fork_tramp
- * and outer_tramp below, and exec_tramp.
- */
-
-static int sigusr1 = SIGUSR1;
-
-int fork_tramp(void *stack)
-{
-	int sig = sigusr1;
-
-	change_sig(SIGIO, 0);
-	change_sig(SIGVTALRM, 0);
-	change_sig(SIGPROF, 0);
-	init_new_thread(stack, finish_fork_handler);
-
-	kill(os_getpid(), sig);
-	return(0);
 }
 
 int copy_thread(int nr, unsigned long clone_flags, unsigned long sp,
@@ -268,65 +212,10 @@ int copy_thread(int nr, unsigned long clone_flags, unsigned long sp,
 				clone_flags, sp, stack_top, p, regs));
 }
 
-void tracing_reboot(void)
+void initial_thread_cb(void (*proc)(void *), void *arg)
 {
-	current->thread.request.op = OP_REBOOT;
-	os_usr1_process(os_getpid());
-}
-
-void tracing_halt(void)
-{
-	current->thread.request.op = OP_HALT;
-	os_usr1_process(os_getpid());
-}
-
-void tracing_cb(void (*proc)(void *), void *arg)
-{
-	if(os_getpid() == tracing_pid){
-		(*proc)(arg);
-	}
-	else {
-		current->thread.request.op = OP_CB;
-		current->thread.request.u.cb.proc = proc;
-		current->thread.request.u.cb.arg = arg;
-		os_usr1_process(os_getpid());
-	}
-}
-
-int do_proc_op(void *t, int proc_id)
-{
-	struct task_struct *task;
-	struct thread_struct *thread;
-	int op, pid;
-
-	task = t;
-	thread = &task->thread;
-	op = thread->request.op;
-	switch(op){
-	case OP_NONE:
-	case OP_TRACE_ON:
-		break;
-	case OP_EXEC:
-		pid = thread->request.u.exec.pid;
-		do_exec(thread->extern_pid, pid);
-		thread->extern_pid = pid;
-		cpu_tasks[task->processor].pid = pid;
-		break;
-	case OP_FORK:
-		attach_process(thread->request.u.fork.pid);
-		break;
-	case OP_CB:
-		(*thread->request.u.cb.proc)(thread->request.u.cb.arg);
-		break;
-	case OP_REBOOT:
-	case OP_HALT:
-		break;
-	default:
-		tracer_panic("Bad op in do_proc_op");
-		break;
-	}
-	thread->request.op = OP_NONE;
-	return(op);
+	CHOOSE_MODE_PROC(initial_thread_cb_tt, initial_thread_cb_skas, proc, 
+			 arg);
 }
 
 unsigned long stack_sp(unsigned long page)
@@ -341,7 +230,7 @@ int current_pid(void)
 
 void cpu_idle(void)
 {
- 	idle_timer();
+	CHOOSE_MODE(init_idle_tt(), init_idle_skas());
 
 	atomic_inc(&init_mm.mm_count);
 	current->mm = &init_mm;
@@ -373,7 +262,7 @@ int page_mask(void)
 	return(PAGE_MASK);
 }
 
-unsigned long um_virt_to_phys(void *t, unsigned long addr)
+void *um_virt_to_phys(void *t, unsigned long addr)
 {
 	struct task_struct *task;
 	pgd_t *pgd;
@@ -381,13 +270,16 @@ unsigned long um_virt_to_phys(void *t, unsigned long addr)
 	pte_t *pte;
 
 	task = t;
-	if(task->mm == NULL) return(0xffffffff);
+	if(task->mm == NULL) 
+		return(ERR_PTR(-EINVAL));
 	pgd = pgd_offset(task->mm, addr);
 	pmd = pmd_offset(pgd, addr);
-	if(!pmd_present(*pmd)) return(0xffffffff);
+	if(!pmd_present(*pmd)) 
+		return(ERR_PTR(-EINVAL));
 	pte = pte_offset(pmd, addr);
-	if(!pte_present(*pte)) return(0xffffffff);
-	return((pte_val(*pte) & PAGE_MASK) + (addr & ~PAGE_MASK));
+	if(!pte_present(*pte)) 
+		return(ERR_PTR(-EINVAL));
+	return((void *) (pte_val(*pte) & PAGE_MASK) + (addr & ~PAGE_MASK));
 }
 
 char *current_cmd(void)
@@ -395,8 +287,8 @@ char *current_cmd(void)
 #if defined(CONFIG_SMP) || defined(CONFIG_HIGHMEM)
 	return("(Unknown)");
 #else
-	unsigned long addr = um_virt_to_phys(current, current->mm->arg_start);
-	return addr == 0xffffffff? "(Unknown)": __va(addr);
+	void *addr = um_virt_to_phys(current, current->mm->arg_start);
+	return IS_ERR(addr) ? "(Unknown)": __va((unsigned long) addr);
 #endif
 }
 
@@ -488,12 +380,12 @@ void do_uml_exitcalls(void)
 
 void *round_up(unsigned long addr)
 {
-	return(ROUND_UP(addr));
+	return(UML_ROUND_UP(addr));
 }
 
 void *round_down(unsigned long addr)
 {
-	return(ROUND_DOWN(addr));
+	return(UML_ROUND_DOWN(addr));
 }
 
 char *uml_strdup(char *string)
@@ -504,81 +396,6 @@ char *uml_strdup(char *string)
 	if(new == NULL) return(NULL);
 	strcpy(new, string);
 	return(new);
-}
-
-/* Changed by jail_setup, which is a setup */
-int jail = 0;
-
-int __init jail_setup(char *line, int *add)
-{
-	int ok = 1;
-
-	if(jail) return(0);
-#ifdef CONFIG_SMP
-	printf("'jail' may not used used in a kernel with CONFIG_SMP "
-	       "enabled\n");
-	ok = 0;
-#endif
-#ifdef CONFIG_HOSTFS
-	printf("'jail' may not used used in a kernel with CONFIG_HOSTFS "
-	       "enabled\n");
-	ok = 0;
-#endif
-#ifdef CONFIG_MODULES
-	printf("'jail' may not used used in a kernel with CONFIG_MODULES "
-	       "enabled\n");
-	ok = 0;
-#endif	
-	if(!ok) exit(1);
-
-	/* CAP_SYS_RAWIO controls the ability to open /dev/mem and /dev/kmem.
-	 * Removing it from the bounding set eliminates the ability of anything
-	 * to acquire it, and thus read or write kernel memory.
-	 */
-	cap_lower(cap_bset, CAP_SYS_RAWIO);
-	jail = 1;
-	return(0);
-}
-
-__uml_setup("jail", jail_setup,
-"jail\n"
-"    Enables the protection of kernel memory from processes.\n\n"
-);
-
-static void mprotect_kernel_mem(int w)
-{
-	unsigned long start, end;
-
-	if(!jail || (current == &init_task)) return;
-
-	start = (unsigned long) current + PAGE_SIZE;
-	end = (unsigned long) current + PAGE_SIZE * 4;
-	protect_memory(uml_reserved, start - uml_reserved, 1, w, 1, 1);
-	protect_memory(end, high_physmem - end, 1, w, 1, 1);
-
-	start = (unsigned long) ROUND_DOWN(&_stext);
-	end = (unsigned long) ROUND_UP(&_etext);
-	protect_memory(start, end - start, 1, w, 1, 1);
-
-	start = (unsigned long) ROUND_DOWN(&_unprotected_end);
-	end = (unsigned long) ROUND_UP(&_edata);
-	protect_memory(start, end - start, 1, w, 1, 1);
-
-	start = (unsigned long) ROUND_DOWN(&__bss_start);
-	end = (unsigned long) ROUND_UP(brk_start);
-	protect_memory(start, end - start, 1, w, 1, 1);
-
-	mprotect_kernel_vm(w);
-}
-
-void unprotect_kernel_mem(void)
-{
-	mprotect_kernel_mem(1);
-}
-
-void protect_kernel_mem(void)
-{
-	mprotect_kernel_mem(0);
 }
 
 void *get_init_task(void)
@@ -599,11 +416,6 @@ int copy_from_user_proc(void *to, void *from, int size)
 int clear_user_proc(void *buf, int size)
 {
 	return(clear_user(buf, size));
-}
-
-void set_thread_sc(void *sc)
-{
-	current->thread.regs.regs.mode.tt = sc;
 }
 
 int smp_sigio_handler(void)

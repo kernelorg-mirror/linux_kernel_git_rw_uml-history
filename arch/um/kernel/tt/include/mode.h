@@ -9,9 +9,11 @@
 #include "syscall_user.h"
 
 extern int tracer(int (*init_proc)(void *), void *sp);
-#define MODE_TT_HANDLERS \
-	[ SIGUSR2 ] { handler :		syscall_handler, \
-		      is_irq :		0 }
+extern void user_time_init_tt(void);
+extern int copy_sc_from_user_tt(void *to_ptr, void *from_ptr, void *data);
+extern int copy_sc_to_user_tt(void *to_ptr, void *from_ptr, void *data);
+extern void sig_handler_common_tt(int sig, struct sigcontext *sc);
+extern void syscall_handler_tt(int sig, struct uml_pt_regs *regs);
 
 #endif
 
