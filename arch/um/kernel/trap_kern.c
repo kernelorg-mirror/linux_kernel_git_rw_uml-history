@@ -179,6 +179,7 @@ void child_signal(pid_t pid, int status){ }
 int init_ptrace_proxy(int idle_pid, int *xterm_pid_out, int startup)
 {
 	printk("init_ptrace_proxy called when CONFIG_PT_PROXY is off\n");
+	return(0);
 }
 
 #endif
