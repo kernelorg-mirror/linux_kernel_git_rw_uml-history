@@ -8,29 +8,33 @@
 unsigned int csum_partial(const unsigned char *buff, int len, 
 			  unsigned int sum)
 {
-	/*
-	 * Experiments with ethernet and slip connections show that buff
-	 * is aligned on either a 2-byte or 4-byte boundary.
-	 */
-	const unsigned char *end_marker = buff + len;
-	const unsigned char *marker = end_marker - (len % 16);
-	while (buff < marker) {
-		sum += *((unsigned short *)buff)++;
-		sum += *((unsigned short *)buff)++;
-		sum += *((unsigned short *)buff)++;
-		sum += *((unsigned short *)buff)++;
-		sum += *((unsigned short *)buff)++;
-		sum += *((unsigned short *)buff)++;
-		sum += *((unsigned short *)buff)++;
-		sum += *((unsigned short *)buff)++;
+	unsigned long n;
+	int i, s;
+
+	s = sizeof(unsigned long);
+	for(i = 0; i <= len - s; i += s){
+		n = sum + *((unsigned long *) buff)++;
+		if(n < sum)
+			n++;
+		sum = n;
 	}
-	marker = end_marker - (len % 2);
-	while(buff < marker) {
-		sum += *((unsigned short *)buff)++;
+
+	s = sizeof(unsigned short);
+	for(; i <= len - s; i += s){
+		n = sum + *((unsigned short *) buff)++;
+		if(n < sum)
+			n++;
+		sum = n;
 	}
-	if(end_marker - buff > 0) {
-		sum += *buff;                 /* add extra byte seperately */
+
+	s = sizeof(unsigned char);
+	for(; i <= len - s; i += s){
+		n = sum + *((unsigned char *) buff)++;
+		if(n < sum)
+			n++;
+		sum = n;
 	}
+
 	return(sum);
 }
 
