@@ -278,7 +278,7 @@ void protect(unsigned long addr, unsigned long len, int r, int w, int x)
 	}
 }
 
-void wait_for_stop(int pid, int sig, int tracing)
+void wait_for_stop(int pid, int sig)
 {
 	int status, ret;
 
@@ -292,9 +292,9 @@ void wait_for_stop(int pid, int sig, int tracing)
 			else if(WIFSIGNALED(status))
 				printk("process exited with signal %d\n", 
 				       WTERMSIG(status));
-			else if(WSTOPSIG(status) == SIGVTALRM){
-				if(tracing) ptrace(PTRACE_SYSCALL, pid, 0, 0);
-				else ptrace(PTRACE_CONT, pid, 0, 0);
+			else if((WSTOPSIG(status) == SIGVTALRM) ||
+				(WSTOPSIG(status) == SIGIO)){
+				ptrace(PTRACE_CONT, pid, 0, WSTOPSIG(status));
 				continue;
 			}
 			else printk("process stopped with signal %d\n", 
@@ -353,7 +353,7 @@ int clone_and_wait(int (*fn)(void *), void *arg, void *sp, int flags)
 	int pid;
 
 	pid = clone(fn, sp, flags, arg);
-	wait_for_stop(pid, SIGSTOP, 0);
+	wait_for_stop(pid, SIGSTOP);
 	return(pid);
 }
 
@@ -400,7 +400,8 @@ int get_pty(void)
 	int fd;
 
 	if((fd = open("/dev/ptmx", O_RDWR)) < 0){
-		printk("get_pty : Couldn't open /dev/ptmx - errno = %d\n", errno);
+		printk("get_pty : Couldn't open /dev/ptmx - errno = %d\n",
+		       errno);
 		return(-1);
 	}
 	if(grantpt(fd) < 0){
@@ -412,6 +413,16 @@ int get_pty(void)
 		return(-1);
 	}
 	return(fd);
+}
+
+void raw(int fd)
+{
+	struct termios tt;
+
+	tcgetattr(fd, &tt);
+	cfmakeraw(&tt);
+	if(tcsetattr(fd, TCSADRAIN, &tt) < 0)
+		printk("tcsetattr failed, errno = %d\n", errno);
 }
 
 void __wrap___strtold_internal(void)

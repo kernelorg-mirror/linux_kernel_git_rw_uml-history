@@ -186,7 +186,7 @@ void do_syscall(void *task, int pid)
 	else if(syscall == __NR_sigreturn){
 		if(ptrace(PTRACE_SYSCALL, pid, 0, 0) < 0)
 			panic("do_syscall : Couldn't continue past sigreturn call");
-		wait_for_stop(pid, SIGTRAP, 1);
+		wait_for_stop(pid, SIGTRAP);
 		if(ptrace(PTRACE_SYSCALL, pid, 0, 0) < 0)
 			panic("do_syscall : Couldn't continue past sigreturn return");
 		return;
