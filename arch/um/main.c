@@ -7,6 +7,7 @@
 #include <stdio.h> 
 #include <stdlib.h>
 #include <termios.h>
+#include <string.h>
 #include <sys/resource.h>
 #include "include/user_util.h"
 
@@ -51,10 +52,21 @@ int main(int argc, char **argv, char **envp)
 	get_profile_timer();
 	tcgetattr(0, &tt);
 	ret = 0;
+	if((new_argv = malloc((argc + 1) * sizeof(char *))) == NULL){
+		perror("Mallocing argv");
+		exit(1);
+	}
+	for(i=0;i<argc;i++){
+		if((new_argv[i] = strdup(argv[i])) == NULL){
+			perror("Mallocing an arg");
+			exit(1);
+		}
+	}
+	new_argv[argc] = NULL;
 	if(linux_main(argc, argv)){
 		printf("\n");
 		tcsetattr(0, TCSADRAIN, &tt);
-		execve(argv[0], argv, envp);
+		execve(new_argv[0], new_argv, envp);
 		perror("Failed to exec kernel");
 		ret = 1;
 	}
