@@ -25,8 +25,7 @@ syscall_user.o: syscall_user.c
 	gcc -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
 
 trap_user.o: trap_user.c
-	gcc -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -I../ptproxy \
-	-c -o $@ $<
+	gcc -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS)	-c -o $@ $<
 
 signal_user.o: signal_user.c
 	gcc -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
@@ -41,7 +40,7 @@ irq_user.o: irq_user.c
 	gcc -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
 
 unmap_fin.o : unmap.o
-	ld -r -o $@ $< -lc
+	ld -r -o $@ $< -lc -L/usr/lib
 
 $(LIB): $(OBJS) $(OX_OBJS)
 	rm -f $@
