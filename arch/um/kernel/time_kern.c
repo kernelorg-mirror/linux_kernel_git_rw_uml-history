@@ -58,7 +58,9 @@ void um_timer(int irq, void *dev, struct pt_regs *regs)
 {
 	do_timer(regs);
 	write_lock(&xtime_lock);
+	vxtime_lock();
 	timer();
+	vxtime_unlock();
 	write_unlock(&xtime_lock);
 }
 
