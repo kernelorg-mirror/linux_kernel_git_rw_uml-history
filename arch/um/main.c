@@ -180,7 +180,7 @@ void *__wrap_malloc(int size)
 		set_kmem_end(start);
 		return(gmon_buf);
 	}
-	if(kmalloc_ok) return(um_kmalloc(size));
+	if(kmalloc_ok && (getpid() != tracing_pid)) return(um_kmalloc(size));
 	else return(__real_malloc(size));
 }
 
@@ -201,7 +201,7 @@ void __wrap_free(void *ptr)
 	 * exit anyway
 	 */
 	if(ptr == gmon_buf) return;
-	if(kmalloc_ok) kfree(ptr);
+	if(kmalloc_ok && (getpid() != tracing_pid)) kfree(ptr);
 	else __real_free(ptr);
 }
 
