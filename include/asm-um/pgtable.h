@@ -205,7 +205,7 @@ static inline pte_t pte_mknewprot(pte_t pte)
 
 static inline pte_t pte_mknewpage(pte_t pte)
 {
- 	pte_val(pte) |= _PAGE_NEWPAGE;
+	pte_val(pte) |= _PAGE_NEWPAGE;
 	return(pte);
 }
 

@@ -521,6 +521,7 @@ void force_sigbus(void)
 void finish_fork_handler(int sig)
 {
 	init_flush_vm();
+	flush_tlb_kernel_vm();
 	check_brk(brk_start);
 	if(current->mm != current->p_pptr->mm)
 		protect(physmem, high_physmem - physmem, 1, 1, 0);
@@ -806,113 +807,24 @@ char *uml_strdup(char *string)
 	return(new);
 }
 
-extern int _stext, _etext;
-
- /*
-  * If the address is either in the .text section of the
-  * kernel, or in the vmalloc'ed module regions, it *may* 
-  * be the address of a calling routine
-  */
- 
-#ifdef CONFIG_MODULES
-
-extern struct module *module_list;
-extern struct module kernel_module;
-
-static inline int kernel_text_address(unsigned long addr)
-{
-	int retval = 0;
-	struct module *mod;
-
-	if (addr >= (unsigned long) &_stext &&
-	    addr <= (unsigned long) &_etext)
-		return 1;
-
-	for (mod = module_list; mod != &kernel_module; mod = mod->next) {
-		/* mod_bound tests for addr being inside the vmalloc'ed
-		 * module area. Of course it'd be better to test only
-		 * for the .text subset... */
-		if (mod_bound(addr, 0, mod)) {
-			retval = 1;
-			break;
-		}
-	}
-
-	return retval;
-}
-
-#else
-
-static inline int kernel_text_address(unsigned long addr)
-{
-	return (addr >= (unsigned long) &_stext &&
-		addr <= (unsigned long) &_etext);
-}
-
-#endif
-
-static void show_trace(unsigned long * stack)
-{
-        int i;
-        unsigned long addr;
-
-        if (!stack)
-                stack = (unsigned long*)&stack;
-
-        printk("Call Trace: ");
-        i = 1;
-        while (((long) stack & (THREAD_SIZE-1)) != 0) {
-                addr = *stack++;
-		if (kernel_text_address(addr)) {
-			if (i && ((i % 6) == 0))
-				printk("\n   ");
-			printk("[<%08lx>] ", addr);
-			i++;
-                }
-        }
-        printk("\n");
-}
-
-void show_regs(struct pt_regs_subarch *regs)
-{
-        printk("\n");
-        printk("EIP: %04x:[<%08lx>] CPU: %d",0xffff & regs->xcs, regs->eip,
-	       smp_processor_id());
-        if (regs->xcs & 3)
-                printk(" ESP: %04x:%08lx",0xffff & regs->xss,regs->esp);
-        printk(" EFLAGS: %08lx\n",regs->eflags);
-        printk("EAX: %08lx EBX: %08lx ECX: %08lx EDX: %08lx\n",
-                regs->eax,regs->ebx,regs->ecx,regs->edx);
-        printk("ESI: %08lx EDI: %08lx EBP: %08lx",
-                regs->esi, regs->edi, regs->ebp);
-        printk(" DS: %04x ES: %04x\n",
-                0xffff & regs->xds,0xffff & regs->xes);
-
-        show_trace(&regs->esp);
-}
-
 void unprotect_kernel_mem(void)
 {
-#ifdef notdef
 	unsigned long start_stack, end_stack;
 
 	start_stack = (unsigned long) current;
 	end_stack = start_stack + PAGE_SIZE * 4;
 	protect(physmem, start_stack - physmem, 1, 1, 1);
 	protect(end_stack, high_physmem - end_stack, 1, 1, 1);
-#endif
 }
 
 void protect_kernel_mem(void)
 {
-#ifdef notdef
 	unsigned long start_stack, end_stack;
 
 	start_stack = (unsigned long) current;
 	end_stack = start_stack + PAGE_SIZE * 4;
 	protect(physmem, start_stack - physmem, 1, 1, 1);
 	protect(end_stack, high_physmem - end_stack, 1, 1, 1);
-#endif
 }
 
 /*
