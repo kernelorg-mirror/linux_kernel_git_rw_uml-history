@@ -4,9 +4,6 @@ OBJS =
 
 CFLAGS += -I../include
 
-USER_CFLAGS = $(patsubst -I%,,$(CFLAGS))
-USER_CFLAGS += -I../include
-
 ifeq ($(CONFIG_STDIO_CONSOLE), y)
   OBJS += stdio_console.o stdio_console_user.o
 endif
@@ -30,16 +27,16 @@ $(OBJ): $(OBJS)
 	$(LD) $(LINKFLAGS) --start-group $^ --end-group -o $@
 
 fhd_user.o : fhd_user.c
-	gcc -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
+	gcc -D__KERNEL__ $(CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
 
 ssl_user.o : ssl_user.c
-	gcc -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
+	gcc -D__KERNEL__ $(CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
 
 stdio_console_user.o : stdio_console_user.c
-	gcc -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
+	gcc -D__KERNEL__ $(CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
 
 umn_user.o : umn_user.c
-	gcc -D__KERNEL__ $(USER_CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
+	gcc -D__KERNEL__ $(CFLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
 
 clean:
 	rm -f $(OBJS)

@@ -11,7 +11,7 @@
 
 extern int nsyscalls;
 
-void segv(unsigned long address, unsigned long ip, int is_write)
+void segv(unsigned long address, int is_write)
 {
   struct mm_struct *mm = current->mm;
   struct vm_area_struct *vma;
@@ -24,9 +24,8 @@ void segv(unsigned long address, unsigned long ip, int is_write)
   static int last_is_write = 0, last_nsyscalls;
   static struct task_struct *last_task = NULL;
 
-  if((address != ip) && (address == last_address) && 
-     (last_is_write == is_write) && (last_task == current) &&
-     (last_nsyscalls == nsyscalls)){
+  if((address == last_address) && (last_is_write == is_write) && 
+     (last_task == current) && (last_nsyscalls == nsyscalls)){
     KERN_UNTESTED();
   }
 #ifdef notdef

@@ -45,18 +45,18 @@
 #define __copy_to_user(to, from, n) (memcpy(to, from, n), 0)
 
 #define get_user(x, ptr) \
-({ __typeof__(*(ptr)) __private_val; \
-   memcpy(&__private_val, (ptr), sizeof(*(ptr))); \
-   (x) = (__typeof__(*(ptr))) __private_val; \
+({ __typeof(*(ptr)) val; \
+   memcpy(&val, (ptr), sizeof(*ptr)); \
+   (x) = (__typeof__(*(ptr))) val; \
    0; \
 }) 
 
 #define __get_user(x, ptr) get_user(x, ptr)
 
 #define put_user(x, ptr) \
-({ __typeof__(*(ptr)) __private_val; \
-   __private_val = (__typeof__(*(ptr))) (x); \
-   memcpy((ptr), &__private_val, sizeof(*(ptr))); \
+({ __typeof(*(ptr)) val; \
+   val = (__typeof(*(ptr))) (x); \
+   memcpy((ptr), &val, sizeof(*ptr)); \
    0; \
 })
 

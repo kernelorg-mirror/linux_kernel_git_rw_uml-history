@@ -17,8 +17,7 @@
 
 extern char *ptsname(int);
 
-char in_buff[3000];
-char out_buff[3000];
+char buff[3000];
 
 /* SLIP protocol characters. */
 #define END             0300		/* indicates end of frame	*/
@@ -67,8 +66,8 @@ int umn_send_packet(int fd, void *data, int len)
 {
   int actual, n;
 
-  actual = slip_esc(data, out_buff, len);
-  n = write(fd, out_buff, actual);
+  actual = slip_esc(data, buff, len);
+  n = write(fd, buff, actual);
   if(n == actual) return(0);
   else return(1);
 }
@@ -77,7 +76,7 @@ static void umn_read(int fd)
 {
   int i, n;
 
-  n = read(fd, in_buff, sizeof(in_buff)/sizeof(in_buff[0]));
+  n = read(fd, buff, sizeof(buff)/sizeof(buff[0]));
   if(n == 0) printk("umn_read hit EOF\n");
   else if(n < 0){
     if(errno == EIO){
@@ -89,7 +88,7 @@ static void umn_read(int fd)
   }
   else {
     for(i=0;i<n;i++)
-      slip_unesc(in_buff[i]);
+      slip_unesc(buff[i]);
   }
   enable_fd(fd);
 }
@@ -173,15 +172,15 @@ int open_umn_tty(int *orig_disc_out, int *slave_out, int *slipno_out)
   disc = N_SLIP;
   sencap = 0;
   if(ioctl(sfd, TIOCGETD, &orig_disc_out) < 0){
-    printk("Failed to get existing line discipline - errno = %d\n", errno);
+    printk("Failed to get existing line discipline - errno = %d\n");
     return(-1);
   }
   if((n = ioctl(sfd, TIOCSETD, &disc)) < 0){
-    printk("Failed to set slip line discipline - errno = %d\n", errno);
+    printk("Failed to set slip line discipline - errno = %d\n");
     return(-1);
   }
   if(ioctl(sfd, SIOCSIFENCAP, &sencap) < 0){
-    printk("Couldn't set slip encapsulation - errno = %d\n", errno);
+    printk("Couldn't set slip encapsulation - errno = %d\n");
     return(-1);
   }
   sprintf(slip_name, "sl%d", n);

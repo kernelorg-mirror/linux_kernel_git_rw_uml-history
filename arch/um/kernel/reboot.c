@@ -30,7 +30,6 @@ void machine_power_off(void)
   kill_pid(getpid());
 }
 
-void machine_halt(void)
-{
-  machine_power_off();
+void machine_halt(void){
+  KERN_UNTESTED();
 }

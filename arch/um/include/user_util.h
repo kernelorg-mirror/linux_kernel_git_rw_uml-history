@@ -145,7 +145,4 @@ extern void input_forget_fd(int fd);
 extern void setup_input(void);
 extern void finish_syscall(int pid, void *task, long result, int again);
 extern void start_syscall(void *task, int pid);
-extern int alt_stack_handler(void *arg);
-extern void setup_altstack(unsigned long stack, int stack_size);
-extern void process_stack_handler(int sig);
 #endif
