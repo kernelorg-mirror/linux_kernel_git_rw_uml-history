@@ -120,7 +120,7 @@ static struct inode_operations hppfs_file_iops = {
 };
 
 static struct inode_operations hppfs_dir_iops = {
-	lookup:		hppfs_lookup,
+	.lookup		= hppfs_lookup,
 };
 
 static ssize_t read_proc(struct file *file, char *buf, ssize_t count, 
@@ -342,9 +342,9 @@ static struct hppfs_private *hppfs_data(void)
 	if(data == NULL)
 		return(data);
 
-	*data = ((struct hppfs_private ) { host_fd : 		-1,
-					   len : 		-1,
-					   contents :		NULL } );
+	*data = ((struct hppfs_private ) { .host_fd  		= -1,
+					   .len  		= -1,
+					   .contents 		= NULL } );
 	return(data);
 }
 
@@ -471,9 +471,9 @@ static int hppfs_readdir(struct file *file, void *ent, filldir_t filldir)
 	struct file *proc_file = &data->proc_file;
 	int (*readdir)(struct file *, void *, filldir_t);
 	struct hppfs_dirent dirent = ((struct hppfs_dirent)
-		                      { vfs_dirent : 	ent,
-					filldir :	filldir,
-					dentry : 	file->f_dentry } );
+		                      { .vfs_dirent  	= ent,
+					.filldir 	= filldir,
+					.dentry  	= file->f_dentry } );
 	int err;
 
 	readdir = proc_file->f_dentry->d_inode->i_fop->readdir;
@@ -491,18 +491,18 @@ static int hppfs_fsync(struct file *file, struct dentry *dentry, int datasync)
 }
 
 static struct file_operations hppfs_file_fops = {
-	owner:		NULL,
-	llseek:		hppfs_llseek,
-	read:		hppfs_read,
-	write:		hppfs_write,
-	open:		hppfs_open,
+	.owner		= NULL,
+	.llseek		= hppfs_llseek,
+	.read		= hppfs_read,
+	.write		= hppfs_write,
+	.open		= hppfs_open,
 };
 
 static struct file_operations hppfs_dir_fops = {
-	owner:		NULL,
-	readdir:	hppfs_readdir,
-	open:		hppfs_dir_open,
-	fsync:		hppfs_fsync,
+	.owner		= NULL,
+	.readdir	= hppfs_readdir,
+	.open		= hppfs_dir_open,
+	.fsync		= hppfs_fsync,
 };
 
 static int hppfs_statfs(struct super_block *sb, struct statfs *sf)
@@ -517,9 +517,9 @@ static int hppfs_statfs(struct super_block *sb, struct statfs *sf)
 }
 
 static struct super_operations hppfs_sbops = { 
-	put_inode:	force_delete,
-	delete_inode:	NULL,
-	statfs:		hppfs_statfs,
+	.put_inode	= force_delete,
+	.delete_inode	= NULL,
+	.statfs		= hppfs_statfs,
 };
 
 static int hppfs_readlink(struct dentry *dentry, char *buffer, int buflen)
@@ -544,7 +544,7 @@ static int hppfs_readlink(struct dentry *dentry, char *buffer, int buflen)
 }
 
 static struct inode_operations hppfs_link_iops = {
-	readlink:	hppfs_readlink,
+	.readlink	= hppfs_readlink,
 };
 
 static void read_inode(struct inode *ino)

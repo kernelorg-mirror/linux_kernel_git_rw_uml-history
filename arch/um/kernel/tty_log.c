@@ -39,9 +39,9 @@ int open_tty_log(void *tty)
 	int fd;
 
 	if(tty_log_fd != -1){
-		data = ((struct tty_log_buf) { what :	TTY_LOG_OPEN,
-					       tty : (unsigned long) tty,
-					       len : 0 });
+		data = ((struct tty_log_buf) { .what 	= TTY_LOG_OPEN,
+					       .tty  = (unsigned long) tty,
+					       .len  = 0 });
 		write(tty_log_fd, &data, sizeof(data));
 		return(tty_log_fd);
 	}
@@ -64,9 +64,9 @@ void close_tty_log(int fd, void *tty)
 	struct tty_log_buf data;
 
 	if(tty_log_fd != -1){
-		data = ((struct tty_log_buf) { what :	TTY_LOG_CLOSE,
-					       tty : (unsigned long) tty,
-					       len : 0 });
+		data = ((struct tty_log_buf) { .what 	= TTY_LOG_CLOSE,
+					       .tty  = (unsigned long) tty,
+					       .len  = 0 });
 		write(tty_log_fd, &data, sizeof(data));
 		return;
 	}
@@ -78,9 +78,9 @@ int write_tty_log(int fd, char *buf, int len, void *tty)
 	struct tty_log_buf data;
 
 	if(fd == tty_log_fd){
-		data = ((struct tty_log_buf) { what :	TTY_LOG_WRITE,
-					       tty : (unsigned long) tty,
-					       len : len });
+		data = ((struct tty_log_buf) { .what 	= TTY_LOG_WRITE,
+					       .tty  = (unsigned long) tty,
+					       .len  = len });
 		write(tty_log_fd, &data, sizeof(data));
 	}
 	return(write(fd, buf, len));

@@ -59,10 +59,10 @@ static int hardsect_sizes[MAX_MINOR] = { [ 0 ... MAX_MINOR - 1 ] = 512 };
 static int sizes[MAX_MINOR] = { [ 0 ... MAX_MINOR - 1 ] = 0 };
 
 static struct block_device_operations ubd_blops = {
-        open:		ubd_open,
-        release:	ubd_release,
-        ioctl:		ubd_ioctl,
-        revalidate:	ubd_revalidate,
+        .open		= ubd_open,
+        .release	= ubd_release,
+        .ioctl		= ubd_ioctl,
+        .revalidate	= ubd_revalidate,
 };
 
 /* Protected by ubd_lock, except in prepare_request and ubd_ioctl because 
@@ -81,18 +81,18 @@ static spinlock_t ubd_lock = SPIN_LOCK_UNLOCKED;
 
 #define INIT_GENDISK(maj, name, parts, shift, bsizes, max, blops) \
 { \
-	major :		maj, \
-	major_name : 	name, \
-	minor_shift :	shift, \
-	max_p : 	1 << shift, \
-	part : 		parts, \
-	sizes : 	bsizes, \
-	nr_real : 	max, \
-	real_devices : 	NULL, \
-	next : 		NULL, \
-	fops : 		blops, \
-	de_arr : 	NULL, \
-	flags : 	0 \
+	.major 		= maj, \
+	.major_name  	= name, \
+	.minor_shift 	= shift, \
+	.max_p  	= 1 << shift, \
+	.part  		= parts, \
+	.sizes  	= bsizes, \
+	.nr_real  	= max, \
+	.real_devices  	= NULL, \
+	.next  		= NULL, \
+	.fops  		= blops, \
+	.de_arr  	= NULL, \
+	.flags  	= 0 \
 }
 
 static struct gendisk ubd_gendisk = INIT_GENDISK(MAJOR_NR, "ubd", ubd_part,
@@ -103,9 +103,9 @@ static struct gendisk fake_gendisk = INIT_GENDISK(0, "ubd", ubd_part,
 						  &ubd_blops);
 
 #ifdef CONFIG_BLK_DEV_UBD_SYNC
-#define OPEN_FLAGS ((struct openflags) { r : 1, w : 1, s : 1, c : 0 })
+#define OPEN_FLAGS ((struct openflags) { .r = 1, .w = 1, .s = 1, .c = 0 })
 #else
-#define OPEN_FLAGS ((struct openflags) { r : 1, w : 1, s : 0, c : 0 })
+#define OPEN_FLAGS ((struct openflags) { .r = 1, .w = 1, .s = 0, .c = 0 })
 #endif
 
 /* Not protected - changed only in ubd_setup_common and then only to
@@ -136,24 +136,24 @@ struct ubd {
 };
 
 #define DEFAULT_COW { \
-	file:			NULL, \
-        fd:			-1, \
-        bitmap:			NULL, \
-	bitmap_offset:		0, \
-        data_offset:		0, \
+	.file			= NULL, \
+        .fd			= -1, \
+        .bitmap			= NULL, \
+	.bitmap_offset		= 0, \
+        .data_offset		= 0, \
 }
 
 #define DEFAULT_UBD { \
-	file: 			NULL, \
-	is_dir:			0, \
-	count:			0, \
-	fd:			-1, \
-	size:			-1, \
-	boot_openflags:		OPEN_FLAGS, \
-	openflags:		OPEN_FLAGS, \
-	real:			NULL, \
-	fake:			NULL, \
-        cow:			DEFAULT_COW, \
+	.file 			= NULL, \
+	.is_dir			= 0, \
+	.count			= 0, \
+	.fd			= -1, \
+	.size			= -1, \
+	.boot_openflags		= OPEN_FLAGS, \
+	.openflags		= OPEN_FLAGS, \
+	.real			= NULL, \
+	.fake			= NULL, \
+        .cow			= DEFAULT_COW, \
 }
 
 struct ubd ubd_dev[MAX_DEV] = { [ 0 ... MAX_DEV - 1 ] = DEFAULT_UBD };
@@ -573,10 +573,10 @@ static int ubd_remove(char *str)
 }
 
 static struct mc_device ubd_mc = {
-	name:		"ubd",
-	config:		ubd_config,
-	get_config:	ubd_get_config,
-	remove:		ubd_remove,
+	.name		= "ubd",
+	.config		= ubd_config,
+	.get_config	= ubd_get_config,
+	.remove		= ubd_remove,
 };
 
 static int ubd_mc_init(void)
@@ -902,9 +902,9 @@ static int ubd_ioctl(struct inode * inode, struct file * file,
  	struct ubd *dev;
 	int n, minor, err;
 	struct hd_driveid ubd_id = {
-		cyls:		0,
-		heads:		128,
-		sectors:	32,
+		.cyls		= 0,
+		.heads		= 128,
+		.sectors	= 32,
 	};
 	
         if(!inode) return(-EINVAL);

@@ -26,7 +26,7 @@ int hostfs_d_delete(struct dentry *dentry)
 }
 
 struct dentry_operations hostfs_dentry_ops = {
-	d_delete:		hostfs_d_delete,
+	.d_delete		= hostfs_d_delete,
 };
 
 /* Not changed */
@@ -153,9 +153,9 @@ int hostfs_statfs(struct super_block *sb, struct statfs *sf)
 }
 
 static struct super_operations hostfs_sbops = { 
-	put_inode:	force_delete,
-	delete_inode:	hostfs_delete_inode,
-	statfs:		hostfs_statfs,
+	.put_inode	= force_delete,
+	.delete_inode	= hostfs_delete_inode,
+	.statfs		= hostfs_statfs,
 };
 
 int hostfs_readdir(struct file *file, void *ent, filldir_t filldir)
@@ -222,21 +222,21 @@ int hostfs_fsync(struct file *file, struct dentry *dentry, int datasync)
 }
 
 static struct file_operations hostfs_file_fops = {
-	owner:		NULL,
-	read:		generic_file_read,
-	write:		generic_file_write,
-	mmap:		generic_file_mmap,
-	open:		hostfs_file_open,
-	release:	NULL,
-	fsync:		hostfs_fsync,
+	.owner		= NULL,
+	.read		= generic_file_read,
+	.write		= generic_file_write,
+	.mmap		= generic_file_mmap,
+	.open		= hostfs_file_open,
+	.release	= NULL,
+	.fsync		= hostfs_fsync,
 };
 
 static struct file_operations hostfs_dir_fops = {
-	owner:		NULL,
-	readdir:	hostfs_readdir,
-	open:		hostfs_dir_open,
-	release:	hostfs_dir_release,
-	fsync:		hostfs_fsync,
+	.owner		= NULL,
+	.readdir	= hostfs_readdir,
+	.open		= hostfs_dir_open,
+	.release	= hostfs_dir_release,
+	.fsync		= hostfs_fsync,
 };
 
 int hostfs_writepage(struct page *page)
@@ -346,10 +346,10 @@ int hostfs_commit_write(struct file *file, struct page *page, unsigned from,
 }
 
 static struct address_space_operations hostfs_aops = {
-	writepage: 	hostfs_writepage,
-	readpage:	hostfs_readpage,
-	prepare_write:	hostfs_prepare_write,
-	commit_write:	hostfs_commit_write
+	.writepage 	= hostfs_writepage,
+	.readpage	= hostfs_readpage,
+	.prepare_write	= hostfs_prepare_write,
+	.commit_write	= hostfs_commit_write
 };
 
 static struct inode *get_inode(struct super_block *sb, struct dentry *dentry,
@@ -669,34 +669,34 @@ int hostfs_getattr(struct dentry *dentry, struct iattr *attr)
 }
 
 static struct inode_operations hostfs_iops = {
-	create:		hostfs_create,
-	link:		hostfs_link,
-	unlink:		hostfs_unlink,
-	symlink:	hostfs_symlink,
-	mkdir:		hostfs_mkdir,
-	rmdir:		hostfs_rmdir,
-	mknod:		hostfs_mknod,
-	rename:		hostfs_rename,
-	truncate:	hostfs_truncate,
-	permission:	hostfs_permission,
-	setattr:	hostfs_setattr,
-	getattr:	hostfs_getattr,
+	.create		= hostfs_create,
+	.link		= hostfs_link,
+	.unlink		= hostfs_unlink,
+	.symlink	= hostfs_symlink,
+	.mkdir		= hostfs_mkdir,
+	.rmdir		= hostfs_rmdir,
+	.mknod		= hostfs_mknod,
+	.rename		= hostfs_rename,
+	.truncate	= hostfs_truncate,
+	.permission	= hostfs_permission,
+	.setattr	= hostfs_setattr,
+	.getattr	= hostfs_getattr,
 };
 
 static struct inode_operations hostfs_dir_iops = {
-	create:		hostfs_create,
-	lookup:		hostfs_lookup,
-	link:		hostfs_link,
-	unlink:		hostfs_unlink,
-	symlink:	hostfs_symlink,
-	mkdir:		hostfs_mkdir,
-	rmdir:		hostfs_rmdir,
-	mknod:		hostfs_mknod,
-	rename:		hostfs_rename,
-	truncate:	hostfs_truncate,
-	permission:	hostfs_permission,
-	setattr:	hostfs_setattr,
-	getattr:	hostfs_getattr,
+	.create		= hostfs_create,
+	.lookup		= hostfs_lookup,
+	.link		= hostfs_link,
+	.unlink		= hostfs_unlink,
+	.symlink	= hostfs_symlink,
+	.mkdir		= hostfs_mkdir,
+	.rmdir		= hostfs_rmdir,
+	.mknod		= hostfs_mknod,
+	.rename		= hostfs_rename,
+	.truncate	= hostfs_truncate,
+	.permission	= hostfs_permission,
+	.setattr	= hostfs_setattr,
+	.getattr	= hostfs_getattr,
 };
 
 int hostfs_link_readpage(struct file *file, struct page *page)
@@ -722,7 +722,7 @@ int hostfs_link_readpage(struct file *file, struct page *page)
 }
 
 static struct address_space_operations hostfs_link_aops = {
-	readpage:	hostfs_link_readpage,
+	.readpage	= hostfs_link_readpage,
 };
 
 static struct super_block *hostfs_read_super_common(struct super_block *sb, 
