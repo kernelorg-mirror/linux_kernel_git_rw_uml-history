@@ -1,3 +1,8 @@
+# 
+# Copyright (C) 2000 Jeff Dike (jdike@karaya.com)
+# Licensed under the GPL
+#
+
 OBJ = um_drivers.o
 
 OBJS = 

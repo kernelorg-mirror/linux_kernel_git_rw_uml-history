@@ -1,3 +1,8 @@
+/* 
+ * Copyright (C) 2000 Jeff Dike (jdike@karaya.com)
+ * Licensed under the GPL
+ */
+
 #include "linux/sched.h"
 #include "linux/interrupt.h"
 #include "linux/mm.h"

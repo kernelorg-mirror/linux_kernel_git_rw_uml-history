@@ -1,3 +1,8 @@
+/* 
+ * Copyright (C) 2000 Jeff Dike (jdike@karaya.com)
+ * Licensed under the GPL
+ */
+
 #include "linux/posix_types.h"
 #include "linux/tty.h"
 #include "linux/types.h"
@@ -23,9 +28,9 @@ static struct termios *console_termios_locked[MAX_TTYS];
 static int console_refcount;
 
 static struct vt {
-  int fd;
-  int count;
-  int xterm_pid;
+	int fd;
+	int count;
+	int xterm_pid;
 } vts[MAX_TTYS] = { { 0, 0, -1 }, 
 		    [ 1 ... MAX_TTYS - 1 ] = { -1, 0, -1 } };
 
@@ -33,49 +38,49 @@ DECLARE_MUTEX(stdio_sem);
 
 static int con_open(struct tty_struct * tty, struct file * filp)
 {
-  int line;
+	int line;
 
-  line = MINOR(tty->device) - tty->driver.minor_start;
-  vts[line].count++;
-  if(line != 0){
-    down(&stdio_sem);
-    if(vts[line].fd == -1){
-      vts[line].fd = open_vt(line, &vts[line].xterm_pid);
-      input_new_fd(stdio_rcv_proc, vts[line].fd);
-    }
-    up(&stdio_sem);
-  }
-  update_console_size(vts[line].fd, &tty->winsize.ws_row, 
-		      &tty->winsize.ws_col);
-  return(0);
+	line = MINOR(tty->device) - tty->driver.minor_start;
+	vts[line].count++;
+	if(line != 0){
+		down(&stdio_sem);
+		if(vts[line].fd == -1){
+			vts[line].fd = open_vt(line, &vts[line].xterm_pid);
+			input_new_fd(stdio_rcv_proc, vts[line].fd);
+		}
+		up(&stdio_sem);
+	}
+	update_console_size(vts[line].fd, &tty->winsize.ws_row, 
+			    &tty->winsize.ws_col);
+	return(0);
 }
 
 static void con_close(struct tty_struct * tty, struct file * filp)
 {
-  int line;
+	int line;
 
-  line = MINOR(tty->device) - tty->driver.minor_start;
-  vts[line].count--;
-  if(vts[line].count == 0){
-    if(vts[line].xterm_pid != -1) kill_pid(vts[line].xterm_pid);
-    if(line == 0) vts[line] = ((struct vt) { 0, 0, -1});
-    else vts[line] = ((struct vt) { -1, 0, -1});
-  }
+	line = MINOR(tty->device) - tty->driver.minor_start;
+	vts[line].count--;
+	if(vts[line].count == 0){
+		if(vts[line].xterm_pid != -1) kill_pid(vts[line].xterm_pid);
+		if(line == 0) vts[line] = ((struct vt) { 0, 0, -1});
+		else vts[line] = ((struct vt) { -1, 0, -1});
+	}
 }
 
 static int con_write(struct tty_struct * tty, int from_user, 
 		     const unsigned char *buf, int count)
 {
-  int line;
+	int line;
 
-  line = MINOR(tty->device) - tty->driver.minor_start;
-  stdio_write(vts[line].fd, buf, count);
-  return(count);
+	line = MINOR(tty->device) - tty->driver.minor_start;
+	stdio_write(vts[line].fd, buf, count);
+	return(count);
 }
 
 static int write_room(struct tty_struct * tty)
 {
-  return(1024);
+	return(1024);
 }
 
 static void set_termios(struct tty_struct *tty, struct termios * old)
@@ -84,7 +89,7 @@ static void set_termios(struct tty_struct *tty, struct termios * old)
 
 static int chars_in_buffer(struct tty_struct *tty)
 {
-  return(0);
+	return(0);
 }
 
 DECLARE_TASKLET_DISABLED(input_tasklet, input_handler, 0);
@@ -95,53 +100,53 @@ extern void tty_unregister_devfs (struct tty_driver *driver, unsigned minor);
 
 int stdio_init(void)
 {
-  int i;
+	int i;
 
-  printk("Initializing stdio console driver\n");
-  memset(&console_driver, 0, sizeof(struct tty_driver));
-  console_driver.magic = TTY_DRIVER_MAGIC;
-  console_driver.driver_name = "stdio console";
-  console_driver.name = "ttys/%d";
-  console_driver.major = TTY_MAJOR;
-  console_driver.minor_start = 0;
-  console_driver.num = 8;
-  console_driver.type = TTY_DRIVER_TYPE_CONSOLE;
-  console_driver.subtype = SYSTEM_TYPE_CONSOLE;
-  console_driver.init_termios = tty_std_termios;
-  console_driver.flags = TTY_DRIVER_REAL_RAW | TTY_DRIVER_NO_DEVFS;
-  console_driver.refcount = &console_refcount;
-  console_driver.table = console_table;
-  console_driver.termios = console_termios;
-  console_driver.termios_locked = console_termios_locked;
+	printk("Initializing stdio console driver\n");
+	memset(&console_driver, 0, sizeof(struct tty_driver));
+	console_driver.magic = TTY_DRIVER_MAGIC;
+	console_driver.driver_name = "stdio console";
+	console_driver.name = "ttys/%d";
+	console_driver.major = TTY_MAJOR;
+	console_driver.minor_start = 0;
+	console_driver.num = 8;
+	console_driver.type = TTY_DRIVER_TYPE_CONSOLE;
+	console_driver.subtype = SYSTEM_TYPE_CONSOLE;
+	console_driver.init_termios = tty_std_termios;
+	console_driver.flags = TTY_DRIVER_REAL_RAW | TTY_DRIVER_NO_DEVFS;
+	console_driver.refcount = &console_refcount;
+	console_driver.table = console_table;
+	console_driver.termios = console_termios;
+	console_driver.termios_locked = console_termios_locked;
 
-  console_driver.open = con_open;
-  console_driver.close = con_close;
-  console_driver.write = con_write;
-  console_driver.put_char = NULL;
-  console_driver.flush_chars = NULL;
-  console_driver.write_room = write_room;
-  console_driver.chars_in_buffer = chars_in_buffer;
-  console_driver.flush_buffer = NULL;
-  console_driver.ioctl = NULL;
-  console_driver.throttle = NULL;
-  console_driver.unthrottle = NULL;
-  console_driver.send_xchar = NULL;
-  console_driver.set_termios = set_termios;
-  console_driver.stop = NULL;
-  console_driver.start = NULL;
-  console_driver.hangup = NULL;
-  console_driver.break_ctl = NULL;
-  console_driver.wait_until_sent = NULL;
-  console_driver.read_proc = NULL;
-  if (tty_register_driver(&console_driver))
-    panic("Couldn't register console driver\n");
-  for(i=0;i<MAX_TTYS;i++){
-    tty_register_devfs(&console_driver, 0, i);
-  }
-  setup_fd(0);
-  tasklet_enable(&input_tasklet);
-  input_new_fd(stdio_rcv_proc, 0);
-  return(0);
+	console_driver.open = con_open;
+	console_driver.close = con_close;
+	console_driver.write = con_write;
+	console_driver.put_char = NULL;
+	console_driver.flush_chars = NULL;
+	console_driver.write_room = write_room;
+	console_driver.chars_in_buffer = chars_in_buffer;
+	console_driver.flush_buffer = NULL;
+	console_driver.ioctl = NULL;
+	console_driver.throttle = NULL;
+	console_driver.unthrottle = NULL;
+	console_driver.send_xchar = NULL;
+	console_driver.set_termios = set_termios;
+	console_driver.stop = NULL;
+	console_driver.start = NULL;
+	console_driver.hangup = NULL;
+	console_driver.break_ctl = NULL;
+	console_driver.wait_until_sent = NULL;
+	console_driver.read_proc = NULL;
+	if (tty_register_driver(&console_driver))
+		panic("Couldn't register console driver\n");
+	for(i=0;i<MAX_TTYS;i++){
+		tty_register_devfs(&console_driver, 0, i);
+	}
+	setup_fd(0);
+	tasklet_enable(&input_tasklet);
+	input_new_fd(stdio_rcv_proc, 0);
+	return(0);
 }
 
 __initcall(stdio_init);
@@ -149,17 +154,17 @@ __initcall(stdio_init);
 static void console_write(struct console *console, const char *string, 
 			  unsigned len)
 {
-  stdio_write(vts[console->index].fd, string, len);
+	stdio_write(vts[console->index].fd, string, len);
 }
 
 static kdev_t console_device(struct console *c)
 {
-  return MKDEV(TTY_MAJOR, c->index);
+	return MKDEV(TTY_MAJOR, c->index);
 }
 
 static int console_setup(struct console *co, char *options)
 {
-  return(0);
+	return(0);
 }
 
 static struct console stdiocons = {
@@ -183,21 +188,32 @@ void stdio_console_init(void)
 
 void stdio_receive_char(int fd, char ch)
 {
-  struct tty_struct *tty;
-  int i;
+	struct tty_struct *tty;
+	int i;
 
-  for(i=0;i<MAX_TTYS;i++){
-    if(vts[i].fd == fd) break;
-  }
-  if(i == MAX_TTYS){
-    printk("Input received on unknown terminal - fd = %d\n", fd);
-    return;
-  }
-  tty = console_table[i];
-  if(tty == NULL) return;
-  if(tty->flip.count >= TTY_FLIPBUF_SIZE) return;
-  tty->flip.count++;
-  *tty->flip.flag_buf_ptr++ = 0;
-  *tty->flip.char_buf_ptr++ = ch;
-  tty_flip_buffer_push(tty);
+	for(i=0;i<MAX_TTYS;i++){
+		if(vts[i].fd == fd) break;
+	}
+	if(i == MAX_TTYS){
+		printk("Input received on unknown terminal - fd = %d\n", fd);
+		return;
+	}
+	tty = console_table[i];
+	if(tty == NULL) return;
+	if(tty->flip.count >= TTY_FLIPBUF_SIZE) return;
+	tty->flip.count++;
+	*tty->flip.flag_buf_ptr++ = 0;
+	*tty->flip.char_buf_ptr++ = ch;
+	tty_flip_buffer_push(tty);
 }
+
+/*
+ * Overrides for Emacs so that we follow Linus's tabbing style.
+ * Emacs will notice this stuff at the end of the file and automatically
+ * adjust the settings for this buffer only.  This must remain at the end
+ * of the file.
+ * ---------------------------------------------------------------------------
+ * Local variables:
+ * c-file-style: "linux"
+ * End:
+ */

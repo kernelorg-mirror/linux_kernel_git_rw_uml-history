@@ -1,3 +1,8 @@
+/* 
+ * Copyright (C) 2000 Jeff Dike (jdike@karaya.com)
+ * Licensed under the GPL
+ */
+
 #include "linux/fs.h"
 #include "linux/tty.h"
 #include "linux/tty_driver.h"
@@ -23,42 +28,43 @@ static struct termios *ssl_termios[NR_PORTS];
 static struct termios *ssl_termios_locked[NR_PORTS];
 
 static struct {
-  int master_fd;
-  struct tty_struct *tty;
+	int master_fd;
+	struct tty_struct *tty;
 } private[NR_PORTS];
 
 void ssl_receive_char(int fd, char ch)
 {
-  struct tty_struct *tty;
-  int i;
+	struct tty_struct *tty;
+	int i;
 
-  for(i=0;i<NR_PORTS;i++){
-    if(private[i].master_fd == fd)
-      break;
-  }
-  if(i == NR_PORTS)
-    panic("ssl_receive_chars couldn't find fd %d\n", fd);
-  tty = private[i].tty;
-  if(tty == NULL) return;
-  if (tty->flip.count >= TTY_FLIPBUF_SIZE)
-    return;
-  if((tty->flip.flag_buf_ptr == NULL) || (tty->flip.char_buf_ptr == NULL))
-    return;
-  tty->flip.count++;
-  *tty->flip.flag_buf_ptr++ = 0;
-  *tty->flip.char_buf_ptr++ = ch;
-  tty_flip_buffer_push(tty);
+	for(i=0;i<NR_PORTS;i++){
+		if(private[i].master_fd == fd)
+			break;
+	}
+	if(i == NR_PORTS)
+		panic("ssl_receive_chars couldn't find fd %d\n", fd);
+	tty = private[i].tty;
+	if(tty == NULL) return;
+	if (tty->flip.count >= TTY_FLIPBUF_SIZE)
+		return;
+	if((tty->flip.flag_buf_ptr == NULL) || 
+	   (tty->flip.char_buf_ptr == NULL))
+		return;
+	tty->flip.count++;
+	*tty->flip.flag_buf_ptr++ = 0;
+	*tty->flip.char_buf_ptr++ = ch;
+	tty_flip_buffer_push(tty);
 }
 
 int ssl_open(struct tty_struct *tty, struct file * filp)
 {
-        int line;
+	int line;
 
 	line = MINOR(tty->device) - tty->driver.minor_start;
 	if ((line < 0) || (line >= NR_PORTS))
 		return -ENODEV;
 	if(private[line].master_fd == -1){
-	  panic("serial line %d hasn't been assigned a pty", line);
+		panic("serial line %d hasn't been assigned a pty", line);
 	}
 	if(tty == NULL) panic("NULL tty in ssl_open");
 	private[line].tty = tty;
@@ -67,40 +73,40 @@ int ssl_open(struct tty_struct *tty, struct file * filp)
 
 static void ssl_close(struct tty_struct *tty, struct file * filp)
 {
-        int line;
+	int line;
 
 	line = MINOR(tty->device) - tty->driver.minor_start;
-        return;
+	return;
 }
 
 static int ssl_write(struct tty_struct * tty, int from_user,
-		    const unsigned char *buf, int count)
+		     const unsigned char *buf, int count)
 {
-        int line;
+	int line;
 
 	line = MINOR(tty->device) - tty->driver.minor_start;
 	if ((line < 0) || (line >= NR_PORTS))
-	  panic("Bad tty in ssl_put_char");
+		panic("Bad tty in ssl_put_char");
 	if(private[line].master_fd == -1)
-	  panic("tty not opened in ssl_put_char");
+		panic("tty not opened in ssl_put_char");
 	return(write(private[line].master_fd, buf, count));
 }
 
 static void ssl_put_char(struct tty_struct *tty, unsigned char ch)
 {
-        int line;
+	int line;
 
 	line = MINOR(tty->device) - tty->driver.minor_start;
 	if ((line < 0) || (line >= NR_PORTS))
-	  panic("Bad tty in ssl_put_char");
+		panic("Bad tty in ssl_put_char");
 	if(private[line].master_fd == -1)
-	  panic("tty not opened in ssl_put_char");
+		panic("tty not opened in ssl_put_char");
 	write(private[line].master_fd, &ch, sizeof(ch));
 }
 
 static void ssl_flush_chars(struct tty_struct *tty)
 {
-        return;
+	return;
 }
 
 static int ssl_write_room(struct tty_struct *tty)
@@ -115,40 +121,40 @@ static int ssl_chars_in_buffer(struct tty_struct *tty)
 
 static void ssl_flush_buffer(struct tty_struct *tty)
 {
-        return;
+	return;
 }
 
 static int ssl_ioctl(struct tty_struct *tty, struct file * file,
-		    unsigned int cmd, unsigned long arg)
+		     unsigned int cmd, unsigned long arg)
 {
-  int ret;
+	int ret;
 
-  ret = 0;
-  switch(cmd){
-  case TCGETS:
-  case TCSETS:
-  case TCFLSH:
-  case TCSETSF:
-  case TCSETSW:
-  case TCGETA:
-    ret = -ENOIOCTLCMD;
-    break;
-  default:
-    printk("Unimplemented ioctl in ssl_ioctl : 0x%x\n", cmd);
-    ret = -ENOIOCTLCMD;
-    break;
-  }
-  return(ret);
+	ret = 0;
+	switch(cmd){
+	case TCGETS:
+	case TCSETS:
+	case TCFLSH:
+	case TCSETSF:
+	case TCSETSW:
+	case TCGETA:
+		ret = -ENOIOCTLCMD;
+		break;
+	default:
+		printk("Unimplemented ioctl in ssl_ioctl : 0x%x\n", cmd);
+		ret = -ENOIOCTLCMD;
+		break;
+	}
+	return(ret);
 }
 
 static void ssl_throttle(struct tty_struct * tty)
 {
-        printk("Someone should implement ssl_throttle");
+	printk("Someone should implement ssl_throttle");
 }
 
 static void ssl_unthrottle(struct tty_struct * tty)
 {
-        printk("Someone should implement ssl_unthrottle");
+	printk("Someone should implement ssl_unthrottle");
 }
 
 static void ssl_set_termios(struct tty_struct *tty, 
@@ -158,17 +164,17 @@ static void ssl_set_termios(struct tty_struct *tty,
 
 static void ssl_stop(struct tty_struct *tty)
 {
-        printk("Someone should implement ssl_stop");
+	printk("Someone should implement ssl_stop");
 }
 
 static void ssl_start(struct tty_struct *tty)
 {
-        printk("Someone should implement ssl_start");
+	printk("Someone should implement ssl_start");
 }
 
 void ssl_hangup(struct tty_struct *tty)
 {
-        return;
+	return;
 }
 
 extern void tty_register_devfs  (struct tty_driver *driver, unsigned int flags,
@@ -177,11 +183,11 @@ extern void tty_unregister_devfs (struct tty_driver *driver, unsigned minor);
 
 int ssl_init(void)
 {
-        unsigned long stack, sp;
-        int i, pid;
+	unsigned long stack, sp;
+	int i, pid;
 	char dev[sizeof("/dev/ptyxx\0")] = "/dev/ptyxx";
 
-        printk(KERN_INFO "Initializing software serial port version %d\n", 
+	printk(KERN_INFO "Initializing software serial port version %d\n", 
 	       ssl_version);
   
 	/* Initialize the tty_driver structure */
@@ -221,14 +227,14 @@ int ssl_init(void)
 	if (tty_register_driver(&ssl_driver))
 		panic("Couldn't register ssl driver\n");
 	for(i=0;i<NR_PORTS;i++){
-	  private[i].master_fd = -1;
+		private[i].master_fd = -1;
 	}
 	private[0].master_fd = getmaster(dev);
 	printk("serial line %d assigned pty %s\n", 0, dev);
 	ssl_add_fd(private[0].master_fd);
 	stack = __get_free_page(GFP_KERNEL);
 	if(stack == 0)
-	  panic("Out of memory in ssl_init");
+		panic("Out of memory in ssl_init");
 	sp = stack + PAGE_SIZE - sizeof(void *);
 	pid = ssl_thread(sp);
 	printk("ssl receive thread is pid %d\n", pid);
@@ -236,3 +242,14 @@ int ssl_init(void)
 }
 
 __initcall(ssl_init);
+
+/*
+ * Overrides for Emacs so that we follow Linus's tabbing style.
+ * Emacs will notice this stuff at the end of the file and automatically
+ * adjust the settings for this buffer only.  This must remain at the end
+ * of the file.
+ * ---------------------------------------------------------------------------
+ * Local variables:
+ * c-file-style: "linux"
+ * End:
+ */
