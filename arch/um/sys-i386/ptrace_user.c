@@ -13,6 +13,7 @@
 #include "kern_util.h"
 #include "sysdep/thread.h"
 #include "user.h"
+#include "os.h"
 
 int ptrace_getregs(long pid, unsigned long *regs_out)
 {
