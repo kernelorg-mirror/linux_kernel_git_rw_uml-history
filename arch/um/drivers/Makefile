@@ -14,7 +14,8 @@ slip-objs := slip_kern.o slip_user.o
 slirp-objs := slirp_kern.o slirp_user.o
 daemon-objs := daemon_kern.o daemon_user.o
 mcast-objs := mcast_kern.o mcast_user.o
-pcap-objs := pcap_kern.o pcap_user.o -lpcap -L/usr/lib
+pcap-objs := pcap_kern.o pcap_user.o
+pcap-libs := -lpcap -L/usr/lib
 net-objs := net_kern.o net_user.o
 mconsole-objs := mconsole_kern.o mconsole_user.o
 hostaudio-objs := hostaudio_kern.o hostaudio_user.o
@@ -93,4 +94,4 @@ port.o : $(port-objs)
 harddog.o : $(harddog-objs)
 
 $(list-multi) : # This doesn't work, but should : '%.o : $(%-objs)'
-	$(LD) $(LD_RFLAG) -r -o $@ $($(patsubst %.o,%,$@)-objs)
+	$(LD) -r -o $@ $($(patsubst %.o,%,$@)-objs) $($(patsubst %.o,%,$@)-libs)
