@@ -2,13 +2,17 @@
 #include <stdio.h> 
 #include <stdlib.h>
 #include <termios.h>
+#include <sys/resource.h>
 #include "include/user_util.h"
 
 char padding[256] = { [ 0 ... 127 ] = ' ', '\0' };
 
+unsigned long stacksizelim;
+
 int main(int argc, char **argv, char **envp)
 {
   struct termios tt;
+  struct rlimit lim;
   int ret, i, n;
   char **new_argv;
 
@@ -23,6 +27,18 @@ int main(int argc, char **argv, char **envp)
     perror("Failed to exec with padded args");
     exit(1);
   }
+  if(getrlimit(RLIMIT_STACK, &lim) < 0){
+    perror("getrlimit");
+    exit(1);
+  }
+  if((lim.rlim_cur == RLIM_INFINITY) || (lim.rlim_cur > 256 * 1024 * 1024)){
+    lim.rlim_cur = 8 * 1024 * 1024;
+    if(setrlimit(RLIMIT_STACK, &lim) < 0){
+      perror("setrlimit");
+      exit(1);
+    }
+  }
+  stacksizelim = lim.rlim_cur;
   get_profile_timer();
   tcgetattr(0, &tt);
   ret = 0;
