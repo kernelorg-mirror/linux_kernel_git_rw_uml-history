@@ -89,6 +89,7 @@ static void umn_read(int fd)
     for(i=0;i<n;i++)
       slip_unesc(buff[i]);
   }
+  enable_fd(fd);
 }
 
 static int set_up_tty(int fd)
