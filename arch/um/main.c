@@ -4,7 +4,7 @@
 #include <termios.h>
 #include "include/user_util.h"
 
-char padding[256] = { [ 0 ... 254 ] = ' ', '\0' };
+char padding[256] = { [ 0 ... 127 ] = ' ', '\0' };
 
 int main(int argc, char **argv, char **envp)
 {
@@ -14,7 +14,7 @@ int main(int argc, char **argv, char **envp)
 
   n = 0;
   for(i=1;i<argc;i++) n += strlen(argv[i]);
-  if(n < 256){
+  if(n < 128){
     new_argv = malloc((argc + 2) * sizeof(char *));
     for(i=0;i<argc;i++) new_argv[i] = argv[i];
     new_argv[argc] = padding;
