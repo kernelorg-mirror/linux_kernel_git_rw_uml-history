@@ -318,17 +318,18 @@ int hostfs_readpage(struct file *file, struct page *page)
 	return(err);
 }
 
-int hostfs_prepare_write(struct file *file, struct page *page, unsigned from, 
-			 unsigned to)
+int hostfs_prepare_write(struct file *file, struct page *page, 
+			 unsigned int from, unsigned int to)
 {
 	char *buffer;
-	long long start;
+	long long start, tmp;
 	int err;
 
 	start = (long long) page->index << PAGE_CACHE_SHIFT;
 	buffer = kmap(page);
 	if(from != 0){
-		err = read_file(file_hostfs_i(file)->fd, &start, buffer,
+		tmp = start;
+		err = read_file(file_hostfs_i(file)->fd, &tmp, buffer,
 				from);
 		if(err < 0) goto out;
 	}
