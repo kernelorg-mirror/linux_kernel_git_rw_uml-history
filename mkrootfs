@@ -20,12 +20,12 @@ BASH_RPMS="filesystem- ldconfig- glibc- libtermcap- bash-"
 
 # These are all the others.  Add new rpms to this list if you want more stuff
 # in your filesystem.
-REST="bdflush- fileutils- grep- mingetty- mount- net-tools- textutils- \
-    shadow-utils- chkconfig- procps- sed- mktemp- vixie-cron- modutils- \
-    e2fsprogs- logrotate- sysklogd- console-tools- gawk- initscripts- quota- \
+REST="bdflush- fileutils- grep- mingetty- mktemp- gawk- diffutils- textutils- mount- net-tools- \
+    shadow-utils- chkconfig- procps- sed- vixie-cron- modutils- \
+    e2fsprogs- popt- logrotate- sysklogd- console-tools- which- psmisc- initscripts- quota- \
     slang- pwdb- cracklib- cracklib-dicts- compat-glibc- glib- pam- \
-    sh-utils- util-linux- SysVinit- tcp_wrappers- tcsh- gdbm- perl-5.00503- \
-    netkit-base- telnet- ftp- wu-ftpd- indexhtml- zlib- lynx- findutils-"
+    sh-utils- kernel-2.2.14-5.0 util-linux- SysVinit- tcp_wrappers- tcsh- gdbm- perl-5.00503- \
+    telnet- readline- readline-devel- ftp- wu-ftpd- indexhtml- zlib- lynx- findutils- dev-"
 
 function rpm_file()
 {
