@@ -490,9 +490,11 @@ static int uml_inetaddr_event(struct notifier_block *this, unsigned long event,
 	void (*proc)(unsigned char *, unsigned char *, void *);
 	unsigned char addr_buf[4], netmask_buf[4];
 
-	if(dev->open != uml_net_open) return NOTIFY_DONE;
+	if(dev->open != uml_net_open) return(NOTIFY_DONE);
 
 	lp = dev->priv;
+	if(lp->fd == -1) return(NOTIFY_DONE);
+
 	proc = NULL;
 	switch (event){
 	case NETDEV_UP:
@@ -513,7 +515,7 @@ static int uml_inetaddr_event(struct notifier_block *this, unsigned long event,
 		netmask_buf[3] = netmask >> 24;
 		(*proc)(addr_buf, netmask_buf, &lp->user);
 	}
-	return NOTIFY_DONE;
+	return(NOTIFY_DONE);
 }
 
 struct notifier_block uml_inetaddr_notifier = {
