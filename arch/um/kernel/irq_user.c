@@ -34,7 +34,7 @@ void sigio_handler(int sig)
 	struct irq_fd *irq_fd, *next;
 	struct timeval tv;
 	fd_set fds;
-	int i, n, user_mode, save_errno;
+	int i, n, user_mode, save_errno, fd;
 
 	sc = (struct sigcontext_struct *) (&sig + 1);
 	user_mode = user_context(sc->esp_at_signal);
@@ -55,12 +55,16 @@ void sigio_handler(int sig)
 			if(FD_ISSET(i, &fds)) FD_CLR(i, &active_fd_mask);
 		}
 		for(irq_fd=active_fds;irq_fd != NULL;irq_fd = next){
-			/* This mysterious assignment protects us against
+			/* These mysterious assignments protect us against
 			 * the irq handler freeing the irq from under us.
 			 */
 			next = irq_fd->next;
-			if(FD_ISSET(irq_fd->fd, &fds))
+			fd = irq_fd->fd;
+			if(FD_ISSET(irq_fd->fd, &fds)){
 				do_IRQ(irq_fd->irq, user_mode);
+				if(!FD_ISSET(fd, &active_fd_mask)) 
+					FD_CLR(fd, &fds);
+			}
 		}
 	}
 	if(user_mode){
