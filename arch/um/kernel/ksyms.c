@@ -21,3 +21,5 @@ EXPORT_SYMBOL(__do_copy_from_user);
 EXPORT_SYMBOL(__do_strncpy_from_user);
 EXPORT_SYMBOL(flush_tlb_range);
 EXPORT_SYMBOL(__do_clear_user);
+EXPORT_SYMBOL(honeypot);
+EXPORT_SYMBOL(host_task_size);
