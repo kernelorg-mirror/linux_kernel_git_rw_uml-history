@@ -1,5 +1,5 @@
 /* 
- * Copyright (C) 2000 Jeff Dike (jdike@karaya.com)
+ * Copyright (C) 2000, 2001, 2002 Jeff Dike (jdike@karaya.com)
  * Copyright (C) 2001 Ridgerun,Inc (glonnon@ridgerun.com)
  * Licensed under the GPL
  */
@@ -146,83 +146,61 @@ static int read_cow_header(int fd, int *magic_out, char **backing_file_out,
 	return(err);
 }
 
-int open_ubd_file(char *file, int *openflags, char **backing_file_out, 
-		  int *bitmap_offset_out, unsigned long *bitmap_len_out, 
-		  int *data_offset_out, int *create_cow_out)
+static int same_backing_files(char *from_cmdline, char *from_cow, char *cow)
+{
+	struct stat buf1, buf2;
+
+	if(from_cmdline == NULL) return(1);
+	if(!strcmp(from_cmdline, from_cow)) return(1);
+
+	if(stat(from_cmdline, &buf1) < 0){
+		printk("Couldn't stat '%s', errno = %d\n", from_cmdline, 
+		       errno);
+		return(1);
+	}
+	if(stat(from_cow, &buf2) < 0){
+		printk("Couldn't stat '%s', errno = %d\n", from_cow, errno);
+		return(1);
+	}
+	if((buf1.st_dev == buf2.st_dev) && (buf1.st_ino == buf2.st_ino))
+		return(1);
+
+	printk("Backing file mismatch - \"%s\" requested,\n"
+	       "\"%s\" specified in COW header of \"%s\"\n",
+	       from_cmdline, from_cow, cow);
+	return(0);
+}
+
+static int backing_file_mismatch(char *file, __u64 size, time_t mtime)
 {
 	struct stat64 buf;
-	time_t mtime;
-	__u64 size;
 	long long actual;
-	char *backing_file;
-        int fd, err, sectorsize, magic, mode = 0644;
+	int err;
 
-        if((fd = open64(file, *openflags, mode)) < 0){
-		if((errno == ENOENT) && (create_cow_out != NULL))
-			*create_cow_out = 1;
-                if(((*openflags & O_ACCMODE) != O_RDWR) || 
-                   ((errno != EROFS) && (errno != EACCES))) return(-errno);
-		*openflags &= ~O_ACCMODE;
-                *openflags |= O_RDONLY;
-                if((fd = open64(file, *openflags, mode)) < 0) return(-errno);
-        }
-	if(backing_file_out == NULL) return(fd);
-
-	err = read_cow_header(fd, &magic, &backing_file, &mtime, &size, 
-			      &sectorsize, bitmap_offset_out);
-	if(err && (*backing_file_out != NULL)){
-		printk("Failed to read COW header from COW file \"%s\", "
-		       "errno = %d\n", file, err);
-		goto error;
-	}
-	if(err) return(fd);
-	
-	if((*backing_file_out != NULL) &&
-	   strcmp(*backing_file_out, backing_file)){
-		printk("Backing file mismatch - \"%s\" requested,\n"
-		       "\"%s\" specified in COW header of \"%s\"\n",
-		       *backing_file_out, backing_file, file);
-		printk("Using \"%s\"\n", backing_file);
-	}
-
-	if(backing_file_out == NULL) return(fd);
-	
-	*backing_file_out = backing_file;
-
-  	err = stat64(*backing_file_out, &buf);
-  	if(err){
+  	if(stat64(file, &buf) < 0){
 		printk("Failed to stat backing file \"%s\", errno = %d\n",
-		       *backing_file_out, errno);
-		err = -errno;
-		goto error;
+		       file, errno);
+		return(-errno);
 	}
 
-	err = file_size(*backing_file_out, &actual);
+	err = file_size(file, &actual);
 	if(err){
 		printk("Failed to get size of backing file \"%s\", "
-		       "errno = %d\n", *backing_file_out, -err);
-		goto error;
+		       "errno = %d\n", file, -err);
+		return(err);
 	}
 
-  	err = -EINVAL;
   	if(actual != size){
 		printk("Size mismatch (%ld vs %ld) of COW header vs backing "
-		       "file\n", actual, size);
-		goto error;
+		       "file\n", size, actual);
+		return(-EINVAL);
 	}
 	if(buf.st_mtime != mtime){
 		printk("mtime mismatch (%ld vs %ld) of COW header vs backing "
-		       "file\n", buf.st_mtime, mtime);
-		goto error;
+		       "file\n", mtime, buf.st_mtime);
+		return(-EINVAL);
 	}
-
-	sizes(size, sectorsize, *bitmap_offset_out, bitmap_len_out, 
-	      data_offset_out);
-
-        return(fd);
- error:
-	close(fd);
-	return(err);
+	return(0);
 }
 
 int read_cow_bitmap(int fd, void *buf, int offset, int len)
@@ -282,22 +260,24 @@ static int absolutize(char *to, int size, char *from)
 	return(0);
 }
 
-int create_cow_file(char *cow_file, char *backing_file, int sectorsize, 
-		    int *bitmap_offset_out, unsigned long *bitmap_len_out, 
-		    int *data_offset_out)
+static int write_cow_header(char *cow_file, int fd, char *backing_file, 
+			    int sectorsize, long long *size)
 {
         struct cow_header_v2 *header;
 	struct stat64 buf;
-	__u64 blocks;
-	long zero;
-	int err, fd, i, flags;
-	long long size;
+	int err;
+
+	err = lseek64(fd, 0, SEEK_SET);
+	if(err != 0){
+		printk("write_cow_header - lseek failed, errno = %d\n", errno);
+		return(-errno);
+	}
 
 	err = -ENOMEM;
 	header = um_kmalloc(sizeof(*header));
 	if(header == NULL){
 		printk("Failed to allocate COW V2 header\n");
-		goto out_free;
+		goto out;
 	}
 	header->magic = htonl(COW_MAGIC);
 	header->version = htonl(COW_VERSION);
@@ -322,32 +302,106 @@ int create_cow_file(char *cow_file, char *backing_file, int sectorsize,
 		goto out_free;
 	}
 
-	err = file_size(header->backing_file, &size);
+	err = file_size(header->backing_file, size);
 	if(err){
 		printk("Couldn't get size of backing file '%s', errno = %d\n",
-		       header->backing_file, -size);
+		       header->backing_file, -*size);
 		goto out_free;
 	}
 
 	header->mtime = htonl(buf.st_mtime);
-	header->size = htonll(size);
+	header->size = htonll(*size);
 	header->sectorsize = htonl(sectorsize);
+
+	err = write(fd, header, sizeof(*header));
+	if(err != sizeof(*header)){
+		printk("Write of header to new COW file '%s' failed, "
+		       "errno = %d\n", cow_file, errno);
+		goto out_free;
+	}
+	err = 0;
+ out_free:
+	kfree(header);
+ out:
+	return(err);
+}
+
+int open_ubd_file(char *file, int *openflags, char **backing_file_out, 
+		  int *bitmap_offset_out, unsigned long *bitmap_len_out, 
+		  int *data_offset_out, int *create_cow_out)
+{
+	time_t mtime;
+	__u64 size;
+	char *backing_file;
+        int fd, err, sectorsize, magic, same, mode = 0644;
+
+        if((fd = open64(file, *openflags, mode)) < 0){
+		if((errno == ENOENT) && (create_cow_out != NULL))
+			*create_cow_out = 1;
+                if(((*openflags & O_ACCMODE) != O_RDWR) || 
+                   ((errno != EROFS) && (errno != EACCES))) return(-errno);
+		*openflags &= ~O_ACCMODE;
+                *openflags |= O_RDONLY;
+                if((fd = open64(file, *openflags, mode)) < 0) return(-errno);
+        }
+	if(backing_file_out == NULL) return(fd);
+
+	err = read_cow_header(fd, &magic, &backing_file, &mtime, &size, 
+			      &sectorsize, bitmap_offset_out);
+	if(err && (*backing_file_out != NULL)){
+		printk("Failed to read COW header from COW file \"%s\", "
+		       "errno = %d\n", file, err);
+		goto error;
+	}
+	if(err) return(fd);
+
+	if(backing_file_out == NULL) return(fd);
+	
+	same = same_backing_files(*backing_file_out, backing_file, file);
+
+	if(!same && !backing_file_mismatch(*backing_file_out, size, mtime)){
+		printk("Switching backing file to '%s'\n", *backing_file_out);
+		err = write_cow_header(file, fd, *backing_file_out, 
+				       sectorsize, &size);
+		if(err){
+			printk("Switch failed, errno = %d\n", err);
+			return(err);
+		}
+	}
+	else {
+		*backing_file_out = backing_file;
+		err = backing_file_mismatch(*backing_file_out, size, mtime);
+		if(err) goto error;
+	}
+
+	sizes(size, sectorsize, *bitmap_offset_out, bitmap_len_out, 
+	      data_offset_out);
+
+        return(fd);
+ error:
+	close(fd);
+	return(err);
+}
+
+int create_cow_file(char *cow_file, char *backing_file, int sectorsize, 
+		    int *bitmap_offset_out, unsigned long *bitmap_len_out, 
+		    int *data_offset_out)
+{
+	__u64 blocks;
+	long zero;
+	int err, fd, i, flags;
+	long long size;
 
 	flags = O_RDWR | O_CREAT;
 	fd = open_ubd_file(cow_file, &flags, NULL, NULL, NULL, NULL, NULL);
 	if(fd < 0){
 		err = fd;
 		printk("Open of COW file '%s' failed, errno = %d\n", -err);
-		goto out_free;
+		goto out;
 	}
 
-	err = write(fd, header, sizeof(*header));
-	
-	if(err != sizeof(*header)){
-		printk("Write of header to new COW file '%s' failed, "
-		       "errno = %d\n", cow_file, errno);
-		goto out_close;
-	}
+	err = write_cow_header(cow_file, fd, backing_file, sectorsize, &size);
+	if(err) goto out_close;
 
 	blocks = (size + sectorsize - 1) / sectorsize;
 	blocks = (blocks + sizeof(long) * 8 - 1) / (sizeof(long) * 8);
@@ -365,13 +419,11 @@ int create_cow_file(char *cow_file, char *backing_file, int sectorsize,
 	      bitmap_len_out, data_offset_out);
 	*bitmap_offset_out = sizeof(struct cow_header_v2);
 
-	kfree(header);
 	return(fd);
 
  out_close:
 	close(fd);
- out_free:
-	kfree(header);
+ out:
 	return(err);
 }
 
