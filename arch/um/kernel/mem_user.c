@@ -163,8 +163,33 @@ __uml_setup("iomem=",parse_iomem,
 "    Configure <file> as a named IO memory region named <name>.\n\n"
 );
 
-void map(unsigned long virt, void *p, unsigned long len, int r,
-	 int w, int x)
+#ifdef notdef
+int logging = 0;
+int logging_fd = -1;
+
+int logging_line = 0;
+char logging_buf[256];
+
+void log(char *fmt, ...)
+{
+	va_list ap;
+	struct timeval tv;
+
+	if(logging == 0) return;
+	if(logging_fd == -1)
+		logging_fd = open("log", O_RDWR | O_CREAT | O_TRUNC, 0644);
+	gettimeofday(&tv, NULL);
+	sprintf(logging_buf, "%d\t %u.%u  ", logging_line++, tv.tv_sec, 
+		tv.tv_usec);
+	va_start(ap, fmt);
+	vsprintf(&logging_buf[strlen(logging_buf)], fmt, ap);
+	va_end(ap);
+	write(logging_fd, logging_buf, strlen(logging_buf));
+}
+#endif
+
+void map(unsigned long virt, void *p, unsigned long len, 
+	 int r, int w, int x)
 {
 	struct mem_region *region;
 	unsigned long phys = (unsigned long) p;
