@@ -49,8 +49,11 @@ int copy_sc_from_user(void *to_ptr, void *from_ptr, void *data)
 	sigs = to->oldmask;
 	err = copy_from_user_proc(to, from, sizeof(*to));
 	to->oldmask = sigs;
-	if(to_fp != NULL)
+	if(to_fp != NULL){
+		err |= copy_from_user_proc(&to->fpstate, &to_fp,
+					   sizeof(to->fpstate));
 		err |= copy_from_user_proc(to_fp, from_fp, arch->fpstate_size);
+	}
 	return(err);
 }
 
