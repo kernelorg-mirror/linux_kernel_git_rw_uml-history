@@ -7,12 +7,14 @@
 #include "linux/sched.h"
 #include "linux/mm.h"
 #include "linux/spinlock.h"
+#include "linux/config.h"
 #include "asm/semaphore.h"
 #include "asm/pgtable.h"
 #include "asm/pgalloc.h"
 #include "asm/a.out.h"
 #include "user_util.h"
 #include "kern_util.h"
+#include "debug.h"
 
 extern int nsyscalls;
 
@@ -135,6 +137,51 @@ void unlock_trap(void)
 	spin_unlock(&trap_lock);
 }
 
+extern int xterm_pid;
+extern int debugger_pid;
+
+void signal_usr1(int sig)
+{
+#ifdef CONFIG_PT_PROXY
+	if(debugger_pid == -1){
+		debugger_pid = start_debugger(&xterm_pid, 0);
+		init_proxy(debugger_pid, 0, 0);
+	}
+#endif
+}
+
+#ifdef CONFIG_PT_PROXY
+
+void debugger_signal(int status, pid_t pid)
+{
+	debugger_proxy(status, pid);
+}
+
+void child_signal(pid_t pid, int status)
+{
+	child_proxy(pid, status);
+}
+
+int init_ptrace_proxy(int idle_pid, int *xterm_pid_out, int startup)
+{
+	int pid, status;
+
+	pid = start_debugger(xterm_pid_out, startup);
+	status = wait_for_stop(idle_pid, SIGSTOP, PTRACE_CONT);
+	init_proxy(pid, 1, status);
+	return(pid);
+}
+
+#else
+
+void debugger_signal(int status, pid_t pid){ }
+void child_signal(pid_t pid, int status){ }
+int init_ptrace_proxy(int idle_pid, int *xterm_pid_out, int startup)
+{
+	printk("init_ptrace_proxy called when CONFIG_PT_PROXY is off\n");
+}
+
+#endif
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.
  * Emacs will notice this stuff at the end of the file and automatically
