@@ -3,6 +3,7 @@
 #include "asm/current.h"
 #include "asm/delay.h"
 #include "asm/processor.h"
+#include "asm/unistd.h"
 #include "kern_util.h"
 #include "user_util.h"
 
@@ -13,3 +14,4 @@ EXPORT_SYMBOL(current_task);
 EXPORT_SYMBOL(set_signals);
 EXPORT_SYMBOL(kernel_thread);
 EXPORT_SYMBOL(__const_udelay);
+EXPORT_SYMBOL(sys_waitpid);
