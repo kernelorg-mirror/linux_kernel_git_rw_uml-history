@@ -2,7 +2,7 @@ ARCH_DIR = arch/um
 
 include arch/$(ARCH)/Makefile-$(SUBARCH)
 
-EXTRAVERSION := $(EXTRAVERSION)-25um
+EXTRAVERSION := $(EXTRAVERSION)-26um
 include/linux/version.h: arch/$(ARCH)/Makefile
 
 # Recalculate MODLIB to reflect the EXTRAVERSION changes (via KERNELRELEASE)
@@ -50,8 +50,8 @@ ARCH_INCLUDE = $(TOPDIR)/$(ARCH_DIR)/include
 # errnos.
 
 CFLAGS += $(DEBUG) $(PROFILE) $(ARCH_CFLAGS) -D__arch_um__ \
-	-DSUBARCH=\"$(SUBARCH)\" -DNESTING=$(CONFIG_NEST_LEVEL) \
-	-D_LARGEFILE64_SOURCE -I$(ARCH_INCLUDE) -Derrno=kernel_errno
+	-DSUBARCH=\"$(SUBARCH)\" -D_LARGEFILE64_SOURCE -I$(ARCH_INCLUDE) \
+	-Derrno=kernel_errno
 
 LINKFLAGS += -r
 

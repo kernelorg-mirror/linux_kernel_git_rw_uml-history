@@ -7,13 +7,22 @@ endif
 ARCH_CFLAGS = -U__$(SUBARCH)__ -U$(SUBARCH) -DUM_FASTCALL
 ELF_SUBARCH = $(SUBARCH)
 
-SYS_HEADERS = $(ARCH_DIR)/include/sysdep-i386/sc.h
+SYS_HEADERS = $(ARCH_DIR)/include/sysdep-i386/sc.h \
+	$(ARCH_DIR)/include/sysdep-i386/thread.h
 
 $(ARCH_DIR)/include/sysdep-i386/sc.h : $(ARCH_DIR)/sys-i386/util/mk_sc
 	$(ARCH_DIR)/sys-i386/util/mk_sc > $@
 
+$(ARCH_DIR)/include/sysdep-i386/thread.h : $(ARCH_DIR)/sys-i386/util/mk_thread
+	$(ARCH_DIR)/sys-i386/util/mk_thread > $@
+
 $(ARCH_DIR)/sys-i386/util/mk_sc : $(ARCH_DIR)/sys-i386/util/mk_sc.c
-	$(MAKE) -C $(ARCH_DIR)/sys-i386/util all
+	$(MAKE) -C $(ARCH_DIR)/sys-i386/util mk_sc
+
+$(ARCH_DIR)/sys-i386/util/mk_thread : \
+	$(ARCH_DIR)/sys-i386/util/mk_thread_user.c \
+	$(ARCH_DIR)/sys-i386/util/mk_thread_kern.c
+	$(MAKE) -C $(ARCH_DIR)/sys-i386/util mk_thread
 
 sysclean :
 	rm -f $(SYS_HEADERS)
