@@ -49,7 +49,7 @@ void signal_handler(void *task, unsigned long h, int sig)
 }
 
 void set_sigstack(void *sig_stack, int sig, void (*handler)(int), 
-		  int alt_stack, int nodefer, int mask_sig)
+		  int nodefer, int mask_sig)
 {
   struct sigaction action;
   stack_t stack;
@@ -60,7 +60,7 @@ void set_sigstack(void *sig_stack, int sig, void (*handler)(int),
   if(nodefer) action.sa_flags = SA_NODEFER;
   else action.sa_flags = 0;
   action.sa_restorer = NULL;
-  if(alt_stack){
+  if(sig_stack != NULL){
     stack.ss_sp = (__ptr_t) sig_stack;
     stack.ss_flags = 0;
     stack.ss_size = 2 * page_size() - sizeof(void *);
@@ -75,6 +75,7 @@ void set_sigstack(void *sig_stack, int sig, void (*handler)(int),
 void fork_handler(int sig)
 {  
   finish_fork();
+  syscall_handler(0);
 }
 
 static void io_handler(int sig)
@@ -85,16 +86,15 @@ static void io_handler(int sig)
 
 int trampoline(void *sig_stack)
 {
-  set_sigstack(sig_stack, SIGSEGV, user_segv_handler, 1, 0, SIGVTALRM);
-  set_sigstack(sig_stack, SIGUSR1, fork_handler, 1, 0, SIGVTALRM);
-  set_sigstack(NULL, SIGUSR2, syscall_handler, 0, 1, -1);
-  set_sigstack(sig_stack, SIGVTALRM, timer_handler, 1, 0, -1);
+  set_sigstack(sig_stack, SIGSEGV, user_segv_handler, 0, SIGVTALRM);
+  set_sigstack(sig_stack, SIGUSR1, fork_handler, 1, SIGVTALRM);
+  set_sigstack(NULL, SIGUSR2, signal_deliverer, 1, -1);
+  set_sigstack(sig_stack, SIGVTALRM, timer_handler, 0, -1);
   set_timers();
   if(ptrace(PTRACE_TRACEME, 0, 0, 0) < 0)
     panic("ptrace PTRACE_TRACEME failed");
   set_cmdline(current_cmd());
   
-  kill(getpid(), SIGSTOP);
   kill(getpid(), SIGSTOP);
   return(0);
 }
@@ -279,11 +279,22 @@ void (*set_signal_handler(int sig, void (*new_handler)(int)))(int)
   return(old_handler);
 }
 
-void continue_fork(int pid, unsigned long *regs)
+void start_syscall(void *task, int pid)
 {
+  unsigned long *syscall_regs;
+
   if(ptrace(PTRACE_CONT, pid, 0, SIGUSR1) < 0)
     panic("Couldn't continue forked process");
   wait_for_stop(pid, SIGSTOP);
+  syscall_regs = syscall_state(task, NULL, NULL);
+  if(ptrace(PTRACE_GETREGS, pid, 0, syscall_regs) < 0)
+    panic("Couldn't save syscall state");
+  save_syscall_stack(task, syscall_regs[UESP]);
+}
+
+void continue_fork(void *task, int pid, unsigned long *regs)
+{
+  start_syscall(task, pid);
   if(ptrace(PTRACE_SETREGS, pid, 0, regs) < 0)
-    panic("Couldn't save registers");
+    panic("Couldn't restore registers");
 }
