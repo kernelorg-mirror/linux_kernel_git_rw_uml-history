@@ -6,7 +6,7 @@ USER_CFLAGS := $(patsubst -U$(SUBARCH),,$(USER_CFLAGS))
 
 all: $(LIB)
 
-$(LIB): $(OBJS) $(OX_OBJS)
+$(LIB): $(OBJS)
 	rm -f $@
 	ar cr $@ $^
 

@@ -12,6 +12,7 @@ typedef long syscall_handler_t(struct sys_pt_regs regs);
 extern syscall_handler_t sys_modify_ldt;
 extern syscall_handler_t old_mmap_i386;
 extern syscall_handler_t old_select;
+extern syscall_handler_t sys_ni_syscall;
 
 #define ARCH_SYSCALLS \
 	[ __NR_mmap ] = old_mmap_i386, \
@@ -39,9 +40,11 @@ extern syscall_handler_t old_select;
 	[ __NR_setfsgid32 ] = sys_setfsgid, \
 	[ __NR_pivot_root ] = sys_pivot_root, \
 	[ __NR_mincore ] = sys_mincore, \
-	[ __NR_madvise ] = sys_madvise,
+	[ __NR_madvise ] = sys_madvise, \
+        [ 222 ] = sys_ni_syscall,
+        
 
-#define LAST_SYSCALL __NR_fcntl64
+#define LAST_SYSCALL __NR_gettid
 
 /*
  * Overrides for Emacs so that we follow Linus's tabbing style.

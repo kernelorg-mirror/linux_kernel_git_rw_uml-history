@@ -6,7 +6,7 @@ OBJS = process.o current.o exec_kern.o exec_user.o init_task.o irq.o \
 	sysrq.o sys_call_table.o time.o time_kern.o tlb.o trap_kern.o \
 	trap_user.o uaccess_user.o um_arch.o umid.o user_util.o
 
-OX_OBJS = ksyms.o process_kern.o signal_kern.o user_syms.o
+export-objs = ksyms.o process_kern.o signal_kern.o user_syms.o
 
 UNMAP_CFLAGS := $(patsubst -pg -DPROFILING,,$(USER_CFLAGS))
 UNMAP_CFLAGS := $(patsubst -fprofile-arcs -ftest-coverage,,$(UNMAP_CFLAGS))
@@ -64,12 +64,12 @@ unmap.o: unmap.c
 unmap_fin.o : unmap.o
 	ld -r -o $@ $< -lc -L/usr/lib
 
-$(OBJ): $(OBJS) $(OX_OBJS)
+$(OBJ): $(OBJS) $(export-objs)
 	rm -f $@
 	$(LD) $(LINKFLAGS) --start-group $^ --end-group -o $@
 
 clean:
-	rm -f $(OBJS) $(OX_OBJS)
+	rm -f $(OBJS) $(export-objs)
 
 modules:
 

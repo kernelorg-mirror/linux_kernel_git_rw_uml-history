@@ -2,13 +2,13 @@ OBJ = sys.o
 
 OBJS = checksum.o ldt.o old-checksum.o ptrace.o ptrace_user.o semaphore.o \
 	sigcontext.o syscalls.o sysrq.o
-OX_OBJS = ksyms.o
+export-objs = ksyms.o
 
 SYMLINKS = semaphore.c old-checksum.c checksum.S
 
 all: $(OBJ)
 
-$(OBJ): $(OBJS) $(OX_OBJS)
+$(OBJ): $(OBJS) $(export-objs)
 	rm -f $@
 	$(LD) $(LINKFLAGS) --start-group $^ --end-group -o $@
 
@@ -30,7 +30,7 @@ semaphore.c:
 	-ln -s $(TOPDIR)/arch/i386/kernel/$@ $@
 
 clean:
-	rm -f $(OBJS) $(OX_OBJS)
+	rm -f $(OBJS) $(export-objs)
 
 fastdep:
 
