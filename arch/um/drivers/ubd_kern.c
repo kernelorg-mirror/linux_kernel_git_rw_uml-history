@@ -146,21 +146,16 @@ struct ubd {
         cow:			DEFAULT_COW, \
 }
 
-struct ubd ubd_dev[MAX_DEV] = { 
-{ 
-	file: 			"root_fs",
-	is_dir:			0, 
-	count:			0, 
-	fd:			-1, 
-	size:			0, 
-	boot_openflags:		OPEN_FLAGS, 
-	openflags:		OPEN_FLAGS,
-	real:			NULL,
-	fake:			NULL,
-	cow:			DEFAULT_COW,
-}, 
-[ 1 ... MAX_DEV - 1 ] = DEFAULT_UBD
-};
+struct ubd ubd_dev[MAX_DEV] = { [ 0 ... MAX_DEV - 1 ] = DEFAULT_UBD };
+
+static int ubd0_init(void)
+{
+	if(ubd_dev[0].file == NULL)
+		ubd_dev[0].file = "root_fs";
+	return(0);
+}
+
+__initcall(ubd0_init);
 
 static struct hd_driveid ubd_id = {
         cyls:		0,
@@ -270,6 +265,12 @@ static int ubd_setup_common(char *str, int *index_out)
 		       "(%d devices)\n", MAX_DEV);	
 		return(1);
 	}
+
+	if(ubd_dev[n].file != NULL){
+		printk(KERN_ERR "ubd_setup : device already configured\n");
+		return(1);
+	}
+
 	if(index_out) *index_out = n;
 
 	if (*str == 'r'){
@@ -402,31 +403,41 @@ devfs_handle_t ubd_fake_dir_handle;
 
 static int ubd_add(int n)
 {
+	devfs_handle_t real, fake;
 	char name[sizeof("nnnnnn\0")], dev_name[sizeof("ubd0x")];
+	int err;
 
 	if(ubd_dev[n].file == NULL) return(-1);
+
+	err = ubd_revalidate(MKDEV(MAJOR_NR, n << UBD_SHIFT));
+	if(err)
+		return(err);
+
 	sprintf(name, "%d", n);
-	ubd_dev[n].real = devfs_register(ubd_dir_handle, name, 
-					 DEVFS_FL_REMOVABLE, MAJOR_NR, 
-					 n << UBD_SHIFT,
-					 S_IFBLK | S_IRUSR | S_IWUSR | 
-					 S_IRGRP |S_IWGRP,
-					 &ubd_blops, NULL);
+	real = devfs_register(ubd_dir_handle, name, DEVFS_FL_REMOVABLE,
+			      MAJOR_NR, n << UBD_SHIFT,
+			      S_IFBLK | S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP,
+			      &ubd_blops, NULL);
+
 	if(fake_major != 0){
-		ubd_dev[n].fake = devfs_register(ubd_fake_dir_handle, name, 
-						 DEVFS_FL_REMOVABLE,
-						 fake_major, n << UBD_SHIFT, 
-						 S_IFBLK | S_IRUSR | 
-						 S_IWUSR | S_IRGRP | S_IWGRP,
-						 &ubd_blops, NULL);
+		fake = devfs_register(ubd_fake_dir_handle, name, 
+				      DEVFS_FL_REMOVABLE, fake_major,
+				      n << UBD_SHIFT, 
+				      S_IFBLK | S_IRUSR | S_IWUSR | S_IRGRP | 
+				      S_IWGRP, &ubd_blops, NULL);
+		if(fake == NULL) return(-1);
+		ubd_dev[n].fake = fake;
 	}
-	if(!strcmp(ubd_gendisk.major_name, "ubd")){
+
+	if(real == NULL) return(-1);
+	ubd_dev[n].real = real;
+
+	if(!strcmp(ubd_gendisk.major_name, "ubd"))
 		sprintf(dev_name, "%s%d", ubd_gendisk.major_name, n);
-	}
 	else sprintf(dev_name, "%s%c", ubd_gendisk.major_name, 
 		     n + 'a');
+
 	make_ide_entries(dev_name);
-	ubd_revalidate(MKDEV(MAJOR_NR, n << UBD_SHIFT));
 	return(0);
 }
 
@@ -444,7 +455,14 @@ static int ubd_config(char *str)
 		kfree(str);
 		return(-1);
 	}
-	if(n != -1) ubd_add(n);
+	if(n == -1) return(0);
+
+	err = ubd_add(n);
+	if(err){
+		ubd_dev[n].file = NULL;
+		return(err);
+	}
+
 	return(0);
 }
 
@@ -471,7 +489,7 @@ static struct mc_device ubd_mc = {
 	remove:		ubd_remove,
 };
 
-int ubd_mc_init(void)
+static int ubd_mc_init(void)
 {
 	mconsole_register_dev(&ubd_mc);
 	return(0);
