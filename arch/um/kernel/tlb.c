@@ -19,6 +19,7 @@ static void fix_range(struct mm_struct *proc_mm, unsigned long start_addr,
   pmd_t *npmd, *opmd;
   pte_t *npte, *opte;
   unsigned long addr;
+  int r, w, x;
 
   if(current->thread.real_mm->pgd == NULL){
     current->thread.real_mm->pgd = (pgd_t *) get_free_page(GFP_KERNEL);
@@ -43,19 +44,31 @@ static void fix_range(struct mm_struct *proc_mm, unsigned long start_addr,
       opte = pte_alloc(opmd, addr);
       if(opte == NULL) panic("pte_alloc failed in fix_range");
       if(pte_present(*npte)){
+	r = pte_read(*npte);
+	w = pte_write(*npte);
+	x = pte_exec(*npte);
+	if((pte_val(*npte) & pgprot_val(PAGE_KERNEL)) == 
+	   pgprot_val(PAGE_KERNEL)){
+	  r = 1;
+	  w = 1;
+	  x = 1;
+	}
+	else if((pte_val(*npte) & pgprot_val(PAGE_KERNEL_RO)) == 
+		pgprot_val(PAGE_KERNEL_RO)){
+	  r = 1;
+	  w = 0;
+	  x = 1;
+	}
 	if(opte->pte != npte->pte){
 	  if(!pte_present(*opte)){
-	    map(addr, page_address(pte_page(*npte)), PAGE_SIZE, 
-		pte_read(*npte), pte_write(*npte), pte_exec(*npte));
+	    map(addr, page_address(pte_page(*npte)), PAGE_SIZE, r, w, x);
 	  }
 	  else if(pte_page(*opte) != pte_page(*npte)){
 	    unmap(addr, PAGE_SIZE);
-	    map(addr, page_address(pte_page(*npte)), PAGE_SIZE, 
-		pte_read(*npte), pte_write(*npte), pte_exec(*npte));
+	    map(addr, page_address(pte_page(*npte)), PAGE_SIZE, r, w, x);
 	  }
 	  else if(pte_val(*opte) != pte_val(*npte)){
-	    protect(addr, PAGE_SIZE, pte_read(*npte), pte_write(*npte),
-		    pte_exec(*npte));
+	    protect(addr, PAGE_SIZE, r, w, x);
 	  }
 	  else panic("Don't know why ptes are different");
 	}
