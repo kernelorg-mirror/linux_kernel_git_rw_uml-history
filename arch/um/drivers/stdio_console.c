@@ -26,7 +26,8 @@ static struct vt {
   int fd;
   int count;
   int xterm_pid;
-} vts[MAX_TTYS] = { { 0, 0, -1 }, [ 1 ... MAX_TTYS - 1 ] = { -1, 0, -1 } };
+} vts[MAX_TTYS] = { { 0, 0, -1 }, 
+		    [ 1 ... MAX_TTYS - 1 ] = { -1, 0, -1 } };
 
 DECLARE_MUTEX(stdio_sem);
 
@@ -44,6 +45,8 @@ static int con_open(struct tty_struct * tty, struct file * filp)
     }
     up(&stdio_sem);
   }
+  update_console_size(vts[line].fd, &tty->winsize.ws_row, 
+		      &tty->winsize.ws_col);
   return(0);
 }
 
@@ -105,7 +108,6 @@ int stdio_init(void)
   console_driver.type = TTY_DRIVER_TYPE_CONSOLE;
   console_driver.subtype = SYSTEM_TYPE_CONSOLE;
   console_driver.init_termios = tty_std_termios;
-  console_driver.init_termios.c_oflag |= OCRNL;
   console_driver.flags = TTY_DRIVER_REAL_RAW | TTY_DRIVER_NO_DEVFS;
   console_driver.refcount = &console_refcount;
   console_driver.table = console_table;
@@ -147,7 +149,7 @@ __initcall(stdio_init);
 static void console_write(struct console *console, const char *string, 
 			  unsigned len)
 {
-  stdio_write(console->index, string, len);
+  stdio_write(vts[console->index].fd, string, len);
 }
 
 static kdev_t console_device(struct console *c)
