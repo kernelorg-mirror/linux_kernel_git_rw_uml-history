@@ -141,16 +141,20 @@ void trap_init(void)
 {
 }
 
-spinlock_t trap_lock = SPIN_LOCK_UNLOCKED; /* XXX SMP */
+spinlock_t trap_lock = SPIN_LOCK_UNLOCKED;
 
-void lock_trap(void)
+static int trap_index = 0;
+
+int next_trap_index(int limit)
 {
+	int ret;
+
 	spin_lock(&trap_lock);
-}
-
-void unlock_trap(void)
-{
+	ret = trap_index;
+	if(++trap_index == limit)
+		trap_index = 0;
 	spin_unlock(&trap_lock);
+	return(ret);
 }
 
 extern int debugger_pid;
@@ -181,8 +185,9 @@ static struct chan_opts opts = {
 	tramp_stack :	0,
 };
 
-static void *xterm_data; /* XXX SMP */
-static int xterm_fd; /* XXX SMP */
+/* Accessed by the tracing thread, which automatically serializes access */
+static void *xterm_data;
+static int xterm_fd;
 
 extern void *xterm_init(char *, int, struct chan_opts *);
 extern int xterm_open(int, int, int, void *);

@@ -700,6 +700,21 @@ void __init init_irq_proc (void)
 		register_irq_proc(i);
 }
 
+static spinlock_t irq_spinlock = SPIN_LOCK_UNLOCKED;
+
+unsigned long irq_lock(void)
+{
+	unsigned long flags;
+
+	spin_lock_irqsave(&irq_spinlock, flags);
+	return(flags);
+}
+
+void irq_unlock(unsigned long flags)
+{
+	spin_unlock_irqrestore(&irq_spinlock, flags);
+}
+
 unsigned long probe_irq_on(void)
 {
 	return(0);

@@ -391,7 +391,8 @@ static int check_bogosity(struct pt_regs *regs)
 	return(0);
 }
 
-int nsyscalls = 0; /* XXX SMP */
+/*  Unlocked, I don't care if this is a bit off */
+int nsyscalls = 0;
 
 extern syscall_handler_t *sys_call_table[];
 
@@ -422,16 +423,20 @@ long execute_syscall(void *r)
 	return(res);
 }
 
-spinlock_t syscall_lock = SPIN_LOCK_UNLOCKED; /* XXX SMP */
+spinlock_t syscall_lock = SPIN_LOCK_UNLOCKED;
 
-void lock_syscall(void)
+static int syscall_index = 0;
+
+int next_syscall_index(int limit)
 {
+	int ret;
+
 	spin_lock(&syscall_lock);
-}
-
-void unlock_syscall(void)
-{
+	ret = syscall_index;
+	if(++syscall_index == limit)
+		syscall_index = 0;
 	spin_unlock(&syscall_lock);
+	return(ret);
 }
 
 /*

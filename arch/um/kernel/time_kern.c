@@ -31,8 +31,8 @@ int timer_irq_inited = 0; /* XXX SMP */
  * write-protected, so this puts it in a section which will be left 
  * write-enabled.
  */
-int __attribute__ ((__section__ (".unprotected"))) kern_timer_on = 0;
-int __attribute__ ((__section__ (".unprotected"))) missed_ticks = 0;
+int __attribute__ ((__section__ (".unprotected"))) kern_timer_on = 0; /* XXX SMP */
+int __attribute__ ((__section__ (".unprotected"))) missed_ticks = 0; /* XXX SMP */
 
 void timer_irq(struct uml_pt_regs *regs)
 {

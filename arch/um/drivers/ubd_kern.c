@@ -592,9 +592,9 @@ __initcall(ubd_init);
 
 static void ubd_close(struct ubd *dev)
 {
-	close_fd(dev->fd);
+	os_close_file(dev->fd);
 	if(dev->cow.file != NULL) {
-		close_fd(dev->cow.fd);
+		os_close_file(dev->cow.fd);
 		vfree(dev->cow.bitmap);
 		dev->cow.bitmap = NULL;
 	}
@@ -646,7 +646,7 @@ static int ubd_open_dev(struct ubd *dev)
 	}
 	return(0);
  error:
-	close_fd(dev->fd);
+	os_close_file(dev->fd);
 	return(err);
 }
 
